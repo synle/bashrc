@@ -133,24 +133,14 @@ defaults write com.apple.LaunchServices LSQuarantine -bool false # Removes the "
 printf '%s\n' '>> Applying Electron / Chromium tweaks'
 # WARNING: Disabling App Nap keeps ALL background apps active. Higher battery drain and more CPU/memory usage.
 #   To revert: defaults write NSGlobalDomain NSAppSleepDisabled -bool false
-defaults write NSGlobalDomain NSAppSleepDisabled -bool true                      # Disables App Nap which throttles CPU/network for background apps (keeps Electron apps like VS Code, Slack responsive)
-defaults write NSGlobalDomain CGFontRenderingFontSmoothingDisabled -bool false   # Keeps subpixel font smoothing enabled (Electron apps look blurry without it on non-Retina displays)
-defaults write com.microsoft.VSCode ApplePressAndHoldEnabled -bool false         # Ensures key repeat works in VS Code (global setting sometimes doesn't stick for Electron apps)
-defaults write com.microsoft.VSCodeInsiders ApplePressAndHoldEnabled -bool false # Same as above for VS Code Insiders build
-defaults write com.sublimetext.4 ApplePressAndHoldEnabled -bool false            # Ensures key repeat works in Sublime Text 4
+defaults write NSGlobalDomain NSAppSleepDisabled -bool true                    # Disables App Nap which throttles CPU/network for background apps (keeps Electron apps like VS Code, Slack responsive)
+defaults write NSGlobalDomain CGFontRenderingFontSmoothingDisabled -bool false # Keeps subpixel font smoothing enabled (Electron apps look blurry without it on non-Retina displays)
 
 ################################################################################
 # --- Mouse / Trackpad Speed ---
 ################################################################################
 defaults write -g com.apple.mouse.scaling -float 3    # Sets mouse tracking speed to 3x (default ~1.0) for faster cursor movement
 defaults write -g com.apple.trackpad.scaling -float 3 # Sets trackpad tracking speed to 3x (default ~1.0) for faster cursor movement
-
-################################################################################
-# --- Key Repeat Speed ---
-################################################################################
-defaults write NSGlobalDomain ApplePressAndHoldEnabled -bool false # Disables the press-and-hold accent character popup so keys repeat on hold instead
-defaults write NSGlobalDomain KeyRepeat -int 2                     # Repeat rate while a key is held: 2 = 30ms per repeat (fastest the System Settings slider allows)
-defaults write NSGlobalDomain InitialKeyRepeat -int 15             # Delay before repeat starts: 15 = 225ms (shortest the System Settings slider allows)
 
 ################################################################################
 # --- Misc Performance ---
