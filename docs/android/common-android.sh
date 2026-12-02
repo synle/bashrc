@@ -379,6 +379,18 @@ _append_app_action_error() {
   } >> "$1"
 }
 
+# Report collection failures to stderr without changing the action runner's status.
+# Args: failure count, total count, error-log filename. Returns the logger status or 0.
+_log_app_action_summary() {
+  if [ -n "$3" ]; then
+    _log_error ">>> $1/$2 failed; command output: $3"
+  elif [ "$1" -gt 0 ]; then
+    _log_error ">>> $1/$2 failed; could not create an error log"
+  fi
+}
+
+# Remove or restore a named package collection, logging per-package outcomes and failures.
+# Args: action, collection name, package list. Returns 0 unless summary logging fails.
 _run_app_collection_action() {
   action=$1
   collection_name=$2
@@ -423,11 +435,7 @@ _run_app_collection_action() {
 $normalized_apps
 EOF
 
-  if [ -n "$error_log" ]; then
-    _log_error ">>> ${failures}/${total} failed; command output: ${error_log}"
-  elif [ "$failures" -gt 0 ]; then
-    _log_error ">>> ${failures}/${total} failed; could not create an error log"
-  fi
+  _log_app_action_summary "$failures" "$total" "$error_log"
 }
 
 remove_app_collection() {
@@ -462,6 +470,7 @@ _app_links_selection_state() {
 # "enable" turns user selection on for all declared hosts; "reset" disables it.
 # The set command does not report domains it could not apply, so verify the
 # resulting selection state before counting a package as handled.
+# Args: action, collection name, package list. Returns 0 unless summary logging fails.
 _run_app_links_action() {
   _links_action=$1
   _links_collection=$2
@@ -518,11 +527,7 @@ _run_app_links_action() {
 $_links_normalized
 EOF
 
-  if [ -n "$_links_error_log" ]; then
-    _log_error ">>> ${_links_failures}/${_links_total} failed; command output: ${_links_error_log}"
-  elif [ "$_links_failures" -gt 0 ]; then
-    _log_error ">>> ${_links_failures}/${_links_total} failed; could not create an error log"
-  fi
+  _log_app_action_summary "$_links_failures" "$_links_total" "$_links_error_log"
 }
 
 # Enable supported app links for the given package collection.
@@ -579,6 +584,7 @@ _restore_app_background() {
 }
 
 # Restrict or restore background processing for every package in a collection.
+# Args: action, collection name, package list. Returns 0 unless summary logging fails.
 _run_app_background_action() {
   _bg_action=$1
   _bg_collection=$2
@@ -623,11 +629,7 @@ _run_app_background_action() {
 $_bg_normalized
 EOF
 
-  if [ -n "$_bg_error_log" ]; then
-    _log_error ">>> ${_bg_failures}/${_bg_total} failed; command output: ${_bg_error_log}"
-  elif [ "$_bg_failures" -gt 0 ]; then
-    _log_error ">>> ${_bg_failures}/${_bg_total} failed; could not create an error log"
-  fi
+  _log_app_action_summary "$_bg_failures" "$_bg_total" "$_bg_error_log"
 }
 
 # Restrict background processing for the given package collection.

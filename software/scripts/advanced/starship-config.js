@@ -6,31 +6,28 @@
  * @sideEffects Backs up and writes prompt configs and queues bash profile initialization.
  */
 async function doWork() {
-  const targetDir = path.join(BASE_HOMEDIR_LINUX, ".config");
-  const targetPath = path.join(targetDir, "starship.toml");
-
-  log(">> Configuring starship prompt:", targetPath);
-
-  // fetch the toml config from the repo source file
+  /** @type {string} Shared configuration deployed unchanged to each target home. */
   const starshipConfig = await readText`software/scripts/advanced/starship-config.toml`;
-  await mkdir(targetDir);
-  await backupConfigFile(targetPath);
-  await writeText(targetPath, starshipConfig);
 
-  // Windows Starship reads the Windows home, not the WSL user's .config folder.
-  if (is_os_windows) {
-    const windowsHome = getWindowUserBaseDir();
-    if (!windowsHome) throw new Error("Windows user home could not be resolved for Starship configuration");
-    const windowsConfigFolder = path.join(windowsHome, ".config");
-    const windowsConfigPath = path.join(windowsConfigFolder, "starship.toml");
-    await mkdir(windowsConfigFolder);
-    await backupConfigFile(windowsConfigPath);
-    await writeText(windowsConfigPath, starshipConfig);
+  for (const target of is_os_windows ? ["host", "windows"] : ["host"]) {
+    // Resolve Windows only after the host write, preserving partial-failure behavior.
+    /** @type {string|undefined} Native home used by the current shell's prompt. */
+    const configHome = target === "host" ? BASE_HOMEDIR_LINUX : getWindowUserBaseDir();
+    if (!configHome) throw new Error("Windows user home could not be resolved for Starship configuration");
+    /** @type {string} Native configuration folder for the current home. */
+    const configFolder = path.join(configHome, ".config");
+    /** @type {string} Prompt configuration backed up before replacement. */
+    const configPath = path.join(configFolder, "starship.toml");
+    log(">> Configuring starship prompt:", configPath);
+    await mkdir(configFolder);
+    await backupConfigFile(configPath);
+    await writeText(configPath, starshipConfig);
   }
 
   // register starship init with bash profile, including the env var updates
   // that feed get_time, ifconfig2, and shorter_pwd_path into starship env vars
   log(">>> Registering starship with bash profile");
+  /** @type {string} Bash initialization and prompt-field updates registered in the managed profile. */
   const starshipProfile = code`
     if type -P starship &> /dev/null; then
       # a slow repo makes starship kill its git call and print
@@ -75,7 +72,7 @@ async function doWork() {
       starship_precmd_user_func="_starship_preexec"
 
       # bash version is static, set once
-      export STARSHIP_BASH_VER="$BASH_VERSINFO.$(echo "$BASH_VERSION" | cut -d. -f2)"
+      export STARSHIP_BASH_VER="\${BASH_VERSINFO[0]}.\${BASH_VERSINFO[1]}"
       if [ "$(id -u)" = "0" ]; then
         export STARSHIP_PROMPT_SYMBOL="#"
       else
