@@ -57,6 +57,10 @@ debloat_settings() {
   _put_setting global heads_up_notifications_enabled 0
   _put_setting global com.amazon.tv.settings.featured_item_video_enabled 0
   _put_setting global com.amazon.tv.settings.featured_item_video_volume 0.0
+
+  # ---- Sleep/Screen Off ----
+  _put_setting secure sleep_timeout 0                 # disable sleep timer. keeps device awake.
+  _put_setting system screen_off_timeout 2147460000   # max screen-off timeout. prevents screen from turning off.
 }
 
 ################################################################################
