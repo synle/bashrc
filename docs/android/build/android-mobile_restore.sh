@@ -806,6 +806,8 @@ com.microsoft.office.officehubrow # Microsoft 365 document hub
 com.microsoft.skydrive # OneDrive | [WARNING] Stops OneDrive and linked Gallery cloud sync.
 # --- Migration and Restore ---
 com.sec.android.easyMover # Smart Switch | [WARNING] Removes phone-to-phone data migration.
+com.sec.android.easyMover.Agent # Smart Switch Agent | [WARNING] Removes Smart Switch migration support; keep if migration is needed.
+com.samsung.android.smartswitchassistant # Smart Switch assistant | [WARNING] Removes Smart Switch integration; keep if migration is needed.
 com.google.android.apps.restore # Google restore/setup migration helper | [WARNING] Keep if you anticipate restoring a device.
 # --- Google Apps ---
 com.google.android.youtube # YouTube video app
@@ -820,10 +822,13 @@ com.google.android.apps.googleassistant # Assistant shortcut | [WARNING] Removes
 com.google.android.printservice.recommendation # Printer service recommendations; not the print spooler
 com.google.android.apps.tachyon # Google Meet video calling
 com.google.android.apps.dynamite # Google Chat messaging
+com.google.ambient.streaming # Chromebook phone-app streaming | [WARNING] Removes phone-app streaming to Chromebooks; only when unused.
 # --- Keyboards and Browser ---
 com.samsung.android.honeyboard # Samsung Keyboard | [WARNING] Removes Samsung Keyboard; Gboard remains as the working keyboard.
 com.touchtype.swiftkey # SwiftKey | [WARNING] Removes SwiftKey; Gboard remains as the working keyboard.
 com.android.chrome # Chrome | [WARNING] Removes Chrome; verify in-app browsers and passkeys if Chrome is the WebView provider.
+com.android.providers.partnerbookmarks # Google partner bookmarks for Chrome; unused when Chrome is disabled.
+com.sec.android.app.chromecustomizations # Samsung Chrome homepage customization; unused when Chrome is disabled.
 # --- Facebook ---
 com.facebook.appmanager # Meta app updates
 com.facebook.services # Meta background service integration
@@ -864,6 +869,8 @@ com.samsung.android.app.taskedge # Apps/Tasks Edge | [WARNING] Removes app-pair 
 com.samsung.android.app.clipboardedge # Clipboard Edge | [WARNING] Removes the clipboard panel.
 # --- System Utilities and Samsung Info ---
 com.samsung.android.warrantycare # Warranty and service information
+com.samsung.gpuwatchapp # GPUWatch performance debugging | [WARNING] Removes GPU monitoring and debugging; only when unused.
+com.samsung.safetyinformation # Samsung safety-information screens; does not replace emergency services.
 com.android.egg # Android Easter egg
 com.android.dreams.basic # Basic screensaver/Daydream functionality
 com.android.dreams.phototable # Photo screensaver
@@ -879,7 +886,7 @@ com.sec.android.app.kidshome # Samsung Kids | [WARNING] Removes the child-safe l
 # --- Semi-aggressive - opt-in, reversible with android_restore.sh ---
 # Use only when a replacement is already installed and tested.
 DEBLOAT_SEMI_AGGRESSIVE="
-# --- Conditional - TTS engine, unused locales, ambient features, and parental controls ---
+# --- Conditional - TTS engine, unused locales, and parental controls ---
 com.samsung.SMT # Samsung Text-to-Speech engine, not the Samsung keyboard | [WARNING] Keep if Samsung TTS is used.
 com.samsung.SMT.lang_es_mx_f00 # Mexican Spanish TTS language data | [WARNING] Removes Mexican Spanish TTS data; only when that locale is unused.
 com.samsung.SMT.lang_es_us_l01 # US Spanish TTS language data | [WARNING] Removes US Spanish TTS data; only when that locale is unused.
@@ -887,7 +894,6 @@ com.samsung.SMT.lang_pt_br_l01 # Brazilian Portuguese TTS language data | [WARNI
 com.samsung.android.nmt.apps.t2t.languagepack.kozh # Samsung ko-zh translation language pack (role inferred from package name) | [WARNING] Removes Korean-to-Chinese translation data; only when unused.
 com.samsung.android.bixby.ondevice.enus # Bixby on-device English model | [WARNING] Removes on-device Bixby English processing; only when Bixby is unused.
 com.samsung.android.bixby.ondevice.zhcn # Bixby on-device Chinese model | [WARNING] Removes on-device Bixby Chinese processing; only when Bixby is unused.
-com.google.android.ambient.streaming # Ambient/display streaming functionality | [WARNING] Removes ambient streaming; safe when Ambient Display is unused.
 com.samsung.android.app.parentalcare # Samsung parental controls | [WARNING] Removes on-device parental restrictions; safe when unused.
 # --- Conditional Samsung Services ---
 com.samsung.android.mapsagent # Samsung personalization agent | [WARNING] Disable if unused.
@@ -996,13 +1002,17 @@ com.google.android.apps.maps # Google Maps
 us.zoom.videomeetings # Zoom
 "
 
+# --- Background allowance ---
+# Debloat and restore clear prior restrictions and add Doze exemptions for the launcher.
+BACKGROUND_ALLOWED_PACKAGES="
+com.teslacoilsw.launcher # Nova Launcher; keep background execution available.
+com.teslacoilsw.launcher.prime # Nova Launcher Prime; keep the companion unrestricted.
+"
+
 # --- Background restriction ---
 # Apps restricted from background execution and Doze-exempt behavior for battery optimization.
 # Debloat applies restrictions; restore returns standard background behavior.
 BACKGROUND_RESTRICTED_PACKAGES="
-# --- Launchers ---
-com.teslacoilsw.launcher # Nova Launcher
-com.teslacoilsw.launcher.prime # Nova Launcher Prime
 # --- Shopping and deals ---
 net.slickdeals.android # Slickdeals
 com.amazon.mShop.android.shopping # Amazon Shopping
@@ -1033,7 +1043,8 @@ us.zoom.videomeetings # Zoom
 DEBLOAT_SAFE=$(_normalize_app_collection "$DEBLOAT_SAFE" "$DEBLOAT_IGNORED")
 DEBLOAT_SEMI_AGGRESSIVE=$(_normalize_app_collection "$DEBLOAT_SEMI_AGGRESSIVE" "$(printf '%s\n%s\n' "$DEBLOAT_IGNORED" "$DEBLOAT_SAFE")")
 DEBLOAT_AGGRESSIVE=$(_normalize_app_collection "$DEBLOAT_AGGRESSIVE" "$(printf '%s\n%s\n%s\n' "$DEBLOAT_IGNORED" "$DEBLOAT_SAFE" "$DEBLOAT_SEMI_AGGRESSIVE")")
-BACKGROUND_RESTRICTED_PACKAGES=$(_normalize_app_collection "$BACKGROUND_RESTRICTED_PACKAGES" "")
+BACKGROUND_ALLOWED_PACKAGES=$(_normalize_app_collection "$BACKGROUND_ALLOWED_PACKAGES" "")
+BACKGROUND_RESTRICTED_PACKAGES=$(_normalize_app_collection "$BACKGROUND_RESTRICTED_PACKAGES" "$BACKGROUND_ALLOWED_PACKAGES")
 
 # Check host ADB and optionally connect to a user-provided Android device.
 _greet_and_connect_adb() {
@@ -1091,5 +1102,6 @@ restore_app_collection "$DEBLOAT_SAFE" "DEBLOAT_SAFE"
 restore_app_collection "$DEBLOAT_SEMI_AGGRESSIVE" "DEBLOAT_SEMI_AGGRESSIVE"
 restore_app_collection "$DEBLOAT_AGGRESSIVE" "DEBLOAT_AGGRESSIVE"
 restore_background_collection "$BACKGROUND_RESTRICTED_PACKAGES" "BACKGROUND_RESTRICTED_PACKAGES"
+restore_background_collection "$BACKGROUND_ALLOWED_PACKAGES" "BACKGROUND_ALLOWED_PACKAGES"
 reset_app_links "$APP_LINKS_PACKAGES" "APP_LINKS_PACKAGES"
 adb reboot

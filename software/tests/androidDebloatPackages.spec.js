@@ -46,14 +46,22 @@ const NEW_REMOVALS = [
   "com.samsung.android.rubin.app",
   "com.samsung.android.smartcallprovider",
   "com.samsung.android.authfw",
+  "com.android.providers.partnerbookmarks",
+  "com.sec.android.app.chromecustomizations",
+  "com.sec.android.easyMover.Agent",
+  "com.samsung.android.smartswitchassistant",
+  "com.google.ambient.streaming",
+  "com.samsung.gpuwatchapp",
+  "com.samsung.safetyinformation",
 ];
 
 /**
  * Executes real cleanup sources with an in-shell ADB stub and no device access.
  * @param {string} entrypoint Shell statements appended after the shared source.
+ * @param {string[]} existingPackages Additional packages exposed by the isolated ADB fixture.
  * @returns {import("child_process").SpawnSyncReturns<string>} Exit status, output, and traced fake ADB commands.
  */
-function runAndroid(entrypoint) {
+function runAndroid(entrypoint, existingPackages = []) {
   return spawnSync("/bin/sh", ["-s"], {
     input: `adb() {
   printf 'ADB %s\\n' "$*" >&3
@@ -68,7 +76,7 @@ function runAndroid(entrypoint) {
         esac
       done
       case "$_adb_list_pkg" in
-        ${NEW_REMOVALS.join("|")}) printf 'package:%s\\n' "$_adb_list_pkg" ;;
+        ${NEW_REMOVALS.concat(existingPackages).join("|")}) printf 'package:%s\\n' "$_adb_list_pkg" ;;
       esac
       ;;
   esac
@@ -179,6 +187,13 @@ describe("Android debloat package policy", () => {
         "com.samsung.android.rubin.app",
         "com.samsung.android.smartcallprovider",
         "com.samsung.android.authfw",
+        "com.android.providers.partnerbookmarks",
+        "com.sec.android.app.chromecustomizations",
+        "com.sec.android.easyMover.Agent",
+        "com.samsung.android.smartswitchassistant",
+        "com.google.ambient.streaming",
+        "com.samsung.gpuwatchapp",
+        "com.samsung.safetyinformation",
       ]
     `);
     expect(PROTECTED_PACKAGES.filter((name) => result.stdout.includes(`ADB shell pm uninstall ${name}\n`))).toMatchInlineSnapshot(`[]`);
@@ -199,6 +214,58 @@ describe("Android debloat package policy", () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).not.toContain("ADB shell pm uninstall com.samsung.android.app.dressroom\n");
     expect(result.stdout).not.toContain("ADB shell pm uninstall com.google.android.gms.supervision\n");
+  });
+
+  it.each([
+    ["debloat", DEBLOAT_SOURCE],
+    ["restore", RESTORE_SOURCE],
+  ])("allows Nova background execution during %s", (_action, entrypoint) => {
+    const result = runAndroid(
+      `DEBLOAT_SAFE=""
+DEBLOAT_SEMI_AGGRESSIVE=""
+DEBLOAT_AGGRESSIVE=""
+DEBLOAT_IGNORED=""
+APP_LINKS_PACKAGES=""
+debloat_settings() { :; }
+${entrypoint}`,
+      ["com.teslacoilsw.launcher", "com.teslacoilsw.launcher.prime", "com.ebay.mobile"],
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(
+      result.stdout
+        .split("\n")
+        .filter((line) =>
+          /^ADB shell (dumpsys deviceidle whitelist|cmd appops set|am (set-standby-bucket|force-stop)) .*com\.teslacoilsw\.launcher(\.prime)?( |$)/.test(
+            line,
+          ),
+        ),
+    ).toMatchInlineSnapshot(`
+      [
+        "ADB shell dumpsys deviceidle whitelist +com.teslacoilsw.launcher",
+        "ADB shell cmd appops set com.teslacoilsw.launcher RUN_IN_BACKGROUND allow",
+        "ADB shell cmd appops set com.teslacoilsw.launcher RUN_ANY_IN_BACKGROUND allow",
+        "ADB shell am set-standby-bucket com.teslacoilsw.launcher active",
+        "ADB shell dumpsys deviceidle whitelist +com.teslacoilsw.launcher.prime",
+        "ADB shell cmd appops set com.teslacoilsw.launcher.prime RUN_IN_BACKGROUND allow",
+        "ADB shell cmd appops set com.teslacoilsw.launcher.prime RUN_ANY_IN_BACKGROUND allow",
+        "ADB shell am set-standby-bucket com.teslacoilsw.launcher.prime active",
+      ]
+    `);
+  });
+
+  it("keeps shopping apps restricted during debloat", () => {
+    const result = runAndroid(
+      `DEBLOAT_SAFE=""
+DEBLOAT_SEMI_AGGRESSIVE=""
+DEBLOAT_IGNORED=""
+APP_LINKS_PACKAGES=""
+debloat_settings() { :; }
+${DEBLOAT_SOURCE}`,
+      ["com.ebay.mobile"],
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("ADB shell cmd appops set com.ebay.mobile RUN_ANY_IN_BACKGROUND ignore\n");
+    expect(result.stdout).not.toContain("ADB shell cmd appops set com.ebay.mobile RUN_ANY_IN_BACKGROUND allow\n");
   });
 
   it("uses one space before concrete package comments", () => {

@@ -36,7 +36,12 @@ bash docs/android/build/android-tv-fire_restore.sh
 Choose only the operation intended for your device; these are alternatives, not a sequence.
 Review package lists and settings, connect ADB to the intended device, and complete the backup steps below before cleanup.
 Generation preserves the existing device actions; restore resets managed settings to defaults rather than recovering a prior backup.
-Mobile debloat enables supported app links for `APP_LINKS_PACKAGES` and restricts background processing for `BACKGROUND_RESTRICTED_PACKAGES`; restore returns those hosts to disabled and restores standard background behavior for that collection.
+Mobile debloat enables supported app links for `APP_LINKS_PACKAGES` and restricts background processing for `BACKGROUND_RESTRICTED_PACKAGES`.
+Restore returns those hosts to disabled and restores standard background behavior for that collection.
+Both operations allow background execution for Nova Launcher and Nova Launcher Prime through `BACKGROUND_ALLOWED_PACKAGES`.
+They allow both background AppOps, select the active standby bucket, and add Doze exemptions, including when clearing restrictions from an earlier run.
+Default cleanup also removes Chrome bookmark/homepage helpers, Smart Switch agents, Chromebook phone-app streaming, GPUWatch, and Samsung safety-information screens.
+Keep those packages if you need their associated features; removing unused components does not guarantee battery or storage improvements.
 Fire TV debloat retains its network-dependent application installation steps.
 
 https://github.com/synle/bashrc/blob/master/docs/android/android-mobile.sh
