@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AUTO-GENERATED - DO NOT EDIT [2026-11-28]
+# AUTO-GENERATED - DO NOT EDIT [2026-12-08]
 set -u
 deprecated_extensions=(
   "visualstudioexptteam.vscodeintellicode"

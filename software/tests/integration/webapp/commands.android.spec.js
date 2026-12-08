@@ -25,15 +25,15 @@ describe("command snapshots", () => {
           "title": "software/bootstrap/setup.sh",
         },
         {
-          "hash": "a91327e7391435246f5435885bbc38f8",
+          "hash": "3d8469e854f1acb550ad5aa5d2b2510d",
           "title": "docs/android/android-mobile.debloat.sh",
         },
         {
-          "hash": "cddd50da8481e4d8d2077f25d1f99f78",
+          "hash": "ace28a7f28cb2d129e09047e6061f401",
           "title": "docs/android/android-mobile.restore.sh",
         },
         {
-          "hash": "3410507fc6d5bb8ec674b0bfdc9a6e76",
+          "hash": "cdb4c5fdb8151ca4bcf53e78f7c15e6e",
           "title": "docs/android/android-mobile.sh",
         },
         {

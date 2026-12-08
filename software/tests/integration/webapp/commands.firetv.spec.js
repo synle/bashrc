@@ -17,7 +17,7 @@ describe("command snapshots", () => {
     expect(blocks).toMatchInlineSnapshot(`
       [
         {
-          "hash": "c1224ccb515b45f49724c8274f92a293",
+          "hash": "65975eb32b71d96f23211bd449953e9a",
           "title": "docs/android/android-tv-fire.sh",
         },
         {
@@ -25,7 +25,7 @@ describe("command snapshots", () => {
           "title": "docs/android/android-tv-fire.debloat.sh",
         },
         {
-          "hash": "aaf9164b2364d80e072502ed24787dd8",
+          "hash": "8f336c3e45f05e5222eb8a7634cca0ea",
           "title": "docs/android/android-tv-fire.restore.sh",
         },
       ]
