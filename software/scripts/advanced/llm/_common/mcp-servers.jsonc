@@ -1,11 +1,11 @@
 {
-  // Source-of-truth MCP server registry for all five LLM CLIs (Claude Code,
-  // GitHub Copilot CLI, Google Gemini CLI, OpenCode, Pi). Each named entry below
-  // is deployed with a sy-mcp- prefix to each eligible CLI's native MCP config location on the next setup
-  // run via `./run --preset=llm` (or any per-CLI `<cli>/setup.js`).
+  // Source-of-truth MCP server registry for the five LLM CLIs (Claude Code,
+  // GitHub Copilot CLI, Google Gemini CLI, OpenCode, Pi) and the Zed editor. Each
+  // named entry is deployed with a sy-mcp- prefix to each eligible client's native
+  // MCP config on its next setup run.
   //
-  // Format: the standard `mcpServers` shape that Claude / Copilot / Gemini / Pi
-  // already consume verbatim. Each entry uses ONE of:
+  // Format: the standard `mcpServers` shape. Claude / Copilot / Gemini / Pi consume
+  // it verbatim; Zed maps it to `context_servers`; OpenCode translates it. Each entry uses ONE of:
   //
   //   Local stdio server:
   //     "<name>": { "command": "...", "args": ["..."], "env": { "K": "V" } }
@@ -14,9 +14,9 @@
   //     "<name>": { "type": "http", "url": "https://...", "headers": { "Authorization": "..." } }
   //
   // OpenCode's native shape (`mcp` key, `type: "local" | "remote"`,
-  // `command` as a single array, `environment` instead of `env`) is auto-
-  // translated by `deploySharedMcpServers` in llm-common.js — keep
-  // entries authored in the standard shape and let the deploy do the rest.
+  // `command` as a single array, `environment` instead of `env`) is translated by
+  // `deploySharedMcpServers`; Zed strips the registry-only `type` field. Keep
+  // entries authored in the standard shape and let each client map it.
   //
   // Keep registry names bare. Deployment first removes all sy-mcp- names and exact
   // bare names listed here, including excluded entries, then adds eligible sy-mcp- names.
@@ -24,11 +24,12 @@
   // New native server names are lowercase; commands, arguments, and values retain casing.
   // Other server names and unrelated settings are preserved.
   // Deploy targets:
-  //   Claude   → ~/.claude.json            → mcpServers
-  //   Copilot  → ~/.copilot/mcp-config.json → mcpServers
-  //   Gemini   → ~/.gemini/settings.json   → mcpServers
-  //   OpenCode → ~/.config/opencode/opencode.json → mcp (translated shape)
-  //   Pi       → ~/.pi/agent/mcp.json        → mcpServers
+  //   Claude   → ~/.claude.json                       → mcpServers
+  //   Copilot  → ~/.copilot/mcp-config.json            → mcpServers
+  //   Gemini   → ~/.gemini/settings.json               → mcpServers
+  //   OpenCode → ~/.config/opencode/opencode.json      → mcp (translated shape)
+  //   Pi       → ~/.pi/agent/mcp.json                  → mcpServers
+  //   Zed      → ~/.config/zed/settings.json (macOS/Linux) or %APPDATA%/Zed/settings.json (Windows) → context_servers
   // Malformed existing MCP config aborts deployment rather than discarding it.
   // Legacy Claude settings.json entries are left untouched; user-scoped MCP
   // belongs in ~/.claude.json.
@@ -39,12 +40,11 @@
   // Bare names no longer in the registry require manual removal.
   //
   // Cross-cutting concerns to keep in mind when adding a server:
-  //   - Secrets in `env` / `headers` leak to all five config files on disk.
-  //     For anything sensitive, prefer `${VAR_NAME}` env var references that
-  //     the CLI expands at launch rather than literal values here.
-  //   - Local stdio servers must be installed everywhere setup.js runs
-  //     (mac, linux, wsl). Verify the `command` resolves on every target OS
-  //     before adding.
+  //   - Secrets in `env` / `headers` are written to every eligible client config on disk.
+  //     Keep literal credentials out of the registry; use a client-supported environment
+  //     reference only after verifying that client's expansion behavior.
+  //   - Local stdio servers must be installed on every platform where an eligible
+  //     client is configured. Verify the `command` resolves on every target OS.
   //   - Remote servers must be reachable from every machine that runs setup —
   //     a corp-VPN-only endpoint will break setup on a laptop without VPN.
   "mcpServers": {
@@ -54,7 +54,7 @@
     "pi-lens": {
       "command": "pi-lens-mcp",
       "args": [],
-      "excludeClients": ["pi"],
+      "excludeClients": ["pi", "zed"],
     },
     // CodeGraph — pinned executable provisioned by codegraph.sh. Resolve the
     // active client worktree, never a fixed checkout; each owns .codegraph/.

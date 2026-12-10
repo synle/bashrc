@@ -105,17 +105,16 @@ const LLM_INSTRUCTIONS_LEGACY_MARKER = "managed-rules";
 // --- Shared MCP Server Registry ---
 
 /**
- * Repo-relative path to the cross-CLI MCP server registry. Each per-CLI
- * `setup.js` reads this file via `loadSharedMcpServers()` and merges the
- * entries into the CLI's native MCP config location. Authored in the
- * standard `mcpServers` shape (Claude / Copilot / Gemini / Pi consume verbatim;
- * OpenCode translates via `_translateToOpencodeMcp()`).
+ * Repo-relative path to the shared MCP server registry. CLI setup scripts and zed.js
+ * read it through the shared MCP loaders and map entries to each client's native config.
+ * Authored in the standard `mcpServers` shape (Claude / Copilot / Gemini / Pi consume verbatim;
+ * Zed maps it to `context_servers`; OpenCode translates via `_translateToOpencodeMcp()`).
  * @type {string}
  */
 const SHARED_MCP_REGISTRY_PATH = "software/scripts/advanced/llm/_common/mcp-servers.jsonc";
 
-/** @type {string[]} Supported deployment identities for registry-only client exclusions. */
-const SHARED_MCP_CLIENTS = ["claude", "copilot", "gemini", "opencode", "pi"];
+/** @type {string[]} Supported CLI/editor identities for registry-only client exclusions. */
+const SHARED_MCP_CLIENTS = ["claude", "copilot", "gemini", "opencode", "pi", "zed"];
 
 /** @type {string} Reserved native server-name prefix identifying bootstrap-owned MCP entries. */
 const SHARED_MCP_NAME_PREFIX = "sy-mcp-";
@@ -136,7 +135,25 @@ const SHARED_MCP_NAME_PREFIX = "sy-mcp-";
  * @throws {Error} On unreadable JSONC, invalid server shapes, metadata, or client identity; no configuration is written.
  */
 async function loadSharedMcpServers(isOsMac, client = "all") {
-  return resolveSharedMcpServers(await readSharedMcpRegistry(), isOsMac !== undefined ? isOsMac : is_os_mac, client);
+  return (await loadSharedMcpServerSnapshot(isOsMac, client)).servers;
+}
+
+/**
+ * Loads one validated MCP registry snapshot and returns both the selected servers and the
+ * complete bare-name inventory. Consumers that reconcile managed entries need the complete
+ * names to remove stale bare entries even when a server is excluded for that client.
+ *
+ * @param {boolean} [isOsMac] - Override for macOS argument selection. When omitted, uses `is_os_mac`.
+ * @param {string} [client="all"] - Deployment identity; all returns the unfiltered inventory.
+ * @returns {Promise<{servers: Record<string, any>, names: string[]}>} Eligible server configs and every registry name.
+ * @throws {Error} On unreadable JSONC, invalid server shapes, metadata, or client identity; no configuration is written.
+ */
+async function loadSharedMcpServerSnapshot(isOsMac, client = "all") {
+  const registry = await readSharedMcpRegistry();
+  return {
+    servers: resolveSharedMcpServers(registry, isOsMac !== undefined ? isOsMac : is_os_mac, client),
+    names: Object.keys(registry),
+  };
 }
 
 /**

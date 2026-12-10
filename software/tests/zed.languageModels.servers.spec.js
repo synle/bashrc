@@ -6,6 +6,7 @@ import vm from "vm";
 import { getIndexFunction, expandSourceMarkers } from "./setup.js";
 
 const clone = getIndexFunction("clone");
+const parseJsonWithComments = getIndexFunction("parseJsonWithComments");
 
 // ---- Load zed.js (with every SOURCE marker - editor.common.js + llm-common.js - inlined) ----
 const zedRaw = fs.readFileSync("software/scripts/advanced/zed.js", "utf-8");
@@ -31,6 +32,7 @@ function loadZed(overrides = {}) {
     parseBoolean: (v) => String(v ?? "").toLowerCase() === "true" || Number.parseInt(v, 10) === 1,
     getRuntimeOption: (_key, parser) => (parser ? parser("") : ""),
     clone,
+    parseJsonWithComments,
     // llm-common.js (SOURCEd in) derives the LLM home from LLM_ROOT_FOLDER.
     process: { env: { HOME: "/mock/home", LLM_ROOT_FOLDER: "/mock/home/sy/ai_llm" } },
     fs: { existsSync: () => false },
@@ -171,6 +173,74 @@ describe("_getZedSettings > agent_servers merge", () => {
     const agentServers = { OpenCode: { type: "custom", command: "/mock/bin/opencode", args: ["acp"] } };
     const result = zed._getZedSettings({}, { is_prebuilt_config: false, agentServers });
     expect(result.agent_servers).toEqual(agentServers);
+  });
+});
+
+describe("_buildZedContextServersBlock > shared MCP registry", () => {
+  it("maps stdio and HTTP registry entries into Zed settings without registry-only metadata", () => {
+    const zed = loadZed();
+    const result = zed._buildZedContextServersBlock(
+      {
+        CodeGraph: { type: "stdio", command: "codegraph", args: ["serve", "--mcp"], env: { CODEGRAPH_TELEMETRY: "0" } },
+        context7: { type: "http", url: "https://example.com/mcp", headers: { Authorization: "Bearer token" } },
+      },
+      {
+        registryNames: ["CodeGraph", "context7", "retired"],
+        existingContextServers: {
+          CodeGraph: { command: "old" },
+          "sy-mcp-retired": { command: "old" },
+          "SY-MCP-user": { command: "custom" },
+          personal: { command: "personal-server" },
+        },
+        configuredContextServers: { personal: { command: "source-server" }, "sy-mcp-manual": { command: "managed-name" } },
+      },
+    );
+
+    expect(result).toEqual({
+      "SY-MCP-user": { command: "custom" },
+      personal: { command: "source-server" },
+      "sy-mcp-codegraph": { command: "codegraph", args: ["serve", "--mcp"], env: { CODEGRAPH_TELEMETRY: "0" } },
+      "sy-mcp-context7": { url: "https://example.com/mcp", headers: { Authorization: "Bearer token" } },
+    });
+  });
+
+  it("rejects malformed maps before settings can be rewritten", () => {
+    const zed = loadZed();
+    expect(() => zed._buildZedContextServersBlock([], {})).toThrow("Zed context_servers inputs must be objects");
+  });
+});
+
+describe("_readExistingZedContextServersBlock", () => {
+  it("preserves valid existing user MCP servers", async () => {
+    const zed = loadZed({
+      pathExists: () => true,
+      fs: { readFileSync: () => JSON.stringify({ context_servers: { personal: { command: "personal-server" } } }) },
+    });
+    await expect(zed._readExistingZedContextServersBlock("/mock/settings.json")).resolves.toEqual({
+      personal: { command: "personal-server" },
+    });
+  });
+
+  it("refuses to rewrite settings when existing MCP configuration is malformed", async () => {
+    const zed = loadZed({ pathExists: () => true, fs: { readFileSync: () => "{ invalid" } });
+    await expect(zed._readExistingZedContextServersBlock("/mock/settings.json")).rejects.toThrow(
+      "Existing Zed settings.json must be valid JSON or JSONC before MCP reconciliation",
+    );
+  });
+});
+
+describe("_getZedSettings > context_servers merge", () => {
+  it("uses locally reconciled context servers when provided", () => {
+    const zed = loadZed();
+    const contextServers = { "sy-mcp-playwright": { command: "npx", args: ["-y", "@playwright/mcp"] } };
+    const result = zed._getZedSettings({ context_servers: { stale: { command: "old" } } }, { contextServers });
+    expect(result.context_servers).toEqual(contextServers);
+  });
+
+  it("omits machine-specific MCP servers from prebuilt settings", () => {
+    const zed = loadZed();
+    const result = zed._getZedSettings({ context_servers: { local: { command: "machine-only" } } }, { is_prebuilt_config: true });
+    expect(result.context_servers).toBeUndefined();
   });
 });
 

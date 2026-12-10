@@ -49,12 +49,26 @@ describe("MCP client selection", () => {
     ["copilot", { lens: { command: "pi-lens-mcp", args: [] } }],
     ["gemini", { lens: { command: "pi-lens-mcp", args: [] } }],
     ["opencode", { lens: { command: "pi-lens-mcp", args: [] } }],
+    ["zed", { lens: { command: "pi-lens-mcp", args: [] } }],
     ["all", { lens: { command: "pi-lens-mcp", args: [] } }],
   ])("resolves eligible servers for %s without metadata", async (client, expected) => {
     fetchResponses[REGISTRY_PATH] = JSON.stringify({
       mcpServers: { lens: { command: "pi-lens-mcp", args: [], excludeClients: ["pi"] } },
     });
     expect(await getIndexFunction("loadSharedMcpServers")(false, client)).toEqual(expected);
+  });
+
+  it("returns the selected servers and complete cleanup inventory from one snapshot", async () => {
+    fetchResponses[REGISTRY_PATH] = JSON.stringify({
+      mcpServers: {
+        visible: { command: "server" },
+        hidden: { command: "private-server", excludeClients: ["zed"] },
+      },
+    });
+    expect(await getIndexFunction("loadSharedMcpServerSnapshot")(false, "zed")).toEqual({
+      servers: { visible: { command: "server" } },
+      names: ["visible", "hidden"],
+    });
   });
 
   it("combines platform arguments with an empty client exclusion list", async () => {

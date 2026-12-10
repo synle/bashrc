@@ -20,7 +20,7 @@ Claude Code is the **base / foundation**. Every other CLI (Copilot, Gemini, Open
 | `_common/v_current/instructions.md`                                | `~/.claude/CLAUDE.md`, `~/.copilot/copilot-instructions.md`, `~/.gemini/GEMINI.md`, `~/.config/opencode/AGENTS.md`, `~/.pi/agent/AGENTS.md`                  |
 | `_common/v_current/skills/*.md`                                    | One copy under `~/_extra/ai_llm/skills/sy-*/SKILL.md`; client discovery links come from `LLM_SKILL_LINK_FOLDERS`. OpenCode also receives its command mirror. |
 | Review and babysit PR memory                                       | `~/_extra/ai_llm/pr_reviews/` and `~/_extra/ai_llm/pr_babysits/`                                                                                             |
-| `_common/mcp-servers.jsonc`                                        | Client destinations in the surface matrix below; shared selection and deployment preserve user-only entries.                                                 |
+| `_common/mcp-servers.jsonc`                                        | MCP destinations in the surface matrix below, including Zed; shared selection and deployment preserve user-only entries.                                     |
 | `<cli>/<cli>-keys.common.jsonc` + `<cli>/<cli>-keys.windows.jsonc` | Per-client keybinding files, with `OS_KEY` substituted per platform.                                                                                         |
 
 **Every deployed doc above is read through `readLLMDocSource()`, never `readText` directly.**
@@ -82,13 +82,16 @@ Run a single one:
 
 ### Surface parity matrix
 
-| Client   | Instructions                         | Skills                                           | Keybindings                             | Managed settings                   | MCP servers                              |
-| -------- | ------------------------------------ | ------------------------------------------------ | --------------------------------------- | ---------------------------------- | ---------------------------------------- |
-| Claude   | `~/.claude/CLAUDE.md`                | `~/.claude/skills/`                              | `~/.claude/keybindings.json`            | `~/.claude/settings.json`          | `~/.claude.json::mcpServers`             |
-| Copilot  | `~/.copilot/copilot-instructions.md` | `~/.copilot/skills/`                             | Build artifact only                     | `~/.copilot/settings.json`         | `~/.copilot/mcp-config.json::mcpServers` |
-| Gemini   | `~/.gemini/GEMINI.md`                | `~/.agents/skills/`                              | `~/.gemini/keybindings.json`            | `~/.gemini/settings.json`          | `~/.gemini/settings.json::mcpServers`    |
-| OpenCode | `~/.config/opencode/AGENTS.md`       | `~/.config/opencode/skills/` plus command mirror | `~/.config/opencode/tui.json::keybinds` | `~/.config/opencode/opencode.json` | `opencode.json::mcp`                     |
-| Pi       | `~/.pi/agent/AGENTS.md`              | `~/.agents/skills/`                              | `~/.pi/agent/keybindings.json`          | `~/.pi/agent/settings.json`        | `~/.pi/agent/mcp.json::mcpServers`       |
+| Client   | Instructions                         | Skills                                           | Keybindings                                                                      | Managed settings                                                                     | MCP servers                              |
+| -------- | ------------------------------------ | ------------------------------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------- |
+| Claude   | `~/.claude/CLAUDE.md`                | `~/.claude/skills/`                              | `~/.claude/keybindings.json`                                                     | `~/.claude/settings.json`                                                            | `~/.claude.json::mcpServers`             |
+| Copilot  | `~/.copilot/copilot-instructions.md` | `~/.copilot/skills/`                             | Build artifact only                                                              | `~/.copilot/settings.json`                                                           | `~/.copilot/mcp-config.json::mcpServers` |
+| Gemini   | `~/.gemini/GEMINI.md`                | `~/.agents/skills/`                              | `~/.gemini/keybindings.json`                                                     | `~/.gemini/settings.json`                                                            | `~/.gemini/settings.json::mcpServers`    |
+| OpenCode | `~/.config/opencode/AGENTS.md`       | `~/.config/opencode/skills/` plus command mirror | `~/.config/opencode/tui.json::keybinds`                                          | `~/.config/opencode/opencode.json`                                                   | `opencode.json::mcp`                     |
+| Pi       | `~/.pi/agent/AGENTS.md`              | `~/.agents/skills/`                              | `~/.pi/agent/keybindings.json`                                                   | `~/.pi/agent/settings.json`                                                          | `~/.pi/agent/mcp.json::mcpServers`       |
+| Zed      | —                                    | —                                                | `~/.config/zed/keymap.json` (macOS/Linux), `%APPDATA%/Zed/keymap.json` (Windows) | `~/.config/zed/settings.json` (macOS/Linux), `%APPDATA%/Zed/settings.json` (Windows) | `settings.json::context_servers`         |
+
+Run `./run --files="advanced/zed.js"` to reconcile the shared MCP registry into Zed's `context_servers` setting. Zed is an editor consumer, not one of the five LLM CLI adapters.
 
 Named PR workers are retired; client setup retains their cleanup pass.
 
@@ -217,7 +220,7 @@ Each `setup.js` has its own `<CLI>_MANAGED_SETTINGS` map because the literal key
 - **Named agents**: PR worker personas are retired. Keep `LLM_AGENT_DEPLOY_MAP` empty and retain the shared retirement pass in every client setup.
 - **Keybindings**: edit `<cli>/<cli>-keys.common.jsonc` for cross-platform chords, `<cli>/<cli>-keys.windows.jsonc` for Windows/Linux overrides. `OS_KEY` is substituted per-platform.
 - **Settings**: extend the `<CLI>_MANAGED_SETTINGS` map in the matching `setup.js` AND update the intent table above so drift is visible at review time.
-- **MCP servers**: edit `_common/mcp-servers.jsonc` with bare names in the standard `mcpServers` shape. Each setup removes all `sy-mcp-` names and exact bare registry names before adding eligible servers with lowercase `sy-mcp-` names. Both prefix and exact-name matching are case-sensitive. Commands, arguments, and values retain their casing. The loader validates one complete registry snapshot before client filtering or destination writes. Missing, malformed, or invalid registries abort without changing installed MCP configuration. An explicit `{"mcpServers":{}}` remains valid and removes retired managed entries. Names that collide after lowercasing abort deployment before writing. Cleanup includes excluded servers; unrelated names, including `captain`, remain. Registry-only `excludeClients` never reaches native configuration. Dropped prefixed entries disappear on the next setup; obsolete bare names outside the current registry require manual removal.
+- **MCP servers**: edit `_common/mcp-servers.jsonc` with bare names in the standard `mcpServers` shape. Each client removes all `sy-mcp-` names and exact bare registry names before adding eligible servers with lowercase `sy-mcp-` names. Both prefix and exact-name matching are case-sensitive. Commands, arguments, and values retain their casing. The loader validates one complete registry snapshot before client filtering or destination writes. Missing, malformed, or invalid registries abort without changing installed MCP configuration. An explicit `{"mcpServers":{}}` remains valid and removes retired managed entries. Names that collide after lowercasing abort deployment before writing. Cleanup includes excluded servers; unrelated names, including `captain`, remain. Registry-only `excludeClients` never reaches native configuration. Dropped prefixed entries disappear on the next setup; obsolete bare names outside the current registry require manual removal.
 - **Adding a new CLI**: copy the structure of `gemini/` (live keybindings + instructions + settings) or `opencode/` (commands fallthrough via symlinks).
 
 ### Experimental pi-lens MCP
@@ -232,8 +235,9 @@ The installer and Pi plugin bootstrap share the reviewed package pin in
 schema peers because the published MCP server imports them despite optional peer metadata.
 Node >=22.19.0 is required. npm lifecycle scripts remain disabled; the installer forwards
 that policy through WSLENV for mirrored Windows installs.
-The shared registry enables MCP for Claude, Copilot, Gemini, and OpenCode.
+The shared registry enables MCP for Claude, Copilot, Gemini, OpenCode, and Zed.
 Pi keeps its native extension; registry exclusions prevent adding duplicate MCP tools.
+Zed is excluded from experimental pi-lens until its workspace selection and diagnostics are verified.
 Pi removes existing `sy-mcp-` entries and exact bare registry names, including excluded `pi-lens`.
 Other user-created Pi MCP entries remain untouched.
 
@@ -402,7 +406,7 @@ Preserve the remaining configuration and restart the affected CLI after cleanup.
 ### Using the Playwright MCP server
 
 Microsoft's [`@playwright/mcp`](https://github.com/microsoft/playwright-mcp)
-ships in the shared registry and deploys to all five configured CLIs. It gives the agent
+ships in the shared registry and deploys to all eligible configured clients, including Zed. It gives the agent
 **browser automation** over STDIO — navigate, click, type, fill forms,
 screenshot, and capture accessibility snapshots — handy for debugging the repo's
 own `webapp/` or any web task.

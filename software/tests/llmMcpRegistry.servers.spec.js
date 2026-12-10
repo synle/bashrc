@@ -176,6 +176,13 @@ describe("_common/mcp-servers.jsonc playwright entry", () => {
     const { playwright } = await sandbox.loadSharedMcpServers(false);
     expect(playwright.args).toEqual(["-y", "@playwright/mcp@latest", "--headless", "--isolated"]);
   });
+
+  it("keeps experimental pi-lens excluded from Zed until verified", async () => {
+    const sandbox = loadLlmCommon(readRegistry());
+    const { servers, names } = await sandbox.loadSharedMcpServerSnapshot(false, "zed");
+    expect(names).toContain("pi-lens");
+    expect(servers["pi-lens"]).toBeUndefined();
+  });
 });
 
 describe("getOllamaProviderInputs > tagged host discovery", () => {

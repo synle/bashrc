@@ -19,6 +19,7 @@ describe(".build/zed-config", () => {
         },
       }
     `);
+    expect(config.context_servers).toBeUndefined();
     expect(config.edit_predictions).toMatchInlineSnapshot(`
       {
         "disabled_globs": [

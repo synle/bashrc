@@ -88,6 +88,49 @@ function _buildZedAgentServersBlock(agents) {
 }
 
 /**
+ * Builds Zed's `context_servers` map from the shared MCP registry, preserving user-owned
+ * entries from the deployed settings and source config. Zed accepts the registry's standard
+ * `command` / `args` / `env` and `url` / `headers` shapes; the registry-only `type` field is
+ * removed. Shared entries receive the reserved `sy-mcp-` prefix used by every client.
+ *
+ * @param {Record<string, any>} servers - Selected server map from `loadSharedMcpServerSnapshot`.
+ * @param {{existingContextServers?: Record<string, any>, configuredContextServers?: Record<string, any>, registryNames?: string[]}} [options]
+ * @returns {Record<string, any>} Zed-shaped context server map.
+ * @throws {TypeError} If any input map or registry-name inventory is malformed.
+ */
+function _buildZedContextServersBlock(servers, options = {}) {
+  const isObjectMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  if (!isObjectMap(servers) || !isObjectMap(options)) {
+    throw new TypeError("Zed context_servers inputs must be objects");
+  }
+  const { existingContextServers = {}, configuredContextServers = {} } = options;
+  const registryNames = options.registryNames ?? Object.keys(servers);
+  if (!isObjectMap(existingContextServers) || !isObjectMap(configuredContextServers)) {
+    throw new TypeError("Zed context_servers inputs must be objects");
+  }
+  if (!Array.isArray(registryNames) || registryNames.some((name) => typeof name !== "string")) {
+    throw new TypeError("Zed MCP registry names must be a string array");
+  }
+
+  const registryNameSet = new Set(registryNames);
+  const preserved = Object.fromEntries(
+    Object.entries({ ...existingContextServers, ...configuredContextServers }).filter(
+      ([name]) => !name.startsWith(SHARED_MCP_NAME_PREFIX) && !registryNameSet.has(name),
+    ),
+  );
+  const managed = Object.fromEntries(
+    Object.entries(servers).map(([name, entry]) => {
+      if (!isObjectMap(entry)) throw new TypeError("Zed MCP server entries must be objects");
+      const zedEntry = { ...entry };
+      delete zedEntry.type;
+      return [`${SHARED_MCP_NAME_PREFIX}${name.toLowerCase()}`, zedEntry];
+    }),
+  );
+
+  return { ...preserved, ...managed };
+}
+
+/**
  * Builds the `language_models` block + `agent.default_model` entry for Zed's settings.json
  * from the generic provider-input array produced by `getOllamaProviderInputs()` and
  * `getLmStudioProviderInputs()` in llm-common.js. Translation rules:
@@ -189,12 +232,21 @@ async function _getPathZed() {
  * @param {({provider:string, model:string})|null} [options.defaultModel] - `agent.default_model` entry to merge in.
  * @param {object|null} [options.editPredictions] - Ollama inline autocomplete settings to merge in. When provided, Zed's default sensitive-file exclusions remain inherited; omit / null to keep `baseConfig.edit_predictions` unchanged.
  * @param {object|null} [options.agentServers] - `agent_servers` block from `_buildZedAgentServersBlock` to merge in. Omit / null to leave the key unset (prebuilt artifacts, which must stay machine-generic).
+ * @param {object|null} [options.contextServers] - Locally resolved `context_servers` block from `_buildZedContextServersBlock`. Omit / null to leave the base config unchanged; prebuilt artifacts always omit machine-specific MCP servers.
  * @param {object|null} [options.lsp] - Existing `lsp` block read back off disk, carried through untouched. Owned by `software/scripts/advanced/lsp/zed.js`, not by zed-config.jsonc — see `_readExistingZedLspBlock` for why it has to survive this write.
  * @returns {object} The fully resolved settings.json content.
  */
 function _getZedSettings(
   baseConfig,
-  { is_prebuilt_config = false, languageModels = null, defaultModel = null, editPredictions = null, agentServers = null, lsp = null } = {},
+  {
+    is_prebuilt_config = false,
+    languageModels = null,
+    defaultModel = null,
+    editPredictions = null,
+    agentServers = null,
+    contextServers = null,
+    lsp = null,
+  } = {},
 ) {
   const fontFamily = is_prebuilt_config ? EDITOR_CONFIGS.fontFamilyDefaultFallback : EDITOR_CONFIGS.fontFamily;
   const fontSize = is_prebuilt_config ? EDITOR_CONFIGS.fontSizeDefaultFallback : EDITOR_CONFIGS.fontSize;
@@ -267,6 +319,14 @@ function _getZedSettings(
   // built-in agents rather than listing an agent that can't launch.
   if (agentServers) {
     settings.agent_servers = agentServers;
+  }
+
+  // Shared MCP servers are resolved only for local deploys. Their commands and platform
+  // arguments come from `_common/mcp-servers.jsonc`; never ship them in prebuilt artifacts.
+  if (is_prebuilt_config) {
+    delete settings.context_servers;
+  } else if (contextServers !== null) {
+    settings.context_servers = contextServers;
   }
 
   // LSP binary overrides. This key is written by software/scripts/advanced/lsp/zed.js, which
@@ -348,6 +408,36 @@ function _getZedKeymap(keymap, isOsMac) {
   }
 
   return resolved;
+}
+
+/**
+ * Reads existing Zed MCP settings before a settings rewrite so user-added servers are preserved.
+ * Invalid settings fail closed rather than silently deleting configured MCP servers.
+ * @param {string} settingsPath - Absolute path to Zed's settings.json.
+ * @returns {Promise<Record<string, any>>} Existing `context_servers`, or an empty map when absent.
+ * @throws {TypeError} If settings.json or its context_servers block is malformed.
+ */
+async function _readExistingZedContextServersBlock(settingsPath) {
+  if (!pathExists(settingsPath)) return {};
+
+  let existing;
+  try {
+    const content = fs.readFileSync(settingsPath, "utf-8");
+    existing = content.trim() ? parseJsonWithComments(content) : {};
+  } catch {
+    log(">>> zed: existing settings.json unreadable — refusing to overwrite context_servers");
+    throw new TypeError("Existing Zed settings.json must be valid JSON or JSONC before MCP reconciliation");
+  }
+
+  if (!existing || typeof existing !== "object" || Array.isArray(existing)) {
+    throw new TypeError("Existing Zed settings.json must contain an object");
+  }
+  const contextServers = existing.context_servers;
+  if (contextServers === undefined) return {};
+  if (!contextServers || typeof contextServers !== "object" || Array.isArray(contextServers)) {
+    throw new TypeError("Existing Zed context_servers must be an object");
+  }
+  return contextServers;
 }
 
 /**
@@ -443,6 +533,18 @@ async function doWork() {
 
     const settingsPath = path.join(targetPath, "settings.json");
 
+    // Reconcile shared MCP servers into Zed's native context_servers shape. The snapshot
+    // includes all registry names (including client-excluded entries) so stale bare names
+    // can be cleaned while user-owned names remain untouched.
+    const mcpSnapshot = await loadSharedMcpServerSnapshot(is_os_mac, "zed");
+    const existingContextServers = await _readExistingZedContextServersBlock(settingsPath);
+    const contextServers = _buildZedContextServersBlock(mcpSnapshot.servers, {
+      existingContextServers,
+      configuredContextServers: baseConfig.context_servers ?? {},
+      registryNames: mcpSnapshot.names,
+    });
+    log(`>>> zed: registering ${Object.keys(mcpSnapshot.servers).length} shared MCP server(s)`);
+
     // Carry the LSP binary overrides across the rewrite — see _readExistingZedLspBlock.
     const existingLsp = await _readExistingZedLspBlock(settingsPath);
     if (!existingLsp) {
@@ -458,6 +560,7 @@ async function doWork() {
         defaultModel,
         editPredictions,
         agentServers,
+        contextServers,
         lsp: existingLsp,
       }),
     );
