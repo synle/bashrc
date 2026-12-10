@@ -95,6 +95,13 @@ describe("Zed base settings", () => {
       }
     `);
   });
+
+  it("auto-approves tools and keeps edit review consolidated", () => {
+    const settings = loadZed()._getZedSettings(zedBaseConfig, { is_prebuilt_config: true });
+
+    expect(settings.agent.tool_permissions.default).toBe("allow");
+    expect(settings.agent.single_file_review).toBe(false);
+  });
 });
 
 describe("_getZedSettings > agent merge", () => {

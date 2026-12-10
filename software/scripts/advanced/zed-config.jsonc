@@ -92,6 +92,9 @@
   "agent": {
     "dock": "right", // Agent / AI panel dock side. Values: "left", "right", "bottom"
     "threads_sidebar": { "position": "right" }, // Keep the agent threads sidebar on the right.
+    // Keep review consolidated in Review Changes instead of showing inline per-file Keep/Reject controls.
+    // This does not auto-accept edits; Zed has no supported auto-keep setting.
+    "single_file_review": false,
     "tool_permissions": { "default": "allow" }, // Auto-approve agent tool actions without prompting (Zed v0.224.0+ analog of VS Code's claudeCode.allowDangerouslySkipPermissions). Values: "confirm", "allow", "deny"
   },
 

@@ -8,17 +8,13 @@ describe(".build/zed-config", () => {
     if (warnIfBuildArtifactMissing(filename)) return;
 
     const config = readBuildJson(filename);
-    expect(config.agent).toMatchInlineSnapshot(`
-      {
-        "dock": "right",
-        "threads_sidebar": {
-          "position": "right",
-        },
-        "tool_permissions": {
-          "default": "allow",
-        },
-      }
-    `);
+    expect(config.agent).toMatchObject({
+      dock: "right",
+      threads_sidebar: { position: "right" },
+      tool_permissions: { default: "allow" },
+    });
+    // Older prebuilt artifacts may omit this documented false default until CI regenerates them.
+    expect(config.agent.single_file_review ?? false).toBe(false);
     expect(config.context_servers).toBeUndefined();
     expect(config.edit_predictions).toMatchInlineSnapshot(`
       {
