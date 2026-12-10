@@ -182,11 +182,33 @@ describe("localhost-service-gateway MCP action", () => {
             "olefile",
           ],
         },
+        {
+          "extension": ".epub",
+          "label": "EPUB",
+          "parserPackages": [
+            "MarkItDown core",
+          ],
+        },
+        {
+          "extension": ".csv",
+          "label": "CSV",
+          "parserPackages": [
+            "MarkItDown core",
+          ],
+        },
+        {
+          "extension": ".rtf",
+          "label": "RTF",
+          "parserPackages": [
+            "markitdown-sample-plugin==0.1.0a1",
+            "striprtf==0.0.35",
+          ],
+        },
       ]
     `);
   });
 
-  it.each([".pdf", ".docx", ".pptx", ".xlsx", ".xls", ".msg"])("routes %s input to MarkItDown", async (extension) => {
+  it.each([".pdf", ".docx", ".pptx", ".xlsx", ".xls", ".msg", ".epub", ".csv"])("routes %s input to MarkItDown", async (extension) => {
     const { spawnProcess } = makeFakeChild({ output: "# converted\n" });
     const fixture = createDocumentFixture(extension);
     try {
@@ -202,6 +224,37 @@ describe("localhost-service-gateway MCP action", () => {
     }
   });
 
+  it("loads the RTF plugin only for RTF conversions", async () => {
+    const { spawnProcess } = makeFakeChild({ output: "# converted\n" });
+    const fixture = createDocumentFixture(".rtf");
+    try {
+      const result = await callInMemoryTool(createTestGateway(spawnProcess), fixture.filePath);
+      expect(result.isError).toBeUndefined();
+      expect(spawnProcess).toHaveBeenCalledWith(
+        "uvx",
+        [
+          "--python",
+          "3.12",
+          "--with",
+          "markitdown-sample-plugin==0.1.0a1",
+          "--with",
+          "striprtf==0.0.35",
+          "--from",
+          "markitdown[all]",
+          "markitdown",
+          "--use-plugins",
+          fixture.filePath,
+        ],
+        {
+          cwd: ROOT,
+          stdio: ["ignore", "pipe", "pipe"],
+        },
+      );
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
   it("rejects unsupported extensions before starting MarkItDown", async () => {
     const { spawnProcess } = makeFakeChild({ output: "should not run" });
     const result = await callInMemoryTool(createTestGateway(spawnProcess), path.join(ROOT, "package.json"));
@@ -209,7 +262,7 @@ describe("localhost-service-gateway MCP action", () => {
     expect(result.content).toEqual([
       {
         type: "text",
-        text: "file_path must use one of these extensions: .pdf, .docx, .pptx, .xlsx, .xls, .msg",
+        text: "file_path must use one of these extensions: .pdf, .docx, .pptx, .xlsx, .xls, .msg, .epub, .csv, .rtf",
       },
     ]);
     expect(spawnProcess).not.toHaveBeenCalled();
@@ -317,7 +370,10 @@ describe("localhost-service-gateway MCP action", () => {
     expect(action.description).toContain("Paths are not restricted to the project workspace");
     expect(action.description).toContain("PDF (.pdf): pdfminer.six, pdfplumber");
     expect(action.description).toContain("Outlook MSG (.msg): olefile");
-    expect(action.inputSchema.properties.file_path.description).toContain(".msg");
+    expect(action.description).toContain("EPUB (.epub): MarkItDown core");
+    expect(action.description).toContain("CSV (.csv): MarkItDown core");
+    expect(action.description).toContain("RTF (.rtf): markitdown-sample-plugin==0.1.0a1, striprtf==0.0.35");
+    expect(action.inputSchema.properties.file_path.description).toContain(".rtf");
   });
 
   it("starts the server over stdio and rejects unsupported extensions", async () => {
@@ -331,7 +387,7 @@ describe("localhost-service-gateway MCP action", () => {
     expect(result.content).toMatchObject([
       {
         type: "text",
-        text: "file_path must use one of these extensions: .pdf, .docx, .pptx, .xlsx, .xls, .msg",
+        text: "file_path must use one of these extensions: .pdf, .docx, .pptx, .xlsx, .xls, .msg, .epub, .csv, .rtf",
       },
     ]);
   });

@@ -98,11 +98,43 @@ describe("markitdown profile wrapper", () => {
     expect(result.stderr).toMatch(/>> MarkItDown output: \/tmp\/20[0-9_]+-markitdown-[A-Za-z0-9]+\.md\n/);
   });
 
-  it("installs the converter without starting it when called without arguments", () => {
+  it("installs MarkItDown and the RTF plugin without starting conversion", () => {
     const result = runWrapper([]);
     expect(result.status).toBe(0);
-    expect(result.stdout.split("\0").slice(0, -1)).toEqual(["tool", "install", "--python", "3.12", "markitdown[all]"]);
+    expect(result.stdout.split("\0").slice(0, -1)).toEqual([
+      "tool",
+      "install",
+      "--python",
+      "3.12",
+      "--with",
+      "markitdown-sample-plugin==0.1.0a1",
+      "--with",
+      "striprtf==0.0.35",
+      "markitdown[all]",
+    ]);
     expect(result.stderr).toBe("");
+  });
+
+  it("loads the pinned RTF plugin for RTF files and stdin hints", () => {
+    const fileResult = runWrapper(["input.rtf", "output.md"]);
+    const stdinResult = runWrapper(["-x", "rtf"]);
+    const prefix = [
+      "--python",
+      "3.12",
+      "--with",
+      "markitdown-sample-plugin==0.1.0a1",
+      "--with",
+      "striprtf==0.0.35",
+      "--from",
+      "markitdown[all]",
+      "markitdown",
+      "--use-plugins",
+    ];
+
+    expect(fileResult.status).toBe(0);
+    expect(fileResult.stdout.split("\0").slice(0, -1)).toEqual([...prefix, "input.rtf", "-o", "output.md"]);
+    expect(stdinResult.status).toBe(0);
+    expect(stdinResult.stdout.split("\0").slice(0, -1)).toEqual([...prefix, "-x", "rtf"]);
   });
 
   it("shows local help without starting uvx", () => {
@@ -111,7 +143,7 @@ describe("markitdown profile wrapper", () => {
     expect(result.stdout).toContain("markitdown INPUT -o OUTPUT.md");
     expect(result.stdout).toContain("cat INPUT | markitdown");
     expect(result.stdout).toContain("-x, --extension EXTENSION");
-    expect(result.stdout).toContain("markitdown with no arguments installs markitdown[all] with Python 3.12.");
+    expect(result.stdout).toContain("installs markitdown[all] and the pinned RTF plugin");
     expect(result.stdout).not.toContain("\0");
   });
 

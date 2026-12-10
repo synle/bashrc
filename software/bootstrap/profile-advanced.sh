@@ -1534,8 +1534,8 @@ alias flake8="python -m flake8"
 # --- Document Conversion ---
 if type -P uvx > /dev/null 2>&1; then
   # markitdown: install or convert documents to Markdown with optional output file.
-  # With no arguments, installs the tool; otherwise accepts native CLI arguments or INPUT OUTPUT.
-  # Returns uv/uvx status; one-input conversions cache Markdown in /tmp before printing it.
+  # With no arguments, installs MarkItDown and its RTF plugin; otherwise accepts native CLI arguments or INPUT OUTPUT.
+  # RTF inputs load the pinned plugin; one-input conversions cache Markdown in /tmp before printing it.
   function markitdown() {
     if is_help_arg "${1:-}"; then
       printf '%s\n' "markitdown: install or convert documents to Markdown with optional output file
@@ -1550,11 +1550,12 @@ if type -P uvx > /dev/null 2>&1; then
     markitdown report.pdf
     markitdown report.docx report.md
     markitdown report.xlsx -o report.md
+    markitdown report.rtf report.md
     markitdown report.pdf > report.md
     cat report.pdf | markitdown -x pdf
 
   Input:
-    Supports common PDF, Office, HTML, CSV, JSON, image, audio, and archive files.
+    Supports common PDF, Office, RTF, HTML, CSV, JSON, image, audio, and archive files.
     Use -x/--extension, -m/--mime-type, or -c/--charset for stdin hints.
 
   Output:
@@ -1576,31 +1577,50 @@ if type -P uvx > /dev/null 2>&1; then
         --keep-data-uris       Keep base64/data URIs in output.
 
   Installation:
-    markitdown with no arguments installs markitdown[all] with Python 3.12.
+    markitdown with no arguments installs markitdown[all] and the pinned RTF plugin with Python 3.12.
     First conversion may download packages through uvx and take a while.
     MarkItDown runs through uvx, so no permanent global install is required."
       return 0
     fi
     if [ "$#" -eq 0 ]; then
-      command uv tool install --python 3.12 "markitdown[all]"
+      command uv tool install --python 3.12 --with "markitdown-sample-plugin==0.1.0a1" --with "striprtf==0.0.35" "markitdown[all]"
       return
     fi
     if [ "$#" -eq 2 ] && [[ "$1" != -* && "$2" != -* ]]; then
       set -- "$1" -o "$2"
+    fi
+    local rtf_input=0 use_plugins=0 previous_arg="" arg
+    for arg in "$@"; do
+      case "$arg" in
+        *.[rR][tT][fF]|--extension=[rR][tT][fF]|--extension=.[rR][tT][fF]) rtf_input=1 ;;
+      esac
+      case "$previous_arg:$arg" in
+        -x:[rR][tT][fF]|-x:.[rR][tT][fF]|--extension:[rR][tT][fF]|--extension:.[rR][tT][fF]) rtf_input=1 ;;
+      esac
+      case "$arg" in
+        -p|--use-plugins) use_plugins=1 ;;
+      esac
+      previous_arg="$arg"
+    done
+    local -a uvx_options=(--python 3.12)
+    local -a plugin_options=()
+    if ((rtf_input)); then
+      uvx_options+=(--with "markitdown-sample-plugin==0.1.0a1" --with "striprtf==0.0.35")
+      if ((use_plugins == 0)); then plugin_options+=(--use-plugins); fi
     fi
     if [ "$#" -eq 1 ] && [[ "$1" != -* ]]; then
       local temp_file output_file exit_code
       temp_file=$(command mktemp "/tmp/$(command date +%Y_%m_%d_%H_%M_%S)-markitdown-XXXXXX") || return 1
       output_file="${temp_file}.md"
       command mv "$temp_file" "$output_file" || return 1
-      command uvx --python 3.12 --from "markitdown[all]" markitdown "$1" -o "$output_file"
+      command uvx "${uvx_options[@]}" --from "markitdown[all]" markitdown "${plugin_options[@]}" "$1" -o "$output_file"
       exit_code=$?
       [ "$exit_code" -eq 0 ] || return "$exit_code"
       printf '>> MarkItDown output: %s\n' "$output_file" >&2
       command cat "$output_file"
       return $?
     fi
-    command uvx --python 3.12 --from "markitdown[all]" markitdown "$@"
+    command uvx "${uvx_options[@]}" --from "markitdown[all]" markitdown "${plugin_options[@]}" "$@"
   }
 fi
 

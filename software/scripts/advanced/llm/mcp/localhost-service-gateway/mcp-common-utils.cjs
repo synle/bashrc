@@ -33,6 +33,21 @@ const _MARKITDOWN_FORMATS = Object.freeze([
     label: "Outlook MSG",
     parserPackages: Object.freeze(["olefile"]),
   }),
+  Object.freeze({
+    extension: ".epub",
+    label: "EPUB",
+    parserPackages: Object.freeze(["MarkItDown core"]),
+  }),
+  Object.freeze({
+    extension: ".csv",
+    label: "CSV",
+    parserPackages: Object.freeze(["MarkItDown core"]),
+  }),
+  Object.freeze({
+    extension: ".rtf",
+    label: "RTF",
+    parserPackages: Object.freeze(["markitdown-sample-plugin==0.1.0a1", "striprtf==0.0.35"]),
+  }),
 ]);
 
 /**

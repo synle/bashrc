@@ -12,6 +12,10 @@ const _MAX_INPUT_BYTES = 150 * 1024 * 1024;
 const _MAX_OUTPUT_BYTES = 5 * 1024 * 1024;
 /** Maximum conversion time, including a cold uvx startup. */
 const _CONVERSION_TIMEOUT_MS = 5 * 60 * 1000;
+/** Pinned MarkItDown sample plugin that adds RTF conversion. */
+const _RTF_PLUGIN_PACKAGE = "markitdown-sample-plugin==0.1.0a1";
+/** Pinned parser dependency used by the RTF plugin. */
+const _RTF_PARSER_PACKAGE = "striprtf==0.0.35";
 /** Copy of the shared parser-format registry. */
 const _FORMATS = getMarkItDownFormats();
 /** Supported extensions indexed for validation. */
@@ -86,7 +90,12 @@ async function _resolveDocument(inputPath) {
  */
 function _convertWithMarkItDown(filePath, workingDirectory, spawnProcess) {
   return new Promise((resolve, reject) => {
-    const args = ["--python", "3.12", "--from", "markitdown[all]", "markitdown", filePath];
+    const isRtf = path.extname(filePath).toLowerCase() === ".rtf";
+    const args = ["--python", "3.12"];
+    if (isRtf) args.push("--with", _RTF_PLUGIN_PACKAGE, "--with", _RTF_PARSER_PACKAGE);
+    args.push("--from", "markitdown[all]", "markitdown");
+    if (isRtf) args.push("--use-plugins");
+    args.push(filePath);
     const child = spawnProcess("uvx", args, {
       cwd: workingDirectory,
       stdio: ["ignore", "pipe", "pipe"],
@@ -143,7 +152,7 @@ function registerMarkItDownTool(server, spawnProcess = spawn) {
     "markitdown_convert",
     {
       title: "Convert a supported document to Markdown",
-      description: `Convert one local PDF, DOCX, PPTX, XLSX, XLS, or Outlook MSG file to Markdown with Microsoft MarkItDown. Pass file_path as an absolute path or a path relative to this server's working folder. Paths are not restricted to the project workspace; the server can read any regular file that the current user can access. Only these extensions are accepted: ${_EXTENSION_LIST}. PDFs must begin with the %PDF- signature. Input size is limited to 150 MiB. Parser packages by format: ${_PARSER_PACKAGE_LIST}. MarkItDown runs through uvx using --python 3.12 --from "markitdown[all]" markitdown. The tool reads the source without modifying it, returns Markdown as text, and does not create an output file. The first call may take several minutes while uvx prepares dependencies.`,
+      description: `Convert one local PDF, Office, CSV, EPUB, RTF, or Outlook MSG file to Markdown with Microsoft MarkItDown. Pass file_path as an absolute path or a path relative to this server's working folder. Paths are not restricted to the project workspace; the server can read any regular file that the current user can access. Only these extensions are accepted: ${_EXTENSION_LIST}. PDFs must begin with the %PDF- signature. Input size is limited to 150 MiB. Parser packages by format: ${_PARSER_PACKAGE_LIST}. MarkItDown runs through uvx using --python 3.12 --from "markitdown[all]" markitdown. RTF inputs additionally load the pinned MarkItDown sample plugin and striprtf parser. The tool reads the source without modifying it, returns Markdown as text, and does not create an output file. The first call may take several minutes while uvx prepares dependencies.`,
       inputSchema: {
         file_path: z
           .string()
