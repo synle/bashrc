@@ -107,7 +107,7 @@ describe("Base64 patch transfer integration", () => {
     git("checkout", "--detach", "HEAD~1");
     const result = shell('git_patch_apply "$PWD/.git/corrupt.patch"');
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("patch partially applied");
+    expect(result.stderr).toContain("patch application failed or partially applied");
     expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe(BEFORE);
     expect(fs.existsSync(path.join(folder, "note.txt.rej"))).toBe(true);
   });
@@ -280,7 +280,8 @@ describe("Base64 patch transfer integration", () => {
     expect(result.stdout).not.toContain("Patch Applied");
     expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe(AFTER);
     expect(git("log", "-1", "--format=%s")).toBe("Base");
-    expect(git("diff", "--cached")).toBe("");
+    expect(git("show", ":note.txt")).toBe(AFTER.trim());
+    expect(git("diff")).toBe("");
   });
 
   it("does not claim success when the post-apply commit fails", () => {

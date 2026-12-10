@@ -170,7 +170,7 @@ describe("raw clipboard path", () => {
 
   it("git_patch_apply dry-runs before touching the working tree", () => {
     const source = fs.readFileSync(GIT_HELPERS_PROFILE, "utf-8");
-    expect(source).toContain('git apply --check "$patch_file"');
+    expect(source).toContain('git apply --index --check "$patch_file"');
   });
 
   it("splits fenced patches and asks before each patch", () => {
@@ -188,7 +188,7 @@ describe("raw clipboard path", () => {
   it("keeps an unfenced patch on the existing direct-apply path", () => {
     const source = fs.readFileSync(GIT_HELPERS_PROFILE, "utf-8");
     const applier = source.split("function _git_patch_apply_file() {", 2)[1].split("\n}\n", 1)[0];
-    expect(applier).toContain('if git apply --check "$patch_file"');
+    expect(applier).toContain('if git apply --index --check "$patch_file"');
     expect(applier).toContain('if [ "${patch_count:-0}" -gt 0 ] || command grep -q "^# END SY_GIT_PATCH_BOUNDARY_v1" "$patch_file"; then');
   });
 
@@ -206,7 +206,7 @@ describe("raw clipboard path", () => {
     const source = fs.readFileSync(GIT_HELPERS_PROFILE, "utf-8");
     // A rejected hunk must still land the rest, otherwise a patch cut against a
     // slightly older tree is unusable on the receiving machine.
-    expect(source).toContain('git apply --reject --whitespace=fix "$patch_file"');
+    expect(source).toContain('git apply --index --reject --whitespace=fix "$patch_file"');
     // Exactly one applier and one generator: every caller goes through them.
     expect(source.match(/^function _git_patch_apply_file\(\)/gm) || []).toHaveLength(1);
     expect(source.match(/^function _git_patch_write\(\)/gm) || []).toHaveLength(1);

@@ -127,7 +127,7 @@ describe("Git patch interactive application", () => {
       `);
       expect(result.status, result.stderr).toBe(0);
       expect(result.stdout).toContain("Clipboard holds a patch that has not been applied here");
-      expect(result.stdout).not.toContain("Choose [quit/n/Y]");
+      expect(result.stdout).not.toContain("Choose [quit/cancel/n/Y]");
       expect(result.stdout).toContain("acme/widget-store");
       expect(result.stdout).toContain("Commit: First change");
       expect(git("log", "-1", "--format=%s")).toBe("First change");
@@ -247,23 +247,30 @@ describe("Git patch interactive application", () => {
     expect(git("status", "--porcelain")).toBe("");
   });
 
-  it("quits after one applied patch and leaves it uncommitted", () => {
-    addSecondCommit();
-    expect(shell("patch_plain_str 2").status).toBe(0);
-    git("checkout", "--detach", "HEAD~2");
-    const result = shell(`
+  it.each(["patch_plain_str", "patch_64", "patch_85"])(
+    "%s stages Yes before the next prompt and leaves it uncommitted on quit",
+    (command) => {
+      addSecondCommit();
+      expect(shell(`${command} 2`).status).toBe(0);
+      git("checkout", "--detach", "HEAD~2");
+      const result = shell(`
       _GIT_PATCH_PROMPT_COUNT=0
       function _git_patch_prompt_choice() {
         _GIT_PATCH_PROMPT_COUNT=$((_GIT_PATCH_PROMPT_COUNT + 1))
         [ "$_GIT_PATCH_PROMPT_COUNT" -eq 1 ] && return 0
+        printf 'STAGED:%s\\n' "$(git diff --cached --name-only)"
         return 2
       }
-      patch_plain_str -y
+      ${command} -y
     `);
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain("earlier patches remain in the working tree and are not committed");
-    expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe("base\nfirst\n");
-    expect(fs.existsSync(path.join(folder, "second.txt"))).toBe(false);
-    expect(git("log", "-1", "--format=%s")).toBe("Base");
-  });
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("STAGED:note.txt\n");
+      expect(result.stderr).toContain("earlier patches remain staged and are not committed");
+      expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe("base\nfirst\n");
+      expect(fs.existsSync(path.join(folder, "second.txt"))).toBe(false);
+      expect(git("log", "-1", "--format=%s")).toBe("Base");
+      expect(git("diff", "--cached", "--name-only")).toBe("note.txt");
+      expect(git("diff", "--name-only")).toBe("");
+    },
+  );
 });

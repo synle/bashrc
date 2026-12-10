@@ -1374,7 +1374,7 @@ function _git_patch_boundary_commit() {
   printf '%s\n' "${subject:-unknown commit message}"
 }
 
-# _git_patch_prompt_choice: return 0 to apply, 1 to skip, or 2 to quit.
+# _git_patch_prompt_choice: return 0 to apply and stage, 1 to skip, or 2 to quit/cancel.
 # $1 is the prompt; reads /dev/tty and defaults to Yes on Enter, or quits on EOF.
 function _git_patch_prompt_choice() {
   local prompt="$1" reply
@@ -1391,9 +1391,9 @@ function _git_patch_prompt_choice() {
     case "$reply" in
     '' | y | yes) return 0 ;;
     n | no) return 1 ;;
-    q | quit) return 2 ;;
+    q | quit | c | cancel) return 2 ;;
     esac
-    printf 'Enter y, n, or q.\n' > /dev/tty
+    printf 'Enter y to apply and stage, n to skip, or q/cancel to stop.\n' > /dev/tty
   done
 }
 
@@ -1406,10 +1406,10 @@ function _git_patch_record_applied() {
   fi
 }
 
-# _git_patch_apply_file: validate and apply every framed patch through one applier.
+# _git_patch_apply_file: validate, apply, and stage every accepted patch through one applier.
 # $1 is a patch file; $2 is an optional boundary metadata file for an extracted section.
 # $3 defaults to prompt; clipboard-confirmed reuses explicit acceptance for a single patch only.
-# Returns nonzero for malformed bundles, quit, or rejected hunks; earlier applied hunks remain.
+# Returns nonzero for malformed bundles, quit/cancel, or rejected hunks; earlier accepted patches remain staged.
 function _git_patch_apply_file() {
   local patch_file="$1" boundary_file="${2:-}" confirmation="${3:-prompt}"
 
@@ -1494,7 +1494,7 @@ function _git_patch_apply_file() {
         if [ "$patch_count" -eq 1 ] && [ "$confirmation" = clipboard-confirmed ]; then
           printf '>>> applying patch %s of %s for %s\nCommit: %s\n' "$patch_index" "$patch_count" "$patch_repo_label" "$patch_subject"
         else
-          choice_prompt=$(printf 'Do you wish to apply patch %s of %s for %s?\nCommit: %s\nChoose [quit/n/Y]' "$patch_index" "$patch_count" "$patch_repo_label" "$patch_subject")
+          choice_prompt=$(printf 'Do you wish to apply patch %s of %s for %s?\nCommit: %s\nY = apply and stage this patch; n = skip; quit/cancel = stop all\nChoose [quit/cancel/n/Y]' "$patch_index" "$patch_count" "$patch_repo_label" "$patch_subject")
           _git_patch_prompt_choice "$choice_prompt"
           choice_status=$?
         fi
@@ -1507,7 +1507,7 @@ function _git_patch_apply_file() {
         *)
           printf '%s\n' ">>> patch application quit before patch $patch_index/$patch_count" >&2
           if [ "${_GIT_PATCH_APPLIED_PATCH_COUNT:-0}" -gt 0 ]; then
-            printf '%s\n' ">>> earlier patches remain in the working tree and are not committed" >&2
+            printf '%s\n' ">>> earlier patches remain staged and are not committed" >&2
           fi
           command rm -rf "$patch_folder"
           return 1
@@ -1525,22 +1525,22 @@ function _git_patch_apply_file() {
   fi
 
   # Dry-run first so a corrupt or already-applied patch is named before the tree changes.
-  if git apply --check "$patch_file" 2> /dev/null; then
-    git apply --whitespace=fix "$patch_file" || return 1
+  if git apply --index --check "$patch_file" 2> /dev/null; then
+    git apply --index --whitespace=fix "$patch_file" || return 1
     _git_patch_record_applied "$patch_file"
     printf '%s\n' ">>> patch applied cleanly $patch_file"
     return 0
   fi
 
   printf '%s\n' ">>> $patch_file does not apply cleanly — retrying with --reject" >&2
-  git apply --reject --whitespace=fix "$patch_file" && {
+  git apply --index --reject --whitespace=fix "$patch_file" && {
     _git_patch_record_applied "$patch_file"
     printf '%s\n' ">>> patch applied $patch_file"
     return 0
   }
 
-  # --reject may leave applied hunks plus .rej files; report the partial state explicitly.
-  printf '%s\n' ">>> patch partially applied — resolve the .rej files, nothing was committed" >&2
+  # --reject may stage applied hunks and leave .rej files; report the partial state explicitly.
+  printf '%s\n' ">>> patch application failed or partially applied — inspect staged changes and any .rej files; nothing was committed" >&2
   return 1
 }
 
@@ -1662,14 +1662,15 @@ function _git_patch_copy_message() {
   printf '%s\n' "$message"
 }
 
-# _git_patch_commit_applied: copy the first applied patch's message, then commit the bundle.
+# _git_patch_commit_applied: copy the first applied patch's message, then commit the index.
 # $1 is the decoded bundle; returns nonzero on message-copy or commit failure.
+# Accepted patches are already staged; preserves unrelated unstaged/untracked work.
 function _git_patch_commit_applied() {
   local patch_file="$1"
 
   _git_patch_copy_message "$patch_file" "${_GIT_PATCH_FIRST_APPLIED_MESSAGE:-}" || return 1
-  printf '%s\n' ">>> staging all non-ignored changes with git aac — paste the message in the editor"
-  git aac
+  printf '%s\n' ">>> committing staged changes with git c — paste the message in the editor"
+  git c
 }
 
 # _git_patch_apply_from_dropbox: apply the newest shared patch, then commit and archive it
@@ -1980,13 +1981,14 @@ function _git_patch_transfer() {
   Creation exports committed changes only; staged, unstaged, and untracked work
   stays untouched. Without an upstream, only the latest commit is exported.
   Exports print, copy, save, and upload; encoded files use .patch.b64 or .patch.b85.
-  Framed patches ask [quit/n/Y]: Yes applies, No skips, Quit stops.
+  Framed patches ask [quit/cancel/n/Y]: Yes applies and stages this patch, No skips it,
+  and Quit or Cancel stops the whole operation without committing.
   A single patch reuses an accepted clipboard prompt; repository checks still ask when needed.
-  Files and -y retain per-patch choices. A quit after earlier patches leaves those changes
-  uncommitted. After apply, copy the first applied
-  commit message (minus Co-authored-by), then run 'git aac'; paste it into the editor.
-  This stages all non-ignored work,
-  including unrelated new files, and uses git c's hook behavior.
+  Files and -y retain per-patch choices. Earlier accepted patches remain staged on quit.
+  After apply, copy the first applied commit message (minus Co-authored-by), then run
+  'git c'; paste it into the editor. Existing staged work is included in that commit.
+  Unrelated unstaged and untracked work stays untouched; git c's hook behavior is unchanged.
+  Indexed apply requires affected files to match their index entries.
   Examples:
     $name                    offer clipboard apply, else export unpushed commits
     $name -y                 apply matching clipboard without asking

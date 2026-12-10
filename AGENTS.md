@@ -383,7 +383,9 @@ Profile registration is buffered: `registerProfileBlock` /
   Explicit `*1` compatibility aliases remain single-column; their generated twins reverse that override. Two-column diffs use unified input instead of word-diff markup.
   The shell `git()` wrapper adds `-w` to direct diffs, including calls with global options, and turns only a bare stash into `stash push -u`.
   Explicit stash subcommands and flags retain native behavior. Preserve `aac = !git aa && git c` and `auc = !git au && git c`; do not add `aau`.
-  Patch transfer application uses `aac`, staging all non-ignored changes, including unrelated new files. Regression coverage lives in `gitDefaults` and `gitPatchNewFiles`.
+  Patch transfer commands stage each accepted patch with indexed apply, then commit with `git c` without staging unrelated work.
+  No skips the current patch; quit/cancel stops the bundle and leaves earlier accepted patches staged without committing.
+  Existing staged work remains included in the final commit. Regression coverage lives in `gitPatchInteractive` and `gitPatchNewFiles`.
 - **Clipboard diff** uses `pdiff [diff options] file` to compare a private `paste` snapshot on the left with the supplied file on the right.
   Keep explicit `pdiff_*` aliases beside their `diff_*` counterparts in `profile-advanced.sh`; reuse the existing dispatcher.
   Retain successful snapshots for asynchronous GUI readers, remove failed captures, and preserve failure status. Regression coverage lives in `software/tests/clipboardDiff.spec.js`.

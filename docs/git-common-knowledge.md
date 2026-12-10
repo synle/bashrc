@@ -955,8 +955,12 @@ patch_plain_str /tmp/fix.patch      # apply an existing plain diff, then open th
 ```
 
 Plain, Base64, and Base85 modes share one generator, one applier, and one 50-hash separator definition.
-After applying, `patch`, `patch_85`, `patch_64`, and `patch_plain_str` copy the commit message and run `git aac` for an interactive commit.
-This stages all non-ignored changes, including newly created files and unrelated work, and calls `git c` with its existing `--no-verify` behavior.
+For each patch index, `Y` or Enter applies and stages that patch's changes; `N` skips it and continues to the next patch.
+`q`, `quit`, `c`, or `cancel` stops the entire operation without committing; earlier accepted patches remain staged.
+Choices are case-insensitive. Indexed apply requires affected files to match their index entries.
+After applying, `patch`, `patch_85`, `patch_64`, and `patch_plain_str` copy the first accepted patch's commit message and run `git c` for an interactive commit.
+Unrelated unstaged and untracked work stays untouched; already staged work remains included in the commit.
+The existing `git c` alias retains its `--no-verify` behavior.
 Plain sections place matching separators immediately after BEGIN and immediately before END; encoded frames use the same separators around their payloads.
 Creation leaves staged, unstaged, and untracked work untouched.
 Without an upstream, creation warns and exports only the latest commit. Multiple commits retain the existing per-patch confirmation prompts.
