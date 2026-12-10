@@ -1,6 +1,6 @@
 {
   // --- Session ---
-  "session": { "trust_all_worktrees": false }, // Require workspace trust prompts. Values: true, false
+  "session": { "trust_all_worktrees": true }, // Skip worktree and workspace trust checks. Values: true, false
 
   // --- Editor Behavior ---
   "hard_tabs": false, // Use spaces instead of tabs for indentation. Values: true (tabs), false (spaces)
@@ -15,6 +15,10 @@
   "ensure_final_newline_on_save": true, // Always end files with a newline on save. Values: true, false
   "remove_trailing_whitespace_on_save": true, // Strip trailing whitespace on save. Values: true, false
   "format_on_save": "on", // Auto-format code on save. Values: "on", "off"
+  "buffer_line_height": "standard", // Default editor line spacing. Values: "standard", "comfortable", { "custom": number }
+  "hide_mouse": "never", // Keep the mouse cursor visible during keyboard input. Values: "never", "on_typing", "on_typing_and_action"
+  "reduce_motion": "on", // Reduce non-essential UI motion. Values: "on", "off"
+  "rounded_selection": false, // Use square corners for text selections. Values: true, false
   "vim_mode": false, // Enable vim keybindings. Values: true, false
   // Double-clicking a search/diagnostic result in a multibuffer opens the real file instead
   // of just selecting the word under the cursor. Values: "select", "open"
@@ -39,6 +43,15 @@
   "cursor_animation": { "enabled": false }, // Disable smooth cursor movement animation (Zed 1.20+). Values: { enabled: true|false }
   // Show the git branch in the window title — tells worktree windows apart (Zed 1.20+).
   // Variables: projectName, fileName, filePath, relativePath, fileStem, remoteName, remoteHost, appName, branch, separator
+  "ui_font_family": "Tahoma", // Font family for Zed UI text.
+  "ui_font_size": 18, // UI font size in pixels.
+  "suggest_extensions": false, // Do not suggest extensions based on opened files. Values: true, false
+  "on_last_window_closed": "platform_default", // Use the platform's default behavior when the last window closes.
+  "title_bar": {
+    "show_sign_in": false,
+    "show_onboarding_banner": false,
+    "show_branch_status_icon": true,
+  },
   "window_title_format": "${projectName}${separator}${branch}${separator}${relativePath}",
   // Focus a buffer already open in another pane instead of opening a duplicate tab (Zed 1.19+). Values: true, false
   "reveal_if_open": true,
@@ -51,7 +64,8 @@
   "scrollbar": { "show": "auto" }, // Scrollbar visibility. Values: "auto", "system", "always", "never"
   "gutter": {
     "line_numbers": true, // Show line numbers in the gutter. Values: true, false
-    "folds": false, // Hide fold/collapse icons in the gutter. Values: true, false
+    "folds": true, // Show fold/collapse buttons in the gutter. Values: true, false
+    "min_line_number_digits": 3, // Reserve at least this many characters for line numbers.
   },
   "indent_guides": { "enabled": false }, // Hide vertical indent guide lines. Values: true, false
   // Keep the enclosing function / class / block header pinned to the top of the viewport
@@ -69,12 +83,15 @@
   // Show the error/warning text at the end of the offending line rather than only on hover.
   "diagnostics": { "inline": { "enabled": true } }, // Values: { inline: { enabled: true|false } }
   "toolbar": {
-    "breadcrumbs": false, // Hide breadcrumb navigation at top of editor. Values: true, false
+    "agent_review": true, // Show agent review controls in the editor toolbar. Values: true, false
+    "breadcrumbs": true, // Show breadcrumb navigation at the top of the editor. Values: true, false
     "quick_actions": false, // Hide quick action buttons in the toolbar. Values: true, false
+    "selections_menu": true, // Show the selections menu in the editor toolbar. Values: true, false
   },
   "tabs": {
     "close_position": "right", // Position of the tab close button. Values: "left", "right"
     "git_status": false, // Hide git status indicators on tabs. Values: true, false
+    "show_close_button": "hover", // Show a tab's close button only while hovered.
   },
   "max_tabs": 10, // Cap concurrent tabs per pane — mirrors VS Code's workbench.editor.limit.value=10. Values: integer
   "restore_on_startup": "none", // Don't restore the previous session — mirrors VS Code's files.hotExit=off. Values: "last_workspace", "last_session", "none"
@@ -90,6 +107,11 @@
     "button": false, // Hide the Outline panel button. Values: true, false
   },
   "agent": {
+    "enable_feedback": false,
+    "sandbox_permissions": {
+      "allow_fs_write_all": true,
+      "network_hosts": ["*.github.com", "*.npmjs.org"],
+    },
     "dock": "right", // Agent / AI panel dock side. Values: "left", "right", "bottom"
     "threads_sidebar": { "position": "right" }, // Keep the agent threads sidebar on the right.
     // Keep review consolidated in Review Changes instead of showing inline per-file Keep/Reject controls.

@@ -221,7 +221,8 @@ async function _getPathZed() {
 
 /**
  * Builds the merged Zed settings object: starts from zed-config.jsonc and overlays
- * shared EDITOR_CONFIGS values (fonts, tab size, ruler, terminal scrollback, ignored files).
+ * shared EDITOR_CONFIGS values for buffer fonts, tab size, ruler, terminal scrollback, and ignored files.
+ * An explicit `baseConfig.ui_font_size` overrides the shared UI size.
  * Optionally merges in a local LLM `language_models` block + `agent.default_model` produced
  * by `_buildZedLanguageModelsBlock` — only the local-deploy branch in `doWork` passes
  * these (CI prebuilt artifacts skip discovery and never set them).
@@ -258,7 +259,7 @@ function _getZedSettings(
     buffer_font_family: fontFamily,
     buffer_font_size: fontSize,
     buffer_font_weight: EDITOR_CONFIGS.fontWeightNumber,
-    ui_font_size: fontSize,
+    ui_font_size: baseConfig.ui_font_size ?? fontSize,
 
     // --- Editing ---
     tab_size: EDITOR_CONFIGS.tabSize,
@@ -285,7 +286,7 @@ function _getZedSettings(
     // --- File hiding ---
     file_scan_exclusions: EDITOR_CONFIGS.ignoredFolders.concat(EDITOR_CONFIGS.ignoredFiles),
 
-    // --- Agent: preserve dock / tool_permissions from baseConfig and optionally add the
+    // --- Agent: preserve configured baseConfig.agent settings and optionally add the
     // discovered default_model (only set when a local LLM host responded).
     agent: {
       ...baseConfig.agent,

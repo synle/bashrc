@@ -79,10 +79,10 @@ function loadZed(overrides = {}) {
 // ---- Base settings and agent merges ----
 
 describe("Zed base settings", () => {
-  it("requires worktree trust and uses explicit ISO Git dates", () => {
+  it("trusts all worktrees and uses explicit ISO Git dates", () => {
     const settings = loadZed()._getZedSettings(zedBaseConfig, { is_prebuilt_config: true });
 
-    expect(settings.session.trust_all_worktrees).toBe(false);
+    expect(settings.session.trust_all_worktrees).toBe(true);
     expect(settings.git).toMatchInlineSnapshot(`
       {
         "date_format": "iso",
@@ -101,6 +101,74 @@ describe("Zed base settings", () => {
 
     expect(settings.agent.tool_permissions.default).toBe("allow");
     expect(settings.agent.single_file_review).toBe(false);
+  });
+
+  it("keeps requested Agent and editor settings in generated settings", () => {
+    const settings = loadZed()._getZedSettings(zedBaseConfig, { is_prebuilt_config: true });
+
+    expect({
+      agent: {
+        enable_feedback: settings.agent.enable_feedback,
+        sandbox_permissions: settings.agent.sandbox_permissions,
+      },
+      buffer_line_height: settings.buffer_line_height,
+      gutter: {
+        folds: settings.gutter.folds,
+        min_line_number_digits: settings.gutter.min_line_number_digits,
+      },
+      hide_mouse: settings.hide_mouse,
+      on_last_window_closed: settings.on_last_window_closed,
+      reduce_motion: settings.reduce_motion,
+      rounded_selection: settings.rounded_selection,
+      suggest_extensions: settings.suggest_extensions,
+      tabs: { show_close_button: settings.tabs.show_close_button },
+      title_bar: settings.title_bar,
+      toolbar: {
+        agent_review: settings.toolbar.agent_review,
+        breadcrumbs: settings.toolbar.breadcrumbs,
+        selections_menu: settings.toolbar.selections_menu,
+      },
+      ui_font_family: settings.ui_font_family,
+      ui_font_size: settings.ui_font_size,
+    }).toMatchInlineSnapshot(`
+      {
+        "agent": {
+          "enable_feedback": false,
+          "sandbox_permissions": {
+            "allow_fs_write_all": true,
+            "network_hosts": [
+              "*.github.com",
+              "*.npmjs.org",
+            ],
+          },
+        },
+        "buffer_line_height": "standard",
+        "gutter": {
+          "folds": true,
+          "min_line_number_digits": 3,
+        },
+        "hide_mouse": "never",
+        "on_last_window_closed": "platform_default",
+        "reduce_motion": "on",
+        "rounded_selection": false,
+        "suggest_extensions": false,
+        "tabs": {
+          "show_close_button": "hover",
+        },
+        "title_bar": {
+          "show_branch_status_icon": true,
+          "show_onboarding_banner": false,
+          "show_sign_in": false,
+        },
+        "toolbar": {
+          "agent_review": true,
+          "breadcrumbs": true,
+          "selections_menu": true,
+        },
+        "ui_font_family": "Tahoma",
+        "ui_font_size": 18,
+      }
+    `);
   });
 });
 
