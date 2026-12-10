@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
 import vm from "vm";
+import { parse } from "jsonc-parser";
 import { getIndexFunction, expandSourceMarkers } from "./setup.js";
 
 const clone = getIndexFunction("clone");
@@ -10,6 +11,7 @@ const clone = getIndexFunction("clone");
 // ---- Load zed.js (with every SOURCE marker - editor.common.js + llm-common.js - inlined) ----
 const zedRaw = fs.readFileSync("software/scripts/advanced/zed.js", "utf-8");
 const zedSource = expandSourceMarkers(zedRaw);
+const zedBaseConfig = parse(fs.readFileSync("software/scripts/advanced/zed-config.jsonc", "utf-8"));
 
 /**
  * Evaluates zed.js with mocked globals so its internal helpers are reachable.
@@ -74,7 +76,26 @@ function loadZed(overrides = {}) {
   return sandbox;
 }
 
-// ---- _getZedKeymap: OS_KEY substitution ----
+// ---- Base settings and agent merges ----
+
+describe("Zed base settings", () => {
+  it("requires worktree trust and uses explicit ISO Git dates", () => {
+    const settings = loadZed()._getZedSettings(zedBaseConfig, { is_prebuilt_config: true });
+
+    expect(settings.session.trust_all_worktrees).toBe(false);
+    expect(settings.git).toMatchInlineSnapshot(`
+      {
+        "date_format": "iso",
+        "git_gutter": "hide",
+        "inline_blame": {
+          "date_style": "absolute",
+          "delay_ms": 600,
+          "enabled": true,
+        },
+      }
+    `);
+  });
+});
 
 describe("_getZedSettings > agent merge", () => {
   it("should preserve baseConfig.agent.* keys when merging in default_model", () => {
@@ -138,11 +159,9 @@ describe("_getZedSettings > agent merge", () => {
     expect(result.agent.default_model).toBeUndefined();
   });
 
-  // Symmetric pair: edit_predictions mirrors the language_models behavior above -
-  // omitted when discovery returns null, present verbatim when getAutocompleteProvider()
-  // resolved a host+model. Note the null path does NOT hand Zed back to its cloud Zeta
-  // default: zed-config.jsonc's `disabled_globs: ["**/*"]` survives from baseConfig
-  // (asserted by the third case below).
+  // Edit predictions stay absent when discovery returns null, so the baseConfig catch-all
+  // prevents cloud predictions. When Ollama is available, the generated block inherits
+  // Zed's default sensitive-file exclusions while retaining any explicit extra globs.
   it("should not include edit_predictions when editPredictions option is omitted", () => {
     const zed = loadZed();
     const result = zed._getZedSettings({}, { is_prebuilt_config: false });
@@ -156,26 +175,40 @@ describe("_getZedSettings > agent merge", () => {
     expect(result.edit_predictions).toEqual({ disabled_globs: ["**/*"] });
   });
 
-  it("should replace the baseConfig disabled_globs fallback when editPredictions is provided", () => {
+  it("should retain Zed's default exclusions and custom globs with Ollama predictions", () => {
     const zed = loadZed();
     const baseConfig = { edit_predictions: { disabled_globs: ["**/*"] } };
     const editPredictions = {
       provider: "ollama",
       ollama: { api_url: "http://127.0.0.1:11434", model: "qwen2.5-coder:1.5b-base" },
+      disabled_globs: ["**/build/**"],
     };
     const result = zed._getZedSettings(baseConfig, { is_prebuilt_config: false, editPredictions });
-    expect(result.edit_predictions).toEqual(editPredictions);
-    expect(result.edit_predictions.disabled_globs).toBeUndefined();
+
+    expect(result.edit_predictions).toMatchInlineSnapshot(`
+      {
+        "disabled_globs": [
+          "...",
+          "**/build/**",
+        ],
+        "ollama": {
+          "api_url": "http://127.0.0.1:11434",
+          "model": "qwen2.5-coder:1.5b-base",
+        },
+        "provider": "ollama",
+      }
+    `);
   });
 
-  it("should include edit_predictions when editPredictions option is provided", () => {
+  it("should include inherited exclusions with Ollama predictions when no base block exists", () => {
     const zed = loadZed();
     const editPredictions = {
       provider: "ollama",
       ollama: { api_url: "http://127.0.0.1:11434", model: "qwen2.5-coder:1.5b-base" },
     };
     const result = zed._getZedSettings({}, { is_prebuilt_config: false, editPredictions });
-    expect(result.edit_predictions).toEqual(editPredictions);
+
+    expect(result.edit_predictions.disabled_globs).toEqual(["..."]);
   });
 });
 

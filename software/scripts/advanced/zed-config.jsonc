@@ -1,6 +1,6 @@
 {
   // --- Session ---
-  "session": { "trust_all_worktrees": true }, // Skip workspace trust prompts — trust all projects. Values: true, false
+  "session": { "trust_all_worktrees": false }, // Require workspace trust prompts. Values: true, false
 
   // --- Editor Behavior ---
   "hard_tabs": false, // Use spaces instead of tabs for indentation. Values: true (tabs), false (spaces)
@@ -139,10 +139,11 @@
   // them) — git integration is always on and remotes are managed by the user. `git_gutter`
   // and `inline_blame` ARE both valid keys in Zed v0.231.2.
   "git": {
+    "date_format": "iso", // Format absolute Git dates as ISO 8601. Values: "locale", "iso", or a strftime format
     "git_gutter": "hide", // Hide git diff indicators in the gutter. Values: "tracked_files", "hide"
     // Virtual-text blame for the current line only, revealed after a short dwell so it
     // never flickers while typing. Off by default in Zed. Values: { enabled, delay_ms, ... }
-    "inline_blame": { "enabled": true, "delay_ms": 600 },
+    "inline_blame": { "enabled": true, "delay_ms": 600, "date_style": "absolute" },
   },
 
   // --- Extensions ---

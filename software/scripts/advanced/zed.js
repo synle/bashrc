@@ -187,7 +187,7 @@ async function _getPathZed() {
  * @param {boolean} [options.is_prebuilt_config] - When true, use safe fallback fonts/sizes for shipped artifacts.
  * @param {object|null} [options.languageModels] - `language_models` block from `_buildZedLanguageModelsBlock` to merge in.
  * @param {({provider:string, model:string})|null} [options.defaultModel] - `agent.default_model` entry to merge in.
- * @param {object|null} [options.editPredictions] - `edit_predictions` block (Ollama inline autocomplete) to merge in. Omit / null to keep whatever `baseConfig.edit_predictions` holds — in practice zed-config.jsonc's catch-all `disabled_globs` entry, i.e. inline AI stays fully off rather than falling through to Zed's cloud Zeta.
+ * @param {object|null} [options.editPredictions] - Ollama inline autocomplete settings to merge in. When provided, Zed's default sensitive-file exclusions remain inherited; omit / null to keep `baseConfig.edit_predictions` unchanged.
  * @param {object|null} [options.agentServers] - `agent_servers` block from `_buildZedAgentServersBlock` to merge in. Omit / null to leave the key unset (prebuilt artifacts, which must stay machine-generic).
  * @param {object|null} [options.lsp] - Existing `lsp` block read back off disk, carried through untouched. Owned by `software/scripts/advanced/lsp/zed.js`, not by zed-config.jsonc — see `_readExistingZedLspBlock` for why it has to survive this write.
  * @returns {object} The fully resolved settings.json content.
@@ -249,13 +249,15 @@ function _getZedSettings(
 
   // Inline edit prediction (per-keystroke ghost text) wired to an Ollama host. Only present
   // when `getAutocompleteProvider()` actually found a reachable host with a FIM-capable model.
-  // This REPLACES baseConfig's `edit_predictions` wholesale (zed-config.jsonc ships a
-  // catch-all `disabled_globs` entry), which is why inline AI is on exactly when an Ollama
-  // FIM host answered. When omitted, that fallback survives and inline predictions stay
-  // fully off — deliberately NOT Zed's cloud Zeta, and never a stale endpoint the editor
-  // would hammer on every keystroke.
+  // This REPLACES baseConfig's `edit_predictions` wholesale. When a provider is present,
+  // `disabled_globs: ["..."]` retains Zed's default sensitive-file exclusions while allowing
+  // predictions elsewhere. When omitted, the catch-all baseConfig fallback keeps inline AI
+  // fully off — never Zed's cloud Zeta or a stale endpoint the editor would hammer per keystroke.
   if (editPredictions) {
-    settings.edit_predictions = editPredictions;
+    settings.edit_predictions = {
+      ...editPredictions,
+      disabled_globs: ["...", ...(editPredictions.disabled_globs ?? [])],
+    };
   }
 
   // External ACP agents (Claude Code / OpenCode / Copilot CLI) for the Agent Panel's `+`
@@ -407,6 +409,7 @@ async function doWork() {
     // When no host+model match (null return), we leave `edit_predictions` unset so the
     // catch-all `disabled_globs` fallback from zed-config.jsonc survives — inline AI stays
     // fully off (never Zed's cloud Zeta) instead of hammering a dead endpoint per keystroke.
+    // With a provider, _getZedSettings adds Zed's inherited sensitive-file exclusions.
     const autocomplete = await getAutocompleteProvider();
     const editPredictions = autocomplete
       ? {

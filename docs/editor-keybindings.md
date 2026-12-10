@@ -229,6 +229,17 @@ These bindings navigate editor text, not terminal scrollback or Sublime Merge's 
 | `F5`                  | Refresh / revert                     |   ✅    |    ✅     |     ✅     | ✅  | ❌  |
 | `F11`                 | Fullscreen                           |   ✅    |    ✅     |     ❌     | ❌  | ❌  |
 
+Zed-only shortcuts:
+
+| Key                   | Action                                       |
+| --------------------- | -------------------------------------------- |
+| `OS_KEY+b`            | Toggle bookmark at the current line          |
+| `OS_KEY+shift+b`      | Open the project bookmarks picker            |
+| `OS_KEY+ctrl+shift+g` | Compare current branch against a base branch |
+| `OS_KEY+ctrl+,`       | Fold at the current indentation level        |
+
+These bindings use the `Editor` context, so they do not mirror into the integrated Terminal.
+
 In Zed, `F5` and `OS_KEY+shift+r` use [`editor::ReloadFile`](https://zed.dev/docs/all-actions.html) to reload the active editor file from disk.
 
 `ctrl+shift+tab` is scoped to markdown so it keeps its default tab switching everywhere else.

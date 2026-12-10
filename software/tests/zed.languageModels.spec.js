@@ -101,6 +101,29 @@ describe.each([
   });
 });
 
+describe.each([
+  { platform: "macOS", isMac: true, modifier: "cmd" },
+  { platform: "Linux/Windows", isMac: false, modifier: "alt" },
+])("generated $platform editor-only shortcuts", ({ isMac, modifier }) => {
+  it("binds bookmarks, branch comparison, and indentation folding outside Terminal", () => {
+    const source = parse(fs.readFileSync("software/scripts/advanced/zed-keys.common.jsonc", "utf8"));
+    const keymap = loadZed()._getZedKeymap(source, isMac);
+    const editorBindings = keymap.find((entry) => entry.context === "Editor").bindings;
+    const terminalBindings = keymap.find((entry) => entry.context === "Terminal").bindings;
+
+    expect(editorBindings).toEqual({
+      [`${modifier}-b`]: "editor::ToggleBookmark",
+      [`${modifier}-shift-b`]: "project_bookmarks::Toggle",
+      [`${modifier}-ctrl-shift-g`]: "git_panel::CompareAgainstBase",
+      [`${modifier}-ctrl-,`]: "editor::FoldAtCurrentIndentationLevel",
+    });
+    expect(terminalBindings).not.toHaveProperty(`${modifier}-b`);
+    expect(terminalBindings).not.toHaveProperty(`${modifier}-shift-b`);
+    expect(terminalBindings).not.toHaveProperty(`${modifier}-ctrl-shift-g`);
+    expect(terminalBindings).not.toHaveProperty(`${modifier}-ctrl-,`);
+  });
+});
+
 // --- _getZedKeymap: OS_KEY substitution ---
 
 describe("_getZedKeymap > OS_KEY substitution", () => {

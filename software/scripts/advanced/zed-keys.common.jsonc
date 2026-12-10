@@ -3,8 +3,9 @@
 // zed.js also auto-appends a `context: "Terminal"` entry mirroring every
 // OS-modifier binding from this no-context entry, so OS_KEY+X chords fire
 // from terminal focus too — the terminal pane otherwise consumes alt-/cmd-
-// chords as Meta and forwards them to the shell. Add new bindings here
-// (no-context block) and they get the terminal-mirror treatment for free.
+// chords as Meta and forwards them to the shell. Add global bindings here
+// (no-context block) for terminal mirroring; editor-only actions use a separate
+// `context: "Editor"` block so they do not capture shell input.
 // Bindings are mirrored from vs-code-keys.common.jsonc + vs-code-keys.windows.jsonc
 // (per-action equivalents in the Zed `editor::*` / `workspace::*` / `pane::*` /
 // `zed::*` action namespaces) so muscle memory stays consistent across editors.
@@ -216,6 +217,20 @@
 
       // --- Rename (F2 across all editors) ---
       "f2": "editor::Rename",
+    },
+  },
+  {
+    // Editor-only actions stay out of the generated Terminal mirror, where they would
+    // intercept shell input without having a useful editor target.
+    "context": "Editor",
+    "bindings": {
+      // Set a bookmark and open the project bookmark picker.
+      "OS_KEY-b": "editor::ToggleBookmark",
+      "OS_KEY-shift-b": "project_bookmarks::Toggle",
+      // Compare current branch changes against a selected base branch.
+      "OS_KEY-ctrl-shift-g": "git_panel::CompareAgainstBase",
+      // Fold all code blocks at the current indentation level.
+      "OS_KEY-ctrl-,": "editor::FoldAtCurrentIndentationLevel",
     },
   },
   {
