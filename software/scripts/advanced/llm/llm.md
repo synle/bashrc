@@ -366,7 +366,7 @@ existing handle, verify it exists: OpenCode 1.19.3 can create a new child when
 `task_id` lookup fails. This configuration does not enable experimental background
 subagents or resume a stopped watch.
 
-### Using the MarkItDown CLI
+### Using MarkItDown CLI and MCP
 
 Microsoft's [MarkItDown](https://github.com/microsoft/markitdown) converts documents
 such as PDF, DOCX, XLSX, and PPTX into Markdown. The advanced Bash profile defines
@@ -394,9 +394,9 @@ Agents whose shells do not load the advanced profile (including sessions with
 uvx --python 3.12 --from "markitdown[all]" markitdown "input.docx" -o "output.md"
 ```
 
-The shared MCP registry no longer includes MarkItDown. Bare `markitdown` names remain outside its cleanup inventory,
-so remove only the old `markitdown` entry from these maps
-after checking it still launches `markitdown-mcp`:
+The shared registry provides the custom local stdio server `sy-mcp-localhost-service-gateway` and its `markitdown_convert` tool. The tool accepts regular PDF files at any path the current user can read, not only files inside the project workspace. It requires a `.pdf` extension, a `%PDF-` header, and a file size below 150 MiB. It invokes the same `uvx --python 3.12 --from "markitdown[all]" markitdown` command and returns Markdown without writing an output file. Non-PDF inputs are rejected before MarkItDown runs. Use it only for PDFs the user intends to provide to the agent.
+
+The upstream `markitdown-mcp` server remains unused. Legacy bare `markitdown` entries remain outside the managed registry; remove an entry only after confirming that it still launches `markitdown-mcp`:
 
 - `~/.claude/settings.json`: `mcpServers.markitdown`
 - `~/.copilot/mcp-config.json`: `mcpServers.markitdown`

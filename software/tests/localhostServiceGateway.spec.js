@@ -1,6 +1,7 @@
 /** Verifies the localhost-service-gateway MCP tool over its real stdio transport. */
 import { EventEmitter } from "events";
-import { closeSync, ftruncateSync, mkdtempSync, openSync, rmSync } from "fs";
+import { closeSync, ftruncateSync, mkdtempSync, openSync, realpathSync, rmSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
 import { PassThrough } from "stream";
 import gateway from "../scripts/advanced/llm/mcp/localhost-service-gateway/server.cjs";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +10,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import path from "path";
 
-/** Repository root used as the server's allowed document workspace. */
+/** Repository root used as the server's working folder for relative input paths. */
 const ROOT = path.resolve(".");
 /** Entrypoint installed by the LLM preset. */
 const SERVER = path.join(ROOT, "software/scripts/advanced/llm/mcp/localhost-service-gateway/server.cjs");
@@ -41,6 +42,17 @@ function makeFakeChild({ output = "", stderr = "", exitCode = 0, error } = {}) {
     return child;
   });
   return { child, spawnProcess };
+}
+
+/** Creates a temporary PDF fixture outside the repository workspace.
+ * @param {string | Buffer} [contents="%PDF-1.7"] - Bytes written to the fixture.
+ * @returns {{folder: string, filePath: string, cleanup: () => void}} Fixture path and cleanup action.
+ */
+function createPdfFixture(contents = "%PDF-1.7\nSynthetic PDF fixture\n") {
+  const folder = mkdtempSync(path.join(tmpdir(), "localhost-service-gateway-"));
+  const filePath = path.join(folder, "fixture.pdf");
+  writeFileSync(filePath, contents);
+  return { folder, filePath: realpathSync(filePath), cleanup: () => rmSync(folder, { recursive: true }) };
 }
 
 /** Calls one gateway action over in-memory MCP transports.
@@ -84,59 +96,62 @@ describe("localhost-service-gateway MCP tool", () => {
     expect(createGatewayServer().isConnected()).toBe(false);
   });
 
-  it("accepts a regular document file inside the current workspace", async () => {
-    const filePath = "software/scripts/advanced/llm/mcp/localhost-service-gateway/package.json";
-    expect(await resolveDocument(filePath)).toEqual({ filePath: path.join(ROOT, filePath), workspace: ROOT });
+  it("accepts a valid PDF outside the project workspace", async () => {
+    const fixture = createPdfFixture();
+    try {
+      expect(await resolveDocument(fixture.filePath)).toBe(fixture.filePath);
+    } finally {
+      fixture.cleanup();
+    }
   });
 
-  it("rejects empty, missing, outside-workspace, and directory paths", async () => {
+  it("rejects empty, missing, non-PDF, and invalid-PDF paths", async () => {
     await expect(resolveDocument(null)).rejects.toThrow("file_path must be a non-empty path");
     await expect(resolveDocument("document\0.pdf")).rejects.toThrow("file_path must be a non-empty path");
     await expect(resolveDocument("")).rejects.toThrow("file_path must be a non-empty path");
     await expect(resolveDocument("missing-document.pdf")).rejects.toThrow("file_path does not exist or cannot be accessed");
-    await expect(resolveDocument("..")).rejects.toThrow("file_path must resolve inside the current workspace");
-    await expect(resolveDocument("software/scripts")).rejects.toThrow("file_path must identify a regular file");
+    await expect(resolveDocument(path.join(ROOT, "package.json"))).rejects.toThrow("file_path must use the .pdf extension");
+
+    const fixture = createPdfFixture("not a PDF");
+    try {
+      await expect(resolveDocument(fixture.filePath)).rejects.toThrow("file_path is not a PDF; MarkItDown was not called");
+    } finally {
+      fixture.cleanup();
+    }
   });
 
   it("maps unreadable and unknown path resolution failures safely", async () => {
     const deniedFileSystem = {
-      realpath: vi
-        .fn()
-        .mockResolvedValueOnce(ROOT)
-        .mockRejectedValueOnce(Object.assign(new Error("denied"), { code: "EACCES" })),
+      realpath: vi.fn().mockRejectedValueOnce(Object.assign(new Error("denied"), { code: "EACCES" })),
       stat: vi.fn(),
     };
     await expect(resolveDocument("report.pdf", deniedFileSystem)).rejects.toThrow("file_path is not readable");
 
     const unknownFileSystem = {
-      realpath: vi
-        .fn()
-        .mockResolvedValueOnce(ROOT)
-        .mockRejectedValueOnce(Object.assign(new Error("failed"), { code: "EIO" })),
+      realpath: vi.fn().mockRejectedValueOnce(Object.assign(new Error("failed"), { code: "EIO" })),
       stat: vi.fn(),
     };
     await expect(resolveDocument("report.pdf", unknownFileSystem)).rejects.toThrow("file_path could not be resolved");
   });
 
-  it("rejects documents larger than 50 MiB", async () => {
-    const folder = mkdtempSync(path.join(ROOT, "software/tests/.mcp-gateway-"));
+  it("rejects PDFs larger than 150 MiB", async () => {
+    const fixture = createPdfFixture();
     try {
-      const oversizedPath = path.join(folder, "large-document.bin");
-      const descriptor = openSync(oversizedPath, "w");
+      const descriptor = openSync(fixture.filePath, "r+");
       try {
-        ftruncateSync(descriptor, 50 * 1024 * 1024 + 1);
+        ftruncateSync(descriptor, 150 * 1024 * 1024 + 1);
       } finally {
         closeSync(descriptor);
       }
-      await expect(resolveDocument(path.relative(ROOT, oversizedPath))).rejects.toThrow("file exceeds the 52428800-byte limit");
+      await expect(resolveDocument(fixture.filePath)).rejects.toThrow("file exceeds the 157286400-byte limit");
     } finally {
-      rmSync(folder, { recursive: true });
+      fixture.cleanup();
     }
   });
 
   it("returns Markdown emitted by the uvx MarkItDown command", async () => {
     const { spawnProcess } = makeFakeChild({ output: "# converted\n" });
-    const filePath = path.join(ROOT, "input.docx");
+    const filePath = "/outside-workspace/input.pdf";
     expect(await convertWithMarkItDown(filePath, ROOT, spawnProcess)).toBe("# converted\n");
     expect(spawnProcess).toHaveBeenCalledWith("uvx", ["--python", "3.12", "--from", "markitdown[all]", "markitdown", filePath], {
       cwd: ROOT,
@@ -167,12 +182,30 @@ describe("localhost-service-gateway MCP tool", () => {
     expect(oversized.child.kill).toHaveBeenCalledWith("SIGTERM");
   });
 
-  it("returns converted Markdown through an MCP tool call", async () => {
+  it("converts an outside-workspace PDF through the MarkItDown MCP action", async () => {
     const { spawnProcess } = makeFakeChild({ output: "# in-memory conversion\n" });
     const gatewayServer = createGatewayServer(spawnProcess);
-    const result = await callInMemoryTool(gatewayServer, "software/scripts/advanced/llm/mcp/localhost-service-gateway/package.json");
-    expect(result.isError).toBeUndefined();
-    expect(result.content).toEqual([{ type: "text", text: "# in-memory conversion\n" }]);
+    const fixture = createPdfFixture();
+    try {
+      const result = await callInMemoryTool(gatewayServer, fixture.filePath);
+      expect(result.isError).toBeUndefined();
+      expect(result.content).toEqual([{ type: "text", text: "# in-memory conversion\n" }]);
+      expect(spawnProcess).toHaveBeenCalledWith("uvx", ["--python", "3.12", "--from", "markitdown[all]", "markitdown", fixture.filePath], {
+        cwd: ROOT,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  it("rejects non-PDF input before starting MarkItDown", async () => {
+    const { spawnProcess } = makeFakeChild({ output: "should not run" });
+    const gatewayServer = createGatewayServer(spawnProcess);
+    const result = await callInMemoryTool(gatewayServer, path.join(ROOT, "package.json"));
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([{ type: "text", text: "file_path must use the .pdf extension; other formats are not allowed" }]);
+    expect(spawnProcess).not.toHaveBeenCalled();
   });
 
   it("returns a safe fallback for non-Error converter failures", async () => {
@@ -180,9 +213,14 @@ describe("localhost-service-gateway MCP tool", () => {
     const gatewayServer = createGatewayServer(() => {
       throw nonErrorFailure;
     });
-    const result = await callInMemoryTool(gatewayServer, "software/scripts/advanced/llm/mcp/localhost-service-gateway/package.json");
-    expect(result.isError).toBe(true);
-    expect(result.content).toEqual([{ type: "text", text: "Unknown conversion error" }]);
+    const fixture = createPdfFixture();
+    try {
+      const result = await callInMemoryTool(gatewayServer, fixture.filePath);
+      expect(result.isError).toBe(true);
+      expect(result.content).toEqual([{ type: "text", text: "Unknown conversion error" }]);
+    } finally {
+      fixture.cleanup();
+    }
   });
 
   it("advertises one clearly scoped MarkItDown conversion action", async () => {
@@ -191,10 +229,10 @@ describe("localhost-service-gateway MCP tool", () => {
       {
         name: "markitdown_convert",
         title: "Convert a document to Markdown",
-        description: expect.stringContaining("returns Markdown as text"),
+        description: expect.stringContaining("Paths are not restricted to the project workspace"),
         inputSchema: {
           properties: {
-            file_path: { description: expect.stringContaining("current workspace"), type: "string" },
+            file_path: { description: expect.stringContaining("server's working folder"), type: "string" },
           },
           required: ["file_path"],
         },
@@ -202,14 +240,14 @@ describe("localhost-service-gateway MCP tool", () => {
     ]);
   });
 
-  it("rejects paths outside the active workspace without running a converter", async () => {
+  it("rejects non-PDF paths over the real stdio transport", async () => {
     const result = await (
       await connectGateway()
     ).callTool({
       name: "markitdown_convert",
-      arguments: { file_path: ".." },
+      arguments: { file_path: path.join(ROOT, "package.json") },
     });
     expect(result.isError).toBe(true);
-    expect(result.content).toMatchObject([{ type: "text", text: "file_path must resolve inside the current workspace" }]);
+    expect(result.content).toMatchObject([{ type: "text", text: "file_path must use the .pdf extension; other formats are not allowed" }]);
   });
 });
