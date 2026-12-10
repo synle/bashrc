@@ -71,17 +71,17 @@ function getLLMOsKey(source, isOsMac) {
 // --- Managed Instructions Block Markers ---
 
 /**
- * Marker key used by every LLM CLI's instructions deploy (CLAUDE.md, AGENTS.md, GEMINI.md,
- * opencode's AGENTS.md) to wrap the managed engineering principles block. The key embeds
- * the source-of-truth path so anyone opening a generated rules file immediately sees where
- * the managed content originates and where to edit it.
+ * Marker key used by every managed client instructions deploy (CLAUDE.md, AGENTS.md,
+ * GEMINI.md, Copilot's instruction file, and Zed's personal AGENTS.md) to wrap the managed
+ * engineering principles block. The key embeds the source-of-truth path so anyone opening
+ * a generated rules file immediately sees where the managed content originates and where to edit it.
  *
  * Shape on disk: `<!-- BEGIN synle/bashrc | software/scripts/advanced/llm/_common/v_current/instructions.md -->`
  *                ... managed content ...
  *                `<!-- END synle/bashrc | software/scripts/advanced/llm/_common/v_current/instructions.md -->`
  *
- * Shared so all four CLI setups stay in lockstep — changing this here updates claude,
- * copilot, gemini, and opencode in one edit.
+ * Shared so every CLI and Zed stay in lockstep — changing this here updates all managed
+ * instruction destinations in one edit.
  * @type {string}
  */
 const LLM_INSTRUCTIONS_MARKER = "synle/bashrc | software/scripts/advanced/llm/_common/v_current/instructions.md";
@@ -93,8 +93,8 @@ const LLM_INSTRUCTIONS_MARKER = "synle/bashrc | software/scripts/advanced/llm/_c
 const LLM_INSTRUCTIONS_PREVIOUS_MARKER = "synle/bashrc | software/scripts/advanced/llm/_common/instructions.md";
 
 /**
- * Legacy marker key used by every LLM CLI's instructions deploy before the descriptive-key
- * migration. Each `setup.js` calls `removeBlock(existing, LLM_INSTRUCTIONS_LEGACY_MARKER, ...)`
+ * Legacy marker key used by managed instruction deployers before the descriptive-key
+ * migration. Each deployer calls `removeBlock(existing, LLM_INSTRUCTIONS_LEGACY_MARKER, ...)`
  * before upserting under `LLM_INSTRUCTIONS_MARKER` so the rename doesn't append a duplicate
  * block alongside the old one. Idempotent — once the legacy block is gone, the call is a no-op.
  * Safe to keep around indefinitely.
@@ -1245,9 +1245,9 @@ const LLM_PERSONA_INSTRUCTION_FILE = "~persona.md";
  * The single registry of instruction files split out of the always-loaded block.
  *
  * Same "one registry, never a per-CLI list" rule as LLM_COMMAND_DEPLOY_MAP: every
- * CLI's setup.js calls deploySharedLLMInstructions(), which iterates this. Adding
+ * client setup path calls deploySharedLLMInstructions(), which iterates this. Adding
  * a split file is one entry here plus a pointer in instructions.md — never a
- * per-CLI edit.
+ * per-client edit.
  *
  * Key   = target basename under LLM_SHARED_INSTRUCTIONS_FOLDER.
  * Value = repo-relative source path.
@@ -1431,10 +1431,11 @@ function isUnderSharedLLMHome(target) {
  * writes every file in LLM_SHARED_INSTRUCTION_FILES into the shared instructions
  * folder.
  *
- * Called by all four setup scripts. Writing the same bytes from each is intentional
- * and safe — writeText skips when content is unchanged, so whichever CLI runs first
- * does the work and the rest are no-ops. That keeps every CLI independently able to
- * repair the shared folder without one of them being a required prerequisite.
+ * Called by the CLI setup scripts and by Zed when its config directory already exists.
+ * Writing the same bytes from each is intentional and safe — writeText skips when content
+ * is unchanged, so whichever client runs first does the work and the rest are no-ops. That
+ * keeps every configured client independently able to repair the shared folder without
+ * one of them being a required prerequisite.
  *
  * @returns {Promise<void>}
  */

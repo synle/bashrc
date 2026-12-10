@@ -464,6 +464,37 @@ async function _readExistingZedLspBlock(settingsPath) {
 }
 
 /**
+ * Deploys shared always-on instructions into Zed's personal AGENTS.md while preserving
+ * user-authored content outside the managed block. The caller only invokes this when Zed's
+ * config directory already exists, so instruction setup never creates a Zed config folder.
+ * @param {string} targetDir - Existing Zed config directory.
+ * @returns {Promise<void>}
+ */
+async function _doZedInstructionsWork(targetDir) {
+  const targetPath = path.join(targetDir, "AGENTS.md");
+
+  log(">> Zed Agent Instructions:", targetPath);
+
+  /** @type {string} The markdown source for the managed engineering principles block. */
+  const sourceContent = await getLLMCustomInstructions();
+
+  /** @type {string} Existing AGENTS.md content (empty if the file is missing). */
+  let existing = "";
+  try {
+    existing = fs.readFileSync(targetPath, "utf-8");
+  } catch (e) {}
+
+  existing = removeBlock(existing, LLM_INSTRUCTIONS_LEGACY_MARKER, "<!--", " -->");
+  existing = removeBlock(existing, LLM_INSTRUCTIONS_PREVIOUS_MARKER, "<!--", " -->");
+
+  const merged =
+    refreshPathKeyedBlocks(replaceBlock(existing, LLM_INSTRUCTIONS_MARKER, sourceContent, "<!--", " -->", "append")).trim() + "\n";
+
+  await backupConfigFile(targetPath);
+  await writeText(targetPath, merged);
+}
+
+/**
  * Main entry: writes Zed settings + themes to the local install (if found) and queues
  * prebuilt build artifacts. Build artifacts are batched into one writeBuildArtifact call
  * because in CI it throws ScriptSkipError after the first invocation.
@@ -580,6 +611,11 @@ async function doWork() {
     const keymapPath = path.join(targetPath, "keymap.json");
     await backupConfigFile(keymapPath);
     await writeJson(keymapPath, _getZedKeymap(keymap));
+
+    // Zed's personal AGENTS.md is loaded as always-on Agent context. The shared split
+    // instructions must be deployed before the managed block points at them.
+    await deploySharedLLMInstructions();
+    await _doZedInstructionsWork(targetPath);
   }
 
   // --- Prebuilt artifacts (used by setup scripts and the webapp) ---

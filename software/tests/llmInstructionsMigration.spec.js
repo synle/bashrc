@@ -8,6 +8,14 @@ const CLIENTS = [
   { cli: "gemini", helper: "_doGeminiInstructionsWork", folder: "/mock/home/.gemini", file: "GEMINI.md", prepend: false },
   { cli: "opencode", helper: "_doOpencodeInstructionsWork", folder: "/mock/home/.config/opencode", file: "AGENTS.md", prepend: false },
   { cli: "pi", helper: "_doPiInstructionsWork", folder: "/mock/home/.pi/agent", file: "AGENTS.md", prepend: false },
+  {
+    cli: "zed",
+    source: "software/scripts/advanced/zed.js",
+    helper: "_doZedInstructionsWork",
+    folder: "/mock/home/.config/zed",
+    file: "AGENTS.md",
+    prepend: false,
+  },
 ];
 
 /** Source-path markers are migration input, not an active reference to the previous file. */
@@ -25,11 +33,11 @@ function block(marker, body) {
   return `<!-- BEGIN ${marker} -->\n${body}\n<!-- END ${marker} -->\n`;
 }
 
-describe.each(CLIENTS)("$cli instruction-source migration", ({ cli, helper, folder, file, prepend }) => {
+describe.each(CLIENTS)("$cli instruction-source migration", ({ cli, source, helper, folder, file, prepend }) => {
   it.each([PREVIOUS_MARKER, "managed-rules", CURRENT_MARKER])(
     "replaces %s without losing user content and stays idempotent",
     async (marker) => {
-      loadScriptHelpers(`software/scripts/advanced/llm/${cli}/setup.js`);
+      loadScriptHelpers(source ?? `software/scripts/advanced/llm/${cli}/setup.js`);
       setSandboxGlobal("getLLMCustomInstructions", async () => "current guidance");
       setSandboxGlobal("backupConfigFile", async () => {});
       const target = `${folder}/${file}`;

@@ -47,6 +47,6 @@ export function loadWorkInstructions(home, filesystem = fs) {
  */
 export function loadInstructionClient(sandbox, client) {
   /** SOURCE comments remain inert because shared helpers already exist in this VM. */
-  const sourcePath = `software/scripts/advanced/llm/${client}/setup.js`;
+  const sourcePath = client === "zed" ? "software/scripts/advanced/zed.js" : `software/scripts/advanced/llm/${client}/setup.js`;
   vm.runInContext(fs.readFileSync(sourcePath, "utf8"), sandbox, { filename: sourcePath });
 }

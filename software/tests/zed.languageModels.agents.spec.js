@@ -219,3 +219,47 @@ describe("_getZedSettings > agent merge", () => {
 // (`opencode acp`, `copilot --acp`) map to `custom`; Claude Code has no ACP mode of its own,
 // so it maps to Zed's built-in `claude-acp` registry id with a `CLAUDE_CODE_EXECUTABLE`
 // override pointing at our install instead of the copy Zed vendors.
+
+describe("Zed personal instructions deployment", () => {
+  /**
+   * Runs the real Zed setup with local discovery and writes stubbed, returning managed-instruction calls.
+   * @param {boolean} configExists - Whether the Zed config directory should be discoverable.
+   * @returns {Promise<{shared: number, personal: number}>} Instruction deployment call counts.
+   */
+  async function runZedSetup(configExists) {
+    const configDir = "/mock/home/.config/zed";
+    const calls = { shared: 0, personal: 0 };
+    const zed = loadZed();
+
+    zed.is_os_ubuntu = true;
+    zed.pathExists = (candidate) => configExists && candidate === configDir;
+    zed.readJson = async (segments) => (segments[0].includes("zed-keys") ? [] : {});
+    zed.readSyTheme = async () => ({});
+    zed.getOllamaProviderInputs = async () => [];
+    zed.getLmStudioProviderInputs = async () => [];
+    zed.getAutocompleteProvider = async () => null;
+    zed.getAcpAgentInputs = async () => [];
+    zed.loadSharedMcpServerSnapshot = async () => ({ servers: {}, names: [] });
+    zed._readExistingZedContextServersBlock = async () => ({});
+    zed._readExistingZedLspBlock = async () => null;
+    zed.shouldInstallCustomTheme = () => false;
+    zed.backupConfigFile = async () => {};
+    zed.writeJson = async () => {};
+    zed.writeBuildArtifact = async () => {};
+    zed.deploySharedLLMInstructions = async () => {
+      calls.shared++;
+    };
+    zed._doZedInstructionsWork = async (targetDir) => {
+      expect(targetDir).toBe(configDir);
+      calls.personal++;
+    };
+
+    await zed.doWork();
+    return calls;
+  }
+
+  it("deploys instructions only when the Zed config directory already exists", async () => {
+    await expect(runZedSetup(false)).resolves.toEqual({ shared: 0, personal: 0 });
+    await expect(runZedSetup(true)).resolves.toEqual({ shared: 1, personal: 1 });
+  });
+});

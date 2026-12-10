@@ -98,6 +98,7 @@ describe("all client instruction writers", () => {
     ["gemini", "_doGeminiInstructionsWork", ".gemini", "GEMINI.md"],
     ["opencode", "_doOpencodeInstructionsWork", ".config/opencode", "AGENTS.md"],
     ["pi", "_doPiInstructionsWork", ".pi/agent", "AGENTS.md"],
+    ["zed", "_doZedInstructionsWork", ".config/zed", "AGENTS.md"],
   ])("%s deploys common instructions followed by refreshed work instructions", async (client, writer, folder, filename) => {
     loadInstructionClient(llm, client);
     llm.getLLMCustomInstructions = async () => "common rules";
