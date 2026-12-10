@@ -86,6 +86,12 @@ describe("Vim toggle keybindings", () => {
   });
 });
 
+describe("Vim mouse settings", () => {
+  it("enables mouse support in all modes for double-click word selection", () => {
+    expect(VIM_SETTINGS).toContain("set mouse=a");
+  });
+});
+
 describe("Vim Visual-Multi case keybindings", () => {
   it("keeps the supplied sample's case-sensitive match counts distinct", () => {
     expect(MULTI_CURSOR_SAMPLE.match(/alpha/gi)).toHaveLength(3);

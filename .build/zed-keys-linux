@@ -151,6 +151,15 @@
     }
   },
   {
+    "context": "Editor",
+    "bindings": {
+      "alt-b": "editor::ToggleBookmark",
+      "alt-shift-b": "project_bookmarks::Toggle",
+      "alt-ctrl-shift-g": "git_panel::CompareAgainstBase",
+      "alt-ctrl-,": "editor::FoldAtCurrentIndentationLevel"
+    }
+  },
+  {
     "context": "Terminal",
     "bindings": {
       "alt-c": "terminal::Copy",

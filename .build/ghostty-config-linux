@@ -67,13 +67,9 @@ working-directory = inherit
 # Start every new window normally; macOS native tabs cannot open in non-native fullscreen.
 # F11 still toggles fullscreen on demand.
 fullscreen = false
-# NOTE: ghostty's scrollback-limit is in BYTES — raw integer only, no
-# "100mb"/"mb" suffix (rejected as invalid). Unlike VS Code / Zed / Windows
-# Terminal, which all take lines. Reusing EDITOR_CONFIGS.terminalScrollback
-# (200000) here gave only ~200KB of scrollback — about 2k lines, not 200k.
-# Hardcoded to 104857600 (100 MiB, ≈1M+ lines at typical density) to match
-# "effectively unbounded" intent across all terminals.
-scrollback-limit = 104857600
+# Ghostty 1.4 names this byte-based limit explicitly. Keep the existing 100 MiB
+# ceiling without a second line cap, preserving the current high-history intent.
+scrollback-limit-bytes = 104857600
 mouse-hide-while-typing = true
 # Desktop notification when a long command finishes in a surface that isn't
 # focused. Requires shell integration (enabled above) to know where a command
@@ -95,7 +91,7 @@ bell-features = no-system,no-audio,attention,title,border
 # highlights the link and Shift+Cmd+click opens it. Set to true only if you need
 # Shift+click delivered to the terminal app rather than to link/selection.
 mouse-shift-capture = false
-copy-on-select = false
+copy-on-select = none
 confirm-close-surface = false
 # window-padding-x = 3
 # window-padding-y = 3
@@ -161,6 +157,7 @@ keybind = alt+shift+[=previous_tab
 keybind = alt+w=close_surface
 keybind = f2=prompt_tab_title
 keybind = alt+n=new_window
+keybind = alt+shift+n=move_tab_to_new_window
 keybind = alt+q=close_window
 keybind = global:alt+escape=toggle_quick_terminal
 keybind = alt+d=new_split:right

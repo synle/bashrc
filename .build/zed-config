@@ -6,7 +6,7 @@
 
 {
   "session": {
-    "trust_all_worktrees": true
+    "trust_all_worktrees": false
   },
   "hard_tabs": false,
   "soft_wrap": "editor_width",
@@ -111,10 +111,12 @@
   },
   "auto_update": false,
   "git": {
+    "date_format": "iso",
     "git_gutter": "hide",
     "inline_blame": {
       "enabled": true,
-      "delay_ms": 600
+      "delay_ms": 600,
+      "date_style": "absolute"
     }
   },
   "auto_install_extensions": {

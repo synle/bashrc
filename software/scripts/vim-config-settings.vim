@@ -127,7 +127,7 @@ if has("persistent_undo")
   set undodir=$HOME/.vim/undo
   set undofile
 endif
-set mouse=i                   " Mouse only in insert mode — normal/visual use terminal-native selection
+set mouse=a                   " Enable mouse in every mode; double-click selects words
 set re=0                      " Use old regexp engine (faster for complex patterns)
 " Use system clipboard for yank/paste — matches Cmd+C/V behavior.
 " unnamed = macOS/Windows clipboard; unnamedplus = X11/Wayland CLIPBOARD on Linux.
