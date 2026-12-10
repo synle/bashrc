@@ -1,3 +1,4 @@
+"custom_branding_icon": "original",
 "custom_branding_name": 2,
 "custom_branding_notification_icon": "original",
 "custom_font_type": "system",
@@ -14,5 +15,8 @@
 "remember_playback_speed_last_selected_toast": false,
 "remember_video_quality_last_selected_toast": false,
 "remove_viewer_discretion_dialog": true,
-"ryd_user_id": "mcEQGYXS2FHilMuM5lvFvRIVRCjPPQ3Ng5Ho",
-"splash_screen_animation_style": "disabled"
+"settings_name": "PREMIUM",
+"splash_screen_style": "disabled",
+"splash_screen_animation_style": "disabled",
+"theme_color_dark": "material_you_pure_black",
+"theme_color_light": "app_default"
