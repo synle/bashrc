@@ -45,7 +45,7 @@ describe("command snapshots", () => {
           "title": "docs/android/rvx-youtube-video.txt",
         },
         {
-          "hash": "038259648b49c0589614f1da01fe0b3e",
+          "hash": "bee15e6227d7b093a9e77a9a3e562ecb",
           "title": "docs/android/rvx-youtube-music.txt",
         },
         {
