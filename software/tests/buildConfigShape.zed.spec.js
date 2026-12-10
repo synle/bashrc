@@ -114,7 +114,7 @@ describe(".build/zed-keys-linux", () => {
     expect(keymap.length).toBeGreaterThanOrEqual(2);
     expect(keymap.length).toBeLessThanOrEqual(8);
     expect(keymap[0].bindings["alt-q"]).toMatchInlineSnapshot(`"zed::Quit"`);
-    expect(keymap[1].bindings["alt-c"]).toMatchInlineSnapshot(`undefined`);
+    expect(keymap.find((entry) => entry.context === "Terminal")?.bindings?.["alt-c"]).toMatchInlineSnapshot(`"terminal::Copy"`);
   });
 });
 
@@ -127,7 +127,7 @@ describe(".build/zed-keys-mac", () => {
     expect(keymap.length).toBeGreaterThanOrEqual(2);
     expect(keymap.length).toBeLessThanOrEqual(8);
     expect(keymap[0].bindings["cmd-q"]).toMatchInlineSnapshot(`"zed::Quit"`);
-    expect(keymap[1].bindings["cmd-c"]).toMatchInlineSnapshot(`undefined`);
+    expect(keymap.find((entry) => entry.context === "Terminal")?.bindings?.["cmd-c"]).toMatchInlineSnapshot(`"terminal::Copy"`);
   });
 });
 
