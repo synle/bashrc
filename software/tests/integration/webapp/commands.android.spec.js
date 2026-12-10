@@ -41,7 +41,7 @@ describe("command snapshots", () => {
           "title": "docs/android/sponsorblock.json",
         },
         {
-          "hash": "5691da2e64912e08dc0763890affb349",
+          "hash": "0507e2e833b3b15c6d06a70cfc1e62ec",
           "title": "docs/android/rvx-youtube-video.txt",
         },
         {
@@ -83,7 +83,7 @@ describe("command snapshots", () => {
         },
         {
           "hash": "0a62790019b8e711ab5f7ae0235264e4",
-          "title": "ANDROID EMULATORS \u2014 HIGH-END",
+          "title": "ANDROID EMULATORS — HIGH-END",
         },
         {
           "hash": "e65b2de19ac5bbcc8fb6a2d7ea7b55cf",
@@ -91,7 +91,7 @@ describe("command snapshots", () => {
         },
         {
           "hash": "fe1db510f8cca6df3a96ddcadd3fde0c",
-          "title": "ANDROID EMULATORS \u2014 LOW-TO-MID RANGE",
+          "title": "ANDROID EMULATORS — LOW-TO-MID RANGE",
         },
         {
           "hash": "5715434cd7f8c0c10649fd67d29919b0",
