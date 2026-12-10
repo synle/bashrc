@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import fs from "fs";
 import { spawnSync } from "child_process";
 
+/** Full collection traversal exceeded 5 seconds on macOS (2026-12-09); keep a bounded integration-only budget. */
+const ANDROID_PAYLOAD_TIMEOUT_MS = 15000;
+
 /** Shared ADB helper source; all ADB commands run through the fixture stub. */
 const COMMON_SOURCE = fs.readFileSync("docs/android/common-android.sh", "utf8");
 
@@ -87,7 +90,7 @@ ${ANDROID_SOURCE}
 ${entrypoint}`,
     env: { ...process.env, BASH_ENV: "/dev/null", ENV: "/dev/null" },
     encoding: "utf8",
-    timeout: 5000,
+    timeout: ANDROID_PAYLOAD_TIMEOUT_MS,
     maxBuffer: 1024 * 1024,
   });
 }

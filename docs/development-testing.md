@@ -27,7 +27,10 @@ The default unit suite collects `software/tests/**/*.spec.js` and `tests/**/*.te
 The main CI workflow runs this suite once with coverage; Vitest owns its threshold gate.
 The coverage summary reports measured totals without a separate threshold comparison.
 
-Audited tmux, autocomplete VCS, Git/Delta, Vim, and fuzzy-navigation specs live under `software/tests/integration/`.
+Audited tmux, autocomplete VCS, Git/Delta, Vim, fuzzy-navigation, and full Android payload specs live under `software/tests/integration/`.
+Android fixtures retain real collection traversal and generated-source parity with device and network boundaries stubbed.
+Their full-payload subprocesses have a bounded 15-second integration deadline; builder and small-helper deadlines remain five seconds.
+Run them without a device or browser using `npm run test:integration -- software/tests/integration/androidBuild.spec.js software/tests/integration/androidDebloatPackages.spec.js`.
 Both integration configurations load the shared VM setup and cap workers at two. Only the live configuration includes `rawUrls.spec.js`.
 Moving these tests separates the gates; it does not repair their resource isolation or subprocess deadlines.
 

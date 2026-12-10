@@ -11,6 +11,9 @@ const SOURCE_FOLDER = path.resolve("docs/android");
 /** Makefile copied into fixtures to exercise recursive Make with normal discovery. */
 const MAKEFILE = path.resolve("Makefile");
 
+/** Full collection traversal exceeded 5 seconds on macOS (2026-12-09); keep a bounded integration-only budget. */
+const ANDROID_PAYLOAD_TIMEOUT_MS = 15000;
+
 /** Subprocesses must not load the developer's startup files. */
 const SHELL_ENV = { ...process.env, BASH_ENV: "/dev/null", ENV: "/dev/null" };
 
@@ -67,7 +70,7 @@ ${source}`,
       PATH: `${path.join(folder, "bin")}${path.delimiter}${SHELL_ENV.PATH ?? ""}`,
     },
     encoding: "utf8",
-    timeout: 5000,
+    timeout: ANDROID_PAYLOAD_TIMEOUT_MS,
     maxBuffer: 1024 * 1024,
   });
 }
