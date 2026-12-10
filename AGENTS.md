@@ -369,6 +369,9 @@ Profile registration is buffered: `registerProfileBlock` /
   Delta uses its configured hyperlink target; `less -R` preserves links on supported versions.
   tmux keeps the append-only `hyperlinks` terminal feature; terminal mouse bypass remains documented.
   Agent replies use renderer-native links, never raw OSC 8; follow the shared link-display rules.
+- **JSONC is data only.** `parseJsonWithComments` uses the dependency-free, string-aware `stripJsoncComments` scanner and `JSON.parse`.
+  Comments and trailing commas are supported; unquoted keys and JavaScript expressions are rejected without evaluation.
+  Parser errors must not include source content. MCP registry loading rejects failures before reconciliation; explicit empty inventories remain valid.
 - **Lowercase hex colors** — `#1e1e1e`, not `#1E1E1E`.
 - Async by default (`await execBash`, `await writeText`). Catch the narrowest error;
   never swallow silently in a diagnostic or rollback path. Two-space indent; `oxfmt`

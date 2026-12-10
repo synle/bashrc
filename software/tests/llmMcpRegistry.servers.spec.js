@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { expandSourceMarkers } from "./setup.js";
+import { expandSourceMarkers, getIndexFunction } from "./setup.js";
 
 import fs from "fs";
 
@@ -39,6 +39,8 @@ function loadLlmCommon(registryPayload, opts = {}) {
     process: { env: { LLM_ROOT_FOLDER: "/tmp/sandbox-home/sy/ai_llm" } },
     log: () => {},
     probedHosts,
+    readText: async () => JSON.stringify(registryPayload),
+    parseJsonWithComments: getIndexFunction("parseJsonWithComments"),
     readJson: async (strings, ...values) => {
       const target = strings.reduce((acc, s, i) => acc + s + (values[i] ?? ""), "").trim();
       if (target === "software/scripts/advanced/llm/_common/mcp-servers.jsonc") {
@@ -93,10 +95,9 @@ describe("loadSharedMcpServers", () => {
     expect(result).toEqual({});
   });
 
-  it("returns empty map when the registry file is null/missing", async () => {
+  it("rejects a null registry", async () => {
     const sandbox = loadLlmCommon(null);
-    const result = await sandbox.loadSharedMcpServers();
-    expect(result).toEqual({});
+    await expect(sandbox.loadSharedMcpServers()).rejects.toThrow("mcpServers must be an object");
   });
 
   it("returns the map verbatim when entries are present", async () => {
@@ -111,10 +112,9 @@ describe("loadSharedMcpServers", () => {
     expect(result).toEqual(payload.mcpServers);
   });
 
-  it("ignores a non-object mcpServers value gracefully", async () => {
+  it("rejects a non-object mcpServers value", async () => {
     const sandbox = loadLlmCommon({ mcpServers: "not-an-object" });
-    const result = await sandbox.loadSharedMcpServers();
-    expect(result).toEqual({});
+    await expect(sandbox.loadSharedMcpServers()).rejects.toThrow("mcpServers must be an object");
   });
 
   it("uses argsOnMac in place of args on macOS and strips the key", async () => {
@@ -148,20 +148,9 @@ describe("loadSharedMcpServers", () => {
     `);
   });
 
-  it("falls back to args on macOS when argsOnMac is not an array", async () => {
+  it("rejects malformed macOS arguments", async () => {
     const sandbox = loadLlmCommon({ mcpServers: { pw: { command: "npx", args: ["pkg", "--headless"], argsOnMac: "pkg" } } });
-    const result = await sandbox.loadSharedMcpServers(true);
-    expect(result).toMatchInlineSnapshot(`
-      {
-        "pw": {
-          "args": [
-            "pkg",
-            "--headless",
-          ],
-          "command": "npx",
-        },
-      }
-    `);
+    await expect(sandbox.loadSharedMcpServers(true)).rejects.toThrow("argsOnMac must be a string array");
   });
 });
 

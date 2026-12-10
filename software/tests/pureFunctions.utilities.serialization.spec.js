@@ -143,8 +143,8 @@ describe("parseJsonWithComments", () => {
     expect(() => parseJsonWithComments(null)).toThrow("empty input");
   });
 
-  it("should fall back to Function constructor for unquoted keys", () => {
-    expect(parseJsonWithComments("{a: 1}")).toEqual({ a: 1 });
+  it("rejects unquoted keys instead of evaluating JavaScript", () => {
+    expect(() => parseJsonWithComments("{a: 1}")).toThrow("failed to parse input");
   });
 
   it("should throw on completely invalid input", () => {

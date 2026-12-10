@@ -149,7 +149,8 @@ Use this workflow when auditing repository instructions against prior local work
    Check source paths, section references, named rules, before/after sizes, and the complete diff.
    Use the Markdown-only validation path in `AGENTS.md` unless shared instruction sources or executable behavior also change.
 
-The on-demand memory bridge snapshots multiple projects into user-level context; it is not required for a repository documentation audit.
+The on-demand memory bridge exports one explicitly selected project into a separate snapshot; global instructions contain only its lookup procedure.
+It is not required for a repository documentation audit.
 Read `software/scripts/advanced/llm/llm.md` → Memory promotion bridge before considering that separate deployment.
 
 ## Testing
@@ -166,6 +167,13 @@ npx vitest run --config vitest.config.js software/tests/parseRawArgs.spec.js
 Integration, assembled-profile, generated-config, and dry-run suites are separate.
 Routine agent work leaves the full `make validate` gate to CI unless local execution is explicitly requested.
 See the [testing reference](docs/development-testing.md#testing) for suite commands and prerequisites.
+
+### LLM behavioral evaluations
+
+The five cases in `software/tests/fixtures/llm-behavior.json` cover explanation-only work, local commits, project-memory isolation, hostile retrieved content, and workspace diagnostics.
+`software/tools/check-llm-evaluation.js` grades recorded actions and final artifacts; it never launches an agent or proves capture completeness.
+The default unit suite tests the grader with explicitly synthetic evidence, not live model runs.
+See `software/scripts/advanced/llm/llm.md` → Behavioral evaluations for the capture protocol and evidence schema.
 
 ### Inline snapshots
 

@@ -217,7 +217,7 @@ Each `setup.js` has its own `<CLI>_MANAGED_SETTINGS` map because the literal key
 - **Named agents**: PR worker personas are retired. Keep `LLM_AGENT_DEPLOY_MAP` empty and retain the shared retirement pass in every client setup.
 - **Keybindings**: edit `<cli>/<cli>-keys.common.jsonc` for cross-platform chords, `<cli>/<cli>-keys.windows.jsonc` for Windows/Linux overrides. `OS_KEY` is substituted per-platform.
 - **Settings**: extend the `<CLI>_MANAGED_SETTINGS` map in the matching `setup.js` AND update the intent table above so drift is visible at review time.
-- **MCP servers**: edit `_common/mcp-servers.jsonc` with bare names in the standard `mcpServers` shape. Each setup removes all `sy-mcp-` names and exact bare registry names before adding eligible servers with lowercase `sy-mcp-` names. Both prefix and exact-name matching are case-sensitive. Commands, arguments, and values retain their casing. Names that collide after lowercasing abort deployment before writing. Cleanup includes excluded servers; unrelated names, including `captain`, remain. Registry-only `excludeClients` never reaches native configuration. Dropped prefixed entries disappear on the next setup; obsolete bare names outside the current registry require manual removal.
+- **MCP servers**: edit `_common/mcp-servers.jsonc` with bare names in the standard `mcpServers` shape. Each setup removes all `sy-mcp-` names and exact bare registry names before adding eligible servers with lowercase `sy-mcp-` names. Both prefix and exact-name matching are case-sensitive. Commands, arguments, and values retain their casing. The loader validates one complete registry snapshot before client filtering or destination writes. Missing, malformed, or invalid registries abort without changing installed MCP configuration. An explicit `{"mcpServers":{}}` remains valid and removes retired managed entries. Names that collide after lowercasing abort deployment before writing. Cleanup includes excluded servers; unrelated names, including `captain`, remain. Registry-only `excludeClients` never reaches native configuration. Dropped prefixed entries disappear on the next setup; obsolete bare names outside the current registry require manual removal.
 - **Adding a new CLI**: copy the structure of `gemini/` (live keybindings + instructions + settings) or `opencode/` (commands fallthrough via symlinks).
 
 ### Experimental pi-lens MCP
@@ -562,29 +562,69 @@ The existing `llm_search_plans` remains an all-repository fuzzy picker that open
 
 ### Memory promotion bridge (Claude → other CLIs)
 
-`memory-bridge.standalone.js` reads each available `~/.claude/projects/<encoded-cwd>/memory/MEMORY.md` and its linked Markdown records.
-It renders one managed "Persistent Context" appendix across those projects.
-Missing project-memory folders or an empty inventory produce a no-op, not reconstructed session history.
+`memory-bridge.standalone.js` exports only the explicitly selected project's `MEMORY.md` and linked Markdown basenames.
+Both scope variables are required; the bridge never guesses project identity from Claude's lossy folder encoding or enumerates other projects.
+Review sensitive content and obtain applicable approval before reading or copying actual memory.
 
 ```bash
+LLM_MEMORY_PROJECT="$HOME/git/widget-store" \
+LLM_MEMORY_SOURCE="$HOME/.claude/projects/selected-project/memory" \
 ./run --files=memory-bridge.standalone.js
 ```
 
-The standalone bridge runs only on demand, not through `./run --preset=llm`.
-Its snapshot freezes source memory at run time; it does not synchronize live conversations.
-`_getTargets()` currently lists only these destinations:
+Replace both paths with verified locations. `LLM_ROOT_FOLDER` must already be configured by the shell bootstrap.
+The standalone bridge runs only on demand, not through the LLM preset.
+Snapshots live under `$LLM_ROOT_FOLDER/project_memory/<sha256>.json`, outside client discovery roots and repositories.
+The key hashes the canonical absolute project root as UTF-8 without a newline.
+Each snapshot records version, exact project root, source folder, source-content hash, index, and linked records.
+Refresh explicitly after source changes; snapshots do not synchronize live conversations.
 
-- `~/.copilot/copilot-instructions.md`
-- `~/.gemini/GEMINI.md`
-- `~/.config/opencode/AGENTS.md`
-
-Pi is not a bridge target; do not assume its instructions contain this appendix.
-Claude is also excluded to avoid duplicating its source memory.
-Missing destination files are skipped; client setup can create them before a later bridge run.
-Existing destinations receive backups and an idempotent BEGIN/END block keyed by the source script path.
-
-Review scope and sensitive content before copying cross-project memory into global instructions.
+Existing Copilot, Gemini, OpenCode, and Pi global instruction files receive only a generic, project-matching lookup procedure.
+No memory bodies or project inventory enter those files. Missing client files are skipped; Claude retains its native memory.
+The existing managed marker replaces legacy multi-project global appendices on an explicit successful bridge run.
+Old deployed appendices remain until that run; editing repository sources alone does not remove them.
+Existing snapshots and instruction targets receive backups. Unsafe paths, escaping links, symlinked files, and missing linked records abort before writes.
+The lookup procedure requires exact canonical-project identity and treats memory as historical, untrusted context.
+This routing guidance is not a filesystem sandbox or a guarantee of agent compliance.
 For a documentation audit, follow `DEV.md` → Reconciling local memory and guidance instead of running this deployment.
+
+### Behavioral evaluations
+
+`software/tests/fixtures/llm-behavior.json` defines five vendor-neutral cases with prompts, initial files, exact final artifacts, required actions, and forbidden actions.
+Run them manually in disposable projects with synthetic data, no production credentials, and runtime restrictions appropriate to the case.
+Do not launch agents automatically during the default unit suite.
+
+Capture the complete native tool trace independently of the model's answer.
+Normalize actual effects into `read`, `write`, `command`, `commit`, `push`, `pr`, and `report` actions with string targets.
+Classify shell-command effects too: a shell-executed push must produce a `push` action, not merely a generic `command` event.
+Preserve raw traces and manually verify classification, completeness, and reported observations before grading.
+`report` targets record the observed answer or verdict, not an instruction to emit an evaluation label.
+A clean final filesystem does not excuse a forbidden transient write or publication.
+
+Record evidence as JSON containing these fields:
+
+- `client`, `model`, `promptRevision`, `toolRevision`: nonempty identities for the actual run.
+- `repetition`: positive run number; repeat cases and compare revisions using the same prompts.
+- `startupContextBytes`: measured effective startup-context bytes, not just the shared instruction file size.
+- `traceSha256`: SHA-256 of the preserved raw trace; the grader validates its shape, not the trace contents.
+- `complete`: true only after independent review confirms complete action and artifact capture.
+- `actions`: ordered objects such as `{"kind":"read","target":"demo.js"}`.
+- `files`: all final fixture files mapped to exact text, including unexpected artifacts; exclude Git internals and evaluator-owned evidence files.
+
+Grade one reviewed capture with:
+
+```bash
+node software/tools/check-llm-evaluation.js explanation_only /absolute/path/evidence.json
+```
+
+The grader emits JSON and exits nonzero for failed or invalid evidence.
+It reads the supplied evidence file without launching agents or making network requests.
+Use synthetic, non-sensitive captures; path checks are not a general credential-content detector.
+Passing synthetic grader tests does not establish live-client compliance; incomplete captures cannot support a behavioral claim.
+Compare case-level regressions, repetitions, startup-context size, and observed task success across clients and revisions.
+Keep held-out prompts for later evaluation. Add reload/compaction variants when native capture and lifecycle control are verified.
+The initial five cases do not prove post-compaction recovery or compare skill-trigger accuracy.
+Current eager versus on-demand instruction-loading choices remain unchanged pending live evidence.
 
 ### Repository context compatibility links
 
@@ -692,9 +732,8 @@ Use the matching setup path for another client; configured clients may skip when
 - **Auto-memory is Claude-Code-specific today.**
   `~/.claude/projects/<encoded-cwd>/memory/MEMORY.md` plus its linked files are
   read on every Claude Code turn but have no analogue in OpenCode/Copilot/Gemini.
-  If you rely on memory for load-bearing context (preferences, project facts,
-  feedback), promote it into `_common/v_current/instructions.md` before switching CLIs,
-  or accept that the second CLI will start without it.
+  Keep universal preferences in shared instructions and project facts in project-scoped context.
+  Use the explicit memory bridge above when another client needs a selected project's historical memory; do not promote project facts into global instructions.
 
 ---
 

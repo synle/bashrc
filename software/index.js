@@ -85,12 +85,12 @@ const getRuntimeOption = (optionKey, parseFunc = parseString) => {
  * suitable for `JSON.parse`. Comment markers inside string literals are preserved
  * (the scanner tracks string state and respects backslash escapes).
  *
- * Intentionally hand-rolled rather than pulled from a dep — presets.jsonc is the
- * only JSONC surface in this repo and avoiding an npm dep keeps the bootstrap
- * pipeline (curl | bash, no node_modules yet) working.
+ * Dependency-free so registry, presets, and configuration reads also work before
+ * node_modules exists. Comment removal preserves token boundaries.
  *
  * @param {string} text - Raw JSONC text
  * @returns {string} Equivalent text with comments and trailing commas removed
+ * @throws {SyntaxError} When a block comment is unterminated; never includes input bytes.
  */
 function stripJsoncComments(text) {
   let out = "";
@@ -117,19 +117,40 @@ function stripJsoncComments(text) {
       }
     } else if (c === "/" && next === "/") {
       // Line comment — skip to end-of-line.
-      while (i < n && text[i] !== "\n") i++;
+      while (i < n && text[i] !== "\n" && text[i] !== "\r") i++;
+      out += " ";
     } else if (c === "/" && next === "*") {
       // Block comment — skip to closing "*/".
       i += 2;
       while (i < n && !(text[i] === "*" && i + 1 < n && text[i + 1] === "/")) i++;
+      if (i >= n) throw new SyntaxError("Unterminated JSONC block comment");
       i += 2;
+      out += " ";
     } else {
       out += c;
       i++;
     }
   }
-  // Drop trailing commas immediately before `}` or `]` (with optional whitespace).
-  return out.replace(/,(\s*[}\]])/g, "$1");
+  // Remove trailing commas only outside strings; literal text such as ",}" is data.
+  let result = "";
+  let inString = false;
+  let previous = "";
+  for (let offset = 0; offset < out.length; offset++) {
+    const character = out[offset];
+    if (inString && character === "\\") {
+      result += character + (out[++offset] || "");
+      continue;
+    }
+    if (character === '"') inString = !inString;
+    if (!inString && character === ",") {
+      let nextOffset = offset + 1;
+      while (/\s/.test(out[nextOffset] || "") && nextOffset < out.length) nextOffset++;
+      if ((out[nextOffset] === "}" || out[nextOffset] === "]") && previous && !"[{,:".includes(previous)) continue;
+    }
+    result += character;
+    if (!/\s/.test(character)) previous = character;
+  }
+  return result;
 }
 
 /**
@@ -2584,32 +2605,21 @@ function copyFile(srcPath, destPath) {
 }
 
 /**
- * Parses a JSON string that may contain comments or non-standard syntax by using eval.
- * Exits the process if the input is empty.
- * @param {string} oldText - The raw JSON/JS text to parse
- * @returns {object} The parsed object
+ * Parses JSONC as data without evaluating JavaScript or disclosing input in errors.
+ * @param {string} oldText - JSON text, optionally containing comments and trailing commas.
+ * @returns {*} Parsed JSON value.
+ * @throws {SyntaxError} On empty or malformed JSONC; input bytes are not included.
+ * @throws {TypeError} For non-string input.
  */
 function parseJsonWithComments(oldText) {
-  oldText = (oldText || "").trim();
-  if (!oldText) {
-    throw new Error("parseJsonWithComments: empty input");
-  }
-  // Strip single-line comments (// ...) and block comments (/* ... */) before parsing.
-  // Avoids using eval() for security. Handles most common JSON-with-comments patterns.
-  const stripped = oldText
-    .replace(/\/\/.*$/gm, "") // single-line comments
-    .replace(/\/\*[\s\S]*?\*\//g, "") // block comments
-    .replace(/,\s*([}\]])/g, "$1") // trailing commas
-    .trim();
+  if (oldText === null || oldText === undefined || oldText === "") throw new SyntaxError("parseJsonWithComments: empty input");
+  if (typeof oldText !== "string") throw new TypeError("parseJsonWithComments: input must be a string");
+  oldText = oldText.trim();
+  if (!oldText) throw new SyntaxError("parseJsonWithComments: empty input");
   try {
-    return JSON.parse(stripped);
-  } catch (_) {
-    // Fallback for edge cases (e.g. unquoted keys, JS expressions) — use Function instead of eval
-    try {
-      return new Function(`return (${oldText})`)();
-    } catch (e) {
-      throw new Error(`parseJsonWithComments: failed to parse input - ${e.message} - ${oldText.replace(/\s+/g, " ").substr(0, 200)}...`);
-    }
+    return JSON.parse(stripJsoncComments(oldText));
+  } catch {
+    throw new SyntaxError("parseJsonWithComments: failed to parse input");
   }
 }
 

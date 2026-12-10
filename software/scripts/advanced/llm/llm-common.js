@@ -123,9 +123,8 @@ const SHARED_MCP_NAME_PREFIX = "sy-mcp-";
 /**
  * Loads the shared MCP server registry from `_common/mcp-servers.jsonc` and
  * returns the inner `mcpServers` map (an object of `name → server-config`).
- * Returns an empty object when the file is missing, unreadable, or the
- * `mcpServers` key is absent — callers can iterate the result without
- * additional guards.
+ * Rejects unreadable or malformed registries before reconciliation can remove
+ * installed servers. An explicit empty mcpServers object remains valid.
  *
  * Resolves the registry-only `argsOnMac` key: on macOS it replaces `args`,
  * elsewhere it is ignored. Registry-only excludeClients filters named clients.
@@ -134,34 +133,82 @@ const SHARED_MCP_NAME_PREFIX = "sy-mcp-";
  * @param {boolean} [isOsMac] - Override for macOS detection. When omitted, uses the global `is_os_mac` flag.
  * @param {string} [client="all"] - Deployment identity; all returns the unfiltered inventory.
  * @returns {Promise<Record<string, any>>} Eligible server configs in standard shape.
- * @throws {TypeError} On an unknown client or malformed excludeClients metadata; no configuration is written.
+ * @throws {Error} On unreadable JSONC, invalid server shapes, metadata, or client identity; no configuration is written.
  */
 async function loadSharedMcpServers(isOsMac, client = "all") {
-  if (client !== "all" && !SHARED_MCP_CLIENTS.includes(client)) throw new TypeError("Unknown MCP deployment client");
-  const isMac = isOsMac !== undefined ? isOsMac : is_os_mac;
-  /** @type {{ mcpServers?: Record<string, any> } | null} */
-  const json = await readJson`${SHARED_MCP_REGISTRY_PATH}`;
-  if (!json || typeof json !== "object") return {};
-  /** @type {Record<string, any>} */
-  const servers = json.mcpServers && typeof json.mcpServers === "object" ? json.mcpServers : {};
-  /** @type {Record<string, any>} */
-  const resolved = {};
-  for (const [name, entry] of Object.entries(servers)) {
-    if (!entry || typeof entry !== "object") {
-      resolved[name] = entry;
-      continue;
-    }
-    const { argsOnMac, excludeClients, ...rest } = entry;
+  return resolveSharedMcpServers(await readSharedMcpRegistry(), isOsMac !== undefined ? isOsMac : is_os_mac, client);
+}
+
+/**
+ * Reads and validates the complete registry without executing expressions or hiding errors.
+ * @returns {Promise<Record<string, any>>} Validated registry entries, including client metadata.
+ * @throws {Error} For missing/invalid JSONC, malformed fields, or normalized-name collisions; performs no writes.
+ */
+async function readSharedMcpRegistry() {
+  const registry = parseJsonWithComments(await readText`${SHARED_MCP_REGISTRY_PATH}`);
+  /** @type {(value: any) => boolean} True for a non-null, non-array object. */
+  const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  /** @type {(value: any) => boolean} True for a string-valued object. */
+  const isStringMap = (value) => isObject(value) && Object.values(value).every((item) => typeof item === "string");
+  if (!isObject(registry) || !isObject(registry.mcpServers)) throw new TypeError("MCP registry mcpServers must be an object");
+  /** @type {Set<string>} Native names already validated, before exclusions. */
+  const names = new Set();
+  for (const [name, entry] of Object.entries(registry.mcpServers)) {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(name) || !isObject(entry))
+      throw new TypeError("MCP registry entry must have a valid name and object value");
+    if (names.has(name.toLowerCase())) throw new TypeError("MCP registry names must be unique after lowercasing");
+    names.add(name.toLowerCase());
     if (
-      excludeClients !== undefined &&
-      (!Array.isArray(excludeClients) || excludeClients.some((item) => !SHARED_MCP_CLIENTS.includes(item)))
+      entry.excludeClients !== undefined &&
+      (!Array.isArray(entry.excludeClients) || entry.excludeClients.some((item) => !SHARED_MCP_CLIENTS.includes(item)))
     ) {
       throw new TypeError("MCP excludeClients must be an array of supported client names");
     }
-    if (excludeClients?.includes(client)) continue;
-    resolved[name] = isMac && Array.isArray(argsOnMac) ? { ...rest, args: argsOnMac } : rest;
+    for (const key of ["args", "argsOnMac"]) {
+      if (entry[key] !== undefined && (!Array.isArray(entry[key]) || entry[key].some((item) => typeof item !== "string")))
+        throw new TypeError(`MCP registry ${key} must be a string array`);
+    }
+    for (const key of ["env", "headers"]) {
+      if (entry[key] !== undefined && !isStringMap(entry[key])) throw new TypeError(`MCP registry ${key} must contain string values`);
+    }
+    if (entry.command !== undefined) {
+      if (
+        typeof entry.command !== "string" ||
+        !entry.command.trim() ||
+        /[\x00-\x1f]/.test(entry.command) ||
+        entry.url !== undefined ||
+        (entry.type !== undefined && entry.type !== "stdio")
+      )
+        throw new TypeError("MCP registry command requires a nonempty stdio launcher without url");
+    } else if (
+      typeof entry.url !== "string" ||
+      !/^https?:\/\/[^\s/]+(?:\/[^\s]*)?$/.test(entry.url) ||
+      (entry.type !== undefined && entry.type !== "http")
+    ) {
+      throw new TypeError("MCP registry url requires an HTTP transport and http(s) URL");
+    }
   }
-  return resolved;
+  return registry.mcpServers;
+}
+
+/**
+ * Resolves platform/client metadata from one already-validated registry snapshot.
+ * @param {Record<string, any>} servers - Complete validated inventory.
+ * @param {boolean} isMac - Whether macOS argument overrides apply.
+ * @param {string} client - Supported client identity, or all.
+ * @returns {Record<string, any>} Eligible native entries without registry metadata.
+ * @throws {TypeError} For an unsupported client; performs no IO.
+ */
+function resolveSharedMcpServers(servers, isMac, client) {
+  if (client !== "all" && !SHARED_MCP_CLIENTS.includes(client)) throw new TypeError("Unknown MCP deployment client");
+  return Object.fromEntries(
+    Object.entries(servers)
+      .filter(([, entry]) => !entry.excludeClients?.includes(client))
+      .map(([name, { argsOnMac, excludeClients, ...rest }]) => [
+        name,
+        isMac && argsOnMac !== undefined ? { ...rest, args: argsOnMac } : rest,
+      ]),
+  );
 }
 
 /**
@@ -239,9 +286,11 @@ async function deploySharedMcpServers(targetPath, managedConfig = {}, format = "
   /** @type {string} Native server-map key. */
   const key = format === "opencode" ? "mcp" : "mcpServers";
   /** @type {Record<string, any>} Resolved standard-shape registry entries. */
-  const servers = await loadSharedMcpServers(undefined, client);
+  const registry = await readSharedMcpRegistry();
+  /** @type {Record<string, any>} Eligible native entries from the same validated snapshot. */
+  const servers = resolveSharedMcpServers(registry, is_os_mac, client);
   /** @type {Set<string>} Complete bare inventory, including servers excluded for this client. */
-  const bareNames = new Set(Object.keys(await loadSharedMcpServers()));
+  const bareNames = new Set(Object.keys(registry));
 
   /** @type {string} Raw local bytes; readJson's parse-error fallback would lose user data. */
   let content = "";
@@ -253,8 +302,7 @@ async function deploySharedMcpServers(targetPath, managedConfig = {}, format = "
   /** @type {Record<string, any>} Existing config, empty only for missing or empty files. */
   let existing = {};
   try {
-    // The older parseJsonWithComments helper evaluates JavaScript on parse errors.
-    existing = content.trim() ? JSON.parse(stripJsoncComments(content)) : {};
+    existing = content.trim() ? parseJsonWithComments(content) : {};
   } catch {
     // Do not include raw parser errors: they can contain credentials from the file.
     throw new TypeError("MCP configuration must contain valid JSON or JSONC");

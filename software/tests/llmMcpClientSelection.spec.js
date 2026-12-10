@@ -134,14 +134,9 @@ describe("MCP client selection", () => {
     expect(fileSystem["/mock/mcp.json.bak_original"]).toBe(original);
   });
 
-  it("retains malformed entry shapes for native consumer validation", async () => {
+  it("rejects malformed entries before native deployment", async () => {
     fetchResponses[REGISTRY_PATH] = '{"mcpServers":{"missing":null,"text":"bad"}}';
-    expect(await getIndexFunction("loadSharedMcpServers")(false, "pi")).toMatchInlineSnapshot(`
-      {
-        "missing": null,
-        "text": "bad",
-      }
-    `);
+    await expect(getIndexFunction("loadSharedMcpServers")(false, "pi")).rejects.toThrow("object value");
   });
 
   it.each(["standard", "opencode"])("matches names case-sensitively and only at exact boundaries (%s)", async (format) => {
