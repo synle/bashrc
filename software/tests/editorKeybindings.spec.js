@@ -1,8 +1,8 @@
 /**
- * @file editorKeybindings.spec.js — Validates the three editor keybinding
+ * @file editorKeybindings.spec.js \u2014 Validates the three editor keybinding
  *   JSONC source files (VS Code, Sublime Text, Zed) have no duplicate keys
- *   within the same context block. Duplicate keys cause silent overrides —
- *   only the last entry wins — which is a common source of regressions
+ *   within the same context block. Duplicate keys cause silent overrides \u2014
+ *   only the last entry wins \u2014 which is a common source of regressions
  *   (e.g. F5 bound twice, second entry shadowing the first).
  */
 
@@ -37,13 +37,13 @@ function readJsonc(relPath) {
 
 // --- VS Code ----------------------------------------------------------------
 
-describe("VS Code keybindings — no duplicate keys", () => {
+describe("VS Code keybindings \u2014 no duplicate keys", () => {
   const keybindings = readJsonc("software/scripts/advanced/vs-code-keys.common.jsonc");
 
   /**
    * VS Code allows duplicate keys when they have different `when` clauses
    * (context-dependent dispatch). Only flag duplicates where NEITHER entry
-   * has a `when` clause — those would silently override.
+   * has a `when` clause \u2014 those would silently override.
    * @param {Array} entries - Keybinding entries.
    * @returns {Array} Duplicate entries without disambiguation.
    */
@@ -105,7 +105,7 @@ describe("VS Code keybindings — no duplicate keys", () => {
 
 // --- Sublime Text -----------------------------------------------------------
 
-describe("Sublime Text keybindings — no duplicate keys", () => {
+describe("Sublime Text keybindings \u2014 no duplicate keys", () => {
   const keybindings = readJsonc("software/scripts/advanced/sublime-text-keys.common.jsonc");
 
   /**
@@ -123,7 +123,7 @@ describe("Sublime Text keybindings — no duplicate keys", () => {
   /**
    * Sublime Text allows duplicate keys when they have different `context`
    * arrays (context-dependent dispatch). Only flag duplicates where NEITHER
-   * entry has a `context` — those would silently override.
+   * entry has a `context` \u2014 those would silently override.
    * @param {Array} entries - Keybinding entries.
    * @returns {Array} Duplicate entries without disambiguation.
    */
@@ -185,7 +185,7 @@ describe("Sublime Text keybindings — no duplicate keys", () => {
 
 // --- Zed --------------------------------------------------------------------
 
-describe("Zed keybindings — no duplicate keys", () => {
+describe("Zed keybindings \u2014 no duplicate keys", () => {
   const keybindings = readJsonc("software/scripts/advanced/zed-keys.common.jsonc");
 
   /**
@@ -216,16 +216,16 @@ describe("Zed keybindings — no duplicate keys", () => {
     }
   });
 
-  it("F5 is bound to ReloadActiveItem (revert + reload from disk)", () => {
+  it("F5 is bound to ReloadFile (revert + reload from disk)", () => {
     const noContext = keybindings.find((e) => !e.context);
     expect(noContext).toBeDefined();
-    expect(noContext.bindings["f5"]).toBe("workspace::ReloadActiveItem");
+    expect(noContext.bindings["f5"]).toBe("editor::ReloadFile");
   });
 
-  it("OS_KEY-shift-r is bound to ReloadActiveItem (revert + reload from disk)", () => {
+  it("OS_KEY-shift-r is bound to ReloadFile (revert + reload from disk)", () => {
     const noContext = keybindings.find((e) => !e.context);
     expect(noContext).toBeDefined();
-    expect(noContext.bindings["OS_KEY-shift-r"]).toBe("workspace::ReloadActiveItem");
+    expect(noContext.bindings["OS_KEY-shift-r"]).toBe("editor::ReloadFile");
   });
 });
 

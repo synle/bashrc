@@ -20,7 +20,7 @@
       // The PHYSICAL chord is unchanged — on a US keyboard `cmd+shift+\` and
       // `cmd+|` are the same keypress.
 
-      // ---- Sidebar / panels ----
+      // --- Sidebar / panels ---
       // toggle the left dock (project panel / file tree) — matches Sublime's
       // `toggle_side_bar` and VS Code's `workbench.action.toggleSidebarVisibility`
       "OS_KEY-\\": "workspace::ToggleLeftDock",
@@ -36,13 +36,12 @@
       // future default change can't silently break it. Mirrors VS Code's
       // `ctrl+`` -> workbench.action.terminal.toggleTerminal.
       "ctrl-`": "terminal_panel::Toggle",
-      // F5 — reload/revert the active file from disk. Zed auto-refreshes the project
-      // panel (file watcher), and ReloadActiveItem discards unsaved changes + reloads,
-      // so the old 3-action sequence collapses to one valid action. (project_panel::Refresh
-      // and pane::RevertEditor are not real Zed actions.)
-      "f5": "workspace::ReloadActiveItem",
+      // F5 reloads the active editor file from disk with Zed's documented action.
+      // https://zed.dev/docs/all-actions.html
+      // The project panel refreshes automatically through its file watcher.
+      "f5": "editor::ReloadFile",
 
-      // ---- Tabs / panes / windows ----
+      // --- Tabs / panes / windows ---
       // new file tab — matches VS Code `workbench.action.files.newUntitledFile` / Sublime `new_file`
       "OS_KEY-n": "workspace::NewFile",
       // new window — matches VS Code `workbench.action.newWindow`
@@ -77,14 +76,14 @@
       // open new terminal in editor area — matches VS Code `createTerminalEditor` (alt+t)
       "OS_KEY-t": "workspace::NewCenterTerminal",
 
-      // ---- File operations ----
+      // --- File operations ---
       // save / save all — matches VS Code `workbench.action.files.save{,All}`
       "OS_KEY-s": "workspace::Save",
       "OS_KEY-shift-s": "workspace::SaveAll",
       // reload/revert — alternative to F5 (same single action)
-      "OS_KEY-shift-r": "workspace::ReloadActiveItem",
+      "OS_KEY-shift-r": "editor::ReloadFile",
 
-      // ---- Editing ----
+      // --- Editing ---
       // select all — matches VS Code `editor.action.selectAll`
       "OS_KEY-a": "editor::SelectAll",
       // copy / paste / cut. Auto-mirrored to Terminal context by zed.js, but the
@@ -108,7 +107,7 @@
       // `editor.action.selectHighlights` (OS_KEY+ctrl+g).
       "OS_KEY-ctrl-g": "editor::SelectAllMatches",
 
-      // ---- Find / search ----
+      // --- Find / search ---
       // find in buffer — matches VS Code `actions.find`
       "OS_KEY-f": "buffer_search::Deploy",
       // format document — unified cross-editor chord (ctrl+shift+cmd+f mac / ctrl+shift+alt+f linux)
@@ -126,7 +125,7 @@
       "OS_KEY-shift-f": "workspace::NewSearch",
       "OS_KEY-shift-h": "workspace::NewSearch",
 
-      // ---- Navigation ----
+      // --- Navigation ---
       // go to line — matches VS Code `workbench.action.gotoLine`
       "OS_KEY-;": "go_to_line::Toggle",
       // go to symbol in file — matches VS Code `workbench.action.gotoSymbol`
@@ -138,7 +137,7 @@
       // find references — matches VS Code `editor.action.goToReferences`
       "shift-enter": "editor::FindAllReferences",
 
-      // ---- Cursor movement (mirrors VS Code's Windows alt+arrow set) ----
+      // --- Cursor movement (mirrors VS Code's Windows alt+arrow set) ---
       // Whole-buffer navigation uses literal Ctrl on every platform.
       "ctrl-home": "editor::MoveToBeginning",
       "ctrl-end": "editor::MoveToEnd",
@@ -190,7 +189,7 @@
       // against the Zed binary's bundled keymap, which ships `ctrl-m` as a JetBrains-compat default.
       "ctrl-m": "editor::MoveToEnclosingBracket",
 
-      // ---- Editor splits / pane layout ----
+      // --- Editor splits / pane layout ---
       // split the current pane to the right / down — matches VS Code's `splitEditor` /
       // `splitEditorDown` (ctrl+d / ctrl+'). Zed actions: pane::SplitRight / pane::SplitDown.
       "ctrl-d": "pane::SplitRight",
@@ -201,12 +200,12 @@
       // `editorLayoutSingle` (ctrl+w). Zed: pane::CloseAllItems.
       "ctrl-w": "pane::CloseAllItems",
 
-      // ---- Folding ----
+      // --- Folding ---
       // fold / unfold — matches VS Code `editor.{fold,unfold}`
       "OS_KEY-,": "editor::Fold",
       "OS_KEY-.": "editor::UnfoldLines",
 
-      // ---- Zoom ----
+      // --- Zoom ---
       // buffer (editor) font zoom — matches VS Code `editor.action.fontZoom{In,Out,Reset}`
       "OS_KEY-=": "zed::IncreaseBufferFontSize",
       "OS_KEY--": "zed::DecreaseBufferFontSize",
@@ -215,7 +214,7 @@
       "OS_KEY-shift-=": "zed::IncreaseUiFontSize",
       "OS_KEY-shift--": "zed::DecreaseUiFontSize",
 
-      // ---- Rename (F2 across all editors) ----
+      // --- Rename (F2 across all editors) ---
       "f2": "editor::Rename",
     },
   },

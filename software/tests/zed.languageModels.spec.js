@@ -3,11 +3,12 @@ import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
 import vm from "vm";
+import { parse } from "jsonc-parser";
 import { getIndexFunction, expandSourceMarkers } from "./setup.js";
 
 const clone = getIndexFunction("clone");
 
-// ---- Load zed.js (with every SOURCE marker — editor.common.js + llm-common.js — inlined) ----
+// --- Load zed.js (with every SOURCE marker \u2014 editor.common.js + llm-common.js \u2014 inlined) ---
 const zedRaw = fs.readFileSync("software/scripts/advanced/zed.js", "utf-8");
 const zedSource = expandSourceMarkers(zedRaw);
 
@@ -59,9 +60,9 @@ function loadZed(overrides = {}) {
     writeJson: async () => {},
     readJson: async () => ({}),
     writeBuildArtifact: async () => {},
-    // llm-common.js helpers — inlined via SOURCE; mock the ip-address.config lookup so the
+    // llm-common.js helpers \u2014 inlined via SOURCE; mock the ip-address.config lookup so the
     // sourced module's top-level evaluation doesn't try to hit the real filesystem.
-    // 192.0.2.45 is RFC 5737 TEST-NET-1 (documentation range) — the real address is declared
+    // 192.0.2.45 is RFC 5737 TEST-NET-1 (documentation range) \u2014 the real address is declared
     // only in software/metadata/ip-address.config, never in code or tests.
     getOllamaHosts: async () => [
       { ip: "192.0.2.45", hostname: "my-desktop", tags: ["OLLAMA_REMOTE"], isDefault: true, isLocal: false },
@@ -74,7 +75,33 @@ function loadZed(overrides = {}) {
   return sandbox;
 }
 
-// ---- _getZedKeymap: OS_KEY substitution ----
+// --- Generated reload keybindings ---
+
+describe.each([
+  { platform: "macOS", isMac: true, chord: "cmd-shift-r" },
+  { platform: "Linux/Windows", isMac: false, chord: "alt-shift-r" },
+])("generated $platform reload keybindings", ({ isMac, chord }) => {
+  it("uses the documented file reload action for global and mirrored shortcuts", () => {
+    const source = parse(fs.readFileSync("software/scripts/advanced/zed-keys.common.jsonc", "utf8"));
+    const result = loadZed()._getZedKeymap(source, isMac);
+    const globalBindings = result.find((entry) => !entry.context).bindings;
+    const terminalBindings = result.filter((entry) => entry.context === "Terminal").map((entry) => entry.bindings);
+
+    expect({
+      f5: globalBindings.f5,
+      reloadChord: globalBindings[chord],
+      terminalReload: Object.assign({}, ...terminalBindings)[chord],
+    }).toMatchInlineSnapshot(`
+      {
+        "f5": "editor::ReloadFile",
+        "reloadChord": "editor::ReloadFile",
+        "terminalReload": "editor::ReloadFile",
+      }
+    `);
+  });
+});
+
+// --- _getZedKeymap: OS_KEY substitution ---
 
 describe("_getZedKeymap > OS_KEY substitution", () => {
   it("should substitute OS_KEY -> alt on Windows/Linux", () => {
@@ -90,7 +117,7 @@ describe("_getZedKeymap > OS_KEY substitution", () => {
   });
 });
 
-// ---- _getZedKeymap: terminal-context mirroring ----
+// --- _getZedKeymap: terminal-context mirroring ---
 
 describe("_getZedKeymap > terminal-context mirroring", () => {
   it("should mirror alt- bindings into a Terminal-context entry on Linux/Windows", () => {
@@ -102,7 +129,7 @@ describe("_getZedKeymap > terminal-context mirroring", () => {
             "OS_KEY-\\": "workspace::ToggleLeftDock",
             "OS_KEY-|": "workspace::ToggleRightDock",
             "ctrl-`": "terminal_panel::Toggle",
-            f5: "workspace::ReloadActiveItem",
+            f5: "editor::ReloadFile",
           },
         },
       ],
@@ -113,7 +140,7 @@ describe("_getZedKeymap > terminal-context mirroring", () => {
     // Mirror entry appended.
     const mirror = result.find((e) => e.context === "Terminal");
     expect(mirror).toBeDefined();
-    // Only OS-modifier bindings are in the mirror — ctrl-` and f5 are NOT.
+    // Only OS-modifier bindings are in the mirror \u2014 ctrl-` and f5 are NOT.
     expect(mirror.bindings).toEqual({
       "alt-\\": "workspace::ToggleLeftDock",
       "alt-|": "workspace::ToggleRightDock",
@@ -134,17 +161,17 @@ describe("_getZedKeymap > terminal-context mirroring", () => {
     const zed = loadZed();
     const result = zed._getZedKeymap([{ bindings: { "ctrl-OS_KEY-|": "editor::ToggleSoftWrap" } }], false);
     const mirror = result.find((e) => e.context === "Terminal");
-    // ctrl-alt-| has alt as a token in the chord — should be mirrored.
+    // ctrl-alt-| has alt as a token in the chord \u2014 should be mirrored.
     expect(mirror.bindings).toEqual({ "ctrl-alt-|": "editor::ToggleSoftWrap" });
   });
 
   it("should NOT mirror bindings without the OS modifier", () => {
     const zed = loadZed();
     const result = zed._getZedKeymap(
-      [{ bindings: { "ctrl-`": "terminal_panel::Toggle", f5: "workspace::ReloadActiveItem", "ctrl-shift-p": "command_palette::Toggle" } }],
+      [{ bindings: { "ctrl-`": "terminal_panel::Toggle", f5: "editor::ReloadFile", "ctrl-shift-p": "command_palette::Toggle" } }],
       false,
     );
-    // No OS-modifier bindings — no Terminal entry should be appended.
+    // No OS-modifier bindings \u2014 no Terminal entry should be appended.
     const mirror = result.find((e) => e.context === "Terminal");
     expect(mirror).toBeUndefined();
   });
@@ -167,7 +194,7 @@ describe("_getZedKeymap > terminal-context mirroring", () => {
     );
     // The Editor-context entry stays untouched.
     expect(result[0]).toEqual({ context: "Editor", bindings: { "alt-d": "editor::DuplicateLine" } });
-    // Only the no-context binding is mirrored — the Editor one is not.
+    // Only the no-context binding is mirrored \u2014 the Editor one is not.
     const mirror = result.find((e) => e.context === "Terminal");
     expect(mirror.bindings).toEqual({ "alt-\\": "workspace::ToggleLeftDock" });
     expect(mirror.bindings).not.toHaveProperty("alt-d");
@@ -175,13 +202,13 @@ describe("_getZedKeymap > terminal-context mirroring", () => {
 
   it("should not append a Terminal entry when the input has no OS-modifier bindings", () => {
     const zed = loadZed();
-    const result = zed._getZedKeymap([{ bindings: { f5: "workspace::ReloadActiveItem" } }], false);
+    const result = zed._getZedKeymap([{ bindings: { f5: "editor::ReloadFile" } }], false);
     expect(result).toHaveLength(1);
     expect(result[0].context).toBeUndefined();
   });
 });
 
-// ---- _buildZedLanguageModelsBlock: Ollama provider pre-registration ----
+// --- _buildZedLanguageModelsBlock: Ollama provider pre-registration ---
 //
 // New signature (post-DRY refactor against llm-common.js's getOllamaProviderInputs):
 //   _buildZedLanguageModelsBlock(providers) where each provider is
