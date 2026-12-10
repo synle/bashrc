@@ -7,7 +7,7 @@ This repository bootstraps dotfiles and machine configuration across macOS, Ubun
 The engine selects scripts and emits bash; bash installs tools, writes configuration, and assembles `~/.bash_syle` from managed blocks.
 
 The Vite + React webapp lives in `webapp/` and `src/`; its published entry point is documented in `README.md`.
-The configured test suites use `software/tests/`; `tests/` also contains webapp utility tests outside that default unit glob.
+The configured test suites use `software/tests/`; the default unit suite also collects webapp utility tests under `tests/`.
 CI regenerates build artifacts under `.build/`.
 
 ## Key Directories
@@ -21,7 +21,7 @@ CI regenerates build artifacts under `.build/`.
 | `software/tools/`                               | Dev tooling: `build-include.js` (marker-inline builder), `build-installer.js`, `doctor.sh`, `new-script.sh`, formatters.                                                                                                                                      |
 | `software/tests/`                               | Vitest unit + integration specs for the engine.                                                                                                                                                                                                               |
 | `webapp/`, `src/`                               | Vite + React demo site published to GitHub Pages.                                                                                                                                                                                                             |
-| `tests/`                                        | Webapp utility tests outside the `software/tests/**/*.spec.js` default unit glob; do not count them as covered by `npm test`.                                                                                                                                 |
+| `tests/`                                        | Webapp utility tests collected by the default unit suite through `tests/**/*.test.js`.                                                                                                                                                                        |
 | `.build/`                                       | Generated artifacts committed back by CI (editor configs, host files). Per-OS `profile_bashrc_<os>.sh` not tracked in git — mirrored to the `binary-cache` release, copied into `dist/` by publish for same-origin Pages fetch.                               |
 | `docs/`                                         | Topical knowledge bases (bash, git, CICD, Docker, K8s, OS notes).                                                                                                                                                                                             |
 | `.agents/skills/`                               | Canonical repository-local skills; `.claude/skills` is the compatibility link.                                                                                                                                                                                |

@@ -12,14 +12,17 @@
   _warn=0
   _fail=0
 
+  # Print a successful check for message $1 and increment the pass count; returns zero.
   function _check_pass() {
     printf '%s\n' "  [PASS] $1"
     _pass=$((_pass + 1))
   }
+  # Print a warning for message $1 and increment the warning count; returns zero.
   function _check_warn() {
     printf '%s\n' "  [WARN] $1"
     _warn=$((_warn + 1))
   }
+  # Print a failed check for message $1 and increment the failure count; returns zero.
   function _check_fail() {
     printf '%s\n' "  [FAIL] $1"
     _fail=$((_fail + 1))
@@ -37,7 +40,7 @@
   if type -P node > /dev/null 2>&1; then
     _check_pass "node found ($(node -v 2> /dev/null))"
   else
-    _check_fail "node not found - run 'make setup_local' or install Node.js"
+    _check_fail "node not found - install Node.js, then run 'make setup_local_full'"
   fi
 
   # npm
@@ -61,9 +64,9 @@
     _check_fail "git not found"
   fi
 
-  # prettier (optional)
+  # oxfmt via npm (optional)
   if type -P npx > /dev/null 2>&1; then
-    _check_pass "npx found (for prettier formatting)"
+    _check_pass "npx found (for oxfmt formatting)"
   else
     _check_warn "npx not found - 'make format' may not work"
   fi
@@ -189,7 +192,7 @@
       _check_pass "All BEGIN/END markers are paired ($_marker_count pairs)"
     fi
   else
-    _check_warn "~/.bash_syle not found - run 'make setup_local' to generate"
+    _check_warn "~/.bash_syle not found - run 'make setup_local_profile' to generate"
   fi
 
   # check source template markers
@@ -209,9 +212,9 @@
 
   for target_file in run.sh; do
     if [ -f "$target_file" ]; then
-      _has_begin=$(grep -c '# BEGIN software/' "$target_file" 2> /dev/null || printf '%s\n' 0)
-
-      # END software/' "$target_file" 2> /dev/null || echo 0)
+      # grep -c prints zero on no match; do not append another zero to the count.
+      _has_begin=$(grep -c '# BEGIN software/' "$target_file") || _has_begin=0
+      _has_end=$(grep -c '# END software/' "$target_file") || _has_end=0
       if [ "$_has_begin" -gt 0 ] && [ "$_has_begin" = "$_has_end" ]; then
         _check_pass "$target_file has $_has_begin build-include marker pair(s)"
       elif [ "$_has_begin" != "$_has_end" ]; then
@@ -231,7 +234,7 @@
     if [ -d "$_dir" ]; then
       _check_pass "$_dir exists"
     else
-      _check_warn "$_dir missing - run 'make setup_local --setup' to create"
+      _check_warn "$_dir missing - run 'make setup_local_full' to create"
     fi
   done
 
@@ -239,7 +242,7 @@
     if [ -f "$_file" ]; then
       _check_pass "$(basename "$_file") exists"
     else
-      _check_warn "$(basename "$_file") missing - run 'make setup_local --setup' to create"
+      _check_warn "$(basename "$_file") missing - run 'make setup_local_full' to create"
     fi
   done
 
@@ -290,7 +293,7 @@
   if [ -n "$_git_email" ]; then
     _check_pass "git user.email is configured ($_git_email)"
   else
-    _check_warn "git user.email not configured - run 'make setup_local --setup' to set"
+    _check_warn "git user.email not configured - run 'make setup_local_full' to set"
   fi
 
   _git_name=$(git config --global user.name 2> /dev/null || true)

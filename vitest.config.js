@@ -29,7 +29,7 @@ const IS_COVERAGE_RUN = process.argv.includes("--coverage") || process.argv.incl
 
 export default defineConfig({
   test: {
-    include: ["software/tests/**/*.spec.js"],
+    include: ["software/tests/**/*.spec.js", "tests/**/*.test.js"],
     exclude: ["software/tests/integration/**", "software/tests/profileSyntax*.spec.js", "software/tests/buildConfigShape*.spec.js"],
     setupFiles: ["software/tests/setup.js"],
     env: {

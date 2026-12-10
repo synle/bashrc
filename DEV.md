@@ -3,6 +3,8 @@
 Personal dotfiles and shell-environment bootstrapper for the platforms listed in `ARCHITECTURE.md`.
 `run.sh` feeds the shared Node engine into a logged bash pipeline; GNU Make provides development and CI targets.
 The Vite + React webapp lives under `webapp/`; tests run on Vitest.
+Webapp builds do not format source files; run formatting explicitly before committing.
+The default unit suite includes the existing webapp utility tests under `tests/`.
 
 ## Quick Start
 

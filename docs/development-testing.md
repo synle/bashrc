@@ -22,7 +22,10 @@ make validate              # full local gate; routine agent work leaves heavier 
 `make precommit` uses dot reporting and shows console logs only for failing tests; direct subprocess or stderr output can still appear.
 Only precommit filters raw `>>> Decky ` progress lines from stderr; other diagnostics and the test exit status remain intact.
 `npm test` and `make test_unit` retain verbose unit output. `make validate` additionally runs local integration; `make precommit` never runs integration.
-Format changed files separately before committing.
+Format changed files separately before committing; `npm run build` does not run formatting.
+The default unit suite collects `software/tests/**/*.spec.js` and `tests/**/*.test.js`.
+The main CI workflow runs this suite once with coverage; Vitest owns its threshold gate.
+The coverage summary reports measured totals without a separate threshold comparison.
 
 Audited tmux, autocomplete VCS, Git/Delta, Vim, and fuzzy-navigation specs live under `software/tests/integration/`.
 Both integration configurations load the shared VM setup and cap workers at two. Only the live configuration includes `rawUrls.spec.js`.

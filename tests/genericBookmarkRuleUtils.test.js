@@ -1,9 +1,12 @@
 /**
- * Tests for genericBookmarkRuleUtils — validates rule validation, URL parsing,
+ * Tests for genericBookmarkRuleUtils - validates rule validation, URL parsing,
  * title cleaning, and the full reconciliation flow with mocked Chrome APIs.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import fs from "fs";
+import path from "path";
+import vm from "vm";
 
 // Mock chrome APIs before importing the module
 const mockBookmarks = [];
@@ -109,8 +112,28 @@ function sampleRule(overrides = {}) {
   };
 }
 
-// Import after mocking
-const { validateRule, reconcileBookmarkRule, reconcileAllBookmarkRules } = await import("../src/helpers/genericBookmarkRuleUtils.js");
+/**
+ * Load the standalone reconciler with explicit adapter doubles, matching the repository VM fixtures.
+ * Its storage.js and configUtils.js siblings are absent from this checkout.
+ * These tests cover reconciliation, not the missing adapters or native extension module loading.
+ */
+const reconcilerSource = fs
+  .readFileSync(path.resolve(__dirname, "../src/helpers/genericBookmarkRuleUtils.js"), "utf8")
+  .replace('import { getBookmarkFolderName, getBookmarkRules } from "./storage.js";', "")
+  .replace('import { sanitizeBookmarkTitle } from "./configUtils.js";', "")
+  .replace(/^export /gm, "");
+/** Public reconciler functions evaluated with isolated Chrome and storage fixtures. */
+const { validateRule, reconcileBookmarkRule, reconcileAllBookmarkRules } = vm.runInNewContext(
+  `(function () { ${reconcilerSource}\nreturn { validateRule, reconcileBookmarkRule, reconcileAllBookmarkRules }; })()`,
+  {
+    chrome,
+    console,
+    getBookmarkFolderName: async () => storageData.bookmarkFolderName,
+    getBookmarkRules: async () => storageData.bookmarkRules,
+    // Fixtures use already-safe titles; sanitization belongs to the absent adapter.
+    sanitizeBookmarkTitle: (title) => title,
+  },
+);
 
 describe("validateRule", () => {
   it("accepts a valid rule", () => {

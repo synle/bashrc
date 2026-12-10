@@ -1156,12 +1156,11 @@ jobs:
             summary+=$'\n'"<details><summary>$name output</summary>"$'\n\n'"\`\`\`"$'\n'"$output"$'\n'"\`\`\`"$'\n'"</details>"$'\n\n'
           }
 
-          run_test_suite "Unit Tests" "ci_test_unit"
+          run_test_suite "Unit Tests & Coverage" "ci_test_coverage"
           run_test_suite "Profile Syntax" "ci_test_profile"
           run_test_suite "Shellcheck & Bash 3.2" "ci_test_shellcheck"
           run_test_suite "Integration Tests" "ci_test_integration"
           run_test_suite "Build Config Shape" "ci_test_buildconfig"
-          run_test_suite "Coverage" "ci_test_coverage"
 
           {
             echo "## Test Results"
@@ -1178,16 +1177,10 @@ jobs:
 
       # Render a "## Coverage" section in the job summary by reading
       # coverage/coverage-summary.json (produced by ci_test_coverage above).
-      # The thresholds mirror vitest.config.js — keep them in sync if you change
-      # the gate. We never fail the build here; the gate failure (if any) already
-      # bubbled up from `ci_test_coverage` and was captured in Test Results.
+      # This table is informational; vitest.config.js owns the coverage thresholds.
+      # Gate failures from ci_test_coverage are captured in Test Results above.
       - name: Coverage Summary
         if: always()
-        env:
-          THRESHOLD_LINES: 42
-          THRESHOLD_STATEMENTS: 44
-          THRESHOLD_BRANCHES: 42
-          THRESHOLD_FUNCTIONS: 52
         run: |
           set -euo pipefail
           summary_file="coverage/coverage-summary.json"
@@ -1205,21 +1198,13 @@ jobs:
           import fs from 'fs';
           const j = JSON.parse(fs.readFileSync('$summary_file', 'utf-8'));
           const t = j.total;
-          const T = {
-            lines: Number(process.env.THRESHOLD_LINES),
-            statements: Number(process.env.THRESHOLD_STATEMENTS),
-            branches: Number(process.env.THRESHOLD_BRANCHES),
-            functions: Number(process.env.THRESHOLD_FUNCTIONS),
-          };
           const rows = ['lines', 'statements', 'branches', 'functions'].map((m) => {
             const pct = t[m].pct;
-            const thr = T[m];
-            const status = pct >= thr ? ':white_check_mark: pass' : ':x: fail';
-            return \`| \${m} | \${pct.toFixed(2)}% (\${t[m].covered}/\${t[m].total}) | \${thr}% | \${status} |\`;
+            return \`| \${m} | \${pct.toFixed(2)}% (\${t[m].covered}/\${t[m].total}) |\`;
           }).join('\n');
           const md = [
-            '| Metric | Coverage | Threshold | Status |',
-            '|--------|----------|-----------|--------|',
+            '| Metric | Coverage |',
+            '|--------|----------|',
             rows,
             '',
             '<details><summary>Per-file coverage (top 20 by line %)</summary>',

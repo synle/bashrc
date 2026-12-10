@@ -3,7 +3,6 @@
   "version": "1.2.0",
   "scripts": {
     "dev": "vite",
-    "prebuild": "npm run format",
     "build": "vite build",
     "format": "oxfmt --write .",
     "setup:hosts": "curl -fsSL https://raw.githubusercontent.com/synle/bashrc/HEAD/run.sh | bash -s -- --files=\"software/scripts/etc-hosts.su.js\"",
