@@ -74,14 +74,18 @@ function renderPrompt({ repository = false, ip = "192.0.2.10,198.51.100.20", mar
 describe.skipIf(!hasStarship)("Starship prompt rendering (integration; requires starship)", () => {
   it("separates identity, network, Git, and runtime fields while preserving the input line", () => {
     const { lines } = renderPrompt({ repository: true });
-    expect(lines[0]).toMatch(/^01:44:08PM U=08:44:08PM \ue0b1 [^\ue0b1]+ \ue0b1 [^\ue0b1]+ \u{1F3E0} \ue0b1 192\.0\.2\.10,198\.51\.100\.20$/u);
+    expect(lines[0]).toMatch(
+      /^01:44:08PM U=08:44:08PM \ue0b1 [^\ue0b1]+ \ue0b1 [^\ue0b1]+ \u{1F3E0} \ue0b1 192\.0\.2\.10,198\.51\.100\.20$/u,
+    );
     expect(lines[1]).toBe("~/project \ue0b1 [prompt-test]");
     expect(lines[2]).toMatch(/^\$5\.2\b.* \u2771$/);
   });
 
   it("marks the work profile with a briefcase icon between hostname and network", () => {
     const { lines } = renderPrompt({ marker: "\u{1F4BC}" });
-    expect(lines[0]).toMatch(/^01:44:08PM U=08:44:08PM \ue0b1 [^\ue0b1]+ \ue0b1 [^\ue0b1]+ \u{1F4BC} \ue0b1 192\.0\.2\.10,198\.51\.100\.20$/u);
+    expect(lines[0]).toMatch(
+      /^01:44:08PM U=08:44:08PM \ue0b1 [^\ue0b1]+ \ue0b1 [^\ue0b1]+ \u{1F4BC} \ue0b1 192\.0\.2\.10,198\.51\.100\.20$/u,
+    );
   });
 
   it("shows the active virtual environment on the prompt line", () => {

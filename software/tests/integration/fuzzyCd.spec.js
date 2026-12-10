@@ -13,8 +13,9 @@ const NAVIGATION = readFileSync("software/bootstrap/profile-advanced.sh", "utf8"
 /** Production summary and help dependencies, without unrelated startup side effects. */
 const CORE = readFileSync("software/bootstrap/profile-core.sh", "utf8");
 /** Production separator helpers called by the ambiguous-selection prompt. */
-const SEPARATOR_HELPERS = readFileSync("software/bootstrap/profile-advanced.sh", "utf8")
-  .match(/^_RAINBOW_BLOCK=[\s\S]*?^function hr\(\) \{[\s\S]*?^\}/m)[0];
+const SEPARATOR_HELPERS = readFileSync("software/bootstrap/profile-advanced.sh", "utf8").match(
+  /^_RAINBOW_BLOCK=[\s\S]*?^function hr\(\) \{[\s\S]*?^\}/m,
+)[0];
 /** Shared ignore registry consumed by the installed fuzzy picker. */
 const PATTERNS = JSON.stringify(getIndexConstant("EDITOR_CONFIGS").ignoredFoldersRegex);
 /** Real controlling terminal; reply only after the actual selection prompt appears. */
