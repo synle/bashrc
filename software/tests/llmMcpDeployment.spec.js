@@ -80,8 +80,16 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
     expect(result.customSetting).toBe("kept");
     expect(Object.keys(result[key]).sort()).toEqual(
       cli === "pi"
-        ? ["personal", "sy-mcp-anydoc", "sy-mcp-codegraph", "sy-mcp-context7", "sy-mcp-playwright"]
-        : ["personal", "sy-mcp-anydoc", "sy-mcp-codegraph", "sy-mcp-context7", "sy-mcp-pi-lens", "sy-mcp-playwright"],
+        ? ["personal", "sy-mcp-anydoc", "sy-mcp-codegraph", "sy-mcp-context7", "sy-mcp-localhost-service-gateway", "sy-mcp-playwright"]
+        : [
+            "personal",
+            "sy-mcp-anydoc",
+            "sy-mcp-codegraph",
+            "sy-mcp-context7",
+            "sy-mcp-localhost-service-gateway",
+            "sy-mcp-pi-lens",
+            "sy-mcp-playwright",
+          ],
     );
     expect(result[key]["sy-mcp-pi-lens"]).toEqual(
       cli === "pi"
@@ -94,6 +102,7 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
     expect(result[key].personal).toEqual({ command: "personal-server" });
     expect(result[key]["sy-mcp-context7"]).toEqual(REQUESTED_SERVERS[key].context7);
     expect(result[key]["sy-mcp-anydoc"]).toEqual(REQUESTED_SERVERS[key].anydoc);
+    expect(result[key]["sy-mcp-localhost-service-gateway"]).toEqual(REQUESTED_SERVERS[key]["localhost-service-gateway"]);
     const first = fileSystem[target];
     await getIndexFunction("doWork")();
     expect(fileSystem[target]).toBe(first);

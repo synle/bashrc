@@ -38,6 +38,7 @@ export const REQUESTED_SERVERS = {
       args: ["-y", "mcp-server-anydoc@latest"],
       env: { npm_config_ignore_scripts: "true" },
     },
+    "localhost-service-gateway": { command: "synle-bashrc-mcp-localhost-service-gateway", args: [] },
   },
   mcp: {
     codegraph: { type: "local", command: ["codegraph", "serve", "--mcp"], environment: { CODEGRAPH_TELEMETRY: "0" }, enabled: true },
@@ -53,6 +54,7 @@ export const REQUESTED_SERVERS = {
       environment: { npm_config_ignore_scripts: "true" },
       enabled: true,
     },
+    "localhost-service-gateway": { type: "local", command: ["synle-bashrc-mcp-localhost-service-gateway"], enabled: true },
   },
 };
 

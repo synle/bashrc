@@ -103,5 +103,11 @@
       "args": ["-y", "mcp-server-anydoc@latest"],
       "env": { "npm_config_ignore_scripts": "true" },
     },
+    // Local MarkItDown adapter. The LLM preset installs this stdio server on PATH.
+    // Conversion reads workspace files only and returns Markdown; it never writes outputs.
+    "localhost-service-gateway": {
+      "command": "synle-bashrc-mcp-localhost-service-gateway",
+      "args": [],
+    },
   },
 }
