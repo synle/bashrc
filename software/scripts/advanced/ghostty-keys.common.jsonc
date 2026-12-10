@@ -26,6 +26,7 @@
 
   // --- Window ---
   { "key": "OS_KEY+n", "action": "new_window" },
+  { "key": "OS_KEY+shift+n", "action": "move_tab_to_new_window" },
   // Leave other windows open; quit would close the entire application.
   { "key": "OS_KEY+q", "action": "close_window" },
   { "key": "global:OS_KEY+escape", "action": "toggle_quick_terminal" },

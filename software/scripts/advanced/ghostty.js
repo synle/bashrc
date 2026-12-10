@@ -156,14 +156,7 @@ async function _buildConfigContent(isOsMac, { is_prebuilt_config = false } = {})
         keybind = alt+arrow_right=csi:1;3C
         keybind = alt+arrow_up=csi:1;3A
         keybind = alt+arrow_down=csi:1;3B
-        # >>> GOLDEN_GATE_TIP_HACK >>> (cleanup: rg GOLDEN_GATE_TIP_HACK)
-        # macOS 27 Golden Gate broke macos-titlebar-style=tabs in stable 1.3.1
-        # (ghostty-org/ghostty#13070 - upstream fix only in the tip build until
-        # 1.4.0). Same problem as mac/_full-setup.sh pins \`ghostty@tip\` for;
-        # revert this line AND that cask pin together once stable > 1.3.1 ships
-        # the fix. Config is identical for both installs either way.
         macos-titlebar-style = tabs
-        # <<< GOLDEN_GATE_TIP_HACK <<<
         quit-after-last-window-closed = true
         # Disable quake/quick-terminal enter+exit animation. Ghostty docs say 0
         # disables it completely; option is macOS-only.
@@ -242,13 +235,9 @@ async function _buildConfigContent(isOsMac, { is_prebuilt_config = false } = {})
     # Start every new window normally; macOS native tabs cannot open in non-native fullscreen.
     # F11 still toggles fullscreen on demand.
     fullscreen = false
-    # NOTE: ghostty's scrollback-limit is in BYTES — raw integer only, no
-    # "100mb"/"mb" suffix (rejected as invalid). Unlike VS Code / Zed / Windows
-    # Terminal, which all take lines. Reusing EDITOR_CONFIGS.terminalScrollback
-    # (200000) here gave only ~200KB of scrollback — about 2k lines, not 200k.
-    # Hardcoded to 104857600 (100 MiB, ≈1M+ lines at typical density) to match
-    # "effectively unbounded" intent across all terminals.
-    scrollback-limit = 104857600
+    # Ghostty 1.4 names this byte-based limit explicitly. Keep the existing 100 MiB
+    # ceiling without a second line cap, preserving the current high-history intent.
+    scrollback-limit-bytes = 104857600
     mouse-hide-while-typing = true
     # Desktop notification when a long command finishes in a surface that isn't
     # focused. Requires shell integration (enabled above) to know where a command
@@ -270,7 +259,7 @@ async function _buildConfigContent(isOsMac, { is_prebuilt_config = false } = {})
     # highlights the link and Shift+Cmd+click opens it. Set to true only if you need
     # Shift+click delivered to the terminal app rather than to link/selection.
     mouse-shift-capture = false
-    copy-on-select = false
+    copy-on-select = none
     confirm-close-surface = false
     # window-padding-x = 3
     # window-padding-y = 3

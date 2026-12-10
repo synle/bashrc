@@ -22,6 +22,7 @@ describe.each([
     ["a", "select_all"],
     ["t", "new_tab"],
     ["n", "new_window"],
+    ["shift+n", "move_tab_to_new_window"],
     ["1", "goto_tab:1"],
     ["2", "goto_tab:2"],
     ["3", "goto_tab:3"],
@@ -64,6 +65,15 @@ describe.each([
   ])("renders %s as %s without relying on platform defaults", async (key, action) => {
     const config = await getIndexFunction("_buildConfigContent")(isMac, { is_prebuilt_config: true });
     expect(config.split("\n")).toContain(`keybind = ${modifier}+${key}=${action}`);
+  });
+
+  it("uses explicit Ghostty 1.4 settings without reducing the byte limit", async () => {
+    const config = await getIndexFunction("_buildConfigContent")(isMac, { is_prebuilt_config: true });
+    const settings = config.split("\n");
+
+    expect(settings).toContain("scrollback-limit-bytes = 104857600");
+    expect(settings).not.toContain("scrollback-limit = 104857600");
+    expect(settings).toContain("copy-on-select = none");
   });
 
   it.each([

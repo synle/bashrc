@@ -333,6 +333,7 @@ forward Delete (`ctrl+fn+delete` on compact keyboards).
 | `OS_KEY+x`         | Close pane (alt)                |        ❌        |  ✅  |   ❌    |
 | `OS_KEY+q`         | Close window                    |        ✅        |  ✅  |   ✅    |
 | `OS_KEY+n`         | New window                      |        ✅        |  ✅  |   ✅    |
+| `OS_KEY+shift+n`   | Move tab to new window          |        ❌        |  ❌  |   ✅    |
 | `OS_KEY+escape`    | Quake / quick terminal (global) |        ✅        |  ❌  |   ✅    |
 | `OS_KEY+/`         | New window (alt)                |        ❌        |  ✅  |   ❌    |
 | `OS_KEY+,`         | Prev tab (alt)                  |        ❌        |  ✅  |   ❌    |
@@ -350,6 +351,7 @@ forward Delete (`ctrl+fn+delete` on compact keyboards).
 Ghostty uses `OS_KEY = cmd` on macOS and `OS_KEY = alt` on Linux.
 `OS_KEY` is a repository placeholder, not a native Ghostty modifier or the Linux Super key.
 `OS_KEY+n` creates a normal Ghostty window with `fullscreen = false`; `F11` still toggles fullscreen manually.
+`OS_KEY+shift+n` moves the active tab into a separate window; this action requires Ghostty 1.4.0 or newer.
 Non-native fullscreen prevents macOS native tabs from opening, so new windows must not start in that mode.
 Existing fullscreen windows are unchanged; exit fullscreen before creating a tab there.
 Tab shortcuts `OS_KEY+1-9` select tabs 1 through 9; an out-of-range index selects the last tab.

@@ -16,7 +16,7 @@ const GHOSTTY_SETTING_NAMES = new Set([
   "shell-integration",
   "shell-integration-features",
   "working-directory",
-  "scrollback-limit",
+  "scrollback-limit-bytes",
   "notify-on-command-finish",
   "notify-on-command-finish-action",
   "notify-on-command-finish-after",
@@ -57,12 +57,12 @@ function selectGhosttySettings(content) {
 }
 
 /**
- * Selects representative new-tab, quit, and clipboard keybindings.
+ * Selects representative new-tab, moved-tab, quit, and clipboard keybindings.
  * @param {string[]} bindings - Ghostty keybind lines.
  * @returns {string[]} Representative keybind lines.
  */
 function selectGhosttyKeybindExamples(bindings) {
-  return bindings.filter((line) => /(?:alt|cmd)\+(?:t|q|c)=/.test(line));
+  return bindings.filter((line) => /(?:alt|cmd)\+(?:t|n|shift\+n|q|c)=/.test(line));
 }
 
 describe(".build/ghostty-config-linux", () => {
@@ -87,13 +87,13 @@ describe(".build/ghostty-config-linux", () => {
         "shell-integration-features = no-cursor,no-sudo,no-title,ssh-env,ssh-terminfo,path",
         "working-directory = inherit",
         "fullscreen = false",
-        "scrollback-limit = 104857600",
+        "scrollback-limit-bytes = 104857600",
         "notify-on-command-finish = unfocused",
         "notify-on-command-finish-action = bell,notify",
         "notify-on-command-finish-after = 30s",
         "bell-features = no-system,no-audio,attention,title,border",
         "mouse-shift-capture = false",
-        "copy-on-select = false",
+        "copy-on-select = none",
         "confirm-close-surface = false",
         "window-save-state = always",
         "background-opacity = 0.99",
@@ -112,6 +112,8 @@ describe(".build/ghostty-config-linux", () => {
     expect(selectGhosttyKeybindExamples(bindings)).toMatchInlineSnapshot(`
       [
         "keybind = alt+t=new_tab",
+        "keybind = alt+n=new_window",
+        "keybind = alt+shift+n=move_tab_to_new_window",
         "keybind = alt+q=close_window",
         "keybind = alt+c=copy_to_clipboard:mixed",
       ]
@@ -141,13 +143,13 @@ describe(".build/ghostty-config-mac", () => {
         "shell-integration-features = no-cursor,no-sudo,no-title,ssh-env,ssh-terminfo,path",
         "working-directory = inherit",
         "fullscreen = false",
-        "scrollback-limit = 104857600",
+        "scrollback-limit-bytes = 104857600",
         "notify-on-command-finish = unfocused",
         "notify-on-command-finish-action = bell,notify",
         "notify-on-command-finish-after = 30s",
         "bell-features = no-system,no-audio,attention,title,border",
         "mouse-shift-capture = false",
-        "copy-on-select = false",
+        "copy-on-select = none",
         "confirm-close-surface = false",
         "window-save-state = always",
         "background-opacity = 0.99",
@@ -171,6 +173,8 @@ describe(".build/ghostty-config-mac", () => {
     expect(selectGhosttyKeybindExamples(bindings)).toMatchInlineSnapshot(`
       [
         "keybind = cmd+t=new_tab",
+        "keybind = cmd+n=new_window",
+        "keybind = cmd+shift+n=move_tab_to_new_window",
         "keybind = cmd+q=close_window",
         "keybind = cmd+c=copy_to_clipboard:mixed",
       ]
