@@ -28,9 +28,9 @@ function opencode() {
   export OPENCODE_EXPERIMENTAL_BASH_DEFAULT_TIMEOUT_MS
 
   # Refresh the model cache at most once every 8 hours before file-backed prompts.
-  local OPENCODE_MODELS_REFRESH_INTERVAL_SECONDS=28800
+  local _OPENCODE_MODELS_REFRESH_INTERVAL_SECONDS=28800
   if [ "$#" -eq 1 ] && [ -f "$1" ] && [ -r "$1" ]; then
-    if cache_lastrun_due opencode-models-refresh "$OPENCODE_MODELS_REFRESH_INTERVAL_SECONDS"; then
+    if cache_lastrun_due opencode-models-refresh "$_OPENCODE_MODELS_REFRESH_INTERVAL_SECONDS"; then
       command opencode models --refresh || return $?
       cache_lastrun_mark opencode-models-refresh
     fi

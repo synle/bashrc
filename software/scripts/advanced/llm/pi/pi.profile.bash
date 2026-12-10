@@ -17,8 +17,16 @@ function pi() {
     return 1
   fi
 
+  # Refresh the model catalog at most once every 8 hours before file-backed prompts.
+  local _PI_MODELS_REFRESH_INTERVAL_SECONDS=28800
+
   # Single-arg + arg is a readable file -> attach it as the initial message.
   if [ "$#" -eq 1 ] && [ -f "$1" ] && [ -r "$1" ]; then
+    if cache_lastrun_due pi-models-refresh "$_PI_MODELS_REFRESH_INTERVAL_SECONDS"; then
+      command pi update --models || return $?
+      cache_lastrun_mark pi-models-refresh
+    fi
+
     command pi "@$1"
     return
   fi
