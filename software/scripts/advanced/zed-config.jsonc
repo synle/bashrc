@@ -193,6 +193,13 @@
     "xml": true, // windows/classic_start.config.xml (grammar only)
     "ini": true, // metadata *.config files read as ini/conf (grammar only)
     "log": true, // $BASHRC_TEMP_DIR run.log / fullsetup.log debugging (grammar only)
+    "env": true, // Environment files
+    "graphql": true, // GraphQL
+    "java": true, // Java, Gradle, and properties
+    "kotlin": true, // Kotlin
+    "php": true, // PHP and PHPDoc
+    "proto": true, // Protocol Buffers
+    "sql": true, // SQL
     // `basher` is a LANGUAGE SERVER extension, not a grammar one, so it is the single
     // exception to the "every entry needs a `languages` formatter pin" rule above — it
     // attaches to the built-in Shell Script language, which is already pinned below.
@@ -257,6 +264,18 @@
     "C": { "formatter": "language_server" },
     "C++": { "formatter": "language_server" },
     "Dockerfile": { "formatter": "language_server" }, // dockerfile-language-server (no format) — pin keeps prettier away
+    // Newly tracked extensions — use their language servers when available, never Prettier fallback
+    "env": { "formatter": "language_server" },
+    "GraphQL": { "formatter": "language_server" },
+    "Gradle": { "formatter": "language_server" },
+    "Gradle KTS": { "formatter": "language_server" },
+    "Java": { "formatter": "language_server" },
+    "Kotlin": { "formatter": "language_server" },
+    "PHP": { "formatter": "language_server" },
+    "PHPDoc": { "formatter": "language_server" },
+    "Proto": { "formatter": "language_server" },
+    "Properties": { "formatter": "language_server" },
+    "SQL": { "formatter": "language_server" },
     // Grammar-only extensions — no language server exists, pin is a deliberate no-op
     "TOML": { "formatter": "language_server" },
     // XML has no formatting language server, and neither oxfmt nor prettier has a native
