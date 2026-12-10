@@ -25,9 +25,8 @@ describe("webapp integration test", () => {
       const browser = await puppeteer.default.launch({ headless: "new", args: ["--no-sandbox"] });
       try {
         const page = await browser.newPage();
-        await page.goto(WEBAPP_URL, { waitUntil: "networkidle0", timeout: TIMEOUT });
-
-        // wait for the app to render meaningful content
+        // Initialization depends on rendered DOM, not completion of background source downloads.
+        await page.goto(WEBAPP_URL, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
         await page.waitForSelector('[data-testid="app-container"]', { timeout: 10000 });
         const title = await page.$eval("h1", (el) => el.textContent);
         expect(title.toLowerCase()).toContain("bashrc");
