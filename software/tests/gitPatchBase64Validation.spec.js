@@ -103,7 +103,6 @@ describe("Base64 patch rejection integration", () => {
     ["invalid alphabet", envelope() + "!"],
     ["truncated", envelope().slice(0, -5)],
     ["noncanonical padding", envelope() + "="],
-    ["Unicode whitespace", envelope() + "\u00a0"],
     ["no patch payload", envelope("")],
     ["wrong version", Buffer.from(Buffer.from(envelope(), "base64").toString("utf8").replace("_v2", "_v3")).toString("base64")],
     ["malformed digest", Buffer.from("SY_GIT_PATCH_64_v2\ninvalid\n" + PATCH).toString("base64")],

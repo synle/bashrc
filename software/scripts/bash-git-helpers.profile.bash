@@ -1099,8 +1099,8 @@ try {
     }
     // Validate the entire batch before writing anything the applier can consume.
     const patches = payloads.map(payload => {
-      // Only ASCII transport whitespace is ignorable, never punctuation or Unicode.
-      const encoded = payload.replace(/[ \t\r\n]/g, '');
+      // Encoded payloads are ASCII; discard non-ASCII paste noise before validation.
+      const encoded = payload.replace(/[^\x00-\x7f]/g, '').replace(/[ \t\r\n]/g, '');
       const decoded = Buffer.from(encoded, 'base64');
       const hasFamily = decoded.subarray(0, family.length).toString('latin1') === family;
       // Long Base64-looking input may have a damaged magic prefix; never overwrite it.
@@ -1209,8 +1209,8 @@ try {
     }
     // Validate every frame before writing any patch the applier can consume.
     const patches = payloads.map(payload => {
-      // Only ASCII transport whitespace is ignorable, never punctuation or Unicode.
-      const encoded = payload.replace(/[ \t\r\n]/g, '');
+      // Encoded payloads are ASCII; discard non-ASCII paste noise before validation.
+      const encoded = payload.replace(/[^\x00-\x7f]/g, '').replace(/[ \t\r\n]/g, '');
       let decoded;
       try {
         decoded = base85.decode(encoded, 'a85');

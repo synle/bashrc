@@ -165,6 +165,22 @@ describe("Base64 patch transfer integration", () => {
   });
 
   it.each([
+    ["Option glyph", String.fromCodePoint(0x03a9)],
+    ["Unicode whitespace", String.fromCodePoint(0x00a0)],
+  ])("ignores %s noise in the Base64 payload before decoding", (_label, noise) => {
+    expect(shell("patch_64 1").status).toBe(0);
+    const lines = fs.readFileSync(path.join(folder, ".git/clipboard"), "utf8").split("\n");
+    lines[3] = lines[3].slice(0, 12) + noise + lines[3].slice(12);
+    fs.writeFileSync(path.join(folder, ".git/clipboard"), lines.join("\n"));
+    git("checkout", "--detach", "HEAD~1");
+
+    const result = shell("patch_64 -y");
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe(AFTER);
+  });
+
+  it.each([
     ["legacy file", "", "", 'patch_64 "$PWD/.git/input.b64"'],
     ["legacy clipboard", "", "", "patch_64 -y"],
     [

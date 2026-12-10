@@ -201,6 +201,22 @@ describe("Base85 patch transfer", () => {
   });
 
   it.each([
+    ["Option glyph", String.fromCodePoint(0x03a9)],
+    ["Unicode whitespace", String.fromCodePoint(0x00a0)],
+  ])("ignores %s noise in the Base85 payload before decoding", (_label, noise) => {
+    expect(shell("patch_85 1").status).toBe(0);
+    const lines = fs.readFileSync(path.join(folder, ".git/clipboard"), "utf8").split("\n");
+    lines[3] = lines[3].slice(0, 14) + noise + lines[3].slice(14);
+    fs.writeFileSync(path.join(folder, ".git/clipboard"), lines.join("\n"));
+    git("checkout", "--detach", "HEAD~1");
+
+    const result = shell("patch_85 -y");
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe(AFTER);
+  });
+
+  it.each([
     ["long bare payload without magic", "!".repeat(110), "clipboard"],
     ["long overflowing payload", "u".repeat(110), "clipboard"],
     ["malformed framed payload", "# BEGIN SY_GIT_PATCH_85_v1\n# Commit: Invalid\nuuuuu\n# END SY_GIT_PATCH_85_v1\n", "clipboard"],
