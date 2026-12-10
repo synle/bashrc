@@ -95,7 +95,7 @@ describe("Decky selected package inventory", () => {
         {
           "kind": "plugin",
           "name": "ProtonDB Badges",
-          "version": "1.3.4",
+          "version": "1.4.1",
         },
         {
           "kind": "theme",

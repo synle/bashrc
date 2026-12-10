@@ -18,6 +18,7 @@ Honesty from the main instructions governs this file too.
 - **Removed guards have history.** Before approving a deleted or weakened guard, `git log -L` its lines; an introducing commit citing a bug, CVE, or incident makes the removal a regression until the author shows the cause is gone.
 - **Hunt deletable complexity.** Beyond defects, flag reinvented stdlib, single-implementation abstractions, and unused flexibility — one line each: location, cut, replacement.
   Support structural findings with actual usage and a concrete maintenance cost. Treat design smells as investigation hints, not violations; documented repository patterns take precedence. Trace responsibility after a proposed move; relocating the same coupling or adding a forwarding accessor does not resolve it.
+  Treat a documented shortcut as an accepted tradeoff unless verified usage exceeds its stated limit or it violates required correctness or safety.
 - **Self-review from a fresh context.** Review your own diff in a fresh subagent given only the diff, touched files, and rules — or, with none available, judge only from re-read files, never from memory of writing them.
 - **Bolted-on conditionals are design findings.** A new branch special-casing one input inside an unrelated flow, or the same shape test repeated across call sites, signals a missing model or dispatcher — report it at design severity, not as a nit.
 - **CI expressions are untrusted input.** A workflow interpolating `${{ github.event.* }}` (titles, bodies, branch names) into a `run:` block is script injection — pass it through `env:` instead; flag unscoped or write-all `permissions:`.
@@ -55,6 +56,8 @@ Honesty from the main instructions governs this file too.
   and use symmetric read/write resolution. Safety controls fail closed outside
   explicit development mode.
 - **Agent guardrails live outside the prompt.** Enforce tool/resource permissions and run time, action, and spend caps in credentials or runtime code; instruction text and delimiters are guidance, not enforcement. Test hostile retrieved instructions and runaway loops against those controls, including a stop mechanism that needs no model cooperation. Record where each claimed control is enforced and which check proves it.
+  Check effective inputs and permissions after supported reload, restart, and delegation transitions, using hostile cases and an authorized task.
+  Stored edits and model refusals do not prove containment; verify loaded state and side effects independently.
 - **Caches key every varying input.** Include every value that can change the result,
   especially tenant, user, locale, authorization scope, and version. Name acceptable
   staleness, invalidation, and stampede behavior before adding a cache.

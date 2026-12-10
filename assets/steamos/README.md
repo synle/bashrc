@@ -2,8 +2,8 @@
 
 SteamOS / Steam Deck post-install resources used by
 [`software/scripts/steamos/setup.bash`](../../software/scripts/steamos/setup.bash).
-Decky ZIPs are no longer tracked here. The opt-in Node.js installer uses a
-build-generated release bundle, with pinned upstream recovery.
+Approved Decky ZIPs are tracked under `decky_loader_plugins/`. The opt-in Node.js installer uses a
+build-generated release bundle, with repository ZIPs and pinned upstream recovery.
 
 ## Steam shortcuts for apps
 
@@ -183,7 +183,7 @@ These links preserve provenance only; they do not define another package-selecti
 - [Obsidian](https://deckthemes.com/themes/view?themeId=f16cf40d-7ccc-4981-95bf-77b28e8d101e)
 - [Round](https://deckthemes.com/themes/view?themeId=c6844008-a809-41f6-b140-7aa76f2a62ad)
 - [EmuDecky](https://github.com/EmuDeck/EmuDecky)
-- [ProtonDB Badges](https://github.com/bschelst/protondb-decky)
+- [ProtonDB Badges](https://github.com/bschelst/protondb-decky) — the repository ZIP preserves the compiled [v1.4.1 release artifact](https://github.com/bschelst/protondb-decky/releases/download/v1.4.1/protondb-decky.zip) unchanged; SHA-256 `622d71d30075ffc46efed4cca096b5e3e8d7e38bcc721240de447499d5f34be4` matches GitHub's release-asset digest.
 - [SteamGridDB](https://github.com/SteamGridDB/decky-steamgriddb)
 - [HueSync](https://github.com/honjow/HueSync)
 - [HLTB for Deck](https://github.com/morwy/hltb-for-deck)
