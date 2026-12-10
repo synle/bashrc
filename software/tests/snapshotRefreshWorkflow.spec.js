@@ -8,14 +8,21 @@ import { parse } from "yaml";
 
 /** Parsed workflow is the same artifact consumed by GitHub Actions. */
 const WORKFLOW = parse(fs.readFileSync(".github/workflows/reset-inline-snapshots.yml", "utf8"));
+/** All-test snapshot workflow shares the stable-branch publication contract. */
+const TEST_SNAPSHOT_WORKFLOW = parse(fs.readFileSync(".github/workflows/reset-test-snapshots-pr.yml", "utf8"));
 /** Private fixture roots owned by this spec. @type {string[]} */
 const roots = [];
 /** Real Git commands use no host configuration or hooks. */
 const GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: "1", BASH_ENV: os.devNull };
 /** Publication shell records GitHub CLI arguments and returns a fixture PR URL. */
 const GH_STUB = `function gh() {
-  printf '%s\\n' "$@" > "$RUNNER_TEMP/gh-args"
+  printf '%s\\n' "$@" >> "$RUNNER_TEMP/gh-args"
+  if [ "$1" = pr ] && [ "$2" = list ]; then
+    printf '%s' "\${EXISTING_PR_URL:-}"
+    return 0
+  fi
   if [ "\${FAIL_PR:-0}" = 1 ]; then return 1; fi
+  if [ "$1" = pr ] && [ "$2" = edit ]; then return 0; fi
   printf '%s\\n' 'https://example.invalid/pull/1'
 }
 `;
@@ -51,6 +58,7 @@ function fixture(base = "main") {
   git(folder, "commit", "-qm", "Base");
   git(folder, "init", "-q", "--bare", remote);
   git(folder, "remote", "add", "origin", remote);
+  git(folder, "push", "-u", "origin", base);
   fs.writeFileSync(path.join(folder, "summary"), "");
   return {
     folder,
@@ -90,16 +98,26 @@ afterEach(() => {
 describe("manual snapshot refresh", () => {
   it("runs only by dispatch on default and separates generation from publication", () => {
     expect(WORKFLOW.on).toEqual({ workflow_dispatch: null });
-    expect(WORKFLOW.jobs.refresh.if.trim()).toBe("github.ref == format('refs/heads/{0}', github.event.repository.default_branch)");
+    expect(WORKFLOW.concurrency.group).toBe("reset-snapshot-automation");
+    expect(TEST_SNAPSHOT_WORKFLOW.concurrency.group).toBe("reset-snapshot-automation");
+    expect(WORKFLOW.jobs.refresh.if.replace(/\s+/g, " ")).toBe(
+      "github.ref == format( 'refs/heads/{0}', github.event.repository.default_branch )",
+    );
     expect(WORKFLOW.permissions).toEqual({ contents: "read" });
     expect(WORKFLOW.jobs.publish.permissions).toEqual({ contents: "write", "pull-requests": "write" });
     expect(WORKFLOW.jobs.publish.needs).toBe("refresh");
     expect(WORKFLOW.jobs.publish.if).toBe("needs.refresh.outputs.changed == 'true'");
     expect(WORKFLOW.jobs.refresh.steps.find((step) => step.name === "Reset all inline snapshots").run).toBe("npm run resetTestSnapshots");
+    expect(TEST_SNAPSHOT_WORKFLOW.jobs.publish.steps.at(-1).run).toContain("branch='automation/reset_snapshot'");
+    expect(WORKFLOW.jobs.publish.steps.at(-1).run).toContain("branch='automation/reset_snapshot'");
+    expect(TEST_SNAPSHOT_WORKFLOW.jobs.publish.steps.at(-1).run).toContain("gh pr edit");
   });
 
   it("parses every workflow shell step under the oldest supported Bash", () => {
-    const scripts = Object.values(WORKFLOW.jobs).flatMap((job) => job.steps.filter((step) => step.run).map((step) => step.run));
+    const workflows = [WORKFLOW, TEST_SNAPSHOT_WORKFLOW];
+    const scripts = workflows.flatMap((workflow) =>
+      Object.values(workflow.jobs).flatMap((job) => job.steps.filter((step) => step.run).map((step) => step.run)),
+    );
     scripts.forEach((script) => {
       const result = spawnSync("/bin/bash", ["-n"], { input: script, encoding: "utf8", env: GIT_ENV });
       expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: "" });
@@ -116,16 +134,53 @@ describe("manual snapshot refresh", () => {
     git(data.folder, "restore", "software", "README.md");
     const result = run(data, WORKFLOW.jobs.publish.steps.at(-1).run);
     expect({ status: result.status, stderr: result.stderr.includes("fatal:") }).toEqual({ status: 0, stderr: false });
-    expect(git(data.remote, "show", "automation/reset-inline-snapshots-123-2:software/tests/root.spec.js")).toBe("new root");
-    expect(git(data.remote, "show", "automation/reset-inline-snapshots-123-2:software/tests/integration/nested.spec.js")).toBe(
-      "new nested",
-    );
-    expect(git(data.remote, "show", "automation/reset-inline-snapshots-123-2:README.md")).toBe("unchanged");
-    expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).toContain(
-      `--base\n${base}\n--head\nautomation/reset-inline-snapshots-123-2\n`,
-    );
+    expect(git(data.remote, "show", "automation/reset_snapshot:software/tests/root.spec.js")).toBe("new root");
+    expect(git(data.remote, "show", "automation/reset_snapshot:software/tests/integration/nested.spec.js")).toBe("new nested");
+    expect(git(data.remote, "show", "automation/reset_snapshot:README.md")).toBe("unchanged");
+    expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).toContain(`--base\n${base}\n--head\nautomation/reset_snapshot\n`);
     expect(fs.readFileSync(path.join(data.folder, "summary"), "utf8")).toBe("Pull request: https://example.invalid/pull/1\n");
     expect(fs.existsSync(path.join(data.folder, "inline-snapshots-pr.md"))).toBe(false);
+  });
+
+  it("reuses the stable branch and updates its open pull request", () => {
+    const data = fixture();
+    fs.writeFileSync(path.join(data.folder, "software/tests/root.spec.js"), "new root\n");
+    expect(run(data, WORKFLOW.jobs.refresh.steps.find((step) => step.id === "patch").run).status).toBe(0);
+    git(data.folder, "restore", "software");
+
+    const publish = WORKFLOW.jobs.publish.steps.at(-1).run;
+    expect(run(data, publish).status).toBe(0);
+    fs.writeFileSync(path.join(data.folder, "gh-args"), "");
+    data.env.EXISTING_PR_URL = "https://example.invalid/pull/42";
+    const secondRun = run(data, publish);
+
+    expect(secondRun.status).toBe(0);
+    expect(git(data.remote, "for-each-ref", "--format=%(refname)", "refs/heads/automation/")).toBe("refs/heads/automation/reset_snapshot");
+    expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).toContain("edit");
+    expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).not.toContain("create");
+    expect(fs.readFileSync(path.join(data.folder, "summary"), "utf8")).toContain("Pull request: https://example.invalid/pull/42");
+  });
+
+  it("uses the same branch and pull request from the test-snapshot workflow", () => {
+    const data = fixture();
+    fs.writeFileSync(path.join(data.folder, "software/tests/root.spec.js"), "new root\n");
+    const patch = git(data.folder, "diff", "--binary", "--", "software/tests/root.spec.js");
+    fs.writeFileSync(path.join(data.folder, "test-snapshots.patch"), `${patch}\n`);
+    git(data.folder, "restore", "software");
+    data.env.PR_TITLE = "[bashrc] Refresh test snapshots";
+    data.env.RESET_OUTCOME = "success";
+    data.env.VERIFY_OUTCOME = "success";
+
+    const publish = TEST_SNAPSHOT_WORKFLOW.jobs.publish.steps.at(-1).run;
+    expect(run(data, publish).status).toBe(0);
+    fs.writeFileSync(path.join(data.folder, "gh-args"), "");
+    data.env.EXISTING_PR_URL = "https://example.invalid/pull/42";
+    expect(run(data, publish).status).toBe(0);
+
+    expect(git(data.remote, "for-each-ref", "--format=%(refname)", "refs/heads/automation/")).toBe("refs/heads/automation/reset_snapshot");
+    expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).toContain("edit");
+    expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).not.toContain("create");
+    expect(fs.readFileSync(path.join(data.folder, "summary"), "utf8")).toContain("Pull request: https://example.invalid/pull/42");
   });
 
   it("marks no changes without a publication artifact", () => {
@@ -134,7 +189,7 @@ describe("manual snapshot refresh", () => {
     expect(result.status).toBe(0);
     expect(fs.readFileSync(path.join(data.folder, "outputs"), "utf8")).toContain("changed=false\n");
     expect(fs.readFileSync(path.join(data.folder, "inline-snapshots.patch"), "utf8")).toBe("");
-    expect(git(data.remote, "for-each-ref", "--format=%(refname)")).toBe("");
+    expect(git(data.remote, "for-each-ref", "--format=%(refname)", "refs/heads/automation/")).toBe("");
     expect(fs.existsSync(path.join(data.folder, "gh-args"))).toBe(false);
   });
 
@@ -144,7 +199,7 @@ describe("manual snapshot refresh", () => {
     const result = run(data, WORKFLOW.jobs.publish.steps.at(-1).run);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("No valid patches in input");
-    expect(git(data.remote, "for-each-ref", "--format=%(refname)")).toBe("");
+    expect(git(data.remote, "for-each-ref", "--format=%(refname)", "refs/heads/automation/")).toBe("");
     expect(fs.existsSync(path.join(data.folder, "gh-args"))).toBe(false);
     expect(fs.readFileSync(path.join(data.folder, "summary"), "utf8")).toBe("");
   });
@@ -156,7 +211,7 @@ describe("manual snapshot refresh", () => {
     git(data.folder, "restore", "README.md");
     const result = run(data, WORKFLOW.jobs.publish.steps.at(-1).run);
     expect(result.status).toBe(0);
-    expect(git(data.remote, "for-each-ref", "--format=%(refname)")).toBe("");
+    expect(git(data.remote, "for-each-ref", "--format=%(refname)", "refs/heads/automation/")).toBe("");
     expect(fs.existsSync(path.join(data.folder, "gh-args"))).toBe(false);
     expect(fs.readFileSync(path.join(data.folder, "summary"), "utf8")).toContain("No inline snapshot changes");
   });
@@ -169,7 +224,7 @@ describe("manual snapshot refresh", () => {
     data.env.FAIL_PR = "1";
     const result = run(data, WORKFLOW.jobs.publish.steps.at(-1).run);
     expect(result.status).toBe(1);
-    expect(git(data.remote, "show", "automation/reset-inline-snapshots-123-2:software/tests/root.spec.js")).toBe("new root");
+    expect(git(data.remote, "show", "automation/reset_snapshot:software/tests/root.spec.js")).toBe("new root");
     expect(fs.readFileSync(path.join(data.folder, "summary"), "utf8")).toBe("");
     expect(fs.existsSync(path.join(data.folder, "inline-snapshots-pr.md"))).toBe(false);
   });

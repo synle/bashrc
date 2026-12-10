@@ -17,7 +17,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: reset-test-snapshots-pr
+  group: reset-snapshot-automation
   cancel-in-progress: false
 
 jobs:
@@ -29,7 +29,6 @@ jobs:
     timeout-minutes: 30
     outputs:
       changed: ${{ steps.patch.outputs.changed }}
-      base-sha: ${{ steps.patch.outputs.base-sha }}
       reset-outcome: ${{ steps.reset.outcome }}
       verify-outcome: ${{ steps.verify.outcome }}
     steps:
@@ -87,7 +86,8 @@ jobs:
             printf '%s\n' 'Snapshot reset passed.' \
               >> "$GITHUB_STEP_SUMMARY"
           else
-            printf '%s\n' 'Snapshot reset did not pass; publishing any snapshot changes it produced.' \
+            printf '%s\n' \
+              'Reset failed; publishing its changes. Review CI logs.' \
               >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ "${{ steps.verify.outcome }}" = 'success' ]; then
@@ -100,7 +100,6 @@ jobs:
       - name: Prepare snapshot patch
         id: patch
         run: |
-          printf 'base-sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           patch="$RUNNER_TEMP/test-snapshots.patch"
           git diff --binary -- ':(glob)software/tests/**/*.spec.js' > "$patch"
           if [ -s "$patch" ]; then
@@ -129,10 +128,10 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - name: Checkout tested base
+      - name: Checkout default branch
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ needs.refresh.outputs.base-sha }}
+          ref: ${{ github.event.repository.default_branch }}
       - name: Download snapshot patch
         # actions/download-artifact v8
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -148,9 +147,10 @@ jobs:
           RESET_OUTCOME: ${{ needs.refresh.outputs.reset-outcome }}
           VERIFY_OUTCOME: ${{ needs.refresh.outputs.verify-outcome }}
         run: |
-          branch="automation/reset-test-snapshots-${GITHUB_RUN_ID}"
-          branch+="-${GITHUB_RUN_ATTEMPT}"
-          git switch -c "$branch"
+          branch='automation/reset_snapshot'
+          git fetch origin "$DEFAULT_BRANCH"
+          git switch --detach "origin/$DEFAULT_BRANCH"
+          git switch --force-create "$branch" "origin/$DEFAULT_BRANCH"
           git apply --index "$RUNNER_TEMP/test-snapshots.patch"
           if git diff --cached --quiet; then
             printf '%s\n' 'No snapshot changes; no branch or PR created.' \
@@ -163,13 +163,17 @@ jobs:
           coauthor='223556219+Copilot@users.noreply.github.com'
           git commit -m 'Refresh test snapshots' \
             -m "Co-authored-by: Copilot <$coauthor>"
-          git push origin "HEAD:refs/heads/$branch"
+          expected_branch_sha=$(git ls-remote origin \
+            "refs/heads/$branch" | cut -f1)
+          git push \
+            --force-with-lease="refs/heads/$branch:$expected_branch_sha" \
+            origin "HEAD:refs/heads/$branch"
           body="$RUNNER_TEMP/test-snapshots-pr.md"
           trap 'rm -f "$body"' EXIT
           if [ "$RESET_OUTCOME" = 'success' ]; then
             reset_line='Passed `make resetTestSnapshots`.'
           else
-            reset_line='`make resetTestSnapshots` did not pass; snapshot changes are published anyway. Review CI logs.'
+            reset_line='Reset failed; publishing its changes. Review CI logs.'
           fi
           if [ "$VERIFY_OUTCOME" = 'success' ]; then
             verify_line='Snapshot verification passed without update mode.'
@@ -184,6 +188,13 @@ jobs:
             '## Test plan' '' \
             "- ${reset_line}" \
             "- ${verify_line}" > "$body"
-          pr_url=$(gh pr create --repo "$GH_REPO" --base "$DEFAULT_BRANCH" \
-            --head "$branch" --title "$PR_TITLE" --body-file "$body")
+          pr_url=$(gh pr list --repo "$GH_REPO" --state open \
+            --base "$DEFAULT_BRANCH" --head "$branch" \
+            --json url --jq ".[0].url // empty")
+          if [ -n "$pr_url" ]; then
+            gh pr edit "$pr_url" --title "$PR_TITLE" --body-file "$body"
+          else
+            pr_url=$(gh pr create --repo "$GH_REPO" --base "$DEFAULT_BRANCH" \
+              --head "$branch" --title "$PR_TITLE" --body-file "$body")
+          fi
           printf 'Pull request: %s\n' "$pr_url" >> "$GITHUB_STEP_SUMMARY"
