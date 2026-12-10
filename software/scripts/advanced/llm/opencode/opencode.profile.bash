@@ -27,8 +27,15 @@ function opencode() {
   local OPENCODE_EXPERIMENTAL_BASH_DEFAULT_TIMEOUT_MS="${OPENCODE_EXPERIMENTAL_BASH_DEFAULT_TIMEOUT_MS:-1200000}"
   export OPENCODE_EXPERIMENTAL_BASH_DEFAULT_TIMEOUT_MS
 
-  # Single-arg + arg is a readable file -> pipe contents in as the prompt.
+  # Refresh the model cache at most once every 8 hours before file-backed prompts.
+  local OPENCODE_MODELS_REFRESH_INTERVAL_SECONDS=28800
   if [ "$#" -eq 1 ] && [ -f "$1" ] && [ -r "$1" ]; then
+    if cache_lastrun_due opencode-models-refresh "$OPENCODE_MODELS_REFRESH_INTERVAL_SECONDS"; then
+      command opencode models --refresh || return $?
+      cache_lastrun_mark opencode-models-refresh
+    fi
+
+    # Single-arg + arg is a readable file -> pipe contents in as the prompt.
     command opencode --prompt "$(command cat "$1")"
     return
   fi
