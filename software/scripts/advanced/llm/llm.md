@@ -394,7 +394,16 @@ Agents whose shells do not load the advanced profile (including sessions with
 uvx --python 3.12 --from "markitdown[all]" markitdown "input.docx" -o "output.md"
 ```
 
-The shared registry provides the custom local stdio server `sy-mcp-localhost-service-gateway` and its `markitdown_convert` tool. The tool accepts regular PDF files at any path the current user can read, not only files inside the project workspace. It requires a `.pdf` extension, a `%PDF-` header, and a file size below 150 MiB. It invokes the same `uvx --python 3.12 --from "markitdown[all]" markitdown` command and returns Markdown without writing an output file. Non-PDF inputs are rejected before MarkItDown runs. Use it only for PDFs the user intends to provide to the agent.
+The shared registry provides the custom local stdio server `sy-mcp-localhost-service-gateway` and its `markitdown_convert` tool. It accepts regular files with supported extensions at any path the current user can read, not only files inside the project workspace. PDF files must begin with a `%PDF-` header. All inputs must be smaller than 150 MiB. The tool invokes `uvx --python 3.12 --from "markitdown[all]" markitdown`, returns Markdown, and writes no output file. It rejects unsupported file types before MarkItDown runs. Use it only for files the user intends to provide to the agent.
+
+| Format      | Parser packages              |
+| ----------- | ---------------------------- |
+| PDF         | `pdfminer.six`, `pdfplumber` |
+| DOCX        | `mammoth`, `lxml`            |
+| PPTX        | `python-pptx`                |
+| XLSX        | `pandas`, `openpyxl`         |
+| XLS         | `pandas`, `xlrd`             |
+| Outlook MSG | `olefile`                    |
 
 The upstream `markitdown-mcp` server remains unused. Legacy bare `markitdown` entries remain outside the managed registry; remove an entry only after confirming that it still launches `markitdown-mcp`:
 

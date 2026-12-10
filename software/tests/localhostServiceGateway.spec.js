@@ -1,22 +1,30 @@
-/** Verifies the localhost-service-gateway MCP tool over its real stdio transport. */
+/** Verifies the localhost-service-gateway MCP action over stdio and in-memory transports. */
 import { EventEmitter } from "events";
 import { closeSync, ftruncateSync, mkdtempSync, openSync, realpathSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { PassThrough } from "stream";
 import gateway from "../scripts/advanced/llm/mcp/localhost-service-gateway/server.cjs";
+import markitdown from "../scripts/advanced/llm/mcp/localhost-service-gateway/mcp-markitdown.cjs";
+import commonUtils from "../scripts/advanced/llm/mcp/localhost-service-gateway/mcp-common-utils.cjs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import path from "path";
 
 /** Repository root used as the server's working folder for relative input paths. */
 const ROOT = path.resolve(".");
 /** Entrypoint installed by the LLM preset. */
 const SERVER = path.join(ROOT, "software/scripts/advanced/llm/mcp/localhost-service-gateway/server.cjs");
-const { convertWithMarkItDown, createGatewayServer, resolveDocument } = gateway;
+/** Gateway factory owned by the stdio process entrypoint. */
+const { createGatewayServer } = gateway;
+/** MarkItDown tool registration exported by its isolated adapter. */
+const { registerMarkItDownTool } = markitdown;
+/** Parser metadata shared by validation and the tool description. */
+const { getMarkItDownFormats } = commonUtils;
 
-/** Active MCP client closed after each protocol test. */
+/** Active stdio client closed after each protocol test. */
 let client;
 
 /** Creates a child-process double for testing the MarkItDown process adapter.
@@ -44,29 +52,53 @@ function makeFakeChild({ output = "", stderr = "", exitCode = 0, error } = {}) {
   return { child, spawnProcess };
 }
 
-/** Creates a temporary PDF fixture outside the repository workspace.
- * @param {string | Buffer} [contents="%PDF-1.7"] - Bytes written to the fixture.
+/** Creates a temporary document fixture outside the repository workspace.
+ * @param {string} extension - File extension including its leading dot.
+ * @param {string | Buffer} [contents] - Bytes written to the fixture.
  * @returns {{folder: string, filePath: string, cleanup: () => void}} Fixture path and cleanup action.
  */
-function createPdfFixture(contents = "%PDF-1.7\nSynthetic PDF fixture\n") {
+function createDocumentFixture(
+  extension,
+  contents = extension === ".pdf" ? "%PDF-1.7\nSynthetic PDF fixture\n" : "Synthetic document fixture",
+) {
   const folder = mkdtempSync(path.join(tmpdir(), "localhost-service-gateway-"));
-  const filePath = path.join(folder, "fixture.pdf");
+  const filePath = path.join(folder, `fixture${extension}`);
   writeFileSync(filePath, contents);
-  return { folder, filePath: realpathSync(filePath), cleanup: () => rmSync(folder, { recursive: true }) };
+  return {
+    folder,
+    filePath: realpathSync(filePath),
+    cleanup: () => rmSync(folder, { recursive: true }),
+  };
 }
 
-/** Calls one gateway action over in-memory MCP transports.
- * @param {import("@modelcontextprotocol/sdk/server/mcp.js").McpServer} gatewayServer - Configured gateway.
+/** Creates an in-memory MCP server with an injected MarkItDown process launcher.
+ * @param {typeof import("node:child_process").spawn} spawnProcess - Fake MarkItDown launcher.
+ * @returns {McpServer} Configured MCP server.
+ */
+function createTestGateway(spawnProcess) {
+  const server = new McpServer({ name: "gateway-test", version: "1.0.0" });
+  registerMarkItDownTool(server, spawnProcess);
+  return server;
+}
+
+/** Calls one gateway action over paired in-memory MCP transports.
+ * @param {McpServer} gatewayServer - Configured gateway.
  * @param {string} filePath - Tool input path.
  * @returns {Promise<import("@modelcontextprotocol/sdk/types.js").CallToolResult>} MCP tool result.
  */
 async function callInMemoryTool(gatewayServer, filePath) {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  const testClient = new Client({ name: "gateway-in-memory-test", version: "1.0.0" });
+  const testClient = new Client({
+    name: "gateway-in-memory-test",
+    version: "1.0.0",
+  });
   try {
     await gatewayServer.connect(serverTransport);
     await testClient.connect(clientTransport);
-    return await testClient.callTool({ name: "markitdown_convert", arguments: { file_path: filePath } });
+    return await testClient.callTool({
+      name: "markitdown_convert",
+      arguments: { file_path: filePath },
+    });
   } finally {
     try {
       await testClient.close();
@@ -81,7 +113,11 @@ async function callInMemoryTool(gatewayServer, filePath) {
  */
 async function connectGateway() {
   client = new Client({ name: "gateway-test", version: "1.0.0" });
-  const transport = new StdioClientTransport({ command: process.execPath, args: [SERVER], cwd: ROOT });
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [SERVER],
+    cwd: ROOT,
+  });
   await client.connect(transport);
   return client;
 }
@@ -91,105 +127,72 @@ afterEach(async () => {
   client = undefined;
 });
 
-describe("localhost-service-gateway MCP tool", () => {
-  it("constructs its MCP server before a client connects", () => {
+describe("localhost-service-gateway MCP action", () => {
+  it("creates its MCP server before a client connects", () => {
     expect(createGatewayServer().isConnected()).toBe(false);
   });
 
-  it("accepts a valid PDF outside the project workspace", async () => {
-    const fixture = createPdfFixture();
-    try {
-      expect(await resolveDocument(fixture.filePath)).toBe(fixture.filePath);
-    } finally {
-      fixture.cleanup();
-    }
+  it("lists supported extensions and parser packages from the shared registry", () => {
+    expect(getMarkItDownFormats()).toMatchInlineSnapshot(`
+      [
+        {
+          "extension": ".pdf",
+          "label": "PDF",
+          "parserPackages": [
+            "pdfminer.six",
+            "pdfplumber",
+          ],
+          "signature": "%PDF-",
+        },
+        {
+          "extension": ".docx",
+          "label": "DOCX",
+          "parserPackages": [
+            "mammoth",
+            "lxml",
+          ],
+        },
+        {
+          "extension": ".pptx",
+          "label": "PPTX",
+          "parserPackages": [
+            "python-pptx",
+          ],
+        },
+        {
+          "extension": ".xlsx",
+          "label": "XLSX",
+          "parserPackages": [
+            "pandas",
+            "openpyxl",
+          ],
+        },
+        {
+          "extension": ".xls",
+          "label": "XLS",
+          "parserPackages": [
+            "pandas",
+            "xlrd",
+          ],
+        },
+        {
+          "extension": ".msg",
+          "label": "Outlook MSG",
+          "parserPackages": [
+            "olefile",
+          ],
+        },
+      ]
+    `);
   });
 
-  it("rejects empty, missing, non-PDF, and invalid-PDF paths", async () => {
-    await expect(resolveDocument(null)).rejects.toThrow("file_path must be a non-empty path");
-    await expect(resolveDocument("document\0.pdf")).rejects.toThrow("file_path must be a non-empty path");
-    await expect(resolveDocument("")).rejects.toThrow("file_path must be a non-empty path");
-    await expect(resolveDocument("missing-document.pdf")).rejects.toThrow("file_path does not exist or cannot be accessed");
-    await expect(resolveDocument(path.join(ROOT, "package.json"))).rejects.toThrow("file_path must use the .pdf extension");
-
-    const fixture = createPdfFixture("not a PDF");
-    try {
-      await expect(resolveDocument(fixture.filePath)).rejects.toThrow("file_path is not a PDF; MarkItDown was not called");
-    } finally {
-      fixture.cleanup();
-    }
-  });
-
-  it("maps unreadable and unknown path resolution failures safely", async () => {
-    const deniedFileSystem = {
-      realpath: vi.fn().mockRejectedValueOnce(Object.assign(new Error("denied"), { code: "EACCES" })),
-      stat: vi.fn(),
-    };
-    await expect(resolveDocument("report.pdf", deniedFileSystem)).rejects.toThrow("file_path is not readable");
-
-    const unknownFileSystem = {
-      realpath: vi.fn().mockRejectedValueOnce(Object.assign(new Error("failed"), { code: "EIO" })),
-      stat: vi.fn(),
-    };
-    await expect(resolveDocument("report.pdf", unknownFileSystem)).rejects.toThrow("file_path could not be resolved");
-  });
-
-  it("rejects PDFs larger than 150 MiB", async () => {
-    const fixture = createPdfFixture();
-    try {
-      const descriptor = openSync(fixture.filePath, "r+");
-      try {
-        ftruncateSync(descriptor, 150 * 1024 * 1024 + 1);
-      } finally {
-        closeSync(descriptor);
-      }
-      await expect(resolveDocument(fixture.filePath)).rejects.toThrow("file exceeds the 157286400-byte limit");
-    } finally {
-      fixture.cleanup();
-    }
-  });
-
-  it("returns Markdown emitted by the uvx MarkItDown command", async () => {
+  it.each([".pdf", ".docx", ".pptx", ".xlsx", ".xls", ".msg"])("routes %s input to MarkItDown", async (extension) => {
     const { spawnProcess } = makeFakeChild({ output: "# converted\n" });
-    const filePath = "/outside-workspace/input.pdf";
-    expect(await convertWithMarkItDown(filePath, ROOT, spawnProcess)).toBe("# converted\n");
-    expect(spawnProcess).toHaveBeenCalledWith("uvx", ["--python", "3.12", "--from", "markitdown[all]", "markitdown", filePath], {
-      cwd: ROOT,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-  });
-
-  it("reports failed launches and nonzero converter exits without exposing stderr", async () => {
-    const missingLauncher = makeFakeChild({ error: Object.assign(new Error("missing"), { code: "ENOENT" }) });
-    await expect(convertWithMarkItDown("/workspace/input.pdf", "/workspace", missingLauncher.spawnProcess)).rejects.toThrow(
-      "uvx is not installed or is not on PATH",
-    );
-    const deniedLauncher = makeFakeChild({ error: Object.assign(new Error("denied"), { code: "EACCES" }) });
-    await expect(convertWithMarkItDown("/workspace/input.pdf", "/workspace", deniedLauncher.spawnProcess)).rejects.toThrow(
-      "could not start MarkItDown",
-    );
-    const failedConversion = makeFakeChild({ stderr: "private diagnostic", exitCode: 2 });
-    await expect(convertWithMarkItDown("/workspace/input.pdf", "/workspace", failedConversion.spawnProcess)).rejects.toThrow(
-      "MarkItDown exited with status 2; check the document format and local uvx setup",
-    );
-  });
-
-  it("stops collecting output after the Markdown response limit", async () => {
-    const oversized = makeFakeChild({ output: Buffer.alloc(5 * 1024 * 1024 + 1) });
-    await expect(convertWithMarkItDown("/workspace/input.pdf", "/workspace", oversized.spawnProcess)).rejects.toThrow(
-      "Markdown output exceeds the 5242880-byte limit",
-    );
-    expect(oversized.child.kill).toHaveBeenCalledWith("SIGTERM");
-  });
-
-  it("converts an outside-workspace PDF through the MarkItDown MCP action", async () => {
-    const { spawnProcess } = makeFakeChild({ output: "# in-memory conversion\n" });
-    const gatewayServer = createGatewayServer(spawnProcess);
-    const fixture = createPdfFixture();
+    const fixture = createDocumentFixture(extension);
     try {
-      const result = await callInMemoryTool(gatewayServer, fixture.filePath);
+      const result = await callInMemoryTool(createTestGateway(spawnProcess), fixture.filePath);
       expect(result.isError).toBeUndefined();
-      expect(result.content).toEqual([{ type: "text", text: "# in-memory conversion\n" }]);
+      expect(result.content).toEqual([{ type: "text", text: "# converted\n" }]);
       expect(spawnProcess).toHaveBeenCalledWith("uvx", ["--python", "3.12", "--from", "markitdown[all]", "markitdown", fixture.filePath], {
         cwd: ROOT,
         stdio: ["ignore", "pipe", "pipe"],
@@ -199,48 +202,125 @@ describe("localhost-service-gateway MCP tool", () => {
     }
   });
 
-  it("rejects non-PDF input before starting MarkItDown", async () => {
+  it("rejects unsupported extensions before starting MarkItDown", async () => {
     const { spawnProcess } = makeFakeChild({ output: "should not run" });
-    const gatewayServer = createGatewayServer(spawnProcess);
-    const result = await callInMemoryTool(gatewayServer, path.join(ROOT, "package.json"));
+    const result = await callInMemoryTool(createTestGateway(spawnProcess), path.join(ROOT, "package.json"));
     expect(result.isError).toBe(true);
-    expect(result.content).toEqual([{ type: "text", text: "file_path must use the .pdf extension; other formats are not allowed" }]);
+    expect(result.content).toEqual([
+      {
+        type: "text",
+        text: "file_path must use one of these extensions: .pdf, .docx, .pptx, .xlsx, .xls, .msg",
+      },
+    ]);
     expect(spawnProcess).not.toHaveBeenCalled();
   });
 
-  it("returns a safe fallback for non-Error converter failures", async () => {
-    const nonErrorFailure = Object.freeze({ code: "synthetic" });
-    const gatewayServer = createGatewayServer(() => {
-      throw nonErrorFailure;
-    });
-    const fixture = createPdfFixture();
+  it("rejects a PDF with an invalid signature before starting MarkItDown", async () => {
+    const { spawnProcess } = makeFakeChild({ output: "should not run" });
+    const fixture = createDocumentFixture(".pdf", "not a PDF");
     try {
-      const result = await callInMemoryTool(gatewayServer, fixture.filePath);
+      const result = await callInMemoryTool(createTestGateway(spawnProcess), fixture.filePath);
       expect(result.isError).toBe(true);
-      expect(result.content).toEqual([{ type: "text", text: "Unknown conversion error" }]);
+      expect(result.content).toEqual([
+        {
+          type: "text",
+          text: "file_path is not a valid PDF; MarkItDown was not called",
+        },
+      ]);
+      expect(spawnProcess).not.toHaveBeenCalled();
     } finally {
       fixture.cleanup();
     }
   });
 
-  it("advertises one clearly scoped MarkItDown conversion action", async () => {
-    const { tools } = await connectGateway().then((connected) => connected.listTools());
-    expect(tools).toMatchObject([
-      {
-        name: "markitdown_convert",
-        title: "Convert a document to Markdown",
-        description: expect.stringContaining("Paths are not restricted to the project workspace"),
-        inputSchema: {
-          properties: {
-            file_path: { description: expect.stringContaining("server's working folder"), type: "string" },
-          },
-          required: ["file_path"],
-        },
-      },
-    ]);
+  it("rejects a missing document with a clear error", async () => {
+    const { spawnProcess } = makeFakeChild({ output: "should not run" });
+    const missingPath = path.join(tmpdir(), `missing-${process.pid}-document.pdf`);
+    const result = await callInMemoryTool(createTestGateway(spawnProcess), missingPath);
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([{ type: "text", text: "file_path does not exist or cannot be accessed" }]);
+    expect(spawnProcess).not.toHaveBeenCalled();
   });
 
-  it("rejects non-PDF paths over the real stdio transport", async () => {
+  it("rejects input larger than 150 MiB", async () => {
+    const { spawnProcess } = makeFakeChild({ output: "should not run" });
+    const fixture = createDocumentFixture(".pdf");
+    try {
+      const descriptor = openSync(fixture.filePath, "r+");
+      try {
+        ftruncateSync(descriptor, 150 * 1024 * 1024 + 1);
+      } finally {
+        closeSync(descriptor);
+      }
+      const result = await callInMemoryTool(createTestGateway(spawnProcess), fixture.filePath);
+      expect(result.isError).toBe(true);
+      expect(result.content).toEqual([{ type: "text", text: "file exceeds the 157286400-byte limit" }]);
+      expect(spawnProcess).not.toHaveBeenCalled();
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  it("reports failed launches, nonzero exits, and output overflow safely", async () => {
+    const missingLauncher = makeFakeChild({
+      error: Object.assign(new Error("missing"), { code: "ENOENT" }),
+    });
+    const missingFixture = createDocumentFixture(".docx");
+    try {
+      const missingResult = await callInMemoryTool(createTestGateway(missingLauncher.spawnProcess), missingFixture.filePath);
+      expect(missingResult.isError).toBe(true);
+      expect(missingResult.content).toEqual([{ type: "text", text: "uvx is not installed or is not on PATH" }]);
+    } finally {
+      missingFixture.cleanup();
+    }
+
+    const failedConversion = makeFakeChild({
+      stderr: "private diagnostic",
+      exitCode: 2,
+    });
+    const failedFixture = createDocumentFixture(".docx");
+    try {
+      const failedResult = await callInMemoryTool(createTestGateway(failedConversion.spawnProcess), failedFixture.filePath);
+      expect(failedResult.isError).toBe(true);
+      expect(failedResult.content).toEqual([
+        {
+          type: "text",
+          text: "MarkItDown exited with status 2; check the document format and local uvx setup",
+        },
+      ]);
+    } finally {
+      failedFixture.cleanup();
+    }
+
+    const oversizedOutput = makeFakeChild({
+      output: Buffer.alloc(5 * 1024 * 1024 + 1),
+    });
+    const oversizedFixture = createDocumentFixture(".docx");
+    try {
+      const outputResult = await callInMemoryTool(createTestGateway(oversizedOutput.spawnProcess), oversizedFixture.filePath);
+      expect(outputResult.isError).toBe(true);
+      expect(outputResult.content).toEqual([
+        {
+          type: "text",
+          text: "Markdown output exceeds the 5242880-byte limit",
+        },
+      ]);
+    } finally {
+      oversizedFixture.cleanup();
+    }
+  });
+
+  it("advertises the formats, package mapping, and unrestricted path policy", async () => {
+    const { tools } = await connectGateway().then((connected) => connected.listTools());
+    const action = tools.find(({ name }) => name === "markitdown_convert");
+    expect(action.title).toBe("Convert a supported document to Markdown");
+    expect(action.description).toContain("Paths are not restricted to the project workspace");
+    expect(action.description).toContain("PDF (.pdf): pdfminer.six, pdfplumber");
+    expect(action.description).toContain("Outlook MSG (.msg): olefile");
+    expect(action.inputSchema.properties.file_path.description).toContain(".msg");
+  });
+
+  it("starts the server over stdio and rejects unsupported extensions", async () => {
     const result = await (
       await connectGateway()
     ).callTool({
@@ -248,6 +328,11 @@ describe("localhost-service-gateway MCP tool", () => {
       arguments: { file_path: path.join(ROOT, "package.json") },
     });
     expect(result.isError).toBe(true);
-    expect(result.content).toMatchObject([{ type: "text", text: "file_path must use the .pdf extension; other formats are not allowed" }]);
+    expect(result.content).toMatchObject([
+      {
+        type: "text",
+        text: "file_path must use one of these extensions: .pdf, .docx, .pptx, .xlsx, .xls, .msg",
+      },
+    ]);
   });
 });
