@@ -1,5 +1,5 @@
 ---
-name: check
+name: bashrc-check
 description: Verify that every change made in the current session is still present, and restore any that went missing. Use after a merge, rebase, force-push, stash, amend, or a formatter/hook run that may have reverted work.
 ---
 

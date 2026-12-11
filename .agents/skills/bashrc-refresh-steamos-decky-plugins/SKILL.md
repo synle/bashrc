@@ -1,5 +1,5 @@
 ---
-name: refresh-steamos-decky-plugins
+name: bashrc-refresh-steamos-decky-plugins
 description: Update all pinned Decky plugins and CSS Loader themes to the latest verified installable releases, or refresh named packages. Use when asked to update Decky packages, check latest versions, or refresh the generated bundle inventory.
 ---
 

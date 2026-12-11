@@ -132,7 +132,7 @@ Downloads stay unprivileged; upstream Loader bootstrap, protected archive writes
 
 ## Refresh and build
 
-The repo-local [`refresh-steamos-decky-plugins` skill](../.agents/skills/refresh-steamos-decky-plugins/SKILL.md) discovers verified installable updates.
+The repo-local [`bashrc-refresh-steamos-decky-plugins` skill](../.agents/skills/bashrc-refresh-steamos-decky-plugins/SKILL.md) discovers verified installable updates.
 Without package arguments it checks every selected entry; supplied names scope a partial refresh.
 It compares GitHub stable releases, the approved Decky store, and approved DeckThemes blobs without silently downgrading newer verified pins.
 For compact entries, it verifies candidate bytes before adding a versioned repository ZIP and changing the inventory path/version.

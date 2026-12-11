@@ -1,5 +1,5 @@
 ---
-name: refresh-llm-guidance
+name: bashrc-refresh-llm-guidance
 description: Refresh this repo's LLM context and local skills from one or more named upstream repositories, distilling only useful semantic changes without copying duplicates. Use when external agent guidance evolved and this repo needs a careful update.
 ---
 

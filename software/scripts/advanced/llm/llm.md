@@ -679,7 +679,7 @@ If you wiped your machine today, this is the full surface area you'd need to rec
 | Global keybindings         | `~/.claude/keybindings.json`                                             | Chord and single-key bindings inside the TUI                        |
 | Global settings            | `~/.claude/settings.json`                                                | Model choice, banner, telemetry, auto-update, hooks, permissions    |
 | Per-project instructions   | `<repo>/CLAUDE.md`                                                       | Codebase-specific rules merged on top of global instructions        |
-| Per-project skills         | `<repo>/.claude/skills/<name>/SKILL.md`                                  | Repo-scoped playbooks (e.g. `/add-package`, `/run`, `/check`)       |
+| Per-project skills         | `<repo>/.claude/skills/<name>/SKILL.md`                                  | Repo-scoped playbooks (e.g. `/bashrc-add-package`, `/bashrc-run`, `/bashrc-check`) |
 | Per-project hooks/settings | `<repo>/.claude/settings.json` and `settings.local.json`                 | PreToolUse / Stop / PostToolUse hooks, repo-specific permissions    |
 | Memory                     | `~/.claude/projects/<encoded-cwd>/memory/MEMORY.md` + linked `.md` files | Per-project persistent facts that survive across conversations      |
 
@@ -699,7 +699,7 @@ its own `~/.config/opencode/AGENTS.md` is missing** (per
 | `~/.claude/keybindings.json`             | `keybinds: { ... }` inside `~/.config/opencode/tui.json` | Schema differs — chord syntax is OpenCode-specific. Re-author rather than mechanically translate.                                          |
 | `~/.claude/settings.json`                | top-level keys inside `~/.config/opencode/opencode.json` | Single file holds providers, models, autoupdate, share-mode, experimental flags.                                                           |
 | `<repo>/CLAUDE.md`                       | `<repo>/AGENTS.md`                                       | OpenCode looks for `AGENTS.md` first. If you keep `CLAUDE.md` only, fallback works but is brittle.                                         |
-| `<repo>/.claude/skills/<name>/SKILL.md`  | ✅ read natively (same path)                             | Walks up from cwd to the git worktree root. Zero setup — this repo's seven skills already load in OpenCode as-is.                          |
+| `<repo>/.claude/skills/<name>/SKILL.md`  | ✅ read natively (same path)                             | Walks up from cwd to the git worktree root. Zero setup — this repo's nine skills load in OpenCode as-is.                                    |
 | `<repo>/.claude/settings.json` hooks     | ❌ no hook system today                                  | OpenCode has no PreToolUse/Stop/PostToolUse equivalent. Skill-able as wrapper scripts but not config-driven.                               |
 | `~/.claude/projects/.../memory/*.md`     | ❌ no auto-memory layer today                            | OpenCode has no persistent memory store. Anything load-bearing must move into `AGENTS.md`.                                                 |
 
@@ -718,7 +718,7 @@ You will lose ergonomics. Plan accordingly.
 | `~/.claude/keybindings.json`            | ❌ no live keymap config in v1.0.48        | This repo still builds a `copilot-keys.*.jsonc` artifact so the schema stays exercised for the day upstream ships one.                                                                                                                                                                   |
 | `~/.claude/settings.json`               | `~/.copilot/settings.json`                 | Different key names — see the settings-intent table above for the cross-CLI mapping.                                                                                                                                                                                                     |
 | `<repo>/CLAUDE.md`                      | `<repo>/AGENTS.md`                         | Copilot CLI also reads `AGENTS.md` at the repo root.                                                                                                                                                                                                                                     |
-| `<repo>/.claude/skills/<name>/SKILL.md` | ✅ read natively (same path)               | Verified `v1.0.76`: this repo's seven skills load as project skills with zero setup. Model-invoked only — no `/skill-name`.                                                                                                                                                              |
+| `<repo>/.claude/skills/<name>/SKILL.md` | ✅ read natively (same path)               | Verified `v1.0.76`: this repo's nine skills load as project skills with zero setup. Model-invoked only — no `/skill-name`.                                                                                                                                                              |
 | `<repo>/.claude/settings.json` hooks    | ❌ no hook system today                    | Same gap as OpenCode.                                                                                                                                                                                                                                                                    |
 | `~/.claude/projects/.../memory/*.md`    | ❌ no auto-memory layer today              | Same gap as OpenCode — anything load-bearing must move into `AGENTS.md`.                                                                                                                                                                                                                 |
 
@@ -731,7 +731,7 @@ Use the single-source and surface-parity tables above for destinations; do not m
 - Deploy the skill corpus once, then use per-skill discovery links and OpenCode's command mirror; do not inline duplicate skill bodies into instructions.
 - Map settings intent to each client's native keys. Keep platform overrides in the keybinding sources; Copilot keymaps remain build artifacts until native support exists.
 - Keep project context in `AGENTS.md` and project skills in `.agents/skills/<name>/SKILL.md`, separate from global deployment.
-  This repo exposes `.claude/skills -> ../.agents/skills` for compatibility; see [Skills across CLIs](#skills-across-clis).
+  This repo exposes per-skill links under `.claude/skills/` for compatibility; see [Skills across CLIs](#skills-across-clis).
 
 ### How this repo solves it
 
@@ -751,7 +751,7 @@ Use the matching setup path for another client; configured clients may skip when
 
 ## Skills across CLIs
 
-Agent skills (`SKILL.md` playbooks) share one format, but discovery paths and invocation differ. This repo's canonical project location is `.agents/skills/`; `.claude/skills` is a compatibility symlink, not a second copy. Pi does not scan `.claude/skills/` by default.
+Agent skills (`SKILL.md` playbooks) share one format, but discovery paths and invocation differ. This repo's canonical project location is `.agents/skills/`; `.claude/skills/` contains per-skill compatibility symlinks, not a second copy. Pi does not scan `.claude/skills/` by default.
 
 ### Discovery — where each CLI looks
 
@@ -774,15 +774,15 @@ Matching symlinks are unlinked without touching targets; matching real entries m
 Gemini-only skills remain untouched. Aliased roots or canonical skills stored inside the removed root are rejected to avoid data loss.
 Project trust remains unchanged.
 
-For this repo, Pi, OpenCode, and Copilot CLI can discover `.agents/skills/` directly; Claude Code retains the `.claude/skills` compatibility path. Pi requires project trust before loading project skills. Gemini's local discovery probe was blocked by its untrusted-folder gate; do not treat a skipped project scan as missing files.
+For this repo, Pi, OpenCode, and Copilot CLI can discover `.agents/skills/` directly; Claude Code uses the per-skill `.claude/skills/` compatibility symlinks. Pi requires project trust before loading project skills. Gemini's local discovery probe was blocked by its untrusted-folder gate; do not treat a skipped project scan as missing files.
 
 ### Layout — folder form only
 
 One skill = one folder = one `SKILL.md`:
 
 ```
-.agents/skills/<name>/SKILL.md     canonical repo-local skill
-.claude/skills                    -> ../.agents/skills (compatibility)
+.agents/skills/<name>/SKILL.md              canonical repo-local skill
+.claude/skills/<name>                       -> ../../.agents/skills/<name> (compatibility)
 ```
 
 Use folder-form `SKILL.md` for portability; standalone Markdown support varies
@@ -796,11 +796,11 @@ other reason folder form is the standard: a flat file has nowhere to put them.
 Discovery is only half the story. By default a skill is **model-invoked**:
 OpenCode lists every skill in the `skill` tool's `<available_skills>` block and
 the model decides when a description matches, then calls
-`skill({ name: "add-package" })`. There is **no `/skill` picker and no
+`skill({ name: "bashrc-add-package" })`. There is **no `/skill` picker and no
 `/skill-name` binding in OpenCode's TUI** — the keybind registry has no
 `skill_list` entry, and `/skill` is an HTTP route, not a slash command.
 
-Repo-local skills stay in `.agents/skills/<name>/SKILL.md`, with `.claude/skills` pointing to that folder for compatibility. Do not add a second repo-local copy or recreate `.pi/skills`. In Pi, run `/reload` after the move and invoke `/skill:<name>`; project trust must be granted. Moving the folder does not add OpenCode slash commands.
+Repo-local skills stay in `.agents/skills/<name>/SKILL.md`, with per-skill symlinks under `.claude/skills/` for compatibility. Do not add a second repo-local copy or recreate `.pi/skills`. In Pi, run `/reload` after the move and invoke `/skill:<name>`; project trust must be granted. Moving the folder does not add OpenCode slash commands.
 
 Global skills use a separate ergonomics layer: `_syncOpencodeSkillCommandSymlinks()` mirrors global skills into `~/.config/opencode/commands/<n>.md` so users can invoke `/sy-*`. That global mirror does not apply to repo-local skills.
 

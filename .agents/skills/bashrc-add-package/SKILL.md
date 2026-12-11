@@ -1,5 +1,5 @@
 ---
-name: add-package
+name: bashrc-add-package
 description: Add a new CLI tool or package to this dotfiles repo. Use when installing a new tool across platforms.
 ---
 

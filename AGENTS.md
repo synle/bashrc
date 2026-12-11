@@ -734,23 +734,23 @@ Flow** (`.github/workflows/build-main.yml` = decky-bundle → prep → build-{ub
 
 Load these instead of improvising the workflow. Each is
 `.agents/skills/<name>/SKILL.md` — the canonical repo-local source. Pi, OpenCode,
-and Copilot CLI discover this location directly; `.claude/skills` is a compatibility
-symlink to `../.agents/skills` for Claude Code. Project trust may be required.
+and Copilot CLI discover this location directly; `.claude/skills/` contains per-skill
+symlinks for Claude Code. Project trust may be required.
 Do not recreate `.pi/skills` or duplicate skill bodies. Discovery does not guarantee
 a slash command: Pi uses `/skill:<name>`; OpenCode's global command mirror does not
 include repo-local skills.
 
-| Skill                            | Use when                                                                                      |
-| -------------------------------- | --------------------------------------------------------------------------------------------- |
-| `/add-package`                   | Adding a CLI tool / package across platforms                                                  |
-| `/remove-package`                | Dropping a tool                                                                               |
-| `/add-os`                        | Onboarding a new distro / platform                                                            |
-| `/remove-os`                     | Dropping OS support                                                                           |
-| `/run`                           | Resolving a script name to its `./run --files=…` command and running it                       |
-| `/check`                         | Verifying session changes survived a merge/rebase/hook                                        |
-| `/plan-and-commit`               | Multi-file change worth recording — writes `~/_extra/ai_llm/plans/bashrc-<feature>.{md,diff}` |
-| `/refresh-llm-guidance`          | Distilling upstream agent guidance into this repo's context and local skills                  |
-| `/refresh-steamos-decky-plugins` | Verifying Decky plugin/theme pins and rebuilding the generated binary-cache bundle            |
+| Skill                                       | Use when                                                                                      |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `/bashrc-add-package`                    | Adding a CLI tool / package across platforms                                                  |
+| `/bashrc-remove-package`                 | Dropping a tool                                                                               |
+| `/bashrc-add-os`                         | Onboarding a new distro / platform                                                            |
+| `/bashrc-remove-os`                      | Dropping OS support                                                                           |
+| `/bashrc-run`                            | Resolving a script name to its `./run --files=…` command and running it                       |
+| `/bashrc-check`                          | Verifying session changes survived a merge/rebase/hook                                        |
+| `/bashrc-plan-and-commit`                | Multi-file change worth recording — writes `~/_extra/ai_llm/plans/bashrc-<feature>.{md,diff}` |
+| `/bashrc-refresh-llm-guidance`           | Distilling upstream agent guidance into this repo's context and local skills                  |
+| `/bashrc-refresh-steamos-decky-plugins`  | Verifying Decky plugin/theme pins and rebuilding the generated binary-cache bundle            |
 
 **One skill = one folder = one `SKILL.md`.** Do not use flat
 `.agents/skills/<name>.md` files; standalone Markdown support varies by loader.

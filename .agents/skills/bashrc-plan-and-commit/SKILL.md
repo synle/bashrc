@@ -1,5 +1,5 @@
 ---
-name: plan-and-commit
+name: bashrc-plan-and-commit
 description: Write a plan, execute it, commit the result, and leave behind <repo>-<feature>.md plus <repo>-<feature>.diff in the flat ~/_extra/ai_llm/plans/ folder. Use for any multi-file or multi-step change where the reasoning is worth recording alongside the code.
 ---
 

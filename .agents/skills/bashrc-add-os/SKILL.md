@@ -1,5 +1,5 @@
 ---
-name: add-os
+name: bashrc-add-os
 description: Onboard a new operating system to this dotfiles repo. Use when adding support for a new Linux distro, macOS variant, or platform.
 ---
 

@@ -1,5 +1,5 @@
 ---
-name: remove-os
+name: bashrc-remove-os
 description: Remove an operating system from this dotfiles repo. Use when dropping support for a platform.
 ---
 

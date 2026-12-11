@@ -1,5 +1,5 @@
 ---
-name: run
+name: bashrc-run
 description: Resolve a script name or keyword in software/scripts/ to its `./run --files='...'` command and execute it. Use when test-running, re-running, or verifying a single script in this repo.
 ---
 

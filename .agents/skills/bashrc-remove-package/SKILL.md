@@ -1,5 +1,5 @@
 ---
-name: remove-package
+name: bashrc-remove-package
 description: Remove a CLI tool or package from this dotfiles repo. Use when dropping a tool from the setup.
 ---
 

@@ -10,7 +10,7 @@ Replace generic custom Sy workflow bodies with reviewed upstream skills, while p
 
 No skill migration, installation, retirement, deployment, commit, push, merge, or release is authorized by this checklist alone.
 
-The 2026-10-29 audit mapped 30 registered Sy skills against all 11 repositories in the [guideline source registry](.agents/skills/refresh-llm-guidance/SKILL.md).
+The 2026-10-29 audit mapped 30 registered Sy skills against all 11 repositories in the [guideline source registry](.agents/skills/bashrc-refresh-llm-guidance/SKILL.md).
 
 The original audit found 7 first-wave candidates, 7 partial matches, and 16 skills without a verified equivalent. Nine audit skills are now retired, leaving 21 active skills: 7 first-wave, 7 partial, and 7 without a verified equivalent.
 The existing thirteen upstream-backed skill integrations remain; PR creation now belongs to shared publication guidance rather than separate skills.

@@ -15,7 +15,7 @@ SteamOS setup delegates to the same standard script. For a checked update of eve
 Refresh all pinned Decky plugins and CSS Loader themes to the latest verified installable releases.
 ```
 
-The repo-local `refresh-steamos-decky-plugins` skill defaults to all entries; supply
+The repo-local `bashrc-refresh-steamos-decky-plugins` skill defaults to all entries; supply
 package names only for a partial refresh. It discovers current stable releases,
 verifies artifacts, updates pins, tests, builds, and reports updated/current/blocked
 packages. Building alone does not discover updates.

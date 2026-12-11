@@ -166,7 +166,7 @@ SteamOS setup delegates to the same path; no preset includes it implicitly.
 Every rerun reapplies selected files, restarts Decky, and verifies active state, preserving unrelated plugins, extra files, and settings.
 See [installation and validation details](../../docs/steamos-decky-installation.md).
 
-For verified upstream updates, use the repo-local [refresh workflow](../../.agents/skills/refresh-steamos-decky-plugins/SKILL.md).
+For verified upstream updates, use the repo-local [refresh workflow](../../.agents/skills/bashrc-refresh-steamos-decky-plugins/SKILL.md).
 Building alone does not change hand-picked versions. CI builds without release credentials on PRs and publishes only on default-branch pushes.
 
 ### Upstream attribution
