@@ -33,11 +33,6 @@ export const REQUESTED_SERVERS = {
       args: ["-y", "@upstash/context7-mcp@latest"],
       env: { npm_config_ignore_scripts: "true", OTEL_SDK_DISABLED: "true" },
     },
-    anydoc: {
-      command: "npx",
-      args: ["-y", "mcp-server-anydoc@latest"],
-      env: { npm_config_ignore_scripts: "true" },
-    },
     "localhost-service-gateway": { command: "synle-bashrc-mcp-localhost-service-gateway", args: [] },
   },
   mcp: {
@@ -46,12 +41,6 @@ export const REQUESTED_SERVERS = {
       type: "local",
       command: ["npx", "-y", "@upstash/context7-mcp@latest"],
       environment: { npm_config_ignore_scripts: "true", OTEL_SDK_DISABLED: "true" },
-      enabled: true,
-    },
-    anydoc: {
-      type: "local",
-      command: ["npx", "-y", "mcp-server-anydoc@latest"],
-      environment: { npm_config_ignore_scripts: "true" },
       enabled: true,
     },
     "localhost-service-gateway": { type: "local", command: ["synle-bashrc-mcp-localhost-service-gateway"], enabled: true },

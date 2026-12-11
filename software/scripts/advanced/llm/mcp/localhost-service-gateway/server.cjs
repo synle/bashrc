@@ -3,7 +3,7 @@
 
 const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
-const { registerMarkItDownTool } = require("./mcp-markitdown.cjs");
+const { registerAnyDocTool } = require("./mcp-anydoc.cjs");
 
 /** Creates the MCP gateway and registers its local document-conversion action.
  * @returns {McpServer} Configured MCP server.
@@ -13,7 +13,7 @@ function createGatewayServer() {
     name: "localhost-service-gateway",
     version: "0.1.0",
   });
-  registerMarkItDownTool(server);
+  registerAnyDocTool(server);
   return server;
 }
 

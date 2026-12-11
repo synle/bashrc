@@ -366,7 +366,7 @@ existing handle, verify it exists: OpenCode 1.19.3 can create a new child when
 `task_id` lookup fails. This configuration does not enable experimental background
 subagents or resume a stopped watch.
 
-### Using MarkItDown CLI and MCP
+### Using MarkItDown CLI and AnyDoc MCP
 
 Microsoft's [MarkItDown](https://github.com/microsoft/markitdown) converts documents
 such as PDF, DOCX, XLSX, and PPTX into Markdown. The advanced Bash profile defines
@@ -394,16 +394,11 @@ Agents whose shells do not load the advanced profile (including sessions with
 uvx --python 3.12 --from "markitdown[all]" markitdown "input.docx" -o "output.md"
 ```
 
-The shared registry provides the custom local stdio server `sy-mcp-localhost-service-gateway` and its `markitdown_convert` tool. It accepts regular files with supported extensions at any path the current user can read, not only files inside the project workspace. PDF files must begin with a `%PDF-` header. All inputs must be smaller than 150 MiB. The tool invokes `uvx --python 3.12 --from "markitdown[all]" markitdown`, returns Markdown, and writes no output file. It rejects unsupported file types before MarkItDown runs. Use it only for files the user intends to provide to the agent.
+The shared registry provides the local stdio server `sy-mcp-localhost-service-gateway` and its `anydoc_convert` tool. The gateway calls `@firecrawl/anydoc` directly and does not import the retained `mcp-markitdown.cjs` adapter. It accepts regular files at any path the current user can read, not only files inside the project workspace. Inputs must be smaller than 150 MiB. PDF files must begin with a `%PDF-` header. The tool returns Markdown and writes no output file.
 
-| Format      | Parser packages              |
-| ----------- | ---------------------------- |
-| PDF         | `pdfminer.six`, `pdfplumber` |
-| DOCX        | `mammoth`, `lxml`            |
-| PPTX        | `python-pptx`                |
-| XLSX        | `pandas`, `openpyxl`         |
-| XLS         | `pandas`, `xlrd`             |
-| Outlook MSG | `olefile`                    |
+Supported extensions are `.pdf`, `.doc`, `.docx`, `.docm`, `.ppt`, `.pps`, `.pot`, `.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.xls`, `.xlsx`, `.xlsm`, `.xlsb`, `.odt`, `.ods`, `.odp`, `.rtf`, `.epub`, and `.csv`. The gateway passes no OCR or hosted-conversion options, so scanned PDFs return an OCR-required error without sending the document to Firecrawl Parse.
+
+The shared registry no longer deploys the separate `sy-mcp-anydoc` MCP. The next client setup removes its managed registration. Existing client sessions may need a restart before the change takes effect.
 
 The upstream `markitdown-mcp` server remains unused. Legacy bare `markitdown` entries remain outside the managed registry; remove an entry only after confirming that it still launches `markitdown-mcp`:
 

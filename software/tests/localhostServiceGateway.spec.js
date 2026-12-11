@@ -363,16 +363,15 @@ describe("localhost-service-gateway MCP action", () => {
     }
   });
 
-  it("advertises the formats, package mapping, and unrestricted path policy", async () => {
+  it("advertises AnyDoc formats and local-only conversion through the gateway", async () => {
     const { tools } = await connectGateway().then((connected) => connected.listTools());
-    const action = tools.find(({ name }) => name === "markitdown_convert");
-    expect(action.title).toBe("Convert a supported document to Markdown");
-    expect(action.description).toContain("Paths are not restricted to the project workspace");
-    expect(action.description).toContain("PDF (.pdf): pdfminer.six, pdfplumber");
-    expect(action.description).toContain("Outlook MSG (.msg): olefile");
-    expect(action.description).toContain("EPUB (.epub): MarkItDown core");
-    expect(action.description).toContain("CSV (.csv): MarkItDown core");
-    expect(action.description).toContain("RTF (.rtf): markitdown-sample-plugin==0.1.0a1, striprtf==0.0.35");
+    const action = tools.find(({ name }) => name === "anydoc_convert");
+    expect(tools.map(({ name }) => name)).toEqual(["anydoc_convert"]);
+    expect(action.title).toBe("Convert a local document with AnyDoc");
+    expect(action.description).toContain("Firecrawl AnyDoc");
+    expect(action.description).toContain("without OCR or hosted-conversion options");
+    expect(action.description).toContain(".doc, .docx, .docm");
+    expect(action.description).toContain(".epub, .csv");
     expect(action.inputSchema.properties.file_path.description).toContain(".rtf");
   });
 
@@ -380,14 +379,14 @@ describe("localhost-service-gateway MCP action", () => {
     const result = await (
       await connectGateway()
     ).callTool({
-      name: "markitdown_convert",
+      name: "anydoc_convert",
       arguments: { file_path: path.join(ROOT, "package.json") },
     });
     expect(result.isError).toBe(true);
     expect(result.content).toMatchObject([
       {
         type: "text",
-        text: "file_path must use one of these extensions: .pdf, .docx, .pptx, .xlsx, .xls, .msg, .epub, .csv, .rtf",
+        text: "file_path must use one of these extensions: .pdf, .doc, .docx, .docm, .ppt, .pps, .pot, .pptx, .pptm, .ppsx, .ppsm, .xls, .xlsx, .xlsm, .xlsb, .odt, .ods, .odp, .rtf, .epub, .csv",
       },
     ]);
   });

@@ -91,20 +91,10 @@
       "args": ["-y", "@upstash/context7-mcp@latest"],
       "env": { "npm_config_ignore_scripts": "true", "OTEL_SDK_DISABLED": "true" },
     },
-    // AnyDoc — community MCP wrapper around @firecrawl/anydoc for local
-    // PDF/Office-to-Markdown conversion; no parser API key or cloud upload.
-    // Converted text still enters model context. No OCR; mixed PDFs can omit
-    // scanned pages. output_path writes/overwrites files: preserve originals.
-    // Node >=20; published native builds cover macOS x64/arm64, Linux/WSL
-    // x64/arm64 (glibc/musl), and Windows x64, not Windows ARM64 or Termux.
-    // npm lifecycle scripts stay disabled; native bindings ship prebuilt.
-    "anydoc": {
-      "command": "npx",
-      "args": ["-y", "mcp-server-anydoc@latest"],
-      "env": { "npm_config_ignore_scripts": "true" },
-    },
-    // Local MarkItDown adapter. The LLM preset installs this stdio server on PATH.
-    // Conversion reads workspace files only and returns Markdown; it never writes outputs.
+    // Local stdio server; AnyDoc's pinned native package converts supported
+    // documents locally. OCR is not enabled, so scanned PDFs return an error.
+    // Node >=20; native builds cover macOS x64/arm64, Linux/WSL x64/arm64
+    // (glibc/musl), and Windows x64. npm lifecycle scripts stay disabled.
     "localhost-service-gateway": {
       "command": "synle-bashrc-mcp-localhost-service-gateway",
       "args": [],
