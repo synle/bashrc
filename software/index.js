@@ -1078,7 +1078,7 @@ async function getHomeIpAddress(hostname) {
     const content = await readText`software/metadata/ip-address.config`;
     for (const line of content.split("\n")) {
       const trimmed = line.split("#", 1)[0].trim();
-      if (!trimmed || trimmed.indexOf("=") === 0) continue;
+      if (!trimmed) continue;
       const tokens = trimmed
         .split(/[\:,|]/gim)
         .map((s) => s.trim())
@@ -1106,7 +1106,7 @@ async function getHomeHostsByTag(tag) {
     const hosts = [];
     for (const line of content.split("\n")) {
       const trimmed = line.split("#", 1)[0].trim();
-      if (!trimmed || trimmed.indexOf("=") === 0) continue;
+      if (!trimmed) continue;
       const [ip, ...rest] = trimmed
         .split(/[\:,|]/gim)
         .map((s) => s.trim())

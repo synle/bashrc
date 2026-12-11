@@ -38,8 +38,33 @@ describe("getOllamaHosts", () => {
     `);
   });
 
+  it("recognizes Ollama and LM Studio tags before a trailing comment", async () => {
+    fetchResponses[CONFIG_PATH] = [
+      "###### SERVERS #####",
+      "192.0.2.45: my-desktop | WINDOWS_REMOTE | OLLAMA_REMOTE | OLLAMA_DEFAULT_SERVER | LM_STUDIO_REMOTE | LM_STUDIO_DEFAULT_SERVER | CODE_SERVER_REMOTE # CA-98-60",
+    ].join("\n");
+    const ollama = await getIndexFunction("getOllamaHosts")();
+    const lmStudio = await getIndexFunction("getLmStudioHosts")();
+    const tags = [
+      "WINDOWS_REMOTE",
+      "OLLAMA_REMOTE",
+      "OLLAMA_DEFAULT_SERVER",
+      "LM_STUDIO_REMOTE",
+      "LM_STUDIO_DEFAULT_SERVER",
+      "CODE_SERVER_REMOTE",
+    ];
+
+    expect([ollama[0].ip, ollama[0].tags]).toEqual(["192.0.2.45", tags]);
+    expect([lmStudio[0].ip, lmStudio[0].tags]).toEqual(["192.0.2.45", tags]);
+  });
+
   it("finds hostnames when their lines have trailing comments", async () => {
-    fetchResponses[CONFIG_PATH] = "192.0.2.15: box-commented | OSX_REMOTE # trailing comment";
+    fetchResponses[CONFIG_PATH] = [
+      "###### HOSTS #####",
+      "# ignored comment row",
+      "",
+      "192.0.2.15: box-commented | OSX_REMOTE # trailing comment",
+    ].join("\n");
     await expect(getIndexFunction("getHomeIpAddress")("box-commented")).resolves.toBe("192.0.2.15");
   });
 
@@ -91,10 +116,7 @@ describe("getOllamaHosts", () => {
   });
 
   it("separates tags from hostnames and omits inline comments", async () => {
-    fileSystem[CONFIG_PATH] = [
-      "# server comment",
-      "192.0.2.60: box-a | OLLAMA_REMOTE | ANDROID # trailing comment",
-    ].join("\n");
+    fileSystem[CONFIG_PATH] = ["# server comment", "192.0.2.60: box-a | OLLAMA_REMOTE | ANDROID # trailing comment"].join("\n");
 
     await runScript("software/metadata/ip-address.config.js");
 

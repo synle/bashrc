@@ -370,16 +370,18 @@ function mktemp() {
   command mktemp -p "$_fallback" "$@"
 }
 
+# get_home_ip_address <hostname> - Print the IP for a matching configured hostname.
 get_home_ip_address() {
   local hostname="$1"
   local url="https://raw.githubusercontent.com/${REPO_PATH_IDENTIFIER}/refs/heads/main/software/metadata/ip-address.config"
 
   # Fetch the config via curl and parse it using awk
   curl -s "$url" | awk -F'[:,|]' -v host="$hostname" '
-        # Skip empty lines, comments, or section headers starting with =
-        /^[[:space:]]*([=#]|$)/ { next }
+        # Skip blank and comment lines.
+        /^[[:space:]]*(#|$)/ { next }
 
         {
+            sub(/[[:space:]]*#.*/, "");
             # Extract and trim the IP address (first token)
             ip = $1;
             gsub(/^[[:space:]]+|[[:space:]]+$/, "", ip);
@@ -409,8 +411,9 @@ function get_ollama_default_server_ip() {
   local url="https://raw.githubusercontent.com/${REPO_PATH_IDENTIFIER}/refs/heads/main/software/metadata/ip-address.config"
   local ip
   for ip in $(curl -s "$url" | awk -F'[:,|]' '
-        /^[[:space:]]*([=#]|$)/ { next }
+        /^[[:space:]]*(#|$)/ { next }
         {
+            sub(/[[:space:]]*#.*/, "");
             ip = $1;
             gsub(/^[[:space:]]+|[[:space:]]+$/, "", ip);
             is_default = 0; is_remote = 0;
@@ -440,8 +443,9 @@ function get_ollama_default_server_ip() {
 function get_code_server_hosts() {
   local url="https://raw.githubusercontent.com/${REPO_PATH_IDENTIFIER}/refs/heads/main/software/metadata/ip-address.config"
   curl -s --max-time 5 "$url" | awk -F'[:,|]' '
-        /^[[:space:]]*([=#]|$)/ { next }
+        /^[[:space:]]*(#|$)/ { next }
         {
+            sub(/[[:space:]]*#.*/, "");
             ip = $1;
             gsub(/^[[:space:]]+|[[:space:]]+$/, "", ip);
             for (i = 2; i <= NF; i++) {
