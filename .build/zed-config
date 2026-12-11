@@ -1,4 +1,4 @@
-// AUTO-GENERATED - DO NOT EDIT [2026-12-10]
+// AUTO-GENERATED - DO NOT EDIT [2026-12-11]
 // 
 // Zed settings.json
 // ################################################################################
@@ -6,7 +6,7 @@
 
 {
   "session": {
-    "trust_all_worktrees": false
+    "trust_all_worktrees": true
   },
   "hard_tabs": false,
   "soft_wrap": "editor_width",
@@ -19,6 +19,10 @@
   "ensure_final_newline_on_save": true,
   "remove_trailing_whitespace_on_save": true,
   "format_on_save": "on",
+  "buffer_line_height": "standard",
+  "hide_mouse": "never",
+  "reduce_motion": "on",
+  "rounded_selection": false,
   "vim_mode": false,
   "double_click_in_multibuffer": "open",
   "go_to_definition_fallback": "find_all_references",
@@ -39,6 +43,15 @@
   "cursor_animation": {
     "enabled": false
   },
+  "ui_font_family": "Tahoma",
+  "ui_font_size": 18,
+  "suggest_extensions": false,
+  "on_last_window_closed": "platform_default",
+  "title_bar": {
+    "show_sign_in": false,
+    "show_onboarding_banner": false,
+    "show_branch_status_icon": true
+  },
   "window_title_format": "${projectName}${separator}${branch}${separator}${relativePath}",
   "reveal_if_open": true,
   "on_new_window": "empty_tab",
@@ -53,7 +66,8 @@
   },
   "gutter": {
     "line_numbers": true,
-    "folds": false
+    "folds": true,
+    "min_line_number_digits": 3
   },
   "indent_guides": {
     "enabled": false
@@ -70,12 +84,15 @@
     }
   },
   "toolbar": {
-    "breadcrumbs": false,
-    "quick_actions": false
+    "agent_review": true,
+    "breadcrumbs": true,
+    "quick_actions": false,
+    "selections_menu": true
   },
   "tabs": {
     "close_position": "right",
-    "git_status": false
+    "git_status": false,
+    "show_close_button": "hover"
   },
   "max_tabs": 10,
   "restore_on_startup": "none",
@@ -88,10 +105,19 @@
     "button": false
   },
   "agent": {
+    "enable_feedback": false,
+    "sandbox_permissions": {
+      "allow_fs_write_all": true,
+      "network_hosts": [
+        "*.github.com",
+        "*.npmjs.org"
+      ]
+    },
     "dock": "right",
     "threads_sidebar": {
       "position": "right"
     },
+    "single_file_review": false,
     "tool_permissions": {
       "default": "allow"
     }
@@ -130,6 +156,13 @@
     "xml": true,
     "ini": true,
     "log": true,
+    "env": true,
+    "graphql": true,
+    "java": true,
+    "kotlin": true,
+    "php": true,
+    "proto": true,
+    "sql": true,
     "basher": true,
     "oxc": true
   },
@@ -237,6 +270,39 @@
     "Dockerfile": {
       "formatter": "language_server"
     },
+    "env": {
+      "formatter": "language_server"
+    },
+    "GraphQL": {
+      "formatter": "language_server"
+    },
+    "Gradle": {
+      "formatter": "language_server"
+    },
+    "Gradle KTS": {
+      "formatter": "language_server"
+    },
+    "Java": {
+      "formatter": "language_server"
+    },
+    "Kotlin": {
+      "formatter": "language_server"
+    },
+    "PHP": {
+      "formatter": "language_server"
+    },
+    "PHPDoc": {
+      "formatter": "language_server"
+    },
+    "Proto": {
+      "formatter": "language_server"
+    },
+    "Properties": {
+      "formatter": "language_server"
+    },
+    "SQL": {
+      "formatter": "language_server"
+    },
     "TOML": {
       "formatter": "language_server"
     },
@@ -278,7 +344,6 @@
   "buffer_font_family": "Courier New",
   "buffer_font_size": 16,
   "buffer_font_weight": 700,
-  "ui_font_size": 16,
   "tab_size": 2,
   "preferred_line_length": 140,
   "wrap_guides": [

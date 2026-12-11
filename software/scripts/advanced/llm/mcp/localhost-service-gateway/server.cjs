@@ -4,8 +4,9 @@
 const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
 const { registerAnyDocTool } = require("./mcp-anydoc.cjs");
+const { registerLightOcrTool } = require("./mcp-arcships-light-ocr.cjs");
 
-/** Creates the MCP gateway and registers its local document-conversion action.
+/** Creates the MCP gateway and registers local document-conversion and OCR actions.
  * @returns {McpServer} Configured MCP server.
  */
 function createGatewayServer() {
@@ -14,6 +15,7 @@ function createGatewayServer() {
     version: "0.1.0",
   });
   registerAnyDocTool(server);
+  registerLightOcrTool(server);
   return server;
 }
 

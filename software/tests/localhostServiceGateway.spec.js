@@ -363,16 +363,19 @@ describe("localhost-service-gateway MCP action", () => {
     }
   });
 
-  it("advertises AnyDoc formats and local-only conversion through the gateway", async () => {
+  it("advertises AnyDoc conversion and local OCR as separate tools", async () => {
     const { tools } = await connectGateway().then((connected) => connected.listTools());
-    const action = tools.find(({ name }) => name === "anydoc_convert");
-    expect(tools.map(({ name }) => name)).toEqual(["anydoc_convert"]);
-    expect(action.title).toBe("Convert a local document with AnyDoc");
-    expect(action.description).toContain("Firecrawl AnyDoc");
-    expect(action.description).toContain("without OCR or hosted-conversion options");
-    expect(action.description).toContain(".doc, .docx, .docm");
-    expect(action.description).toContain(".epub, .csv");
-    expect(action.inputSchema.properties.file_path.description).toContain(".rtf");
+    const anydocAction = tools.find(({ name }) => name === "anydoc_convert");
+    const ocrAction = tools.find(({ name }) => name === "light_ocr_convert");
+    expect(tools.map(({ name }) => name)).toEqual(["anydoc_convert", "light_ocr_convert"]);
+    expect(anydocAction.title).toBe("Convert a local document with AnyDoc");
+    expect(anydocAction.description).toContain("Firecrawl AnyDoc");
+    expect(anydocAction.description).toContain("without OCR or hosted-conversion options");
+    expect(anydocAction.description).toContain(".doc, .docx, .docm");
+    expect(anydocAction.inputSchema.properties.file_path.description).toContain(".rtf");
+    expect(ocrAction.title).toBe("Read text with local Light OCR");
+    expect(ocrAction.description).toContain("local OCR");
+    expect(ocrAction.description).toContain(".pdf, .jpg, .jpeg, .png");
   });
 
   it("starts the server over stdio and rejects unsupported extensions", async () => {

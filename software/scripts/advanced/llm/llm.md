@@ -366,7 +366,7 @@ existing handle, verify it exists: OpenCode 1.19.3 can create a new child when
 `task_id` lookup fails. This configuration does not enable experimental background
 subagents or resume a stopped watch.
 
-### Using MarkItDown CLI and AnyDoc MCP
+### Using MarkItDown CLI and local document conversion
 
 Microsoft's [MarkItDown](https://github.com/microsoft/markitdown) converts documents
 such as PDF, DOCX, XLSX, and PPTX into Markdown. The advanced Bash profile defines
@@ -394,11 +394,13 @@ Agents whose shells do not load the advanced profile (including sessions with
 uvx --python 3.12 --from "markitdown[all]" markitdown "input.docx" -o "output.md"
 ```
 
-The shared registry provides the local stdio server `sy-mcp-localhost-service-gateway` and its `anydoc_convert` tool. The gateway calls `@firecrawl/anydoc` directly and does not import the retained `mcp-markitdown.cjs` adapter. It accepts regular files at any path the current user can read, not only files inside the project workspace. Inputs must be smaller than 150 MiB. PDF files must begin with a `%PDF-` header. The tool returns Markdown and writes no output file.
+The shared registry provides the local stdio server `sy-mcp-localhost-service-gateway`. Its `anydoc_convert` tool uses `@firecrawl/anydoc` for local document conversion. It accepts regular files at any path the current user can read, not only files inside the project workspace. Inputs must be smaller than 150 MiB. PDF files must begin with a `%PDF-` header. It returns Markdown and writes no output file. The retained `mcp-markitdown.cjs` adapter is not registered by `server.cjs`.
 
-Supported extensions are `.pdf`, `.doc`, `.docx`, `.docm`, `.ppt`, `.pps`, `.pot`, `.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.xls`, `.xlsx`, `.xlsm`, `.xlsb`, `.odt`, `.ods`, `.odp`, `.rtf`, `.epub`, and `.csv`. The gateway passes no OCR or hosted-conversion options, so scanned PDFs return an OCR-required error without sending the document to Firecrawl Parse.
+The `anydoc_convert` tool accepts `.pdf`, `.doc`, `.docx`, `.docm`, `.ppt`, `.pps`, `.pot`, `.pptx`, `.pptm`, `.ppsx`, `.ppsm`, `.xls`, `.xlsx`, `.xlsm`, `.xlsb`, `.odt`, `.ods`, `.odp`, `.rtf`, `.epub`, and `.csv`.
 
-The shared registry no longer deploys the separate `sy-mcp-anydoc` MCP. The next client setup removes its managed registration. Existing client sessions may need a restart before the change takes effect.
+The separate `light_ocr_convert` tool uses `@arcships/light-ocr` locally for `.pdf`, `.jpg`, `.jpeg`, and `.png`. It accepts files up to 100 MiB and processes at most 100 PDF pages and 100 Mi pixels per request. It makes no hosted OCR requests and writes no output file. GIF, WebP, and TIFF remain unsupported by the package.
+
+The gateway requires Node 22 or newer. The shared registry no longer deploys the separate `sy-mcp-anydoc` MCP; the next client setup removes its managed registration. Existing client sessions may need a restart before the change takes effect.
 
 The upstream `markitdown-mcp` server remains unused. Legacy bare `markitdown` entries remain outside the managed registry; remove an entry only after confirming that it still launches `markitdown-mcp`:
 

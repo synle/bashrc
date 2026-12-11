@@ -91,10 +91,10 @@
       "args": ["-y", "@upstash/context7-mcp@latest"],
       "env": { "npm_config_ignore_scripts": "true", "OTEL_SDK_DISABLED": "true" },
     },
-    // Local stdio server; AnyDoc's pinned native package converts supported
-    // documents locally. OCR is not enabled, so scanned PDFs return an error.
-    // Node >=20; native builds cover macOS x64/arm64, Linux/WSL x64/arm64
-    // (glibc/musl), and Windows x64. npm lifecycle scripts stay disabled.
+    // Local stdio server; pinned AnyDoc and Light OCR packages process supported
+    // documents and images locally. OCR sends no files to a hosted service.
+    // Node >=22; AnyDoc native builds cover macOS x64/arm64, Linux/WSL
+    // x64/arm64 (glibc/musl), and Windows x64. npm lifecycle scripts stay disabled.
     "localhost-service-gateway": {
       "command": "synle-bashrc-mcp-localhost-service-gateway",
       "args": [],
