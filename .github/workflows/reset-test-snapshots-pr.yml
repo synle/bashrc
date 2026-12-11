@@ -1,13 +1,10 @@
 name: Reset Test Snapshots PR
 
 on:
+  schedule:
+    - cron: "0 19 * * *" # 11:00 AM PST (UTC-8)
+    - cron: "0 2 * * *" # 6:00 PM PST (UTC-8)
   workflow_dispatch:
-    inputs:
-      pr_title:
-        description: Pull request title
-        required: false
-        default: "[bashrc] Refresh test snapshots"
-        type: string
 
 permissions:
   contents: read
@@ -143,11 +140,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          PR_TITLE: ${{ inputs.pr_title }}
           RESET_OUTCOME: ${{ needs.refresh.outputs.reset-outcome }}
           VERIFY_OUTCOME: ${{ needs.refresh.outputs.verify-outcome }}
         run: |
           branch='automation/reset_snapshot'
+          pr_title="Test Snapshot Refresh $(date -u '+%Y-%m-%d %H:%M UTC')"
           git fetch origin "$DEFAULT_BRANCH"
           git switch --detach "origin/$DEFAULT_BRANCH"
           git switch --force-create "$branch" "origin/$DEFAULT_BRANCH"
@@ -171,7 +168,7 @@ jobs:
           body="$RUNNER_TEMP/test-snapshots-pr.md"
           trap 'rm -f "$body"' EXIT
           if [ "$RESET_OUTCOME" = 'success' ]; then
-            reset_line='Passed `make resetTestSnapshots`.'
+            reset_line="Passed \`make resetTestSnapshots\`."
           else
             reset_line='Reset failed; publishing its changes. Review CI logs.'
           fi
@@ -192,9 +189,9 @@ jobs:
             --base "$DEFAULT_BRANCH" --head "$branch" \
             --json url --jq ".[0].url // empty")
           if [ -n "$pr_url" ]; then
-            gh pr edit "$pr_url" --title "$PR_TITLE" --body-file "$body"
+            gh pr edit "$pr_url" --title "$pr_title" --body-file "$body"
           else
             pr_url=$(gh pr create --repo "$GH_REPO" --base "$DEFAULT_BRANCH" \
-              --head "$branch" --title "$PR_TITLE" --body-file "$body")
+              --head "$branch" --title "$pr_title" --body-file "$body")
           fi
           printf 'Pull request: %s\n' "$pr_url" >> "$GITHUB_STEP_SUMMARY"
