@@ -177,6 +177,21 @@ describe("shared skill invocation semantics", () => {
     expect(body.includes("`<PR-URL> workspace=<resolved-checkout> server-side=never report=structured`")).toBe(true);
   });
 
+  it("requires clear dispositions, direct evidence links, and verified tracking-item closure", () => {
+    const workflow = fs.readFileSync(`${SOURCE_FOLDER}/instructions-pr-workflow.md`, "utf8");
+    const pass = fs.readFileSync(`${SOURCE_FOLDER}/skills/pr-reconciliation-pass.md`, "utf8");
+    const babysit = fs.readFileSync(`${SOURCE_FOLDER}/skills/babysit-pr.md`, "utf8");
+
+    expect(workflow).toContain("Give addressed work a clear disposition and linked evidence.");
+    expect(workflow).toContain("issue, task, ticket, or finding");
+    expect(workflow).toContain("Re-fetch the item and verify both the disposition and closed state");
+    expect(pass).toContain("`Fixed in <SHA>`");
+    expect(pass).toContain("`Addressed`");
+    expect(pass).toContain("`Rejected`");
+    expect(pass).toContain("a direct link to the updated artifact and its verification");
+    expect(babysit).toContain("Give addressed work a clear disposition and linked evidence");
+  });
+
   it.each([
     `${SOURCE_FOLDER}/instructions-pr-workflow.md`,
     `${SOURCE_FOLDER}/skills/pr-reconciliation-pass.md`,
