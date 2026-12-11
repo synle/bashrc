@@ -5,7 +5,10 @@ async function doWork() {
   const sourcePath = "software/metadata/ip-address.config";
   const targetPath = ".build/ip-address.config";
 
-  const hostMappingApiResponse = await readText`${sourcePath}`;
+  const hostMappingApiResponse = (await readText`${sourcePath}`)
+    .split("\n")
+    .map((line) => line.split("#", 1)[0])
+    .join("\n");
 
   const HOST_SPLIT_REGEX = /[\:,|]/gi;
   const UNWANTED_KEYWORDS = [

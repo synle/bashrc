@@ -1,6 +1,6 @@
 /** Tests for getOllamaHosts() / getHomeHostsByTag(): Ollama servers picked by ip-address.config tag. */
 import { describe, it, expect } from "vitest";
-import { getIndexFunction, fetchResponses } from "./setup.js";
+import { getIndexFunction, fetchResponses, fileSystem, runScript } from "./setup.js";
 
 const CONFIG_PATH = "software/metadata/ip-address.config";
 
@@ -8,7 +8,8 @@ describe("getOllamaHosts", () => {
   it("puts the OLLAMA_DEFAULT_SERVER host first, other remotes next, 127.0.0.1 last", async () => {
     fetchResponses[CONFIG_PATH] = [
       "===== SERVERS =====",
-      "192.0.2.10: box-a | OLLAMA_REMOTE",
+      "# server comment",
+      "192.0.2.10: box-a | OLLAMA_REMOTE # trailing comment",
       "192.0.2.11: box-b | WINDOWS_REMOTE | OLLAMA_REMOTE | OLLAMA_DEFAULT_SERVER",
       "192.0.2.12: box-c | NO_SSH",
     ].join("\n");
@@ -35,6 +36,11 @@ describe("getOllamaHosts", () => {
         ],
       ]
     `);
+  });
+
+  it("finds hostnames when their lines have trailing comments", async () => {
+    fetchResponses[CONFIG_PATH] = "192.0.2.15: box-commented | OSX_REMOTE # trailing comment";
+    await expect(getIndexFunction("getHomeIpAddress")("box-commented")).resolves.toBe("192.0.2.15");
   });
 
   it("defaults to the first OLLAMA_REMOTE when no host is tagged OLLAMA_DEFAULT_SERVER", async () => {
@@ -80,6 +86,32 @@ describe("getOllamaHosts", () => {
         "192.0.2.41",
         "192.0.2.40",
         "127.0.0.1",
+      ]
+    `);
+  });
+
+  it("omits inline comments from generated host mappings", async () => {
+    fileSystem[CONFIG_PATH] = [
+      "# server comment",
+      "192.0.2.60: box-a | OLLAMA_REMOTE # trailing comment",
+    ].join("\n");
+
+    await runScript("software/metadata/ip-address.config.js");
+
+    expect(fileSystem[".build/ip-address.config.hostnamesGroupedByID"]).toBe("192.0.2.60\nbox-a");
+    expect(fileSystem[".build/ip-address.config.etcHostnamesMappings"]).toBe("192.0.2.60 box-a");
+    expect(JSON.parse(fileSystem[".build/ip-address.config.hostnamesFlattened"])).toMatchInlineSnapshot(`
+      [
+        [
+          "box-a",
+          "192.0.2.60",
+          {
+            "IS_FIRST_IP_IN_GROUP": true,
+            "NO_SSH": false,
+            "OSX_REMOTE": false,
+            "WINDOWS_REMOTE": false,
+          },
+        ],
       ]
     `);
   });
