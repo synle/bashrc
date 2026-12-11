@@ -1,5 +1,6 @@
 /** Verifies the localhost-service-gateway MCP action over stdio and in-memory transports. */
 import { EventEmitter } from "events";
+import { spawnSync } from "child_process";
 import { closeSync, ftruncateSync, mkdtempSync, openSync, realpathSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { PassThrough } from "stream";
@@ -130,6 +131,28 @@ afterEach(async () => {
 describe("localhost-service-gateway MCP action", () => {
   it("creates its MCP server before a client connects", () => {
     expect(createGatewayServer().isConnected()).toBe(false);
+  });
+
+  it("registers tools without loading native converter packages at startup", () => {
+    const source = `
+const Module = require("module");
+const originalLoad = Module._load;
+const blockedPackages = new Set(["@firecrawl/anydoc", "@arcships/light-ocr"]);
+Module._load = function (request, parent, isMain) {
+  if (blockedPackages.has(request)) throw new Error("native converter package loaded too early");
+  return originalLoad.call(this, request, parent, isMain);
+};
+const { createGatewayServer } = require(${JSON.stringify(SERVER)});
+createGatewayServer();
+`;
+    const result = spawnSync(process.execPath, ["-e", source], {
+      cwd: ROOT,
+      encoding: "utf8",
+      timeout: 5000,
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe("");
   });
 
   it("lists supported extensions and parser packages from the shared registry", () => {

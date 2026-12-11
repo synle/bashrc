@@ -2,8 +2,27 @@
 
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { createEngine, recognizeDocument } = require("@arcships/light-ocr");
 const { z } = require("zod");
+
+/**
+ * Loads the native OCR engine only when an image conversion request arrives.
+ * @returns {Promise<object>} Local OCR engine.
+ * @throws {Error} If the package or its platform-native runtime is unavailable.
+ */
+function _createOcrEngine() {
+  return require("@arcships/light-ocr").createEngine();
+}
+
+/**
+ * Loads the PDF document API only when a PDF conversion request arrives.
+ * @param {string} filePath - Canonical source PDF path.
+ * @param {object} options - Bounded document options and request signal.
+ * @returns {AsyncGenerator<object>} Recognized PDF pages.
+ * @throws {Error} If the package or its platform-native runtime is unavailable.
+ */
+function _recognizeOcrDocument(filePath, options) {
+  return require("@arcships/light-ocr").recognizeDocument(filePath, options);
+}
 
 /** Maximum source file size accepted by the gateway and OCR package. */
 const _MAX_INPUT_BYTES = 100 * 1024 * 1024;
@@ -168,6 +187,9 @@ async function _recognizePdf(filePath, recognizeOcrDocument, signal) {
  */
 function _getOcrErrorMessage(error) {
   if (error instanceof _OcrInputError) return error.message;
+  if (error && typeof error === "object" && "code" in error && error.code === "MODULE_NOT_FOUND") {
+    return _OCR_ERRORS.package_load_failed;
+  }
   if (
     error &&
     typeof error === "object" &&
@@ -187,8 +209,8 @@ function _getOcrErrorMessage(error) {
  * @returns {void} Registers `light_ocr_convert`.
  */
 function registerLightOcrTool(server, ocrApi = {}) {
-  const createOcrEngine = ocrApi.createEngine ?? createEngine;
-  const recognizeOcrDocument = ocrApi.recognizeDocument ?? recognizeDocument;
+  const createOcrEngine = ocrApi.createEngine ?? _createOcrEngine;
+  const recognizeOcrDocument = ocrApi.recognizeDocument ?? _recognizeOcrDocument;
   server.registerTool(
     "light_ocr_convert",
     {

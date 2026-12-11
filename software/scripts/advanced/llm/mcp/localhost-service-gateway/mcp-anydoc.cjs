@@ -2,8 +2,17 @@
 
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { toMarkdown } = require("@firecrawl/anydoc");
 const { z } = require("zod");
+
+/**
+ * Loads AnyDoc only when a conversion request needs its platform-native package.
+ * @param {string} filePath - Canonical source path.
+ * @returns {Promise<string>} Converted Markdown.
+ * @throws {Error} If the package or its native binding is unavailable, or conversion fails.
+ */
+function _convertWithAnyDoc(filePath) {
+  return require("@firecrawl/anydoc").toMarkdown(filePath);
+}
 
 /** Maximum source file size accepted by the gateway. */
 const _MAX_INPUT_BYTES = 150 * 1024 * 1024;
@@ -125,6 +134,9 @@ async function _resolveDocument(inputPath) {
  */
 function _getConversionErrorMessage(error) {
   if (error instanceof _GatewayInputError) return error.message;
+  if (error && typeof error === "object" && "code" in error && error.code === "MODULE_NOT_FOUND") {
+    return "AnyDoc or its native binding is not installed for this platform.";
+  }
   if (
     error &&
     typeof error === "object" &&
@@ -140,10 +152,10 @@ function _getConversionErrorMessage(error) {
 /**
  * Registers the AnyDoc action on an MCP server.
  * @param {import("@modelcontextprotocol/sdk/server/mcp.js").McpServer} server - MCP server receiving the action.
- * @param {typeof toMarkdown} [convertDocument=toMarkdown] - Local converter, injectable for adapter tests.
+ * @param {(filePath: string) => Promise<string>} [convertDocument=_convertWithAnyDoc] - Local converter, injectable for adapter tests.
  * @returns {void} Registers `anydoc_convert`.
  */
-function registerAnyDocTool(server, convertDocument = toMarkdown) {
+function registerAnyDocTool(server, convertDocument = _convertWithAnyDoc) {
   server.registerTool(
     "anydoc_convert",
     {
