@@ -90,10 +90,10 @@ describe("getOllamaHosts", () => {
     `);
   });
 
-  it("omits inline comments from generated host mappings", async () => {
+  it("separates tags from hostnames and omits inline comments", async () => {
     fileSystem[CONFIG_PATH] = [
       "# server comment",
-      "192.0.2.60: box-a | OLLAMA_REMOTE # trailing comment",
+      "192.0.2.60: box-a | OLLAMA_REMOTE | ANDROID # trailing comment",
     ].join("\n");
 
     await runScript("software/metadata/ip-address.config.js");

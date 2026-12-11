@@ -1123,7 +1123,7 @@ async function getHomeHostsByTag(tag) {
 }
 
 /**
- * A tag token in ip-address.config: all-caps with underscores (`NO_SSH`,
+ * A tag token in ip-address.config: all-caps with underscores (`NO_SSH`, `ANDROID`,
  * `WINDOWS_REMOTE`, `OLLAMA_REMOTE`, `LM_STUDIO_REMOTE`). Hostnames are lowercase,
  * so they never match.
  * @type {RegExp}
