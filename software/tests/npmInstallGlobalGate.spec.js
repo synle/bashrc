@@ -151,7 +151,7 @@ describe("_npm_install_global freshness gate", () => {
     seedInstall({ pkg: "opencode-ai", bin: { opencode: "bin/opencode" } });
     const { dataPath } = run({ pkg: "opencode-ai", bin: "opencode", seedData: true });
 
-    expect(fs.readFileSync(dataPath, "utf-8")).toBe("session data");
+    expect(fs.readFileSync(dataPath, "utf-8")).toMatchInlineSnapshot(`"session data"`);
   });
 
   it("reinstalls when the launcher was deleted but the package tree survived (claude)", () => {
@@ -159,29 +159,29 @@ describe("_npm_install_global freshness gate", () => {
     // produced: fresh node_modules tree, no launcher, so `claude: command not found` forever.
     seedInstall({ pkg: "@anthropic-ai/claude-code", bin: { claude: "bin/claude.exe" } });
     const { skipped, installed } = run({ pkg: "@anthropic-ai/claude-code", bin: "claude" });
-    expect(skipped).toBe(false);
-    expect(installed).toBe(true);
+    expect(skipped).toMatchInlineSnapshot(`false`);
+    expect(installed).toMatchInlineSnapshot(`true`);
   });
 
   it("reinstalls a missing launcher declared in the string form of `bin` (prettier)", () => {
     seedInstall({ pkg: "prettier", bin: "bin/prettier.cjs" });
     const { skipped, installed } = run({ pkg: "prettier", bin: "prettier" });
-    expect(skipped).toBe(false);
-    expect(installed).toBe(true);
+    expect(skipped).toMatchInlineSnapshot(`false`);
+    expect(installed).toMatchInlineSnapshot(`true`);
   });
 
   it("skips a healthy install where the launcher is present", () => {
     seedInstall({ pkg: "@github/copilot", bin: { copilot: "npm-loader.js" }, launcher: "copilot" });
     const { skipped, installed } = run({ pkg: "@github/copilot", bin: "copilot" });
-    expect(skipped).toBe(true);
-    expect(installed).toBe(false);
+    expect(skipped).toMatchInlineSnapshot(`true`);
+    expect(installed).toMatchInlineSnapshot(`false`);
   });
 
   it("skips when the launcher is renamed and present under that name (typescript -> tsc)", () => {
     seedInstall({ pkg: "typescript", bin: { tsc: "bin/tsc" }, launcher: "tsc" });
     const { skipped, installed } = run({ pkg: "typescript", bin: "tsc" });
-    expect(skipped).toBe(true);
-    expect(installed).toBe(false);
+    expect(skipped).toMatchInlineSnapshot(`true`);
+    expect(installed).toMatchInlineSnapshot(`false`);
   });
 
   it("skips packages that ship no bin at all (vscode-markdown-languageserver)", () => {
@@ -192,21 +192,21 @@ describe("_npm_install_global freshness gate", () => {
       pkg: "vscode-markdown-languageserver",
       bin: "vscode-markdown-language-server",
     });
-    expect(skipped).toBe(true);
-    expect(installed).toBe(false);
+    expect(skipped).toMatchInlineSnapshot(`true`);
+    expect(installed).toMatchInlineSnapshot(`false`);
   });
 
   it("skips a package whose `bin` map is empty", () => {
     seedInstall({ pkg: "some-lib", bin: {} });
     const { skipped, installed } = run({ pkg: "some-lib", bin: "some-lib" });
-    expect(skipped).toBe(true);
-    expect(installed).toBe(false);
+    expect(skipped).toMatchInlineSnapshot(`true`);
+    expect(installed).toMatchInlineSnapshot(`false`);
   });
 
   it("installs when nothing is present at all (first run)", () => {
     const { skipped, installed } = run({ pkg: "@google/gemini-cli", bin: "gemini" });
-    expect(skipped).toBe(false);
-    expect(installed).toBe(true);
+    expect(skipped).toMatchInlineSnapshot(`false`);
+    expect(installed).toMatchInlineSnapshot(`true`);
   });
 });
 

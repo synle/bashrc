@@ -260,7 +260,7 @@ describe("list_prs — reason icons and auto-merge", () => {
       runCli(["--me=1"], [pullRequest(armed)])
         .stdout.split("\n")
         .filter(Boolean)[1],
-    ).toBe("https://github.com/acme/api/pull/1");
-    expect(runCli(["--me=1", "--links"], [pullRequest(armed)]).stdout.trim()).toBe("https://github.com/acme/api/pull/1");
+    ).toMatchInlineSnapshot(`"https://github.com/acme/api/pull/1"`);
+    expect(runCli(["--me=1", "--links"], [pullRequest(armed)]).stdout.trim()).toMatchInlineSnapshot(`"https://github.com/acme/api/pull/1"`);
   });
 });

@@ -68,15 +68,33 @@ function detectGuiFlags(env = {}) {
 
 describe("_detect_gui_flags", () => {
   it("headless linux (no DISPLAY, no WAYLAND_DISPLAY) → everything 0", () => {
-    expect(detectGuiFlags()).toEqual({ is_gui: 0, is_gui_x11: 0, is_gui_wayland: 0 });
+    expect(detectGuiFlags()).toMatchInlineSnapshot(`
+      {
+        "is_gui": 0,
+        "is_gui_wayland": 0,
+        "is_gui_x11": 0,
+      }
+    `);
   });
 
   it("X11 session → is_gui + is_gui_x11, wayland stays 0", () => {
-    expect(detectGuiFlags({ DISPLAY: ":0" })).toEqual({ is_gui: 1, is_gui_x11: 1, is_gui_wayland: 0 });
+    expect(detectGuiFlags({ DISPLAY: ":0" })).toMatchInlineSnapshot(`
+      {
+        "is_gui": 1,
+        "is_gui_wayland": 0,
+        "is_gui_x11": 1,
+      }
+    `);
   });
 
   it("Wayland session → is_gui + is_gui_wayland, x11 stays 0", () => {
-    expect(detectGuiFlags({ WAYLAND_DISPLAY: "wayland-0" })).toEqual({ is_gui: 1, is_gui_x11: 0, is_gui_wayland: 1 });
+    expect(detectGuiFlags({ WAYLAND_DISPLAY: "wayland-0" })).toMatchInlineSnapshot(`
+      {
+        "is_gui": 1,
+        "is_gui_wayland": 1,
+        "is_gui_x11": 0,
+      }
+    `);
   });
 
   it("Wayland with XWayland → both server flags set", () => {
@@ -88,31 +106,43 @@ describe("_detect_gui_flags", () => {
   });
 
   it("mac has a desktop session even with no DISPLAY", () => {
-    expect(detectGuiFlags({ is_os_mac: "1" })).toEqual({ is_gui: 1, is_gui_x11: 0, is_gui_wayland: 0 });
+    expect(detectGuiFlags({ is_os_mac: "1" })).toMatchInlineSnapshot(`
+      {
+        "is_gui": 1,
+        "is_gui_wayland": 0,
+        "is_gui_x11": 0,
+      }
+    `);
   });
 
   it("windows has a desktop session even with no DISPLAY", () => {
-    expect(detectGuiFlags({ is_os_windows: "1" })).toEqual({ is_gui: 1, is_gui_x11: 0, is_gui_wayland: 0 });
+    expect(detectGuiFlags({ is_os_windows: "1" })).toMatchInlineSnapshot(`
+      {
+        "is_gui": 1,
+        "is_gui_wayland": 0,
+        "is_gui_x11": 0,
+      }
+    `);
   });
 
   it("WSLg sets DISPLAY → counts as x11", () => {
     const flags = detectGuiFlags({ is_os_windows: "1", DISPLAY: ":0" });
-    expect(flags.is_gui_x11).toBe(1);
-    expect(flags.is_gui).toBe(1);
+    expect(flags.is_gui_x11).toMatchInlineSnapshot(`1`);
+    expect(flags.is_gui).toMatchInlineSnapshot(`1`);
   });
 
   it("SSH_CONNECTION forces is_gui=0 even on mac", () => {
-    expect(detectGuiFlags({ is_os_mac: "1", SSH_CONNECTION: "10.0.0.1 22 10.0.0.2 22" }).is_gui).toBe(0);
+    expect(detectGuiFlags({ is_os_mac: "1", SSH_CONNECTION: "10.0.0.1 22 10.0.0.2 22" }).is_gui).toMatchInlineSnapshot(`0`);
   });
 
   it("SSH_CLIENT forces is_gui=0 even with a live X11 server", () => {
-    expect(detectGuiFlags({ DISPLAY: ":0", SSH_CLIENT: "10.0.0.1 22 22" }).is_gui).toBe(0);
+    expect(detectGuiFlags({ DISPLAY: ":0", SSH_CLIENT: "10.0.0.1 22 22" }).is_gui).toMatchInlineSnapshot(`0`);
   });
 
   it("ssh -X keeps is_gui_x11=1 so forwarded xclip still resolves", () => {
     const flags = detectGuiFlags({ DISPLAY: "localhost:10.0", SSH_CONNECTION: "10.0.0.1 22 10.0.0.2 22" });
-    expect(flags.is_gui_x11).toBe(1);
-    expect(flags.is_gui).toBe(0);
+    expect(flags.is_gui_x11).toMatchInlineSnapshot(`1`);
+    expect(flags.is_gui).toMatchInlineSnapshot(`0`);
   });
 
   it("every flag is always a 0/1 integer, never empty or MISSING", () => {
@@ -145,26 +175,26 @@ describe("_detect_gui_flags overrides", () => {
   // _detect_gui_flags and would otherwise recompute the detected value back on top.
 
   it("BASHRC_FORCE_IS_GUI=0 forces headless even with a display attached", () => {
-    expect(detectGuiFlags({ DISPLAY: ":0", BASHRC_FORCE_IS_GUI: "0" }).is_gui).toBe(0);
+    expect(detectGuiFlags({ DISPLAY: ":0", BASHRC_FORCE_IS_GUI: "0" }).is_gui).toMatchInlineSnapshot(`0`);
   });
 
   it("BASHRC_FORCE_IS_GUI=1 forces a GUI even on a headless ssh session", () => {
-    expect(detectGuiFlags({ SSH_CONNECTION: "1.2.3.4 22 5.6.7.8 22", BASHRC_FORCE_IS_GUI: "1" }).is_gui).toBe(1);
+    expect(detectGuiFlags({ SSH_CONNECTION: "1.2.3.4 22 5.6.7.8 22", BASHRC_FORCE_IS_GUI: "1" }).is_gui).toMatchInlineSnapshot(`1`);
   });
 
   it("overrides each flag independently", () => {
     const flags = detectGuiFlags({ BASHRC_FORCE_IS_GUI_X11: "1", BASHRC_FORCE_IS_GUI_WAYLAND: "1" });
-    expect(flags.is_gui_x11).toBe(1);
-    expect(flags.is_gui_wayland).toBe(1);
+    expect(flags.is_gui_x11).toMatchInlineSnapshot(`1`);
+    expect(flags.is_gui_wayland).toMatchInlineSnapshot(`1`);
     // is_gui is computed before the overrides land, so it stays detected.
-    expect(flags.is_gui).toBe(0);
+    expect(flags.is_gui).toMatchInlineSnapshot(`0`);
   });
 
   it("ignores a non 0/1 override rather than coercing it", () => {
     // run.sh normalizes user input to exactly "0" or "1"; anything else is a bug
     // upstream and must not corrupt the flag into a non-integer.
     for (const value of ["", "yes", "true", "2"]) {
-      expect(detectGuiFlags({ DISPLAY: ":0", BASHRC_FORCE_IS_GUI: value }).is_gui, `value=${value}`).toBe(1);
+      expect(detectGuiFlags({ DISPLAY: ":0", BASHRC_FORCE_IS_GUI: value }).is_gui, `value=${value}`).toMatchInlineSnapshot(`1`);
     }
   });
 
@@ -178,7 +208,7 @@ describe("_detect_gui_flags overrides", () => {
       "_detect_gui_flags",
       "echo is_gui=$is_gui",
     ].join("\n");
-    expect(execFileSync("bash", ["-c", script], { encoding: "utf-8" }).trim()).toBe("is_gui=0");
+    expect(execFileSync("bash", ["-c", script], { encoding: "utf-8" }).trim()).toMatchInlineSnapshot(`"is_gui=0"`);
   });
 });
 
@@ -188,9 +218,9 @@ describe("exitIfNoGui", () => {
   const exitIfNoGui = getIndexFunction("exitIfNoGui");
 
   it("all three flags default to false when the env vars are absent", () => {
-    expect(getIndexConstant("is_gui")).toBe(false);
-    expect(getIndexConstant("is_gui_x11")).toBe(false);
-    expect(getIndexConstant("is_gui_wayland")).toBe(false);
+    expect(getIndexConstant("is_gui")).toMatchInlineSnapshot(`false`);
+    expect(getIndexConstant("is_gui_x11")).toMatchInlineSnapshot(`false`);
+    expect(getIndexConstant("is_gui_wayland")).toMatchInlineSnapshot(`false`);
   });
 
   it("throws ScriptSkipError on a headless host so the runner skips the script", () => {
@@ -200,7 +230,7 @@ describe("exitIfNoGui", () => {
     } catch (e) {
       // ScriptSkipError is caught by the per-script try/catch as a clean skip;
       // any other error name would fail the whole run instead.
-      expect(e.name).toBe("ScriptSkipError");
+      expect(e.name).toMatchInlineSnapshot(`"ScriptSkipError"`);
     }
   });
 

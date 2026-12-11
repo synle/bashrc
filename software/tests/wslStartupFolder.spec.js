@@ -57,7 +57,7 @@ async function startShell(folder, wsl = 1, afterStartup = "") {
 describe("WSL System32 startup folder", () => {
   it.each(["/mnt/c/WINDOWS/system32", "/mnt/c/Windows/System32", "/mnt/c/windows/system32"])("goes home from %s", async (folder) => {
     const result = await startShell(folder, 1, "pwd -P");
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout.trim()).toBe(`${fs.realpathSync(process.env.HOME)}\n${fs.realpathSync(process.env.HOME)}`);
   });
 
@@ -65,15 +65,15 @@ describe("WSL System32 startup folder", () => {
     "preserves the explicit launch folder %s",
     async (folder) => {
       const result = await startShell(folder);
-      expect(result.status, result.stderr).toBe(0);
+      expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
       expect(result.stdout.trim()).toBe(folder);
     },
   );
 
   it("does not redirect a non-WSL shell", async () => {
     const result = await startShell("/mnt/c/WINDOWS/system32", 0);
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout.trim()).toBe("/mnt/c/WINDOWS/system32");
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.stdout.trim()).toMatchInlineSnapshot(`"/mnt/c/WINDOWS/system32"`);
   });
 
   it.each(["/home/test/project", "/mnt/c/WINDOWS/system32"])(
@@ -89,8 +89,8 @@ describe("WSL System32 startup folder", () => {
       vm.runInNewContext(fs.readFileSync("software/scripts/wsl/_only.js", "utf8"), context);
       await context.doWork();
       const result = await startShell(folder, 1, `PWD=/mnt/c/WINDOWS/system32\n${profile}`);
-      expect(result.status, result.stderr).toBe(0);
-      expect(result.stdout.trim()).toBe("/mnt/c/WINDOWS/system32");
+      expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+      expect(result.stdout.trim()).toMatchInlineSnapshot(`"/mnt/c/WINDOWS/system32"`);
     },
   );
 });

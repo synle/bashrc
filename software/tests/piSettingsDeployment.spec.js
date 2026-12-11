@@ -39,7 +39,7 @@ describe("Pi settings and keybinding deployment", () => {
     await getIndexFunction("doWork")();
 
     const settings = JSON.parse(fileSystem[SETTINGS_PATH]);
-    expect(settings.showHardwareCursor).toBe(true);
+    expect(settings.showHardwareCursor).toMatchInlineSnapshot(`true`);
     expect(settings).not.toHaveProperty("theme");
   });
 
@@ -64,7 +64,7 @@ describe("Pi settings and keybinding deployment", () => {
 
     await getIndexFunction("doWork")();
 
-    expect(JSON.parse(fileSystem[SETTINGS_PATH]).theme).toBe("system");
+    expect(JSON.parse(fileSystem[SETTINGS_PATH]).theme).toMatchInlineSnapshot(`"system"`);
   });
 
   it.each(["dark", "light/dark", "system"])("preserves the explicit theme %s", async (theme) => {
@@ -138,7 +138,7 @@ describe("Pi settings and keybinding deployment", () => {
 
     await getIndexFunction("doWork")();
 
-    expect(fileSystem[SETTINGS_PATH]).toBe('{"theme":"system/system"}');
-    expect(fileSystem[KEYBINDINGS_PATH]).toBe('{"app.session.new":"ctrl+shift+n"}');
+    expect(fileSystem[SETTINGS_PATH]).toMatchInlineSnapshot(`"{"theme":"system/system"}"`);
+    expect(fileSystem[KEYBINDINGS_PATH]).toMatchInlineSnapshot(`"{"app.session.new":"ctrl+shift+n"}"`);
   });
 });

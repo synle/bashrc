@@ -78,7 +78,7 @@ function makeRepo(name, remoteUrl) {
 function worktreePath(context, name) {
   const args = name === undefined ? ["worktree-path"] : ["worktree-path", name];
   const result = runGit(args, context);
-  expect(result.status, `git ${args.join(" ")} failed: ${result.stderr}`).toBe(0);
+  expect(result.status, `git ${args.join(" ")} failed: ${result.stderr}`).toMatchInlineSnapshot(`0`);
   return result.stdout;
 }
 
@@ -146,7 +146,7 @@ describe("git worktree layout", () => {
     it("should keep the repo name out of the leaf folder", () => {
       const context = makeRepo("leaf-prefix", "git@github.com:acme/widget-store.git");
       for (const name of ["main", "409", "syle/topic"]) {
-        expect(path.basename(worktreePath(context, name)).startsWith("widget-store")).toBe(false);
+        expect(path.basename(worktreePath(context, name)).startsWith("widget-store")).toMatchInlineSnapshot(`false`);
       }
     });
 
@@ -161,9 +161,9 @@ describe("git worktree layout", () => {
         const result = runGit(["worktree-path", name], context);
         if (result.status !== 0) continue;
         const leaf = path.basename(result.stdout);
-        expect(leaf.split(path.sep)).toHaveLength(1);
-        expect(leaf.startsWith(".")).toBe(false);
-        expect(path.resolve(result.stdout).startsWith(path.join(context.home, ".worktrees"))).toBe(true);
+        expect((leaf.split(path.sep)).length).toMatchInlineSnapshot(`1`);
+        expect(leaf.startsWith(".")).toMatchInlineSnapshot(`false`);
+        expect(path.resolve(result.stdout).startsWith(path.join(context.home, ".worktrees"))).toMatchInlineSnapshot(`true`);
       }
     });
 

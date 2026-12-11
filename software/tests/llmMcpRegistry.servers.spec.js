@@ -79,12 +79,21 @@ function loadLlmCommon(registryPayload, opts = {}) {
 describe("getLLMConfigHomes", () => {
   it("returns one home outside WSL", () => {
     const sandbox = loadLlmCommon(null, { isWsl: false });
-    expect(sandbox.getLLMConfigHomes()).toEqual(["/tmp/sandbox-home"]);
+    expect(sandbox.getLLMConfigHomes()).toMatchInlineSnapshot(`
+      [
+        "/tmp/sandbox-home",
+      ]
+    `);
   });
 
   it("returns Linux and Windows homes for WSL", () => {
     const sandbox = loadLlmCommon(null, { isWsl: true, windowsHome: "/mnt/c/Users/test" });
-    expect(sandbox.getLLMConfigHomes()).toEqual(["/tmp/sandbox-home", "/mnt/c/Users/test"]);
+    expect(sandbox.getLLMConfigHomes()).toMatchInlineSnapshot(`
+      [
+        "/tmp/sandbox-home",
+        "/mnt/c/Users/test",
+      ]
+    `);
   });
 });
 
@@ -92,7 +101,7 @@ describe("loadSharedMcpServers", () => {
   it("returns empty map when the registry has no mcpServers entries", async () => {
     const sandbox = loadLlmCommon({ mcpServers: {} });
     const result = await sandbox.loadSharedMcpServers();
-    expect(result).toEqual({});
+    expect(result).toMatchInlineSnapshot(`{}`);
   });
 
   it("rejects a null registry", async () => {
@@ -168,13 +177,25 @@ describe("_common/mcp-servers.jsonc playwright entry", () => {
   it("deploys playwright headed with a persistent profile on macOS", async () => {
     const sandbox = loadLlmCommon(readRegistry());
     const { playwright } = await sandbox.loadSharedMcpServers(true);
-    expect(playwright.args).toEqual(["-y", "@playwright/mcp@latest"]);
+    expect(playwright.args).toMatchInlineSnapshot(`
+      [
+        "-y",
+        "@playwright/mcp@latest",
+      ]
+    `);
   });
 
   it("deploys playwright headless and isolated off macOS", async () => {
     const sandbox = loadLlmCommon(readRegistry());
     const { playwright } = await sandbox.loadSharedMcpServers(false);
-    expect(playwright.args).toEqual(["-y", "@playwright/mcp@latest", "--headless", "--isolated"]);
+    expect(playwright.args).toMatchInlineSnapshot(`
+      [
+        "-y",
+        "@playwright/mcp@latest",
+        "--headless",
+        "--isolated",
+      ]
+    `);
   });
 
   it("keeps experimental pi-lens excluded from Zed until verified", async () => {
@@ -196,9 +217,21 @@ describe("getOllamaProviderInputs > tagged host discovery", () => {
       },
     });
     const providers = await sandbox.getOllamaProviderInputs();
-    expect(sandbox.probedHosts).toEqual(["192.0.2.45:11434", "192.0.2.46:11434", "127.0.0.1:11434"]);
-    expect(providers.map((p) => p.id)).toEqual(["ollama-my-desktop-1", "ollama-my-desktop-2", "ollama-local"]);
-    expect(providers[0].baseURL).toBe("http://192.0.2.45:11434/v1");
+    expect(sandbox.probedHosts).toMatchInlineSnapshot(`
+      [
+        "192.0.2.45:11434",
+        "192.0.2.46:11434",
+        "127.0.0.1:11434",
+      ]
+    `);
+    expect(providers.map((p) => p.id)).toMatchInlineSnapshot(`
+      [
+        "ollama-my-desktop-1",
+        "ollama-my-desktop-2",
+        "ollama-local",
+      ]
+    `);
+    expect(providers[0].baseURL).toMatchInlineSnapshot(`"http://192.0.2.45:11434/v1"`);
   });
 
   it("skips a tagged remote host that serves no models", async () => {
@@ -207,7 +240,11 @@ describe("getOllamaProviderInputs > tagged host discovery", () => {
       modelsByHost: { "127.0.0.1:11434": ["qwen2.5-coder:3b"] },
     });
     const providers = await sandbox.getOllamaProviderInputs();
-    expect(providers.map((p) => p.id)).toEqual(["ollama-local"]);
+    expect(providers.map((p) => p.id)).toMatchInlineSnapshot(`
+      [
+        "ollama-local",
+      ]
+    `);
   });
 
   it("skips localhost when it serves no models", async () => {
@@ -216,19 +253,31 @@ describe("getOllamaProviderInputs > tagged host discovery", () => {
       modelsByHost: { "192.0.2.45:11434": ["glm-4.7-flash:q4_K_M"] },
     });
     const providers = await sandbox.getOllamaProviderInputs();
-    expect(providers.map((p) => p.id)).toEqual(["ollama-my-desktop-1"]);
+    expect(providers.map((p) => p.id)).toMatchInlineSnapshot(`
+      [
+        "ollama-my-desktop-1",
+      ]
+    `);
   });
 
   it("probes localhost only when no host is tagged OLLAMA_REMOTE", async () => {
     const sandbox = loadLlmCommon(null, { remoteIps: [], modelsByHost: { "127.0.0.1:11434": ["qwen2.5-coder:3b"] } });
     const providers = await sandbox.getOllamaProviderInputs();
-    expect(sandbox.probedHosts).toEqual(["127.0.0.1:11434"]);
-    expect(providers.map((p) => p.id)).toEqual(["ollama-local"]);
+    expect(sandbox.probedHosts).toMatchInlineSnapshot(`
+      [
+        "127.0.0.1:11434",
+      ]
+    `);
+    expect(providers.map((p) => p.id)).toMatchInlineSnapshot(`
+      [
+        "ollama-local",
+      ]
+    `);
   });
 
   it("returns no providers when nothing is reachable", async () => {
     const sandbox = loadLlmCommon(null, { remoteIps: ["192.0.2.45"], modelsByHost: {} });
-    expect(await sandbox.getOllamaProviderInputs()).toEqual([]);
+    expect(await sandbox.getOllamaProviderInputs()).toMatchInlineSnapshot(`[]`);
   });
 
   it("returns no providers and probes no endpoints on a work profile", async () => {
@@ -236,8 +285,8 @@ describe("getOllamaProviderInputs > tagged host discovery", () => {
       isWorkProfile: true,
       modelsByHost: { "192.0.2.45:11434": ["glm-4.7-flash:q4_K_M"], "127.0.0.1:11434": ["qwen2.5-coder:3b"] },
     });
-    expect(await sandbox.getOllamaProviderInputs()).toEqual([]);
-    expect(sandbox.probedHosts).toEqual([]);
+    expect(await sandbox.getOllamaProviderInputs()).toMatchInlineSnapshot(`[]`);
+    expect(sandbox.probedHosts).toMatchInlineSnapshot(`[]`);
   });
 });
 
@@ -252,10 +301,28 @@ describe("getLmStudioProviderInputs > tagged host discovery", () => {
       },
     });
     const providers = await sandbox.getLmStudioProviderInputs();
-    expect(sandbox.probedHosts).toEqual(["192.0.2.45:1234", "192.0.2.46:1234", "127.0.0.1:1234"]);
-    expect(providers.map((p) => p.id)).toEqual(["lm-studio-my-desktop-1", "lm-studio-my-desktop-2", "lm-studio-local"]);
-    expect(providers[0].baseURL).toBe("http://192.0.2.45:1234/v1");
-    expect(providers[0].models).toEqual([{ name: "qwen/qwen3.8-27b" }]);
+    expect(sandbox.probedHosts).toMatchInlineSnapshot(`
+      [
+        "192.0.2.45:1234",
+        "192.0.2.46:1234",
+        "127.0.0.1:1234",
+      ]
+    `);
+    expect(providers.map((p) => p.id)).toMatchInlineSnapshot(`
+      [
+        "lm-studio-my-desktop-1",
+        "lm-studio-my-desktop-2",
+        "lm-studio-local",
+      ]
+    `);
+    expect(providers[0].baseURL).toMatchInlineSnapshot(`"http://192.0.2.45:1234/v1"`);
+    expect(providers[0].models).toMatchInlineSnapshot(`
+      [
+        {
+          "name": "qwen/qwen3.8-27b",
+        },
+      ]
+    `);
   });
 
   it("drops embedding models that cannot serve chat completions", async () => {
@@ -274,7 +341,7 @@ describe("getLmStudioProviderInputs > tagged host discovery", () => {
       lmStudioIps: ["192.0.2.45"],
       modelsByHost: { "127.0.0.1:1234": ["text-embedding-nomic-embed-text-v1.5"] },
     });
-    expect(await sandbox.getLmStudioProviderInputs()).toEqual([]);
+    expect(await sandbox.getLmStudioProviderInputs()).toMatchInlineSnapshot(`[]`);
   });
 
   it("probes both runtimes independently when the same host serves them", async () => {
@@ -284,9 +351,24 @@ describe("getLmStudioProviderInputs > tagged host discovery", () => {
         "192.0.2.45:1234": ["qwen/qwen3.8-27b"],
       },
     });
-    expect((await sandbox.getOllamaProviderInputs()).map((p) => p.id)).toEqual(["ollama-my-desktop-1"]);
-    expect((await sandbox.getLmStudioProviderInputs()).map((p) => p.id)).toEqual(["lm-studio-my-desktop-1"]);
-    expect(sandbox.probedHosts).toEqual(["192.0.2.45:11434", "127.0.0.1:11434", "192.0.2.45:1234", "127.0.0.1:1234"]);
+    expect((await sandbox.getOllamaProviderInputs()).map((p) => p.id)).toMatchInlineSnapshot(`
+      [
+        "ollama-my-desktop-1",
+      ]
+    `);
+    expect((await sandbox.getLmStudioProviderInputs()).map((p) => p.id)).toMatchInlineSnapshot(`
+      [
+        "lm-studio-my-desktop-1",
+      ]
+    `);
+    expect(sandbox.probedHosts).toMatchInlineSnapshot(`
+      [
+        "192.0.2.45:11434",
+        "127.0.0.1:11434",
+        "192.0.2.45:1234",
+        "127.0.0.1:1234",
+      ]
+    `);
   });
 
   it("returns no providers and probes no endpoints on a work profile", async () => {
@@ -294,8 +376,8 @@ describe("getLmStudioProviderInputs > tagged host discovery", () => {
       isWorkProfile: true,
       modelsByHost: { "192.0.2.45:1234": ["qwen/qwen3.8-27b"], "127.0.0.1:1234": ["qwen/qwen3.8-27b"] },
     });
-    expect(await sandbox.getLmStudioProviderInputs()).toEqual([]);
-    expect(sandbox.probedHosts).toEqual([]);
+    expect(await sandbox.getLmStudioProviderInputs()).toMatchInlineSnapshot(`[]`);
+    expect(sandbox.probedHosts).toMatchInlineSnapshot(`[]`);
   });
 });
 
@@ -310,7 +392,7 @@ describe("getOllamaDefaultModel", () => {
         },
         { id: "ollama-local", models: [{ name: "qwen2.5-coder:3b" }] },
       ]),
-    ).toBe("llamacpp:96b29057eca088c7d2707398bfb2eadabd7ac1100d2520da41ca9dcdf67a77d7");
+    ).toMatchInlineSnapshot(`"llamacpp:96b29057eca088c7d2707398bfb2eadabd7ac1100d2520da41ca9dcdf67a77d7"`);
   });
 
   it("prefers configured agent models only when the default host actually serves them", () => {

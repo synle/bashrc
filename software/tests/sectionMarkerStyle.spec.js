@@ -67,7 +67,7 @@ describe("section marker style", () => {
     expect(
       offenders,
       `Found legacy '//////' section fences. Convert to '// --- Title ---' per CLAUDE.md.\n` + offenders.map((o) => `  ${o}`).join("\n"),
-    ).toEqual([]);
+    ).toMatchInlineSnapshot(`[]`);
   });
 
   it("rejects legacy `# ---- Title ----` section markers in shell files", () => {
@@ -89,6 +89,6 @@ describe("section marker style", () => {
       offenders,
       `Found legacy '# ---- Title ----' section markers. Convert to '# --- Title ---' per AGENTS.md.\n` +
         offenders.map((o) => `  ${o}`).join("\n"),
-    ).toEqual([]);
+    ).toMatchInlineSnapshot(`[]`);
   });
 });

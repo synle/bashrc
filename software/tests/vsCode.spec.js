@@ -103,7 +103,11 @@ describe("_getCommandsToSkipShell", () => {
       { key: "alt+t", command: "workbench.action.createTerminalEditor" },
     ];
     // Only the alt+ binding should appear.
-    expect(vs._getCommandsToSkipShell(keybindings)).toEqual(["workbench.action.createTerminalEditor"]);
+    expect(vs._getCommandsToSkipShell(keybindings)).toMatchInlineSnapshot(`
+      [
+        "workbench.action.createTerminalEditor",
+      ]
+    `);
   });
 
   it("should look at the first chord only (ignore ctrl+k alt+s style sequences with non-OS first chord)", () => {
@@ -112,7 +116,11 @@ describe("_getCommandsToSkipShell", () => {
       { key: "ctrl+k alt+s", command: "some.chordCommand" }, // non-OS first chord
       { key: "alt+k ctrl+s", command: "another.chordCommand" }, // OS first chord
     ];
-    expect(vs._getCommandsToSkipShell(keybindings)).toEqual(["another.chordCommand"]);
+    expect(vs._getCommandsToSkipShell(keybindings)).toMatchInlineSnapshot(`
+      [
+        "another.chordCommand",
+      ]
+    `);
   });
 
   it("should dedupe duplicate command IDs", () => {
@@ -121,7 +129,11 @@ describe("_getCommandsToSkipShell", () => {
       { key: "alt+w", command: "workbench.action.closeActiveEditor" },
       { key: "alt+f4", command: "workbench.action.closeActiveEditor" },
     ];
-    expect(vs._getCommandsToSkipShell(keybindings)).toEqual(["workbench.action.closeActiveEditor"]);
+    expect(vs._getCommandsToSkipShell(keybindings)).toMatchInlineSnapshot(`
+      [
+        "workbench.action.closeActiveEditor",
+      ]
+    `);
   });
 
   it("should skip bindings without a key or command", () => {
@@ -131,7 +143,11 @@ describe("_getCommandsToSkipShell", () => {
       { key: "alt+x" }, // no command
       { key: "alt+y", command: "real.command" },
     ];
-    expect(vs._getCommandsToSkipShell(keybindings)).toEqual(["real.command"]);
+    expect(vs._getCommandsToSkipShell(keybindings)).toMatchInlineSnapshot(`
+      [
+        "real.command",
+      ]
+    `);
   });
 
   it("should be case-insensitive on the modifier (alt vs Alt)", () => {
@@ -140,7 +156,12 @@ describe("_getCommandsToSkipShell", () => {
       { key: "Alt+t", command: "alt.upper" },
       { key: "Cmd+t", command: "cmd.upper" },
     ];
-    expect(vs._getCommandsToSkipShell(keybindings)).toEqual(["alt.upper", "cmd.upper"]);
+    expect(vs._getCommandsToSkipShell(keybindings)).toMatchInlineSnapshot(`
+      [
+        "alt.upper",
+        "cmd.upper",
+      ]
+    `);
   });
 });
 
@@ -189,8 +210,8 @@ describe("_getSettings -> theme gate", () => {
     const settings = vs._getSettings({}, darkColors, lightColors, []);
     expect(settings["[Default High Contrast]"]).toBeUndefined();
     expect(settings["[Default High Contrast Light]"]).toBeUndefined();
-    expect(settings["workbench.colorTheme"]).toBe("Default High Contrast");
-    expect(settings["workbench.preferredLightColorTheme"]).toBe("Default High Contrast Light");
+    expect(settings["workbench.colorTheme"]).toMatchInlineSnapshot(`"Default High Contrast"`);
+    expect(settings["workbench.preferredLightColorTheme"]).toMatchInlineSnapshot(`"Default High Contrast Light"`);
   });
 
   it("should keep the customizations in the prebuilt artifact even with no GUI", () => {
@@ -207,30 +228,30 @@ describe("_getSettings -> editor.multiCursorModifier (per-OS)", () => {
   it("should set 'alt' on macOS so Cmd+click opens terminal links", () => {
     const vs = loadVsCode({ is_os_mac: true });
     const settings = vs._getSettings({}, {}, {}, []);
-    expect(settings["editor.multiCursorModifier"]).toBe("alt");
+    expect(settings["editor.multiCursorModifier"]).toMatchInlineSnapshot(`"alt"`);
   });
 
   it("should set 'ctrlCmd' on Windows/Linux so Alt+click opens terminal links", () => {
     const vs = loadVsCode({ is_os_mac: false });
     const settings = vs._getSettings({}, {}, {}, []);
-    expect(settings["editor.multiCursorModifier"]).toBe("ctrlCmd");
+    expect(settings["editor.multiCursorModifier"]).toMatchInlineSnapshot(`"ctrlCmd"`);
   });
 
   it("should honor the explicit isOsMac override regardless of the global flag", () => {
     const vs = loadVsCode({ is_os_mac: true });
     // Prebuilt artifact case: pinned to Linux even when built on a Mac.
     const linuxSettings = vs._getSettings({}, {}, {}, [], { isOsMac: false });
-    expect(linuxSettings["editor.multiCursorModifier"]).toBe("ctrlCmd");
+    expect(linuxSettings["editor.multiCursorModifier"]).toMatchInlineSnapshot(`"ctrlCmd"`);
 
     const vs2 = loadVsCode({ is_os_mac: false });
     const macSettings = vs2._getSettings({}, {}, {}, [], { isOsMac: true });
-    expect(macSettings["editor.multiCursorModifier"]).toBe("alt");
+    expect(macSettings["editor.multiCursorModifier"]).toMatchInlineSnapshot(`"alt"`);
   });
 
   it("should override any value present in baseConfig (so vs-code-config.jsonc default never leaks the wrong OS)", () => {
     const vs = loadVsCode({ is_os_mac: true });
     const settings = vs._getSettings({ "editor.multiCursorModifier": "ctrlCmd" }, {}, {}, []);
-    expect(settings["editor.multiCursorModifier"]).toBe("alt");
+    expect(settings["editor.multiCursorModifier"]).toMatchInlineSnapshot(`"alt"`);
   });
 });
 

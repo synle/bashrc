@@ -143,15 +143,15 @@ describe("SteamOS preflight and private logging (Bash subprocess)", () => {
   ])("rejects %s before downloads or logs", (_label, options, message) => {
     const home = fixture();
     const result = runPreflight(home, options);
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain(message);
-    expect(fs.existsSync(path.join(home, "Desktop"))).toBe(false);
-    expect(fs.readdirSync(path.join(home, "homebrew/plugins"))).toEqual([]);
+    expect(fs.existsSync(path.join(home, "Desktop"))).toMatchInlineSnapshot(`false`);
+    expect(fs.readdirSync(path.join(home, "homebrew/plugins"))).toMatchInlineSnapshot(`[]`);
   });
   it.each([false, true])("persists private stdout/stderr/identity diagnostics; streamed=%s", (stream) => {
     const home = fixture();
     const result = runPreflight(home, { stream });
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     const logPath = path.join(home, "Desktop", fs.readdirSync(path.join(home, "Desktop"))[0]);
     const log = fs.readFileSync(logPath, "utf8");
     expect(log).toContain("stdout marker");
@@ -167,15 +167,30 @@ describe("Decky protected Node installation (simulated Linux privilege boundary)
   it("keeps the Loader and extras, requests mixed plugin ownership, and verifies real installed bytes/modes", () => {
     const home = fixture();
     const host = install(home);
-    expect(fs.readFileSync(path.join(home, "homebrew/plugins/Example/dist/index.js"), "utf8")).toBe("verified payload");
-    expect(host.owners.get(fs.statSync(path.join(home, "homebrew/plugins/Example/dist/index.js")).ino)).toEqual({ uid: 12345, gid: 23456 });
-    expect(host.owners.get(fs.statSync(path.join(home, "homebrew/plugins/Example")).ino)).toEqual({ uid: 0, gid: 0 });
-    expect(host.owners.get(fs.statSync(path.join(home, "homebrew/plugins/Example/plugin.json")).ino)).toEqual({ uid: 0, gid: 0 });
+    expect(fs.readFileSync(path.join(home, "homebrew/plugins/Example/dist/index.js"), "utf8")).toMatchInlineSnapshot(`"verified payload"`);
+    expect(host.owners.get(fs.statSync(path.join(home, "homebrew/plugins/Example/dist/index.js")).ino)).toMatchInlineSnapshot(`
+      {
+        "gid": 23456,
+        "uid": 12345,
+      }
+    `);
+    expect(host.owners.get(fs.statSync(path.join(home, "homebrew/plugins/Example")).ino)).toMatchInlineSnapshot(`
+      {
+        "gid": 0,
+        "uid": 0,
+      }
+    `);
+    expect(host.owners.get(fs.statSync(path.join(home, "homebrew/plugins/Example/plugin.json")).ino)).toMatchInlineSnapshot(`
+      {
+        "gid": 0,
+        "uid": 0,
+      }
+    `);
     expect(fs.statSync(path.join(home, "homebrew/plugins/Example/plugin.json")).mode & 0o777).toBe(0o755);
     expect(fs.statSync(path.join(home, "homebrew/plugins/Example/bin/helper")).mode & 0o777).toBe(0o755);
-    expect(fs.readFileSync(path.join(home, "homebrew/services/PluginLoader"), "utf8")).toBe("existing service");
-    expect(host.messages.at(-1)).toBe("phase=verified target=plugins/Example ownership=verified mode=verified");
-    expect(host.descriptors.size).toBe(0);
+    expect(fs.readFileSync(path.join(home, "homebrew/services/PluginLoader"), "utf8")).toMatchInlineSnapshot(`"existing service"`);
+    expect(host.messages.at(-1)).toMatchInlineSnapshot(`"phase=verified target=plugins/Example ownership=verified mode=verified"`);
+    expect(host.descriptors.size).toMatchInlineSnapshot(`0`);
   });
   it("preserves Centered Home settings and installs themes as the desktop user", () => {
     const home = fixture();
@@ -183,19 +198,34 @@ describe("Decky protected Node installation (simulated Linux privilege boundary)
     const settings = path.join(home, "homebrew/themes/Centered Home/settings.json");
     fs.writeFileSync(settings, '{"keep":true}', { mode: 0o600 });
     const host = install(home, { theme: true });
-    expect(fs.readFileSync(settings, "utf8")).toBe('{"keep":true}');
+    expect(fs.readFileSync(settings, "utf8")).toMatchInlineSnapshot(`"{"keep":true}"`);
     expect(fs.statSync(settings).mode & 0o777).toBe(0o600);
     expect(host.owners.get(fs.statSync(path.join(home, "homebrew/themes/Example Theme/theme.json")).ino)).toEqual({
       uid: 12345,
       gid: 23456,
     });
-    expect(host.owners.get(fs.statSync(path.join(home, "homebrew/themes")).ino)).toEqual({ uid: 12345, gid: 23456 });
-    expect(fs.readdirSync(path.join(home, "homebrew/themes"))).toEqual(["Centered Home", "Example Theme"]);
+    expect(host.owners.get(fs.statSync(path.join(home, "homebrew/themes")).ino)).toMatchInlineSnapshot(`
+      {
+        "gid": 23456,
+        "uid": 12345,
+      }
+    `);
+    expect(fs.readdirSync(path.join(home, "homebrew/themes"))).toMatchInlineSnapshot(`
+      [
+        "Centered Home",
+        "Example Theme",
+      ]
+    `);
   });
   it("assigns root-plugin contents to root, without altering service ownership/mode", () => {
     const home = fixture();
     const host = install(home, { flags: ["root"] });
-    expect(host.owners.get(fs.statSync(path.join(home, "homebrew/plugins/Example/dist/index.js")).ino)).toEqual({ uid: 0, gid: 0 });
+    expect(host.owners.get(fs.statSync(path.join(home, "homebrew/plugins/Example/dist/index.js")).ino)).toMatchInlineSnapshot(`
+      {
+        "gid": 0,
+        "uid": 0,
+      }
+    `);
     expect(fs.statSync(path.join(home, "homebrew/services/PluginLoader")).mode & 0o777).toBe(0o755);
   });
   it("repairs a matching-version partial install and preserves extra files and executable bits on rerun", () => {
@@ -205,9 +235,9 @@ describe("Decky protected Node installation (simulated Linux privilege boundary)
     fs.writeFileSync(path.join(home, "homebrew/plugins/Example/custom-setting"), "retain", { mode: 0o600 });
     fs.chmodSync(path.join(home, "homebrew/plugins/Example/package.json"), 0o755);
     install(home);
-    expect(fs.readFileSync(path.join(home, "homebrew/plugins/Example/dist/index.js"), "utf8")).toBe("verified payload");
+    expect(fs.readFileSync(path.join(home, "homebrew/plugins/Example/dist/index.js"), "utf8")).toMatchInlineSnapshot(`"verified payload"`);
     expect(fs.statSync(path.join(home, "homebrew/plugins/Example/package.json")).mode & 0o777).toBe(0o755);
-    expect(fs.readFileSync(path.join(home, "homebrew/plugins/Example/custom-setting"), "utf8")).toBe("retain");
+    expect(fs.readFileSync(path.join(home, "homebrew/plugins/Example/custom-setting"), "utf8")).toMatchInlineSnapshot(`"retain"`);
     expect(fs.statSync(path.join(home, "homebrew/plugins/Example/custom-setting")).mode & 0o777).toBe(0o600);
   });
   it.each([
@@ -228,9 +258,9 @@ describe("Decky protected Node installation (simulated Linux privilege boundary)
         host.options,
       ),
     ).toThrow("phase=archive-validation failed");
-    expect(fs.readdirSync(path.join(home, "homebrew/plugins"))).toEqual([]);
-    expect(host.owners.size).toBe(0);
-    expect(host.descriptors.size).toBe(0);
+    expect(fs.readdirSync(path.join(home, "homebrew/plugins"))).toMatchInlineSnapshot(`[]`);
+    expect(host.owners.size).toMatchInlineSnapshot(`0`);
+    expect(host.descriptors.size).toMatchInlineSnapshot(`0`);
   });
   it.each(["symlink", "hardlink", "folder link"])("rejects a destination %s before payload/ownership changes", (kind) => {
     const home = fixture();
@@ -256,10 +286,10 @@ describe("Decky protected Node installation (simulated Linux privilege boundary)
         host.options,
       ),
     ).toThrow("phase=destination-preflight failed");
-    expect(fs.readFileSync(external, "utf8")).toBe("untouched");
-    expect(fs.existsSync(path.join(root, "package.json"))).toBe(false);
-    expect(host.owners.size).toBe(0);
-    expect(host.descriptors.size).toBe(0);
+    expect(fs.readFileSync(external, "utf8")).toMatchInlineSnapshot(`"untouched"`);
+    expect(fs.existsSync(path.join(root, "package.json"))).toMatchInlineSnapshot(`false`);
+    expect(host.owners.size).toMatchInlineSnapshot(`0`);
+    expect(host.descriptors.size).toMatchInlineSnapshot(`0`);
   });
   it.each([
     ["chown denied", { chownFailure: true }, "fixture chown denied"],
@@ -281,7 +311,7 @@ describe("Decky protected Node installation (simulated Linux privilege boundary)
       ),
     ).toThrow(message);
     expect(host.messages.join("\n")).not.toContain("phase=verified");
-    expect(host.descriptors.size).toBe(0);
+    expect(host.descriptors.size).toMatchInlineSnapshot(`0`);
   });
   it.each([
     ["root", { uid: 0 }],
@@ -296,8 +326,8 @@ describe("Decky protected Node installation (simulated Linux privilege boundary)
         accountLookup: () => ({ uid: 12345, gid: 23456, home, ...accountOverride }),
       }),
     ).toThrow("phase=identity failed");
-    expect(fs.readdirSync(path.join(home, "homebrew/plugins"))).toEqual([]);
-    expect(host.owners.size).toBe(0);
+    expect(fs.readdirSync(path.join(home, "homebrew/plugins"))).toMatchInlineSnapshot(`[]`);
+    expect(host.owners.size).toMatchInlineSnapshot(`0`);
   });
   it("rejects unknown kind and wrong archive hash before destinations are opened", () => {
     const home = fixture();
@@ -307,8 +337,8 @@ describe("Decky protected Node installation (simulated Linux privilege boundary)
       "kind must be plugins or themes",
     );
     expect(() => protectedInstaller.installArchive(item.file, home, "plugins", "12345", "irrelevant", host.options)).toThrow("SHA-256");
-    expect(fs.readdirSync(path.join(home, "homebrew/plugins"))).toEqual([]);
-    expect(host.owners.size).toBe(0);
+    expect(fs.readdirSync(path.join(home, "homebrew/plugins"))).toMatchInlineSnapshot(`[]`);
+    expect(host.owners.size).toMatchInlineSnapshot(`0`);
   });
 });
 
@@ -331,7 +361,7 @@ describe("SteamOS Decky delegation (Bash subprocess)", () => {
       "--skip-prompt\n--files=software/scripts/decky-and-css-loader.standalone.js\n",
     );
     expect(fs.readFileSync(path.join(home, "request"), "utf8")).toContain("binary-cache/bashrc-installer__install-bashrc.sh");
-    expect(fs.existsSync(fs.readFileSync(path.join(home, "download"), "utf8").trim())).toBe(false);
-    expect(fs.readFileSync(path.join(home, "homebrew/services/PluginLoader"), "utf8")).toBe("existing service");
+    expect(fs.existsSync(fs.readFileSync(path.join(home, "download"), "utf8").trim())).toMatchInlineSnapshot(`false`);
+    expect(fs.readFileSync(path.join(home, "homebrew/services/PluginLoader"), "utf8")).toMatchInlineSnapshot(`"existing service"`);
   });
 });

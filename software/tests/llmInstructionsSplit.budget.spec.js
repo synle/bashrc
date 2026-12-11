@@ -183,17 +183,40 @@ describe("shared CLI hook merge", () => {
     const managedHook = { hooks: [{ type: "command", command: "persona-hook" }] };
     const settings = { hooks: { UserPromptSubmit: [userHook] } };
 
-    expect(llm.mergeLLMHookEntry(settings, "UserPromptSubmit", managedHook)).toBe(true);
-    expect(llm.mergeLLMHookEntry(settings, "UserPromptSubmit", managedHook)).toBe(true);
+    expect(llm.mergeLLMHookEntry(settings, "UserPromptSubmit", managedHook)).toMatchInlineSnapshot(`true`);
+    expect(llm.mergeLLMHookEntry(settings, "UserPromptSubmit", managedHook)).toMatchInlineSnapshot(`true`);
 
-    expect(settings.hooks.UserPromptSubmit).toEqual([userHook, managedHook]);
+    expect(settings.hooks.UserPromptSubmit).toMatchInlineSnapshot(`
+      [
+        {
+          "hooks": [
+            {
+              "command": "user-hook",
+              "type": "command",
+            },
+          ],
+        },
+        {
+          "hooks": [
+            {
+              "command": "persona-hook",
+              "type": "command",
+            },
+          ],
+        },
+      ]
+    `);
   });
 
   it("rejects malformed event lists without replacing user data", () => {
     const settings = { hooks: { BeforeAgent: { command: "user-hook" } } };
 
-    expect(llm.mergeLLMHookEntry(settings, "BeforeAgent", { command: "persona-hook" })).toBe(false);
-    expect(settings.hooks.BeforeAgent).toEqual({ command: "user-hook" });
+    expect(llm.mergeLLMHookEntry(settings, "BeforeAgent", { command: "persona-hook" })).toMatchInlineSnapshot(`false`);
+    expect(settings.hooks.BeforeAgent).toMatchInlineSnapshot(`
+      {
+        "command": "user-hook",
+      }
+    `);
   });
 
   it("replaces an older persona reminder while preserving hooks grouped beside it", () => {
@@ -258,6 +281,6 @@ describe("split file pointers", () => {
       if (line.trim().startsWith("```")) inFence = !inFence;
       else if (!inFence && /(^|\s)@[~./][^\s`]*\.md/.test(line)) imports.push(line);
     }
-    expect(imports).toEqual([]);
+    expect(imports).toMatchInlineSnapshot(`[]`);
   });
 });

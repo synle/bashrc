@@ -170,11 +170,11 @@ describe("OS detection flag isolation", () => {
       ostype: "linux-gnu",
       bins: ["apt-get"],
     });
-    expect(flags.is_os_ubuntu).toBe(1);
-    expect(flags.is_os_arch_linux).toBe(0);
-    expect(flags.is_os_redhat).toBe(0);
-    expect(flags.is_os_mac).toBe(0);
-    expect(flags.is_os_windows).toBe(0);
+    expect(flags.is_os_ubuntu).toMatchInlineSnapshot(`1`);
+    expect(flags.is_os_arch_linux).toMatchInlineSnapshot(`0`);
+    expect(flags.is_os_redhat).toMatchInlineSnapshot(`0`);
+    expect(flags.is_os_mac).toMatchInlineSnapshot(`0`);
+    expect(flags.is_os_windows).toMatchInlineSnapshot(`0`);
   });
 
   it("Arch container on Ubuntu host kernel (regression) → is_os_arch_linux=1, is_os_ubuntu=0", () => {
@@ -187,9 +187,9 @@ describe("OS detection flag isolation", () => {
       ostype: "linux-gnu",
       bins: ["pacman", "apt-get"],
     });
-    expect(flags.is_os_arch_linux).toBe(1);
-    expect(flags.is_os_ubuntu).toBe(0);
-    expect(flags.is_os_redhat).toBe(0);
+    expect(flags.is_os_arch_linux).toMatchInlineSnapshot(`1`);
+    expect(flags.is_os_ubuntu).toMatchInlineSnapshot(`0`);
+    expect(flags.is_os_redhat).toMatchInlineSnapshot(`0`);
   });
 
   it("RedHat (ID=fedora) → is_os_redhat=1, is_os_ubuntu=0 even with apt-get on PATH", () => {
@@ -198,9 +198,9 @@ describe("OS detection flag isolation", () => {
       ostype: "linux-gnu",
       bins: ["dnf", "apt-get"],
     });
-    expect(flags.is_os_redhat).toBe(1);
-    expect(flags.is_os_ubuntu).toBe(0);
-    expect(flags.is_os_arch_linux).toBe(0);
+    expect(flags.is_os_redhat).toMatchInlineSnapshot(`1`);
+    expect(flags.is_os_ubuntu).toMatchInlineSnapshot(`0`);
+    expect(flags.is_os_arch_linux).toMatchInlineSnapshot(`0`);
   });
 
   it("SteamOS → both is_os_arch_linux=1 AND is_os_steamos=1, is_os_ubuntu=0", () => {
@@ -209,9 +209,9 @@ describe("OS detection flag isolation", () => {
       ostype: "linux-gnu",
       bins: ["pacman"],
     });
-    expect(flags.is_os_steamos).toBe(1);
-    expect(flags.is_os_arch_linux).toBe(1);
-    expect(flags.is_os_ubuntu).toBe(0);
+    expect(flags.is_os_steamos).toMatchInlineSnapshot(`1`);
+    expect(flags.is_os_arch_linux).toMatchInlineSnapshot(`1`);
+    expect(flags.is_os_ubuntu).toMatchInlineSnapshot(`0`);
   });
 
   it("macOS (OSTYPE=darwin + /Applications exists) → is_os_mac=1 only", () => {
@@ -222,9 +222,9 @@ describe("OS detection flag isolation", () => {
       paths: { "/Applications": apps },
       bins: ["brew"],
     });
-    expect(flags.is_os_mac).toBe(1);
-    expect(flags.is_os_ubuntu).toBe(0);
-    expect(flags.is_os_arch_linux).toBe(0);
+    expect(flags.is_os_mac).toMatchInlineSnapshot(`1`);
+    expect(flags.is_os_ubuntu).toMatchInlineSnapshot(`0`);
+    expect(flags.is_os_arch_linux).toMatchInlineSnapshot(`0`);
   });
 
   it("WSL Ubuntu (ID=ubuntu + /mnt/c/Windows exists) → is_os_ubuntu=1 AND is_os_windows=1", () => {
@@ -237,10 +237,10 @@ describe("OS detection flag isolation", () => {
       paths: { "/mnt/c/Windows": winRoot },
     });
     // WSL legitimately keeps both flags set.
-    expect(flags.is_os_ubuntu).toBe(1);
-    expect(flags.is_os_windows).toBe(1);
-    expect(flags.is_os_wsl).toBe(1);
-    expect(flags.is_os_arch_linux).toBe(0);
+    expect(flags.is_os_ubuntu).toMatchInlineSnapshot(`1`);
+    expect(flags.is_os_windows).toMatchInlineSnapshot(`1`);
+    expect(flags.is_os_wsl).toMatchInlineSnapshot(`1`);
+    expect(flags.is_os_arch_linux).toMatchInlineSnapshot(`0`);
   });
 
   it("ChromeOS (Crostini) → is_os_chromeos=1, is_os_ubuntu=0 even with apt-get", () => {
@@ -252,8 +252,8 @@ describe("OS detection flag isolation", () => {
       bins: ["apt-get"],
       paths: { "/dev/.cros_milestone": cros },
     });
-    expect(flags.is_os_chromeos).toBe(1);
-    expect(flags.is_os_ubuntu).toBe(0);
+    expect(flags.is_os_chromeos).toMatchInlineSnapshot(`1`);
+    expect(flags.is_os_ubuntu).toMatchInlineSnapshot(`0`);
   });
 
   it("Android Termux (TERMUX_VERSION env) → is_os_android_termux=1, is_os_ubuntu=0", () => {
@@ -274,19 +274,19 @@ describe("OS detection flag isolation", () => {
         bins: ["apt-get"],
         paths: { "/data/data/com.termux": termuxRoot },
       });
-      expect(flags2.is_os_android_termux).toBe(1);
-      expect(flags2.is_os_ubuntu).toBe(0);
+      expect(flags2.is_os_android_termux).toMatchInlineSnapshot(`1`);
+      expect(flags2.is_os_ubuntu).toMatchInlineSnapshot(`0`);
     } finally {
       delete process.env.TERMUX_VERSION;
     }
     // Sanity: without TERMUX_VERSION but with the path, the path check still triggers it.
-    expect(flags.is_os_android_termux).toBe(1);
+    expect(flags.is_os_android_termux).toMatchInlineSnapshot(`1`);
   });
 
   it("Empty/unknown system → all flags 0", () => {
     const flags = detectFlags({});
     for (const f of ALL_FLAGS) {
-      expect(flags[f], `${f} should be 0`).toBe(0);
+      expect(flags[f], `${f} should be 0`).toMatchInlineSnapshot(`0`);
     }
   });
 });

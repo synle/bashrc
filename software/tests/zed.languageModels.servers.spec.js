@@ -112,7 +112,7 @@ describe("_buildZedAgentServersBlock > custom agents", () => {
     const result = zed._buildZedAgentServersBlock([
       { id: "copilot", displayName: "Copilot CLI", binaryPath: "/mock/home/.local/bin/copilot", args: ["--acp"] },
     ]);
-    expect(result["Copilot CLI"].command).toBe("/mock/home/.local/bin/copilot");
+    expect(result["Copilot CLI"].command).toMatchInlineSnapshot(`"/mock/home/.local/bin/copilot"`);
   });
 
   it("omits `env` for custom entries rather than writing an empty object", () => {
@@ -152,12 +152,12 @@ describe("_buildZedAgentServersBlock > claude registry override", () => {
   it("drops an agent that has neither launch args nor a registry mapping", () => {
     const zed = loadZed();
     const result = zed._buildZedAgentServersBlock([{ id: "mystery-cli", displayName: "Mystery", binaryPath: "/mock/bin/mystery" }]);
-    expect(result).toEqual({});
+    expect(result).toMatchInlineSnapshot(`{}`);
   });
 
   it("returns an empty block when no ACP-capable CLI was discovered", () => {
     const zed = loadZed();
-    expect(zed._buildZedAgentServersBlock([])).toEqual({});
+    expect(zed._buildZedAgentServersBlock([])).toMatchInlineSnapshot(`{}`);
   });
 });
 
@@ -317,7 +317,7 @@ describe("_getZedSettings > lsp carry-through", () => {
     const result = zed._getZedSettings(baseConfig, { is_prebuilt_config: false, lsp: lspBlock });
     expect(result.lsp).toEqual(lspBlock);
     expect(result.languages).toEqual({ Rust: { formatter: "language_server" } });
-    expect(result.vim_mode).toBe(false);
+    expect(result.vim_mode).toMatchInlineSnapshot(`false`);
   });
 });
 

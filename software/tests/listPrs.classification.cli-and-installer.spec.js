@@ -237,7 +237,7 @@ function runWrapper(command) {
 
 describe("list_prs — CLI hygiene", () => {
   it("starts with a node shebang so the installed file is executable", () => {
-    expect(CLI_SOURCE.startsWith("#!/usr/bin/env node")).toBe(true);
+    expect(CLI_SOURCE.startsWith("#!/usr/bin/env node")).toMatchInlineSnapshot(`true`);
   });
 
   it("is syntactically valid node", () => {

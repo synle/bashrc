@@ -10,12 +10,12 @@ beforeEach(() => {
 
 describe("shared active source contract", () => {
   it("keeps GUI display gating while allowing headless terminal interfaces", () => {
-    expect(getIndexFunction("shouldInstallCustomTheme")()).toBe(false);
-    expect(getIndexFunction("shouldInstallCustomTheme")("terminal")).toBe(true);
+    expect(getIndexFunction("shouldInstallCustomTheme")()).toMatchInlineSnapshot(`false`);
+    expect(getIndexFunction("shouldInstallCustomTheme")("terminal")).toMatchInlineSnapshot(`true`);
   });
   it("honors terminal opt-out and rejects unknown surfaces", () => {
     setSandboxGlobal("getRuntimeOption", () => true);
-    expect(getIndexFunction("shouldInstallCustomTheme")("terminal")).toBe(false);
+    expect(getIndexFunction("shouldInstallCustomTheme")("terminal")).toMatchInlineSnapshot(`false`);
     expect(() => getIndexFunction("shouldInstallCustomTheme")("unknown")).toThrow("Theme surface must be gui or terminal");
   });
   it.each([
@@ -25,14 +25,18 @@ describe("shared active source contract", () => {
     [null, "dark"],
   ])("rejects unsafe selector %s/%s before writes", async (app, mode) => {
     await expect(getIndexFunction("readSyTheme")(app, mode)).rejects.toThrow("Invalid Sy theme selector");
-    expect(Object.keys(fileSystem)).toEqual([]);
+    expect(Object.keys(fileSystem)).toMatchInlineSnapshot(`[]`);
   });
   it.each(["{}", "null", "[]", '"not-an-object"', '{"definition":{}}', '{"captureStatus":"gap"}', "{broken"])(
     "rejects invalid/archive/capability source %s",
     async (source) => {
       fileSystem["theme/sy/pi_dark.jsonc"] = source;
       await expect(getIndexFunction("readSyTheme")("pi", "dark")).rejects.toThrow("Invalid Sy pi/dark source");
-      expect(Object.keys(fileSystem)).toEqual(["theme/sy/pi_dark.jsonc"]);
+      expect(Object.keys(fileSystem)).toMatchInlineSnapshot(`
+        [
+          "theme/sy/pi_dark.jsonc",
+        ]
+      `);
     },
   );
 });
@@ -49,12 +53,16 @@ describe("native VS Code customization settings", () => {
       { is_prebuilt_config: true },
     );
     expect(result).not.toHaveProperty("[Default High Contrast]");
-    expect(result["workbench.colorCustomizations"]["[Default High Contrast]"]["editor.background"]).toBe("#0a0a0a");
+    expect(result["workbench.colorCustomizations"]["[Default High Contrast]"]["editor.background"]).toMatchInlineSnapshot(`"#0a0a0a"`);
     expect(result["editor.tokenColorCustomizations"]["[Default High Contrast]"]).toHaveProperty("textMateRules");
-    expect(result["editor.semanticTokenColorCustomizations"]["[Default High Contrast]"].rules.newOperator).toBe("#e8e8e8");
-    expect(result["editor.semanticTokenColorCustomizations"]["[Default High Contrast Light]"].rules.newOperator).toBe("#1e1e1e");
-    expect(result["workbench.colorCustomizations"]["panel.border"]).toBe("#123456");
-    expect(result["[javascript]"]).toEqual({ "editor.tabSize": 4 });
+    expect(result["editor.semanticTokenColorCustomizations"]["[Default High Contrast]"].rules.newOperator).toMatchInlineSnapshot(`"#e8e8e8"`);
+    expect(result["editor.semanticTokenColorCustomizations"]["[Default High Contrast Light]"].rules.newOperator).toMatchInlineSnapshot(`"#1e1e1e"`);
+    expect(result["workbench.colorCustomizations"]["panel.border"]).toMatchInlineSnapshot(`"#123456"`);
+    expect(result["[javascript]"]).toMatchInlineSnapshot(`
+      {
+        "editor.tabSize": 4,
+      }
+    `);
   });
   it("omits managed scoped colors when local custom themes are disabled", () => {
     setSandboxGlobal("getRuntimeOption", () => true);

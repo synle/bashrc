@@ -60,33 +60,48 @@ function run({ args = [], status = 0, formatStatus = 0, dryRun = "0" } = {}) {
 describe("run.sh startup-file formatting", () => {
   it("formats both existing files with the requested options", () => {
     const result = run();
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("Formatting shell startup files");
     expect(fs.readFileSync(path.join(sandbox, "arguments"), "utf8")).toBe(
       `-w\n-i\n2\n-bn\n-sr\n${sandbox}/.bashrc\n-w\n-i\n2\n-bn\n-sr\n${sandbox}/.bash_profile\n`,
     );
-    expect(fs.readFileSync(path.join(sandbox, ".bashrc"), "utf8")).toBe("formatted\n");
-    expect(fs.readFileSync(path.join(sandbox, ".bash_profile"), "utf8")).toBe("formatted\n");
+    expect(fs.readFileSync(path.join(sandbox, ".bashrc"), "utf8")).toMatchInlineSnapshot(`
+      "formatted
+      "
+    `);
+    expect(fs.readFileSync(path.join(sandbox, ".bash_profile"), "utf8")).toMatchInlineSnapshot(`
+      "formatted
+      "
+    `);
   });
 
   it.each(["--dryrun", "-dryrun", "--dry-run", "-dry-run"])("does not modify startup files for %s", (arg) => {
     const result = run({ args: [arg] });
-    expect(result.status).toBe(0);
-    expect(fs.existsSync(path.join(sandbox, "arguments"))).toBe(false);
-    expect(fs.readFileSync(path.join(sandbox, ".bashrc"), "utf8")).toBe("original bashrc\n");
-    expect(fs.readFileSync(path.join(sandbox, ".bash_profile"), "utf8")).toBe("original profile\n");
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(fs.existsSync(path.join(sandbox, "arguments"))).toMatchInlineSnapshot(`false`);
+    expect(fs.readFileSync(path.join(sandbox, ".bashrc"), "utf8")).toMatchInlineSnapshot(`
+      "original bashrc
+      "
+    `);
+    expect(fs.readFileSync(path.join(sandbox, ".bash_profile"), "utf8")).toMatchInlineSnapshot(`
+      "original profile
+      "
+    `);
   });
 
   it("honors the inherited dry-run environment", () => {
-    expect(run({ dryRun: "1" }).status).toBe(0);
-    expect(fs.existsSync(path.join(sandbox, "arguments"))).toBe(false);
+    expect(run({ dryRun: "1" }).status).toMatchInlineSnapshot(`0`);
+    expect(fs.existsSync(path.join(sandbox, "arguments"))).toMatchInlineSnapshot(`false`);
   });
 
   it("skips missing startup files without creating them", () => {
     fs.unlinkSync(path.join(sandbox, ".bash_profile"));
-    expect(run().status).toBe(0);
-    expect(fs.readFileSync(path.join(sandbox, ".bashrc"), "utf8")).toBe("formatted\n");
-    expect(fs.existsSync(path.join(sandbox, ".bash_profile"))).toBe(false);
+    expect(run().status).toMatchInlineSnapshot(`0`);
+    expect(fs.readFileSync(path.join(sandbox, ".bashrc"), "utf8")).toMatchInlineSnapshot(`
+      "formatted
+      "
+    `);
+    expect(fs.existsSync(path.join(sandbox, ".bash_profile"))).toMatchInlineSnapshot(`false`);
   });
 
   it("formats hidden bash and sh files without formatting unrelated files", () => {
@@ -95,46 +110,85 @@ describe("run.sh startup-file formatting", () => {
     fs.writeFileSync(path.join(sandbox, "visible.sh"), "original visible\n");
     fs.writeFileSync(path.join(sandbox, ".notes.txt"), "original notes\n");
     const result = run();
-    expect(result.status).toBe(0);
-    expect(fs.readFileSync(path.join(sandbox, ".work setup.bash"), "utf8")).toBe("formatted\n");
-    expect(fs.readFileSync(path.join(sandbox, ".custom.sh"), "utf8")).toBe("formatted\n");
-    expect(fs.readFileSync(path.join(sandbox, "visible.sh"), "utf8")).toBe("original visible\n");
-    expect(fs.readFileSync(path.join(sandbox, ".notes.txt"), "utf8")).toBe("original notes\n");
-    expect(fs.readFileSync(path.join(sandbox, ".bashrc"), "utf8")).toBe("formatted\n");
-    expect(fs.readFileSync(path.join(sandbox, ".bash_profile"), "utf8")).toBe("formatted\n");
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(fs.readFileSync(path.join(sandbox, ".work setup.bash"), "utf8")).toMatchInlineSnapshot(`
+      "formatted
+      "
+    `);
+    expect(fs.readFileSync(path.join(sandbox, ".custom.sh"), "utf8")).toMatchInlineSnapshot(`
+      "formatted
+      "
+    `);
+    expect(fs.readFileSync(path.join(sandbox, "visible.sh"), "utf8")).toMatchInlineSnapshot(`
+      "original visible
+      "
+    `);
+    expect(fs.readFileSync(path.join(sandbox, ".notes.txt"), "utf8")).toMatchInlineSnapshot(`
+      "original notes
+      "
+    `);
+    expect(fs.readFileSync(path.join(sandbox, ".bashrc"), "utf8")).toMatchInlineSnapshot(`
+      "formatted
+      "
+    `);
+    expect(fs.readFileSync(path.join(sandbox, ".bash_profile"), "utf8")).toMatchInlineSnapshot(`
+      "formatted
+      "
+    `);
   });
 
   it("formats all three generated profile files", () => {
     fs.writeFileSync(path.join(sandbox, ".bash_syle"), "original profile\n");
     fs.writeFileSync(path.join(sandbox, ".bash_syle_common"), "original common\n");
     fs.writeFileSync(path.join(sandbox, ".bash_syle_cache"), "original cache\n");
-    expect(run().status).toBe(0);
-    expect(fs.readFileSync(path.join(sandbox, ".bash_syle"), "utf8")).toBe("formatted\n");
-    expect(fs.readFileSync(path.join(sandbox, ".bash_syle_common"), "utf8")).toBe("formatted\n");
-    expect(fs.readFileSync(path.join(sandbox, ".bash_syle_cache"), "utf8")).toBe("formatted\n");
+    expect(run().status).toMatchInlineSnapshot(`0`);
+    expect(fs.readFileSync(path.join(sandbox, ".bash_syle"), "utf8")).toMatchInlineSnapshot(`
+      "formatted
+      "
+    `);
+    expect(fs.readFileSync(path.join(sandbox, ".bash_syle_common"), "utf8")).toMatchInlineSnapshot(`
+      "formatted
+      "
+    `);
+    expect(fs.readFileSync(path.join(sandbox, ".bash_syle_cache"), "utf8")).toMatchInlineSnapshot(`
+      "formatted
+      "
+    `);
   });
 
   it("skips formatting when shfmt is unavailable", () => {
     fs.unlinkSync(path.join(sandbox, "bin/shfmt"));
     const result = run();
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("shfmt is not installed");
-    expect(fs.readFileSync(path.join(sandbox, ".bashrc"), "utf8")).toBe("original bashrc\n");
-    expect(fs.readFileSync(path.join(sandbox, ".bash_profile"), "utf8")).toBe("original profile\n");
+    expect(fs.readFileSync(path.join(sandbox, ".bashrc"), "utf8")).toMatchInlineSnapshot(`
+      "original bashrc
+      "
+    `);
+    expect(fs.readFileSync(path.join(sandbox, ".bash_profile"), "utf8")).toMatchInlineSnapshot(`
+      "original profile
+      "
+    `);
   });
 
   it("reports formatting failure and still attempts both files", () => {
     const result = run({ formatStatus: 7 });
-    expect(result.status).toBe(7);
+    expect(result.status).toMatchInlineSnapshot(`7`);
     expect(result.stderr).toContain(`Failed to format ${sandbox}/.bashrc`);
     expect(result.stderr).toContain(`Failed to format ${sandbox}/.bash_profile`);
-    expect(fs.readFileSync(path.join(sandbox, ".bashrc"), "utf8")).toBe("original bashrc\n");
-    expect(fs.readFileSync(path.join(sandbox, ".bash_profile"), "utf8")).toBe("original profile\n");
+    expect(fs.readFileSync(path.join(sandbox, ".bashrc"), "utf8")).toMatchInlineSnapshot(`
+      "original bashrc
+      "
+    `);
+    expect(fs.readFileSync(path.join(sandbox, ".bash_profile"), "utf8")).toMatchInlineSnapshot(`
+      "original profile
+      "
+    `);
   });
 
   it.each([0, 7])("preserves an earlier runner failure when shfmt exits %s", (formatStatus) => {
     const result = run({ status: 23, formatStatus });
-    expect(result.status).toBe(23);
+    expect(result.status).toMatchInlineSnapshot(`23`);
     expect(fs.readFileSync(path.join(sandbox, "arguments"), "utf8")).toContain(`${sandbox}/.bash_profile`);
   });
 });

@@ -51,15 +51,18 @@ describe("Git root navigation", () => {
     const result = navigate(`builtin cd "$HOME/outer repo/a/b"
       root="$(_git_root_folder)" || exit
       test "$root" = "$HOME/outer repo" && test "$PWD" = "$HOME/outer repo/a/b" && printf 'root resolved\\n'`);
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toBe("root resolved\n");
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "root resolved
+      "
+    `);
   });
 
   it.each(["gogitroot", "goroot"])("%s returns from a nested folder and preserves OLDPWD", (name) => {
     const result = navigate(`builtin cd "$HOME/outer repo/a/b"
       ${name} || exit
       test "$PWD" = "$HOME/outer repo" && test "$OLDPWD" = "$HOME/outer repo/a/b" && printf 'root reached\\n'`);
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("ACTION:cd:");
     expect(result.stdout).toContain("root reached\n");
   });
@@ -68,7 +71,7 @@ describe("Git root navigation", () => {
     const result = navigate(`git init -q "$HOME/outer repo/a"
       builtin cd "$HOME/outer repo/a/b"
       gogitroot && test "$PWD" = "$HOME/outer repo/a" && printf 'inner root\\n'`);
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("inner root\n");
   });
 
@@ -79,7 +82,7 @@ describe("Git root navigation", () => {
       mkdir -p "$HOME/linked tree/nested"
       builtin cd "$HOME/linked tree/nested"
       gogitroot && test "$PWD" = "$HOME/linked tree" && printf 'worktree root\\n'`);
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("worktree root\n");
   });
 
@@ -87,14 +90,14 @@ describe("Git root navigation", () => {
     const result = navigate(`if gogitroot; then exit 99; else status=$?; fi
       test "$PWD" = "$HOME" || exit 98
       exit "$status"`);
-    expect(result.status).toBe(128);
+    expect(result.status).toMatchInlineSnapshot(`128`);
     expect(result.stderr).toContain("not a git repository");
-    expect(result.stdout).toBe("");
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
   });
 
   it("shows help without moving", () => {
     const result = navigate('gogitroot --help && test "$PWD" = "$HOME"');
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("Usage: gogitroot");
     expect(result.stdout).not.toContain("ACTION:");
   });
@@ -103,7 +106,10 @@ describe("Git root navigation", () => {
     const result = navigate(`function find_path() { printf '%s\\n' "$HOME/Downloads"; }
       godown subfolder
       test "$PWD" = "$HOME/Downloads/subfolder" && printf 'downloads reached\\n'`);
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toBe("downloads reached\n");
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "downloads reached
+      "
+    `);
   });
 });

@@ -16,22 +16,22 @@ function foundations(dark, light = dark) {
 
 describe("palette-derived semantic colors", () => {
   it("derives readable secondary text from the existing neutral ramp", () => {
-    expect(buildInclude.COLOR_MAP.dark.textSecondary).toBe("#b2b2b2");
-    expect(buildInclude.COLOR_MAP.light.textSecondary).toBe("#3f3f3f");
+    expect(buildInclude.COLOR_MAP.dark.textSecondary).toMatchInlineSnapshot(`"#b2b2b2"`);
+    expect(buildInclude.COLOR_MAP.light.textSecondary).toMatchInlineSnapshot(`"#3f3f3f"`);
   });
   it("separates the terminal anchor from true black used by shadows", () => {
-    expect(buildInclude.COLOR_MAP.dark.black).toBe("#000000");
-    expect(buildInclude.COLOR_MAP.dark.terminalBlack).toBe("#6e6e6e");
-    expect(buildInclude.COLOR_MAP.light.terminalBlack).toBe("#000000");
+    expect(buildInclude.COLOR_MAP.dark.black).toMatchInlineSnapshot(`"#000000"`);
+    expect(buildInclude.COLOR_MAP.dark.terminalBlack).toMatchInlineSnapshot(`"#6e6e6e"`);
+    expect(buildInclude.COLOR_MAP.light.terminalBlack).toMatchInlineSnapshot(`"#000000"`);
   });
   it("derives tested tints, shades, intermediate opacity, and RGB channels", () => {
-    expect(buildInclude.COLOR_MAP.dark.blue_tint20).toBe("#7db3df");
-    expect(buildInclude.COLOR_MAP.dark.blue_shade20).toBe("#4a80ac");
-    expect(buildInclude.COLOR_MAP.dark.blue_alpha15).toBe("#5ca0d726");
-    expect(buildInclude.COLOR_MAP.dark.background_alpha0).toBe("#0a0a0a00");
-    expect(buildInclude.COLOR_MAP.dark.background_alpha100).toBe("#0a0a0aff");
-    expect(buildInclude.COLOR_MAP.dark.black_R).toBe(0);
-    expect(buildInclude.COLOR_MAP.dark.brightWhite_R).toBe(1);
+    expect(buildInclude.COLOR_MAP.dark.blue_tint20).toMatchInlineSnapshot(`"#7db3df"`);
+    expect(buildInclude.COLOR_MAP.dark.blue_shade20).toMatchInlineSnapshot(`"#4a80ac"`);
+    expect(buildInclude.COLOR_MAP.dark.blue_alpha15).toMatchInlineSnapshot(`"#5ca0d726"`);
+    expect(buildInclude.COLOR_MAP.dark.background_alpha0).toMatchInlineSnapshot(`"#0a0a0a00"`);
+    expect(buildInclude.COLOR_MAP.dark.background_alpha100).toMatchInlineSnapshot(`"#0a0a0aff"`);
+    expect(buildInclude.COLOR_MAP.dark.black_R).toMatchInlineSnapshot(`0`);
+    expect(buildInclude.COLOR_MAP.dark.brightWhite_R).toMatchInlineSnapshot(`1`);
   });
 });
 
@@ -53,8 +53,12 @@ describe("foundation recipe resolution", () => {
         "white": "#ffffff",
       }
     `);
-    expect(input.white).toBe("#FFFFFF");
-    expect(input.alias).toEqual({ ref: "mixed" });
+    expect(input.white).toMatchInlineSnapshot(`"#FFFFFF"`);
+    expect(input.alias).toMatchInlineSnapshot(`
+      {
+        "ref": "mixed",
+      }
+    `);
   });
   it.each([
     [0, "#000000"],
@@ -91,8 +95,8 @@ describe("JSONC foundation loading", () => {
   it("accepts comments and trailing commas and generates no name variants", () => {
     const folder = foundations('/* input */ {"themeName":"Example","black":"#000000",}');
     const colors = buildInclude.loadColorMap(folder);
-    expect(colors.dark.black_alpha20).toBe("#00000033");
-    expect(colors.light.black_shade20).toBe("#000000");
+    expect(colors.dark.black_alpha20).toMatchInlineSnapshot(`"#00000033"`);
+    expect(colors.light.black_shade20).toMatchInlineSnapshot(`"#000000"`);
     expect(colors.dark.themeName_R).toBeUndefined();
   });
   it("rejects malformed JSONC", () => {

@@ -44,7 +44,7 @@ describe("_applyAutoColor", () => {
 
   it("should leave non-matching elements unchanged", () => {
     const result = _applyAutoColor(["task"]);
-    expect(result[0]).toBe("task");
+    expect(result[0]).toMatchInlineSnapshot(`"task"`);
   });
 
   it("should return data unchanged when no match", () => {

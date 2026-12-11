@@ -103,7 +103,7 @@ function runTerminal(args, reply = "\n", overrides = {}) {
     },
   });
   expect(result.error).toBeUndefined();
-  expect(result.status, result.stderr).toBe(0);
+  expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
   return JSON.parse(result.stdout);
 }
 
@@ -112,7 +112,7 @@ describe.skipIf(process.platform === "win32")("selector terminal integration", (
     "runs exact %s without a prompt",
     (arg) => {
       const result = runTerminal([arg]);
-      expect(result.status).toBe(0);
+      expect(result.status).toMatchInlineSnapshot(`0`);
       expect(result.output).toContain("EXECUTED:software/scripts/alpha.js");
       expect(result.output).not.toContain("Do you wish to continue");
       expect(result.output).not.toContain("EXECUTED:software/scripts/alpine.js");
@@ -121,7 +121,7 @@ describe.skipIf(process.platform === "win32")("selector terminal integration", (
 
   it.each(["al*", "--file=al*", "--files=*l*", "@pack-*", "--preset=*pack*"])("accepts Enter for broad selector %s", (arg) => {
     const result = runTerminal([arg]);
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.output).toContain("Do you wish to continue");
     expect(result.output).toContain("EXECUTED:software/scripts/alpha.js");
     expect(result.output).toContain("EXECUTED:software/scripts/alpine.js");
@@ -130,7 +130,7 @@ describe.skipIf(process.platform === "win32")("selector terminal integration", (
 
   it.each(["n\n", "NO\n", "invalid\n", "\x04"])("rejects %j without executing any selected file", (reply) => {
     const result = runTerminal(["--files=al*"], reply);
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.output).toContain("Selection cancelled: al*");
     expect(result.output).not.toContain("EXECUTED:");
   });
@@ -145,7 +145,7 @@ describe.skipIf(process.platform === "win32")("selector terminal integration", (
 
   it("shows preset-specific warnings instead of file warnings", () => {
     const result = runTerminal(["@pack-*"], "n\n");
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.output).toContain("\x1b[1;31mWarning: This keyword matches multiple presets: pack-*");
     expect(result.output).toContain("- pack-alpha");
     expect(result.output).toContain("- pack-alpine");
@@ -154,14 +154,14 @@ describe.skipIf(process.platform === "win32")("selector terminal integration", (
 
   it("retains warning text without ANSI when --no-color is present", () => {
     const result = runTerminal(["--no-color", "@pack-*"], "n\n");
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.output).toContain("Warning: This keyword matches multiple presets");
     expect(result.output).not.toContain("\x1b[");
   });
 
   it("fails closed without a controlling terminal", () => {
     const result = runTerminal(["@pack-*"], "", { SELECTOR_NO_TTY: "1" });
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.output).toContain("Selection cancelled");
     expect(result.output).not.toContain("EXECUTED:");
   });
@@ -170,7 +170,7 @@ describe.skipIf(process.platform === "win32")("selector terminal integration", (
     "runs all matches for %s without a terminal when --skip-prompt follows the selector",
     (arg) => {
       const result = runTerminal([arg, "--skip-prompt"], "", { SELECTOR_NO_TTY: "1" });
-      expect(result.status).toBe(0);
+      expect(result.status).toMatchInlineSnapshot(`0`);
       expect(result.output).toContain("Warning: This keyword matches multiple");
       expect(result.output).not.toContain("Do you wish to continue");
       expect(result.output).toContain("EXECUTED:software/scripts/alpha.js");
@@ -181,14 +181,14 @@ describe.skipIf(process.platform === "win32")("selector terminal integration", (
 
   it.each(["--files=al*,missing", "@missing", "--file"])("still rejects invalid selection %s with --skip-prompt", (arg) => {
     const result = runTerminal(["--skip-prompt", arg], "", { SELECTOR_NO_TTY: "1" });
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.output).not.toContain("EXECUTED:");
     expect(result.output).not.toContain("Do you wish to continue");
   });
 
   it.each(["al", "@pack", "#pack-alpha", "--preset=#pack-alpha"])("rejects obsolete or implicit selector %s", (arg) => {
     const result = runTerminal([arg]);
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.output).not.toContain("EXECUTED:");
   });
 });

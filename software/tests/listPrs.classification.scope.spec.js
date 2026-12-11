@@ -255,8 +255,8 @@ describe("list_prs — scope resolution", () => {
     try {
       const { stderr, stdout, ghArgs } = runCli(["--me=1", "--cwd"], [], { cwd: empty });
       expect(stderr).toContain("no git repos found at/below");
-      expect(stdout).toBe("");
-      expect(ghArgs.some((line) => line.startsWith("search prs"))).toBe(false);
+      expect(stdout).toMatchInlineSnapshot(`""`);
+      expect(ghArgs.some((line) => line.startsWith("search prs"))).toMatchInlineSnapshot(`false`);
     } finally {
       fs.rmSync(empty, { recursive: true, force: true });
     }

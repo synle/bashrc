@@ -47,9 +47,12 @@ describe("refresh_profiles marker validation", () => {
       encoding: "utf8",
       timeout: 5000,
     });
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("[Warning] refresh_profiles found ambiguous managed markers\n");
+    expect(result.status).toMatchInlineSnapshot(`1`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "[Warning] refresh_profiles found ambiguous managed markers
+      "
+    `);
     expect(fs.readFileSync(startup, "utf8")).toBe(before);
     expect(fs.readdirSync(home)).toMatchInlineSnapshot(`
       [

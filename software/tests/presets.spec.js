@@ -20,16 +20,16 @@ describe("loadPresets", () => {
 
   it("returns {} when the env parses to a non-object", () => {
     getSandboxProcess().env.PRESETS_JSON = "123";
-    expect(loadPresets()).toEqual({});
+    expect(loadPresets()).toMatchInlineSnapshot(`{}`);
   });
 
   it("returns {} when the env holds invalid JSON", () => {
     getSandboxProcess().env.PRESETS_JSON = "{ not json";
-    expect(loadPresets()).toEqual({});
+    expect(loadPresets()).toMatchInlineSnapshot(`{}`);
   });
 
   it("returns {} when PRESETS_JSON is unset", () => {
-    expect(loadPresets()).toEqual({});
+    expect(loadPresets()).toMatchInlineSnapshot(`{}`);
   });
 });
 
@@ -73,7 +73,7 @@ describe("presets.jsonc", () => {
   it("should parse as JSONC (comments + trailing commas allowed)", () => {
     presets = loadFile();
     expect(presets).toBeTypeOf("object");
-    expect(Array.isArray(presets)).toBe(false);
+    expect(Array.isArray(presets)).toMatchInlineSnapshot(`false`);
   });
 
   it("should define a lightweight preset", () => {
@@ -87,16 +87,16 @@ describe("presets.jsonc", () => {
       expect(preset, `preset "${name}" must be an object`).toBeTypeOf("object");
       const hasFiles = Array.isArray(preset.files) && preset.files.length > 0;
       const hasPresets = Array.isArray(preset.presets) && preset.presets.length > 0;
-      expect(hasFiles || hasPresets, `preset "${name}" must declare at least one of files[] or presets[]`).toBe(true);
+      expect(hasFiles || hasPresets, `preset "${name}" must declare at least one of files[] or presets[]`).toMatchInlineSnapshot(`true`);
       if (Array.isArray(preset.files)) {
         for (const f of preset.files) {
-          expect(typeof f, `preset "${name}".files entries must be strings`).toBe("string");
+          expect(typeof f, `preset "${name}".files entries must be strings`).toMatchInlineSnapshot(`"string"`);
           expect(f.length, `preset "${name}".files entries must be non-empty`).toBeGreaterThan(0);
         }
       }
       if (Array.isArray(preset.presets)) {
         for (const ref of preset.presets) {
-          expect(typeof ref, `preset "${name}".presets entries must be strings`).toBe("string");
+          expect(typeof ref, `preset "${name}".presets entries must be strings`).toMatchInlineSnapshot(`"string"`);
           expect(ref.length, `preset "${name}".presets entries must be non-empty`).toBeGreaterThan(0);
           expect(presets[ref], `preset "${name}".presets references unknown preset "${ref}"`).toBeDefined();
           expect(ref, `preset "${name}".presets must not reference itself`).not.toBe(name);
@@ -118,17 +118,33 @@ describe("presets.jsonc", () => {
 describe("stripJsoncComments", () => {
   it("removes // line comments", () => {
     const out = stripJsoncComments('{\n  // a comment\n  "a": 1\n}');
-    expect(JSON.parse(out)).toEqual({ a: 1 });
+    expect(JSON.parse(out)).toMatchInlineSnapshot(`
+      {
+        "a": 1,
+      }
+    `);
   });
 
   it("removes /* */ block comments", () => {
     const out = stripJsoncComments('{ /* hi */ "a": 1 /* bye */ }');
-    expect(JSON.parse(out)).toEqual({ a: 1 });
+    expect(JSON.parse(out)).toMatchInlineSnapshot(`
+      {
+        "a": 1,
+      }
+    `);
   });
 
   it("removes trailing commas before } and ]", () => {
     const out = stripJsoncComments('{ "a": [1, 2,], "b": 3, }');
-    expect(JSON.parse(out)).toEqual({ a: [1, 2], b: 3 });
+    expect(JSON.parse(out)).toMatchInlineSnapshot(`
+      {
+        "a": [
+          1,
+          2,
+        ],
+        "b": 3,
+      }
+    `);
   });
 
   it("preserves comment-looking sequences inside string literals", () => {
@@ -141,6 +157,10 @@ describe("stripJsoncComments", () => {
 
   it("honors backslash escapes in string literals", () => {
     const out = stripJsoncComments('{ "q": "he said \\"hi // there\\""}');
-    expect(JSON.parse(out)).toEqual({ q: 'he said "hi // there"' });
+    expect(JSON.parse(out)).toMatchInlineSnapshot(`
+      {
+        "q": "he said "hi // there"",
+      }
+    `);
   });
 });

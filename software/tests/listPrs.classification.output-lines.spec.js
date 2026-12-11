@@ -239,9 +239,9 @@ describe("list_prs — output shape", () => {
   it("prints title then URL, two lines, and keeps STDOUT free of progress noise", () => {
     const { stdout, stderr } = runCli(["--me=1"], [pullRequest(AWAITING_REVIEW)]);
     const lines = stdout.split("\n").filter(Boolean);
-    expect(lines[0]).toBe("⏳ syle/retry-token-refresh · Retry token refresh on 401");
-    expect(lines[1]).toBe("https://github.com/acme/api/pull/1");
-    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatchInlineSnapshot(`"⏳ syle/retry-token-refresh · Retry token refresh on 401"`);
+    expect(lines[1]).toMatchInlineSnapshot(`"https://github.com/acme/api/pull/1"`);
+    expect((lines).length).toMatchInlineSnapshot(`2`);
     expect(stdout).not.toContain(">>>");
     expect(stderr).toContain(">>>"); // the scan/footer lines live on stderr
   });
@@ -256,7 +256,12 @@ describe("list_prs — output shape", () => {
 
   it("prints only URLs with --links", () => {
     const { stdout } = runCli(["--me=1", "--links"], [pullRequest(AWAITING_REVIEW), pullRequest({ ...AWAITING_REVIEW, number: 2 })]);
-    expect(stdout.split("\n").filter(Boolean)).toEqual(["https://github.com/acme/api/pull/1", "https://github.com/acme/api/pull/2"]);
+    expect(stdout.split("\n").filter(Boolean)).toMatchInlineSnapshot(`
+      [
+        "https://github.com/acme/api/pull/1",
+        "https://github.com/acme/api/pull/2",
+      ]
+    `);
   });
 
   it("prints a [draft] tag on the title line", () => {
@@ -270,15 +275,15 @@ describe("list_prs — output shape", () => {
     const lines = runCli(["--me=1"], [pullRequest(AWAITING_REVIEW)])
       .stdout.split("\n")
       .filter(Boolean);
-    expect(lines[0]).toBe("⏳ syle/retry-token-refresh · Retry token refresh on 401");
-    expect(lines[1]).toBe("https://github.com/acme/api/pull/1");
+    expect(lines[0]).toMatchInlineSnapshot(`"⏳ syle/retry-token-refresh · Retry token refresh on 401"`);
+    expect(lines[1]).toMatchInlineSnapshot(`"https://github.com/acme/api/pull/1"`);
     expect(runCli(["--me=1", "--links"], [pullRequest(AWAITING_REVIEW)]).stdout).not.toContain("syle/retry-token-refresh");
   });
 
   it("keeps the branch out of the JSON title field", () => {
     const row = rowFor(AWAITING_REVIEW);
-    expect(row.title).toBe("Retry token refresh on 401");
-    expect(row.headRefName).toBe("syle/retry-token-refresh");
+    expect(row.title).toMatchInlineSnapshot(`"Retry token refresh on 401"`);
+    expect(row.headRefName).toMatchInlineSnapshot(`"syle/retry-token-refresh"`);
   });
 
   it("emits no ANSI escapes when NO_COLOR / piped", () => {
@@ -291,6 +296,11 @@ describe("list_prs — output shape", () => {
     const older = pullRequest({ ...AWAITING_REVIEW, number: 1, createdAt: "2026-01-01T00:00:00Z" });
     const newer = pullRequest({ ...AWAITING_REVIEW, number: 2, createdAt: "2026-02-01T00:00:00Z" });
     const rows = rowsFor([newer, older]);
-    expect(rows.map((r) => r.number)).toEqual([1, 2]);
+    expect(rows.map((r) => r.number)).toMatchInlineSnapshot(`
+      [
+        1,
+        2,
+      ]
+    `);
   });
 });

@@ -82,7 +82,7 @@ describe("profile shell source syntax", () => {
             return true;
           }
         })();
-        expect(failed, `${relPath} fails \`${bash} -n\`:\n${stderr}`).toBe(false);
+        expect(failed, `${relPath} fails \`${bash} -n\`:\n${stderr}`).toMatchInlineSnapshot(`false`);
       }
     });
   });

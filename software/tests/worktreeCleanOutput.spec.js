@@ -65,29 +65,29 @@ function cleanup(args) {
 describe("compact worktree cleanup output", () => {
   it("prints one repository header and one line per worktree, preserving measured size after deletion", () => {
     const result = cleanup(["--mode=purge"]);
-    expect(result.status).toBe(0);
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(result.stdout).toContain("\u{1f4e6} REPO acme/widget-store \ue0b1 <root>/repo \ue0b1 DEFAULT refs/heads/main\n");
     expect(result.stdout).toContain("\u23ed\ufe0f KEEP [50MB] \ue0b1 main \ue0b1 <root>/repo \ue0b1 primary worktree\n");
     expect(result.stdout).toContain("\u{1f9f9} REMOVED [50MB] \ue0b1 task \ue0b1 <root>/task \ue0b1 forced removal (--force)\n");
     expect(result.stdout).not.toContain("   ROOT ");
     expect(result.stdout).not.toContain("BRANCH ");
     expect(result.stdout).not.toMatch(/^[ \t]*[\u2502\u251c]/m);
-    expect(result.primaryExists).toBe(true);
-    expect(result.linkedExists).toBe(false);
+    expect(result.primaryExists).toMatchInlineSnapshot(`true`);
+    expect(result.linkedExists).toMatchInlineSnapshot(`false`);
   });
 
   it("keeps dirty worktrees with their reason on the same row", () => {
     const result = cleanup(["--mode=preserve"]);
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("\u23ed\ufe0f KEEP [50MB] \ue0b1 task \ue0b1 <root>/task \ue0b1 uncommitted changes\n");
-    expect(result.linkedExists).toBe(true);
+    expect(result.linkedExists).toMatchInlineSnapshot(`true`);
   });
 
   it("uses the same compact row for dry-run without deleting the worktree", () => {
     const result = cleanup(["--mode=purge", "--dry-run"]);
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("\u{1f9ea} WOULD REMOVE [50MB] \ue0b1 task \ue0b1 <root>/task \ue0b1 forced removal (--force)\n");
-    expect(result.linkedExists).toBe(true);
+    expect(result.linkedExists).toMatchInlineSnapshot(`true`);
   });
 });

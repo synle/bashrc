@@ -82,10 +82,10 @@ describe("Pi plugin bootstrap", () => {
     ["alias only", 'shopt -s expand_aliases\nalias pi="echo WRONG ALIAS"'],
   ])("skips without installing when there is a %s", (_label, preamble) => {
     const result = runInstaller({ preamble });
-    expect(result.status).toBe(0);
-    expect(result.stdout.trim()).toBe(">> Skipped Pi plugins: pi binary not installed");
-    expect(result.stderr).toBe("");
-    expect(result.calls).toEqual([]);
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout.trim()).toMatchInlineSnapshot(`">> Skipped Pi plugins: pi binary not installed"`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
+    expect(result.calls).toMatchInlineSnapshot(`[]`);
   });
 
   it("installs exactly the four packages through the binary, bypassing a shadowing function and alias", () => {
@@ -93,8 +93,8 @@ describe("Pi plugin bootstrap", () => {
     const result = runInstaller({
       preamble: 'function pi() { echo "WRONG FUNCTION" >&2; return 99; }\nshopt -s expand_aliases\nalias pi="echo WRONG ALIAS"',
     });
-    expect(result.status).toBe(0);
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(result.calls).toEqual(EXPECTED_CALLS);
   });
 
@@ -113,7 +113,7 @@ describe("Pi plugin bootstrap", () => {
   ])("propagates failure for %s without installing later packages", (failPackage, expected) => {
     writePiBinary();
     const result = runInstaller({ failPackage });
-    expect(result.status).toBe(17);
+    expect(result.status).toMatchInlineSnapshot(`17`);
     expect(result.calls).toEqual(expected);
   });
 
@@ -126,6 +126,10 @@ describe("Pi plugin bootstrap", () => {
       "advanced/llm/pi/setup-plugins.sh",
       "advanced/llm/pi/setup.js",
     ]);
-    expect(presets["llm-prompts"].files.filter((file) => file.startsWith("advanced/llm/pi/"))).toEqual(["advanced/llm/pi/setup.js"]);
+    expect(presets["llm-prompts"].files.filter((file) => file.startsWith("advanced/llm/pi/"))).toMatchInlineSnapshot(`
+      [
+        "advanced/llm/pi/setup.js",
+      ]
+    `);
   });
 });

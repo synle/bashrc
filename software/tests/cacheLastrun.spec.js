@@ -37,30 +37,30 @@ describe("cache_lastrun (JS mirror of profile-core.sh)", () => {
   });
 
   it("is due when the gate has never run (no file)", () => {
-    expect(isCacheLastrunDue(NAME, 3600)).toBe(true);
+    expect(isCacheLastrunDue(NAME, 3600)).toMatchInlineSnapshot(`true`);
   });
 
   it("is not due immediately after a mark", () => {
     markCacheLastrun(NAME);
     expect(fileSystem[FILE]).toMatch(/^\d+$/);
-    expect(isCacheLastrunDue(NAME, 3600)).toBe(false);
+    expect(isCacheLastrunDue(NAME, 3600)).toMatchInlineSnapshot(`false`);
   });
 
   it("is due again once the interval has elapsed", () => {
     fileSystem[FILE] = String(Math.floor(Date.now() / 1000) - 7200); // 2h ago
-    expect(isCacheLastrunDue(NAME, 3600)).toBe(true); // interval 1h
+    expect(isCacheLastrunDue(NAME, 3600)).toMatchInlineSnapshot(`true`); // interval 1h
   });
 
   it("is due exactly at the interval boundary (age >= interval)", () => {
     fileSystem[FILE] = String(Math.floor(Date.now() / 1000) - 3600);
-    expect(isCacheLastrunDue(NAME, 3600)).toBe(true);
+    expect(isCacheLastrunDue(NAME, 3600)).toMatchInlineSnapshot(`true`);
   });
 
   it("treats empty or non-numeric contents as never-run", () => {
     fileSystem[FILE] = "";
-    expect(isCacheLastrunDue(NAME, 3600)).toBe(true);
+    expect(isCacheLastrunDue(NAME, 3600)).toMatchInlineSnapshot(`true`);
     fileSystem[FILE] = "garbage";
-    expect(isCacheLastrunDue(NAME, 3600)).toBe(true);
+    expect(isCacheLastrunDue(NAME, 3600)).toMatchInlineSnapshot(`true`);
   });
 
   describe("write failures are logged, not swallowed", () => {
@@ -90,12 +90,16 @@ describe("cache_lastrun (JS mirror of profile-core.sh)", () => {
         throw Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
       };
       expect(() => markCacheLastrun(NAME)).not.toThrow();
-      expect(logged).toEqual([`>> Warning: write last-run stamp ${FILE} failed: EACCES: permission denied`]);
+      expect(logged).toMatchInlineSnapshot(`
+        [
+          ">> Warning: write last-run stamp /mock/tmp/lastrun/cache-lastrun-unit-test-gate.timestamp failed: EACCES: permission denied",
+        ]
+      `);
     });
 
     it("stays silent on a successful write", () => {
       markCacheLastrun(NAME);
-      expect(logged).toEqual([]);
+      expect(logged).toMatchInlineSnapshot(`[]`);
     });
   });
 });
@@ -115,16 +119,24 @@ describe("_warnUnlessErrorCode", () => {
 
   it("is silent when the error code is expected", () => {
     warnUnlessErrorCode(Object.assign(new Error("gone"), { code: "ENOENT" }), ["ENOENT"], "stat x");
-    expect(logged).toEqual([]);
+    expect(logged).toMatchInlineSnapshot(`[]`);
   });
 
   it("warns when the error code is not expected", () => {
     warnUnlessErrorCode(Object.assign(new Error("full"), { code: "ENOSPC" }), ["ENOENT"], "write x");
-    expect(logged).toEqual([">> Warning: write x failed: full"]);
+    expect(logged).toMatchInlineSnapshot(`
+      [
+        ">> Warning: write x failed: full",
+      ]
+    `);
   });
 
   it("warns when the error has no code", () => {
     warnUnlessErrorCode("boom", ["ENOENT"], "op");
-    expect(logged).toEqual([">> Warning: op failed: boom"]);
+    expect(logged).toMatchInlineSnapshot(`
+      [
+        ">> Warning: op failed: boom",
+      ]
+    `);
   });
 });

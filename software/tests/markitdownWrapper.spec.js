@@ -85,14 +85,14 @@ describe("markitdown profile wrapper", () => {
     [["--version"], ["--version"]],
   ])("forwards %j with positional output normalization", (args, expected) => {
     const result = runWrapper(args);
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout.split("\0").slice(0, -1)).toEqual(["--python", "3.12", "--from", "markitdown[all]", "markitdown", ...expected]);
-    expect(result.stderr).toBe("");
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("caches one-input conversion in a timestamped Markdown file before printing it", () => {
     const result = runWrapper(["input.pdf"]);
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("converted markdown\n");
     expect(result.stdout).toContain("\0-o\0");
     expect(result.stderr).toMatch(/>> MarkItDown output: \/tmp\/20[0-9_]+-markitdown-[A-Za-z0-9]+\.md\n/);
@@ -100,7 +100,7 @@ describe("markitdown profile wrapper", () => {
 
   it("installs MarkItDown and the RTF plugin without starting conversion", () => {
     const result = runWrapper([]);
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout.split("\0").slice(0, -1)).toEqual([
       "tool",
       "install",
@@ -112,7 +112,7 @@ describe("markitdown profile wrapper", () => {
       "striprtf==0.0.35",
       "markitdown[all]",
     ]);
-    expect(result.stderr).toBe("");
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("loads the pinned RTF plugin for RTF files and stdin hints", () => {
@@ -131,15 +131,46 @@ describe("markitdown profile wrapper", () => {
       "--use-plugins",
     ];
 
-    expect(fileResult.status).toBe(0);
-    expect(fileResult.stdout.split("\0").slice(0, -1)).toEqual([...prefix, "input.rtf", "-o", "output.md"]);
-    expect(stdinResult.status).toBe(0);
-    expect(stdinResult.stdout.split("\0").slice(0, -1)).toEqual([...prefix, "-x", "rtf"]);
+    expect(fileResult.status).toMatchInlineSnapshot(`0`);
+    expect(fileResult.stdout.split("\0").slice(0, -1)).toMatchInlineSnapshot(`
+      [
+        "--python",
+        "3.12",
+        "--with",
+        "markitdown-sample-plugin==0.1.0a1",
+        "--with",
+        "striprtf==0.0.35",
+        "--from",
+        "markitdown[all]",
+        "markitdown",
+        "--use-plugins",
+        "input.rtf",
+        "-o",
+        "output.md",
+      ]
+    `);
+    expect(stdinResult.status).toMatchInlineSnapshot(`0`);
+    expect(stdinResult.stdout.split("\0").slice(0, -1)).toMatchInlineSnapshot(`
+      [
+        "--python",
+        "3.12",
+        "--with",
+        "markitdown-sample-plugin==0.1.0a1",
+        "--with",
+        "striprtf==0.0.35",
+        "--from",
+        "markitdown[all]",
+        "markitdown",
+        "--use-plugins",
+        "-x",
+        "rtf",
+      ]
+    `);
   });
 
   it("shows local help without starting uvx", () => {
     const result = runWrapper(["--help"]);
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("markitdown INPUT -o OUTPUT.md");
     expect(result.stdout).toContain("cat INPUT | markitdown");
     expect(result.stdout).toContain("-x, --extension EXTENSION");
@@ -148,17 +179,17 @@ describe("markitdown profile wrapper", () => {
   });
 
   it("preserves installation failure status", () => {
-    expect(runWrapper([], { exitCode: 7 }).status).toBe(7);
+    expect(runWrapper([], { exitCode: 7 }).status).toMatchInlineSnapshot(`7`);
   });
 
   it("preserves conversion failure status", () => {
-    expect(runWrapper(["input.pdf"], { exitCode: 7 }).status).toBe(7);
+    expect(runWrapper(["input.pdf"], { exitCode: 7 }).status).toMatchInlineSnapshot(`7`);
   });
 
   it("does not define the wrapper when uvx is unavailable", () => {
     const result = runWrapper(["input.pdf"], { available: false });
-    expect(result.status).toBe(127);
-    expect(result.stdout).toBe("");
+    expect(result.status).toMatchInlineSnapshot(`127`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
     expect(result.stderr).toContain("markitdown: command not found");
   });
 });

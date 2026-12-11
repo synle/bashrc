@@ -44,7 +44,7 @@ describe("make format_shell", () => {
         timeout: 5000,
         env: { ...process.env, PATH: `${folder}/bin:${process.env.PATH}`, BASH_ENV: "/dev/null", FORMAT_LOG: log },
       });
-      expect(result.status, result.stderr).toBe(0);
+      expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
       expect(fs.readFileSync(log, "utf8").split("\0").filter(Boolean)).toEqual([
         "-w",
         "-i",
@@ -114,10 +114,13 @@ printf '%s\\n' "$6" >> "$FORMAT_LOG"
         timeout: 5000,
         env: { ...process.env, PATH: `${folder}/bin:${process.env.PATH}`, BASH_ENV: "/dev/null", FORMAT_LOG: log },
       });
-      expect(result.status, result.stderr).toBe(0);
+      expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
       expect(result.stderr).toContain("a broken.bash:1: reached EOF without matching fi");
       expect(result.stderr).toContain("Shell formatting failed: a broken.bash");
-      expect(fs.readFileSync(log, "utf8")).toBe("z valid.sh\n");
+      expect(fs.readFileSync(log, "utf8")).toMatchInlineSnapshot(`
+        "z valid.sh
+        "
+      `);
     } finally {
       fs.rmSync(folder, { recursive: true, force: true });
     }

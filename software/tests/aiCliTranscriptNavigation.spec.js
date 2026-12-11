@@ -107,8 +107,16 @@ describe("AI CLI transcript navigation deployment", () => {
       }
     `);
     const chords = Object.values(config.keybinds).flatMap((value) => value.split(","));
-    expect(chords.filter((key) => key === "ctrl+home")).toEqual(["ctrl+home"]);
-    expect(chords.filter((key) => key === "ctrl+end")).toEqual(["ctrl+end"]);
+    expect(chords.filter((key) => key === "ctrl+home")).toMatchInlineSnapshot(`
+      [
+        "ctrl+home",
+      ]
+    `);
+    expect(chords.filter((key) => key === "ctrl+end")).toMatchInlineSnapshot(`
+      [
+        "ctrl+end",
+      ]
+    `);
     const first = fileSystem[target];
     await getIndexFunction("_writeOpencodeTuiConfig")(HOME, isWindows);
     expect(fileSystem[target]).toBe(first);

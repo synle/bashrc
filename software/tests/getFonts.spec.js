@@ -44,7 +44,12 @@ describe("getFonts", () => {
     mockFsExistence[FONTS_FOLDER] = true;
     mockFsDirEntries[FONTS_FOLDER] = ["README.md", "Hack-Regular.ttf", "preview.html", "Mono.otf", "LICENSE"];
 
-    await expect(getFonts()()).resolves.toEqual([`${FONTS_FOLDER}/Hack-Regular.ttf`, `${FONTS_FOLDER}/Mono.otf`]);
+    await expect(getFonts()()).resolves.toMatchInlineSnapshot(`
+      [
+        "assets/fonts/Hack-Regular.ttf",
+        "assets/fonts/Mono.otf",
+      ]
+    `);
   });
 
   it("does not hit the network when the local folder is present", async () => {
@@ -54,21 +59,34 @@ describe("getFonts", () => {
       throw new Error("listRepoDir must not be called from a local checkout");
     });
 
-    await expect(getFonts()()).resolves.toEqual([`${FONTS_FOLDER}/Hack-Regular.ttf`]);
+    await expect(getFonts()()).resolves.toMatchInlineSnapshot(`
+      [
+        "assets/fonts/Hack-Regular.ttf",
+      ]
+    `);
   });
 
   it("falls back to the remote listing when there is no local checkout", async () => {
     setSandboxGlobal("IS_LOCAL_REPO", false);
     setSandboxGlobal("listRepoDir", async () => ["assets/fonts/Remote.ttf", "software/index.js", "assets/fonts/Remote.otf"]);
 
-    await expect(getFonts()()).resolves.toEqual(["assets/fonts/Remote.ttf", "assets/fonts/Remote.otf"]);
+    await expect(getFonts()()).resolves.toMatchInlineSnapshot(`
+      [
+        "assets/fonts/Remote.ttf",
+        "assets/fonts/Remote.otf",
+      ]
+    `);
   });
 
   it("falls back to the remote listing when the local folder is missing", async () => {
     mockFsExistence[FONTS_FOLDER] = false;
     setSandboxGlobal("listRepoDir", async () => ["assets/fonts/Remote.ttf"]);
 
-    await expect(getFonts()()).resolves.toEqual(["assets/fonts/Remote.ttf"]);
+    await expect(getFonts()()).resolves.toMatchInlineSnapshot(`
+      [
+        "assets/fonts/Remote.ttf",
+      ]
+    `);
   });
 
   it("matches the real repo fonts folder, sorted and non-empty", () => {

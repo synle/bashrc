@@ -18,7 +18,7 @@ describe("wrapBase64", () => {
     const input = "a".repeat(200);
     const wrapped = wrapBase64(input);
     const lines = wrapped.split("\n");
-    expect(lines.every((line, i) => (i < lines.length - 1 ? line.length === 76 : line.length <= 76))).toBe(true);
+    expect(lines.every((line, i) => (i < lines.length - 1 ? line.length === 76 : line.length <= 76))).toMatchInlineSnapshot(`true`);
     expect(lines.join("")).toBe(input);
   });
 });
@@ -32,7 +32,7 @@ describe("buildHeader", () => {
   });
 
   it("starts with a bash shebang", () => {
-    expect(header.split("\n")[0]).toBe("#!/usr/bin/env bash");
+    expect(header.split("\n")[0]).toMatchInlineSnapshot(`"#!/usr/bin/env bash"`);
   });
 
   it("embeds the supplied build metadata", () => {
@@ -56,7 +56,7 @@ describe("buildHeader", () => {
 
   it("contains the PAYLOAD_MARKER on its own line, exactly once", () => {
     const matches = header.split("\n").filter((line) => line === PAYLOAD_MARKER);
-    expect(matches).toHaveLength(1);
+    expect((matches).length).toMatchInlineSnapshot(`1`);
   });
 
   it("execs ./run with forwarded args", () => {
@@ -85,7 +85,7 @@ describe("buildHeader", () => {
 describe("assembleInstaller", () => {
   it("appends a trailing newline so the file ends cleanly", () => {
     const out = assembleInstaller("HEADER\n", "PAYLOAD");
-    expect(out.endsWith("\n")).toBe(true);
+    expect(out.endsWith("\n")).toMatchInlineSnapshot(`true`);
   });
 });
 
@@ -102,7 +102,7 @@ describe("FILES_TO_BUNDLE manifest", () => {
   it("every entry exists on disk", () => {
     for (const entry of FILES_TO_BUNDLE) {
       const full = path.join(ROOT_DIR, entry);
-      expect(fs.existsSync(full), `missing bundle entry: ${entry}`).toBe(true);
+      expect(fs.existsSync(full), `missing bundle entry: ${entry}`).toMatchInlineSnapshot(`true`);
     }
   });
 });
@@ -120,7 +120,7 @@ describe("tarball round-trip", () => {
       input: tarball,
       encoding: "utf8",
     });
-    expect(res.status).toBe(0);
+    expect(res.status).toMatchInlineSnapshot(`0`);
     const entries = res.stdout.split("\n");
     expect(entries).toContain("run");
     expect(entries).toContain("run.sh");
@@ -129,7 +129,7 @@ describe("tarball round-trip", () => {
     expect(entries).toContain("theme/sy/_palette_dark.jsonc");
     expect(entries).toContain("theme/sy/pi_dark.jsonc");
     expect(entries).toContain("theme/sy/vim_light.jsonc");
-    expect(entries.some((entry) => entry.startsWith("theme/baseline/"))).toBe(false);
+    expect(entries.some((entry) => entry.startsWith("theme/baseline/"))).toMatchInlineSnapshot(`false`);
   });
 
   it("excludes node_modules, *.spec.js, and __snapshots__", () => {
@@ -138,9 +138,9 @@ describe("tarball round-trip", () => {
       encoding: "utf8",
     });
     const entries = res.stdout.split("\n");
-    expect(entries.some((e) => e.includes("node_modules"))).toBe(false);
-    expect(entries.some((e) => e.endsWith(".spec.js"))).toBe(false);
-    expect(entries.some((e) => e.includes("__snapshots__"))).toBe(false);
+    expect(entries.some((e) => e.includes("node_modules"))).toMatchInlineSnapshot(`false`);
+    expect(entries.some((e) => e.endsWith(".spec.js"))).toMatchInlineSnapshot(`false`);
+    expect(entries.some((e) => e.includes("__snapshots__"))).toMatchInlineSnapshot(`false`);
   });
 
   it("countTarballEntries returns >0", () => {
@@ -153,7 +153,7 @@ describe("getVersionString", () => {
     const orig = process.env.BASHRC_INSTALLER_VERSION;
     try {
       process.env.BASHRC_INSTALLER_VERSION = "v9.99.test.deadbee";
-      expect(getVersionString()).toBe("v9.99.test.deadbee");
+      expect(getVersionString()).toMatchInlineSnapshot(`"v9.99.test.deadbee"`);
     } finally {
       if (orig === undefined) delete process.env.BASHRC_INSTALLER_VERSION;
       else process.env.BASHRC_INSTALLER_VERSION = orig;
@@ -208,13 +208,13 @@ describe("end-to-end: installer extraction", () => {
       const res = spawnSync("bash", ["-c", extractScript], {
         encoding: "utf8",
       });
-      expect(res.status, res.stderr).toBe(0);
+      expect(res.status, res.stderr).toMatchInlineSnapshot(`0`);
 
-      expect(fs.readlinkSync(path.join(extractDir, "run"))).toBe("./run.sh");
-      expect(fs.existsSync(path.join(extractDir, "run.sh"))).toBe(true);
-      expect(fs.existsSync(path.join(extractDir, "software/index.js"))).toBe(true);
-      expect(fs.existsSync(path.join(extractDir, "software/common.js"))).toBe(true);
-      expect(fs.existsSync(path.join(extractDir, "software/bootstrap/common-env.sh"))).toBe(true);
+      expect(fs.readlinkSync(path.join(extractDir, "run"))).toMatchInlineSnapshot(`"./run.sh"`);
+      expect(fs.existsSync(path.join(extractDir, "run.sh"))).toMatchInlineSnapshot(`true`);
+      expect(fs.existsSync(path.join(extractDir, "software/index.js"))).toMatchInlineSnapshot(`true`);
+      expect(fs.existsSync(path.join(extractDir, "software/common.js"))).toMatchInlineSnapshot(`true`);
+      expect(fs.existsSync(path.join(extractDir, "software/bootstrap/common-env.sh"))).toMatchInlineSnapshot(`true`);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

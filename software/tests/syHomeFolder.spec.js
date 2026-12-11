@@ -50,7 +50,7 @@ describe("SY_ROOT_FOLDER", () => {
       .split("\n")
       .filter((line) => /^\s*export\s+SY_ROOT_FOLDER=/.test(line));
 
-    expect(declarations).toHaveLength(1);
+    expect((declarations).length).toMatchInlineSnapshot(`1`);
     expect(declarations[0]).toContain('"$HOME/_extra"');
   });
 
@@ -68,7 +68,7 @@ describe("SY_ROOT_FOLDER", () => {
     `;
     const resolved = execFileSync("bash", ["-c", script], { encoding: "utf8" }).trim();
 
-    expect(resolved).toBe("/fake/home/_extra");
+    expect(resolved).toMatchInlineSnapshot(`"/fake/home/_extra"`);
   });
 
   it("is exposed to JS from the same env var, read directly with no second default", () => {
@@ -85,7 +85,7 @@ describe("SY_ROOT_FOLDER", () => {
       env: { ...process.env, SY_ROOT_FOLDER: "/elsewhere/_extra" },
     });
 
-    expect(withExport).toBe("/elsewhere/_extra");
+    expect(withExport).toMatchInlineSnapshot(`"/elsewhere/_extra"`);
   });
 
   it("leaves a consumer with an obviously broken path when unset, never a silent second default", () => {
@@ -97,7 +97,7 @@ describe("SY_ROOT_FOLDER", () => {
     `;
     const resolved = execFileSync("bash", ["-c", script], { encoding: "utf8" }).trim();
 
-    expect(resolved).toBe("/workspaces_tmux");
+    expect(resolved).toMatchInlineSnapshot(`"/workspaces_tmux"`);
     expect(resolved).not.toContain("/fake/home");
   });
 
@@ -110,7 +110,7 @@ describe("SY_ROOT_FOLDER", () => {
     `;
     const resolved = execFileSync("bash", ["-c", script], { encoding: "utf8" }).trim();
 
-    expect(resolved).toBe("/elsewhere/root/workspaces_tmux");
+    expect(resolved).toMatchInlineSnapshot(`"/elsewhere/root/workspaces_tmux"`);
   });
 
   it("has no personal-root literal outside the declaration and its documented fallbacks", () => {
@@ -123,7 +123,7 @@ describe("SY_ROOT_FOLDER", () => {
 
     const offenders = tracked.filter((file) => /\$\{?HOME\}?\/_extra(?![_a-zA-Z0-9])/.test(readRepoFile(file)));
 
-    expect(offenders).toEqual([]);
+    expect(offenders).toMatchInlineSnapshot(`[]`);
   });
 
   it("is never deleted by make nuke", () => {

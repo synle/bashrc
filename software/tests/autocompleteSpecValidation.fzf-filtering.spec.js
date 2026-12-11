@@ -143,7 +143,7 @@ describe("bash-fzf.profile.bash (direct)", () => {
       expect(results).toContain("index.js");
       expect(results).toContain("src/");
       expect(results).toContain("src/app.ts");
-      expect(results).toHaveLength(5);
+      expect((results).length).toMatchInlineSnapshot(`5`);
     });
   });
 
@@ -190,7 +190,7 @@ describe("bash-fzf.profile.bash (direct)", () => {
       const shallow = runFzfHelper("_fuzzy_list_all . paths 1");
       // depth 1 should not include nested files like src/app.ts
       const hasDeepFile = shallow.some((r) => r === "src/app.ts");
-      expect(hasDeepFile, "src/app.ts should not appear at depth 1").toBe(false);
+      expect(hasDeepFile, "src/app.ts should not appear at depth 1").toMatchInlineSnapshot(`false`);
       // but src/ dir itself should appear
       expect(shallow).toContain("src/");
     });

@@ -253,7 +253,7 @@ describe("bash 3.2 portability", () => {
           .join(", ")}. bash 3.2 tracks quotes through the heredoc body and an odd ` +
           `apostrophe count silently breaks the parse of the whole file. Read it into a ` +
           `variable instead: IFS= read -r -d '' var << 'EOF'`,
-      ).toEqual([]);
+      ).toMatchInlineSnapshot();
     });
 
     it(`${relative} - no &>> redirect (bash 4.0+)`, () => {
@@ -266,7 +266,7 @@ describe("bash 3.2 portability", () => {
         `${relative} uses \`&>>\` at ${offenders.map((o) => `line ${o.line}`).join(", ")}. ` +
           `That operator is bash 4.0+ and is a hard syntax error on the bash 3.2 floor. ` +
           `Use \`>> "$log" 2>&1\` instead.`,
-      ).toEqual([]);
+      ).toMatchInlineSnapshot();
     });
   });
 

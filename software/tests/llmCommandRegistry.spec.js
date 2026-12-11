@@ -83,13 +83,13 @@ describe("llm-common.js registry constants", () => {
   });
 
   it("exposes the source folder and skill marker the deploy loop depends on", () => {
-    expect(SOURCE_FOLDER).toBe("software/scripts/advanced/llm/_common/v_current/skills");
-    expect(MARKER).toBe("[Sy] ");
-    expect(fs.existsSync(path.join(ROOT, SOURCE_FOLDER))).toBe(true);
+    expect(SOURCE_FOLDER).toMatchInlineSnapshot(`"software/scripts/advanced/llm/_common/v_current/skills"`);
+    expect(MARKER).toMatchInlineSnapshot(`"[Sy] "`);
+    expect(fs.existsSync(path.join(ROOT, SOURCE_FOLDER))).toMatchInlineSnapshot(`true`);
   });
 
   it("exposes LLM_COMMAND_RETIRED_NAMES as an array of strings", () => {
-    expect(Array.isArray(RETIRED)).toBe(true);
+    expect(Array.isArray(RETIRED)).toMatchInlineSnapshot(`true`);
     for (const name of RETIRED) expect(name).toBeTypeOf("string");
   });
 });
@@ -98,7 +98,7 @@ describe("llm-common.js registry constants", () => {
 
 describe("shared skills deploy constants", () => {
   it("puts the one physical skill copy under the shared LLM home", () => {
-    expect(llm.LLM_SHARED_SKILLS_FOLDER).toBe("/tmp/sandbox-home/sy/ai_llm/skills");
+    expect(llm.LLM_SHARED_SKILLS_FOLDER).toMatchInlineSnapshot(`"/tmp/sandbox-home/sy/ai_llm/skills"`);
   });
 
   it("links shared skills once per discovery root, with Gemini using .agents", () => {
@@ -111,7 +111,7 @@ describe("shared skills deploy constants", () => {
   });
 
   it("derives a YAML-safe, length-capped description from the [Sy] first line", () => {
-    expect(llm.buildLLMSkillDescription('[Sy] Review a PR "carefully".\n\nbody')).toBe('Review a PR \\"carefully\\".');
+    expect(llm.buildLLMSkillDescription('[Sy] Review a PR "carefully".\n\nbody')).toMatchInlineSnapshot(`"Review a PR \\"carefully\\"."`);
     expect(llm.buildLLMSkillDescription(`[Sy] ${"x".repeat(500)}`)).toHaveLength(llm.LLM_SKILL_DESCRIPTION_MAX);
   });
 });
@@ -123,7 +123,7 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
     const missing = Object.entries(DEPLOY_MAP)
       .filter(([, sourceName]) => !fs.existsSync(sourcePath(sourceName)))
       .map(([key, sourceName]) => `${key} -> ${SOURCE_FOLDER}/${sourceName}.md`);
-    expect(missing, `registered commands with no source file:\n${missing.join("\n")}`).toEqual([]);
+    expect(missing, `registered commands with no source file:\n${missing.join("\n")}`).toMatchInlineSnapshot(`[]`);
   });
 
   it("every source file is registered - no orphans left behind by a rename", () => {
@@ -132,7 +132,7 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
     expect(
       orphans,
       `command bodies present but not in LLM_COMMAND_DEPLOY_MAP (add an entry or delete the file):\n${orphans.join("\n")}`,
-    ).toEqual([]);
+    ).toMatchInlineSnapshot(`[]`);
   });
 
   it("routes both PR workflows through the shared reconciliation pass", () => {
@@ -140,7 +140,7 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
     const instructions = fs.readFileSync(instructionsPath, "utf-8");
     const babysit = fs.readFileSync(sourcePath("babysit-pr"), "utf-8");
 
-    expect(DEPLOY_MAP["sy-pr-reconciliation-pass"]).toBe("pr-reconciliation-pass");
+    expect(DEPLOY_MAP["sy-pr-reconciliation-pass"]).toMatchInlineSnapshot(`"pr-reconciliation-pass"`);
     expect(instructions).toContain("/sy-pr-reconciliation-pass");
     expect(instructions).toContain("scope=all-actionable");
     expect(babysit).toContain("/sy-pr-reconciliation-pass");
@@ -154,7 +154,7 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
       if (body.trim().length === 0) bad.push(`${sourceName}.md: empty`);
       else if (!body.startsWith(MARKER)) bad.push(`${sourceName}.md: first line must start with "${MARKER}"`);
     }
-    expect(bad, bad.join("\n")).toEqual([]);
+    expect(bad, bad.join("\n")).toMatchInlineSnapshot(`[]`);
   });
 
   it("every command body has a single-line description after the marker", () => {
@@ -164,7 +164,7 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
       const description = firstLine.slice(MARKER.length).trim();
       if (description.length < 20) bad.push(`${sourceName}.md: description too short to be useful ("${description}")`);
     }
-    expect(bad, bad.join("\n")).toEqual([]);
+    expect(bad, bad.join("\n")).toMatchInlineSnapshot(`[]`);
   });
 });
 
@@ -173,12 +173,12 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
 describe("LLM_COMMAND_DEPLOY_MAP key hygiene", () => {
   it("every key is sy- prefixed so Sy commands cluster and never collide", () => {
     const bad = Object.keys(DEPLOY_MAP).filter((key) => !key.startsWith("sy-"));
-    expect(bad, `keys missing the sy- prefix: ${bad.join(", ")}`).toEqual([]);
+    expect(bad, `keys missing the sy- prefix: ${bad.join(", ")}`).toMatchInlineSnapshot(`[]`);
   });
 
   it("every key is extension-less - the folder-based CLIs append their own", () => {
     const bad = Object.keys(DEPLOY_MAP).filter((key) => key.endsWith(".md"));
-    expect(bad, `keys must not carry an extension: ${bad.join(", ")}`).toEqual([]);
+    expect(bad, `keys must not carry an extension: ${bad.join(", ")}`).toMatchInlineSnapshot(`[]`);
   });
 
   it("keys are sorted alphabetically so the deploy order is readable", () => {
@@ -192,6 +192,6 @@ describe("LLM_COMMAND_DEPLOY_MAP key hygiene", () => {
     expect(
       conflicts,
       `names in both LLM_COMMAND_RETIRED_NAMES and LLM_COMMAND_DEPLOY_MAP - a live command would be swept off disk: ${conflicts.join(", ")}`,
-    ).toEqual([]);
+    ).toMatchInlineSnapshot(`[]`);
   });
 });

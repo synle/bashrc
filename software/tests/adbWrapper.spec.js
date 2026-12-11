@@ -87,50 +87,73 @@ describe("adb profile wrapper", () => {
     [[], "CALL\n"],
   ])("forwards %j with the intended server reset", (args, output) => {
     const result = runWrapper(args);
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toBe(output);
-    expect(result.stderr).toBe("");
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("reports an unavailable executable without invoking another command", () => {
     const result = runWrapper(["usb"], { available: false });
-    expect(result.status).toBe(127);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("adb is not installed\n");
+    expect(result.status).toMatchInlineSnapshot(`127`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "adb is not installed
+      "
+    `);
   });
 
   it("does not mistake the wrapper function for an installed executable", () => {
     const result = runWrapper([], { available: false });
-    expect(result.status).toBe(127);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("adb is not installed\n");
+    expect(result.status).toMatchInlineSnapshot(`127`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "adb is not installed
+      "
+    `);
   });
 
   it("stops after a shutdown failure and preserves its status", () => {
     const result = runWrapper(["connect", "192.0.2.1"], { killStatus: 9 });
-    expect(result.status).toBe(9);
-    expect(result.stdout).toBe("CALL\n<kill-server>\n");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot(`9`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "CALL
+      <kill-server>
+      "
+    `);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("preserves the requested command's failure status", () => {
     const result = runWrapper(["usb"], { status: 7 });
-    expect(result.status).toBe(7);
-    expect(result.stdout).toBe("CALL\n<usb>\n");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot(`7`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "CALL
+      <usb>
+      "
+    `);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("forwards explicit kill-server exactly once, including its arguments and failure", () => {
     const result = runWrapper(["kill-server", "extra argument"], { killStatus: 8 });
-    expect(result.status).toBe(8);
-    expect(result.stdout).toBe("CALL\n<kill-server>\n<extra argument>\n");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot(`8`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "CALL
+      <kill-server>
+      <extra argument>
+      "
+    `);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("adds wrapper help while forwarding native help", () => {
     const result = runWrapper(["--help"], { status: 3 });
-    expect(result.status).toBe(3);
-    expect(result.stdout).toBe("CALL\n<--help>\n");
+    expect(result.status).toMatchInlineSnapshot(`3`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "CALL
+      <--help>
+      "
+    `);
     expect(result.stderr).toContain("adb: stop the server before wireless/network ADB commands");
   });
 
@@ -145,22 +168,32 @@ describe("adb profile wrapper", () => {
     vm.runInContext(readFileSync(path.join(ROOT, "software/scripts/windows/_only.js"), "utf8"), context);
     await context.doWork();
     const result = runWrapper(["usb"], { binary: "adb.exe", windows: true, profile: `shopt -s expand_aliases\n${profile}` });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toBe("CALL\n<usb>\n");
-    expect(result.stderr).toBe("");
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "CALL
+      <usb>
+      "
+    `);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("does not select a Windows executable on a non-Windows host", () => {
     const result = runWrapper(["usb"], { binary: "adb.exe" });
-    expect(result.status).toBe(127);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("adb is not installed\n");
+    expect(result.status).toMatchInlineSnapshot(`127`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "adb is not installed
+      "
+    `);
   });
 
   it("reports missing executables on Windows too", () => {
     const result = runWrapper(["usb"], { available: false, windows: true });
-    expect(result.status).toBe(127);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("adb is not installed\n");
+    expect(result.status).toMatchInlineSnapshot(`127`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "adb is not installed
+      "
+    `);
   });
 });

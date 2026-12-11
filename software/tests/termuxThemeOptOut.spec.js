@@ -22,15 +22,18 @@ describe("Termux custom-theme opt-out", () => {
     fileSystem[target] = "background: #123456\n";
     fileSystem["theme/sy/termux_dark.jsonc"] = "{broken";
     await getIndexFunction("doWork")();
-    expect(fileSystem[target]).toBe("background: #123456\n");
+    expect(fileSystem[target]).toMatchInlineSnapshot(`
+      "background: #123456
+      "
+    `);
     expect(Object.keys(fileSystem).sort()).toEqual([target, "theme/sy/termux_dark.jsonc"].sort());
-    expect(mockExecCommands).toEqual([]);
+    expect(mockExecCommands).toMatchInlineSnapshot(`[]`);
   });
   it("creates no file, backup, or folder when disabled without an existing config", async () => {
     disabled = true;
     await getIndexFunction("doWork")();
-    expect(Object.keys(fileSystem)).toEqual([]);
-    expect(mockExecCommands).toEqual([]);
+    expect(Object.keys(fileSystem)).toMatchInlineSnapshot(`[]`);
+    expect(mockExecCommands).toMatchInlineSnapshot(`[]`);
   });
   it.each([
     ["dark", "#0a0a0a"],

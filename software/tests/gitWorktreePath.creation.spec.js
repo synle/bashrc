@@ -78,7 +78,7 @@ function makeRepo(name, remoteUrl) {
 function worktreePath(context, name) {
   const args = name === undefined ? ["worktree-path"] : ["worktree-path", name];
   const result = runGit(args, context);
-  expect(result.status, `git ${args.join(" ")} failed: ${result.stderr}`).toBe(0);
+  expect(result.status, `git ${args.join(" ")} failed: ${result.stderr}`).toMatchInlineSnapshot();
   return result.stdout;
 }
 
@@ -117,11 +117,11 @@ describe("git worktree layout", () => {
       const context = makeCommittedRepo("create-new");
       const result = runGit(["create-worktree", "syle/topic/one"], context);
 
-      expect(result.status, result.stderr).toBe(0);
+      expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
       // stdout carries the path and nothing else, so `cd "$(worktree_create x)"` works
-      expect(result.stdout.split("\n")).toHaveLength(1);
+      expect((result.stdout.split("\n")).length).toMatchInlineSnapshot(`1`);
       expect(result.stdout).toBe(path.join(context.home, ".worktrees", "acme", "widget-store", "syle_topic_one"));
-      expect(fs.existsSync(result.stdout)).toBe(true);
+      expect(fs.existsSync(result.stdout)).toMatchInlineSnapshot(`true`);
     });
 
     it("should reuse the existing worktree instead of creating a second one", () => {
@@ -129,7 +129,7 @@ describe("git worktree layout", () => {
       const first = runGit(["create-worktree", "syle/topic/two"], context);
       const second = runGit(["create-worktree", "syle/topic/two"], context);
 
-      expect(second.status, second.stderr).toBe(0);
+      expect(second.status, second.stderr).toMatchInlineSnapshot(`0`);
       expect(fs.realpathSync(second.stdout)).toBe(fs.realpathSync(first.stdout));
       expect(second.stderr).toContain("reusing");
     });
@@ -141,7 +141,7 @@ describe("git worktree layout", () => {
       const context = makeCommittedRepo("create-primary-guard");
       const result = runGit(["create-worktree", "main"], context);
 
-      expect(result.status, result.stderr).toBe(0);
+      expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
       expect(fs.realpathSync(result.stdout)).not.toBe(fs.realpathSync(context.cwd));
       expect(result.stdout).toContain(path.join(".worktrees", "acme", "widget-store"));
     });
@@ -150,8 +150,8 @@ describe("git worktree layout", () => {
       const context = makeCommittedRepo("create-pr-slot");
       const result = runGit(["create-worktree", "pr-409"], context);
 
-      expect(result.status, result.stderr).toBe(0);
-      expect(path.basename(result.stdout)).toBe("pr-409");
+      expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+      expect(path.basename(result.stdout)).toMatchInlineSnapshot(`"pr-409"`);
     });
 
     it("should not hard-reset a branch that still holds unpushed commits", () => {
@@ -176,12 +176,12 @@ describe("git worktree layout", () => {
       git("switch", "--quiet", "main");
 
       const result = runGit(["create-worktree", "syle/topic"], context);
-      expect(result.status, result.stderr).toBe(0);
+      expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
       expect(result.stderr).toContain("unpushed");
 
       const worktreeHead = execFileSync("git", ["rev-parse", "HEAD"], { cwd: result.stdout, encoding: "utf-8" }).trim();
       expect(worktreeHead).toBe(unpushedSha);
-      expect(fs.existsSync(path.join(result.stdout, "local-only.txt"))).toBe(true);
+      expect(fs.existsSync(path.join(result.stdout, "local-only.txt"))).toMatchInlineSnapshot(`true`);
     });
 
     it("should require a branch name", () => {

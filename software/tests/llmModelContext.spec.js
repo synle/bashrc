@@ -14,7 +14,7 @@ describe("Claude managed model selection", () => {
     await getIndexFunction("_doSettingsWork")("/mock/home/.claude");
 
     const settings = JSON.parse(fileSystem["/mock/home/.claude/settings.json"]);
-    expect(settings.model).toBe("claude-opus-4-7");
+    expect(settings.model).toMatchInlineSnapshot(`"claude-opus-4-7"`);
     expect(settings).not.toHaveProperty("modelOverrides");
   });
 
@@ -27,8 +27,12 @@ describe("Claude managed model selection", () => {
     await getIndexFunction("_doSettingsWork")("/mock/home/.claude");
 
     const firstRun = fileSystem["/mock/home/.claude/settings.json"];
-    expect(JSON.parse(firstRun).model).toBe("claude-opus-4-7");
-    expect(JSON.parse(firstRun).env).toEqual({ USER_SETTING: "kept" });
+    expect(JSON.parse(firstRun).model).toMatchInlineSnapshot(`"claude-opus-4-7"`);
+    expect(JSON.parse(firstRun).env).toMatchInlineSnapshot(`
+      {
+        "USER_SETTING": "kept",
+      }
+    `);
     await getIndexFunction("_doSettingsWork")("/mock/home/.claude");
     expect(fileSystem["/mock/home/.claude/settings.json"]).toBe(firstRun);
   });
@@ -82,7 +86,12 @@ describe("Other clients retain native or user-owned context metadata", () => {
 
     await getIndexFunction("_doGeminiSettingsWork")("/mock/home/.gemini");
 
-    expect(JSON.parse(fileSystem["/mock/home/.gemini/settings.json"]).model).toEqual({ name: "user-model", maxSessionTurns: 0 });
+    expect(JSON.parse(fileSystem["/mock/home/.gemini/settings.json"]).model).toMatchInlineSnapshot(`
+      {
+        "maxSessionTurns": 0,
+        "name": "user-model",
+      }
+    `);
   });
 
   it("leaves Copilot model selection unchanged through settings writes", async () => {
@@ -90,7 +99,7 @@ describe("Other clients retain native or user-owned context metadata", () => {
 
     await getIndexFunction("_doCopilotSettingsWork")("/mock/home/.copilot");
 
-    expect(JSON.parse(fileSystem["/mock/home/.copilot/settings.json"]).model).toBe("user-model");
+    expect(JSON.parse(fileSystem["/mock/home/.copilot/settings.json"]).model).toMatchInlineSnapshot(`"user-model"`);
     expect(getIndexConstant("COPILOT_MANAGED_SETTINGS")).not.toHaveProperty("model");
     expect(getIndexConstant("GEMINI_MANAGED_SETTINGS")).not.toHaveProperty("model");
   });

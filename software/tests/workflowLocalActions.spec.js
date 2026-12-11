@@ -34,13 +34,13 @@ it("finds at least one local action reference to check", () => {
 describe.each(workflowsWithLocalUses)("$file local actions", ({ refs }) => {
   it.each(refs)("line $line: $ref has an action.yml", ({ ref }) => {
     const folder = path.join(REPO_ROOT, ref);
-    expect(fs.existsSync(path.join(folder, "action.yml")) || fs.existsSync(path.join(folder, "action.yaml"))).toBe(true);
+    expect(fs.existsSync(path.join(folder, "action.yml")) || fs.existsSync(path.join(folder, "action.yaml"))).toMatchInlineSnapshot(`true`);
   });
 
   // A stray more-indented plain line after `uses:` gets folded into the path by YAML
   // (how `ci-install-chrome` once became `ci-install-chrome fi`).
   it.each(refs)("line $line: $ref is not followed by a folded continuation line", ({ next }) => {
     const isContinuation = next.trim() !== "" && !/^\s*(-\s|[A-Za-z_][\w-]*:|#)/.test(next);
-    expect(isContinuation).toBe(false);
+    expect(isContinuation).toMatchInlineSnapshot(`false`);
   });
 });

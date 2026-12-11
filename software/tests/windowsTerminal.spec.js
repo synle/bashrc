@@ -10,7 +10,7 @@ describe("Windows Terminal generated settings", () => {
     { disabledProfileSources: ["Windows.Terminal.Azure", "Windows.Terminal.VisualStudio"] },
   ])("preserves disabled generator preferences %j while disabling paste warnings", async (oldSettings) => {
     const settings = await generateSettings({ ...oldSettings, "warning.multiLinePaste": "never" });
-    expect(settings["warning.multiLinePaste"]).toBe(false);
+    expect(settings["warning.multiLinePaste"]).toMatchInlineSnapshot(`false`);
     expect(settings.disabledProfileSources).toEqual(oldSettings.disabledProfileSources);
   });
 
@@ -66,7 +66,7 @@ describe("Windows Terminal generated settings", () => {
         "tabColor": "#012456",
       }
     `);
-    expect(settings.defaultProfile).toBe("{91c9f255-5190-4a5e-9ee5-d05d36dece87}");
+    expect(settings.defaultProfile).toMatchInlineSnapshot(`"{91c9f255-5190-4a5e-9ee5-d05d36dece87}"`);
   });
 
   it("normalizes the legacy command while preserving explicit styling and inherited appearance", async () => {
@@ -121,17 +121,22 @@ describe("Windows Terminal generated settings", () => {
       }
     `);
     expect(first.profiles.list[1]).not.toHaveProperty("background");
-    expect(first.profiles.list[0].colorScheme).toEqual({ dark: "Sy Dark", light: "Sy Light" });
+    expect(first.profiles.list[0].colorScheme).toMatchInlineSnapshot(`
+      {
+        "dark": "Sy Dark",
+        "light": "Sy Light",
+      }
+    `);
     expect(first.schemes).toEqual(expect.arrayContaining(oldSettings.schemes));
     expect(await generateSettings(first, ["pwsh"])).toEqual(first);
-    expect(oldSettings.profiles.list[0].name).toBe("Windows PowerShell");
+    expect(oldSettings.profiles.list[0].name).toMatchInlineSnapshot(`"Windows PowerShell"`);
   });
 
   it("keeps explicit legacy styling without pwsh and does not fabricate a v7 profile", async () => {
     const settings = await generateSettings({
       profiles: [{ name: "Windows PowerShell", guid: "ps", colorScheme: "Campbell", cursorShape: "bar" }],
     });
-    expect(settings.profiles.list).toHaveLength(1);
+    expect((settings.profiles.list).length).toMatchInlineSnapshot(`1`);
     expect(settings.profiles.list[0]).toMatchInlineSnapshot(`
       {
         "adjustIndistinguishableColors": "always",
@@ -159,8 +164,8 @@ describe("Windows Terminal generated settings", () => {
         "tabColor": "#012456",
       }
     `);
-    expect(settings.profiles.list[0].commandline).toBe("powershell.exe");
-    expect(settings.defaultProfile).toBe("ps");
+    expect(settings.profiles.list[0].commandline).toMatchInlineSnapshot(`"powershell.exe"`);
+    expect(settings.defaultProfile).toMatchInlineSnapshot(`"ps"`);
   });
 
   it("updates a prior managed v7 profile without changing its explicit visibility or custom fields", async () => {
@@ -182,7 +187,7 @@ describe("Windows Terminal generated settings", () => {
       },
       ["pwsh"],
     );
-    expect(settings.profiles.list).toHaveLength(2);
+    expect((settings.profiles.list).length).toMatchInlineSnapshot(`2`);
     expect(settings.profiles.list[0]).toMatchInlineSnapshot(`
       {
         "adjustIndistinguishableColors": "always",
@@ -207,7 +212,7 @@ describe("Windows Terminal generated settings", () => {
         "tabTitle": "Mine",
       }
     `);
-    expect(settings.defaultProfile).toBe("ps");
+    expect(settings.defaultProfile).toMatchInlineSnapshot(`"ps"`);
   });
 
   it("orders both shell versions before Azure and miscellaneous profiles", async () => {
@@ -246,7 +251,7 @@ describe("Windows Terminal generated settings", () => {
         ],
       ]
     `);
-    expect(settings.defaultProfile).toBe("u");
+    expect(settings.defaultProfile).toMatchInlineSnapshot(`"u"`);
   });
 
   it("selects the first visible WSL with a GUID and preserves all profiles", async () => {
@@ -260,22 +265,22 @@ describe("Windows Terminal generated settings", () => {
         ],
       },
     });
-    expect(settings.defaultProfile).toBe("kali");
-    expect(settings.profiles.list).toHaveLength(4);
+    expect(settings.defaultProfile).toMatchInlineSnapshot(`"kali"`);
+    expect((settings.profiles.list).length).toMatchInlineSnapshot(`4`);
   });
 
   it("falls back to another visible profile and preserves prior default if all hidden", async () => {
-    expect((await generateSettings({ profiles: [{ name: "Custom", guid: "custom", hidden: false }] })).defaultProfile).toBe("custom");
+    expect((await generateSettings({ profiles: [{ name: "Custom", guid: "custom", hidden: false }] })).defaultProfile).toMatchInlineSnapshot(`"custom"`);
     expect(
       (await generateSettings({ defaultProfile: "old", profiles: { list: [{ name: "Ubuntu", guid: "u", hidden: true }] } })).defaultProfile,
-    ).toBe("old");
+    ).toMatchInlineSnapshot(`"old"`);
   });
 
   it("emits portable artifacts without host-specific profiles and remains idempotent", async () => {
     const artifact = await generateSettings({}, [], null, false);
-    expect(artifact.profiles.list).toEqual([]);
+    expect(artifact.profiles.list).toMatchInlineSnapshot(`[]`);
     expect(artifact).not.toHaveProperty("disabledProfileSources");
-    expect(artifact["warning.multiLinePaste"]).toBe(false);
+    expect(artifact["warning.multiLinePaste"]).toMatchInlineSnapshot(`false`);
     const first = await generateSettings({ profiles: { list: [{ name: "Windows PowerShell", guid: "ps" }] } }, ["pwsh"]);
     expect(await generateSettings(first, ["pwsh"])).toEqual(first);
   });

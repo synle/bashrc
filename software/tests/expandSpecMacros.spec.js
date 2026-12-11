@@ -27,7 +27,7 @@ describe("expandSpecMacros", () => {
   it("strips macro definition lines from output", () => {
     const input = ["foo|x,y", ">__bar__|a,b,c"].join("\n");
     const out = expandSpecMacros(input);
-    expect(out.split("\n").filter((l) => l.startsWith(">"))).toEqual([]);
+    expect(out.split("\n").filter((l) => l.startsWith(">"))).toMatchInlineSnapshot(`[]`);
   });
 
   it("recursively expands macros that reference other macros", () => {
@@ -96,7 +96,7 @@ describe("expandSpecMacros", () => {
   });
 
   it("loads DYNAMIC_TOKENS as an array with expected entries", () => {
-    expect(Array.isArray(DYNAMIC_TOKENS)).toBe(true);
+    expect(Array.isArray(DYNAMIC_TOKENS)).toMatchInlineSnapshot(`true`);
     expect(DYNAMIC_TOKENS).toContain("__git_branches__");
     expect(DYNAMIC_TOKENS).toContain("__npm_scripts__");
     expect(DYNAMIC_TOKENS).toContain("__nested_paths__");
@@ -112,7 +112,7 @@ describe("expandSpecMacros — git spec file integration", () => {
     const gitSpec = fs.readFileSync("software/metadata/autocomplete-complete-spec/git", "utf-8");
     const expanded = expandSpecMacros(gitSpec);
     // After expansion, no `>` lines should remain.
-    expect(expanded.split("\n").filter((l) => l.startsWith(">"))).toEqual([]);
+    expect(expanded.split("\n").filter((l) => l.startsWith(">"))).toMatchInlineSnapshot(`[]`);
     // After expansion, no `__git_*_flags__` tokens should remain (they're all defined locally).
     const stillReferenced = expanded.match(/__git_[a-z]+_flags__/g);
     expect(stillReferenced, `unresolved macros: ${stillReferenced}`).toBeNull();

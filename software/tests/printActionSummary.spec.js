@@ -74,8 +74,8 @@ function callSummary({ args, cwd, wslpath }) {
   const scriptPath = path.join(sandbox, "run.sh");
   fs.writeFileSync(scriptPath, script);
   const result = spawnSync("/bin/bash", [scriptPath], { encoding: "utf-8", timeout: 5000 });
-  expect(result.status, result.stderr).toBe(0);
-  expect(result.stderr).toBe("");
+  expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+  expect(result.stderr).toMatchInlineSnapshot(`""`);
   return result.stdout;
 }
 
@@ -176,7 +176,11 @@ describe("print_action_summary", () => {
       fs.writeFileSync(path.join(dir, "README.md"), "");
 
       const out = callSummary({ args: [path.join(dir, "README.md"), "cat"] });
-      expect(out.split("\n").filter((l) => l.startsWith("cat "))).toEqual([`cat "${rp(dir)}/README.md"`]);
+      expect(out.split("\n").filter((l) => l.startsWith("cat "))).toMatchInlineSnapshot(`
+        [
+          "cat "/private/tmp/_print_action_summary_MvUGOy/home/plain/README.md"",
+        ]
+      `);
     });
   });
 
@@ -267,7 +271,7 @@ describe("print_action_summary", () => {
     });
     // Only the PWD + cd block, no duplicate cd line.
     const cdLines = out.split("\n").filter((l) => l.startsWith("cd "));
-    expect(cdLines).toHaveLength(1);
+    expect((cdLines).length).toMatchInlineSnapshot(`1`);
   });
 
   it("does NOT print the resolved cd line off-WSL (no wslpath stub installed)", () => {
@@ -275,6 +279,6 @@ describe("print_action_summary", () => {
     fs.mkdirSync(dir);
     const out = callSummary({ args: [dir] });
     const cdLines = out.split("\n").filter((l) => l.startsWith("cd "));
-    expect(cdLines).toHaveLength(1);
+    expect((cdLines).length).toMatchInlineSnapshot(`1`);
   });
 });

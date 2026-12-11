@@ -40,59 +40,121 @@ const getFullUrl = getIndexFunction("getFullUrl");
 
 describe("cleanupExtraWhitespaces", () => {
   it("should collapse 3+ consecutive newlines into double newlines", () => {
-    expect(cleanupExtraWhitespaces("a\n\n\n\nb")).toBe("a\n\nb");
+    expect(cleanupExtraWhitespaces("a\n\n\n\nb")).toMatchInlineSnapshot(`
+      "a
+
+      b"
+    `);
   });
 
   it("should preserve double newlines", () => {
-    expect(cleanupExtraWhitespaces("a\n\nb")).toBe("a\n\nb");
+    expect(cleanupExtraWhitespaces("a\n\nb")).toMatchInlineSnapshot(`
+      "a
+
+      b"
+    `);
   });
 
   it("should preserve single newlines", () => {
-    expect(cleanupExtraWhitespaces("a\nb")).toBe("a\nb");
+    expect(cleanupExtraWhitespaces("a\nb")).toMatchInlineSnapshot(`
+      "a
+      b"
+    `);
   });
 
   it("should trim leading/trailing whitespace", () => {
-    expect(cleanupExtraWhitespaces("  hello  ")).toBe("hello");
+    expect(cleanupExtraWhitespaces("  hello  ")).toMatchInlineSnapshot(`"hello"`);
   });
 
   it("should handle multiple runs of excess newlines", () => {
-    expect(cleanupExtraWhitespaces("a\n\n\n\nb\n\n\n\nc")).toBe("a\n\nb\n\nc");
+    expect(cleanupExtraWhitespaces("a\n\n\n\nb\n\n\n\nc")).toMatchInlineSnapshot(`
+      "a
+
+      b
+
+      c"
+    `);
   });
 });
 
 describe("convertTextToList", () => {
   it("should split text into trimmed unique lines", () => {
-    expect(convertTextToList("  a\n  b\n  c")).toEqual(["a", "b", "c"]);
+    expect(convertTextToList("  a\n  b\n  c")).toMatchInlineSnapshot(`
+      [
+        "a",
+        "b",
+        "c",
+      ]
+    `);
   });
 
   it("should filter out empty lines", () => {
-    expect(convertTextToList("a\n\n\nb")).toEqual(["a", "b"]);
+    expect(convertTextToList("a\n\n\nb")).toMatchInlineSnapshot(`
+      [
+        "a",
+        "b",
+      ]
+    `);
   });
 
   it("should filter out comment lines starting with //", () => {
-    expect(convertTextToList("a\n// comment\nb")).toEqual(["a", "b"]);
+    expect(convertTextToList("a\n// comment\nb")).toMatchInlineSnapshot(`
+      [
+        "a",
+        "b",
+      ]
+    `);
   });
 
   it("should filter out comment lines starting with #", () => {
-    expect(convertTextToList("a\n# comment\nb")).toEqual(["a", "b"]);
+    expect(convertTextToList("a\n# comment\nb")).toMatchInlineSnapshot(`
+      [
+        "a",
+        "b",
+      ]
+    `);
   });
 
   it("should filter out comment lines starting with *", () => {
-    expect(convertTextToList("a\n* comment\nb")).toEqual(["a", "b"]);
+    expect(convertTextToList("a\n* comment\nb")).toMatchInlineSnapshot(`
+      [
+        "a",
+        "b",
+      ]
+    `);
   });
 
   it("should not deduplicate lines", () => {
-    expect(convertTextToList("a\nb\na")).toEqual(["a", "b", "a"]);
+    expect(convertTextToList("a\nb\na")).toMatchInlineSnapshot(`
+      [
+        "a",
+        "b",
+        "a",
+      ]
+    `);
   });
 
   it("should accept multiple text arguments", () => {
-    expect(convertTextToList("a\nb", "c\nd")).toEqual(["a", "b", "c", "d"]);
+    expect(convertTextToList("a\nb", "c\nd")).toMatchInlineSnapshot(`
+      [
+        "a",
+        "b",
+        "c",
+        "d",
+      ]
+    `);
   });
 });
 
 describe("convertRawTextToList", () => {
   it("should split text into trimmed unique lines", () => {
-    expect(convertRawTextToList("  a \n  b \n  c ")).toEqual(["a", "b", "c"]);
+    expect(convertRawTextToList("  a \n  b \n  c ")).toMatchInlineSnapshot(`
+      [
+        "a",
+        "b",
+        "c",
+      ]
+    `);
   });
 
   it("should keep comment lines (unlike convertTextToList)", () => {
@@ -102,7 +164,13 @@ describe("convertRawTextToList", () => {
   });
 
   it("should not deduplicate lines", () => {
-    expect(convertRawTextToList("a\nb\na")).toEqual(["a", "b", "a"]);
+    expect(convertRawTextToList("a\nb\na")).toMatchInlineSnapshot(`
+      [
+        "a",
+        "b",
+        "a",
+      ]
+    `);
   });
 
   it("should include empty string for empty lines", () => {
@@ -113,116 +181,166 @@ describe("convertRawTextToList", () => {
 
 describe("convertTextToHosts", () => {
   it("should extract hostnames from hosts-file format", () => {
-    expect(convertTextToHosts("127.0.0.1 localhost")).toEqual(["localhost"]);
+    expect(convertTextToHosts("127.0.0.1 localhost")).toMatchInlineSnapshot(`
+      [
+        "localhost",
+      ]
+    `);
   });
 
   it("should strip leading IP addresses", () => {
-    expect(convertTextToHosts("0.0.0.0 ads.example.com")).toEqual(["ads.example.com"]);
+    expect(convertTextToHosts("0.0.0.0 ads.example.com")).toMatchInlineSnapshot(`
+      [
+        "ads.example.com",
+      ]
+    `);
   });
 
   it("should handle bare hostnames without IP", () => {
-    expect(convertTextToHosts("example.com")).toEqual(["example.com"]);
+    expect(convertTextToHosts("example.com")).toMatchInlineSnapshot(`
+      [
+        "example.com",
+      ]
+    `);
   });
 
   it("should deduplicate hostnames", () => {
-    expect(convertTextToHosts("0.0.0.0 example.com\n0.0.0.0 example.com")).toEqual(["example.com"]);
+    expect(convertTextToHosts("0.0.0.0 example.com\n0.0.0.0 example.com")).toMatchInlineSnapshot(`
+      [
+        "example.com",
+      ]
+    `);
   });
 
   it("should filter out invalid hostnames", () => {
     const result = convertTextToHosts("0.0.0.0 valid.com\n# comment\n");
-    expect(result).toEqual(["valid.com"]);
+    expect(result).toMatchInlineSnapshot(`
+      [
+        "valid.com",
+      ]
+    `);
   });
 
   it("should handle multiple entries", () => {
     const result = convertTextToHosts("127.0.0.1 localhost\n0.0.0.0 ads.tracker.com\nexample.org");
-    expect(result).toEqual(["localhost", "ads.tracker.com", "example.org"]);
+    expect(result).toMatchInlineSnapshot(`
+      [
+        "localhost",
+        "ads.tracker.com",
+        "example.org",
+      ]
+    `);
   });
 });
 
 describe("trimLeftSpaces", () => {
   it("should auto-detect indentation from first non-empty line", () => {
     const input = "    line1\n    line2\n    line3";
-    expect(trimLeftSpaces(input)).toBe("line1\nline2\nline3");
+    expect(trimLeftSpaces(input)).toMatchInlineSnapshot(`
+      "line1
+      line2
+      line3"
+    `);
   });
 
   it("should preserve relative indentation", () => {
     const input = "    line1\n      line2\n    line3";
-    expect(trimLeftSpaces(input)).toBe("line1\n  line2\nline3");
+    expect(trimLeftSpaces(input)).toMatchInlineSnapshot(`
+      "line1
+        line2
+      line3"
+    `);
   });
 
   it("should accept explicit spaceToTrim", () => {
     const input = "    line1\n      line2";
-    expect(trimLeftSpaces(input, 2)).toBe("  line1\n    line2");
+    expect(trimLeftSpaces(input, 2)).toMatchInlineSnapshot(`
+      "  line1
+          line2"
+    `);
   });
 
   it("should skip empty leading lines when detecting indent", () => {
     const input = "\n    line1\n    line2";
-    expect(trimLeftSpaces(input)).toBe("\nline1\nline2");
+    expect(trimLeftSpaces(input)).toMatchInlineSnapshot(`
+      "
+      line1
+      line2"
+    `);
   });
 
   it("should return text as-is if no leading spaces", () => {
-    expect(trimLeftSpaces("no indent\nhere")).toBe("no indent\nhere");
+    expect(trimLeftSpaces("no indent\nhere")).toMatchInlineSnapshot(`
+      "no indent
+      here"
+    `);
   });
 
   it("should not remove more spaces than a line has", () => {
     const input = "      line1\n  line2";
-    expect(trimLeftSpaces(input)).toBe("line1\nline2");
+    expect(trimLeftSpaces(input)).toMatchInlineSnapshot(`
+      "line1
+      line2"
+    `);
   });
 });
 
 describe("text", () => {
   it("should concatenate template parts", () => {
     const result = text`hello world`;
-    expect(result).toBe("hello world");
+    expect(result).toMatchInlineSnapshot(`"hello world"`);
   });
 
   it("should splice interpolated values", () => {
     const name = "world";
     const result = text`hello ${name}`;
-    expect(result).toBe("hello world");
+    expect(result).toMatchInlineSnapshot(`"hello world"`);
   });
 
   it("should treat null as empty string", () => {
     const result = text`hello ${null} world`;
-    expect(result).toBe("hello  world");
+    expect(result).toMatchInlineSnapshot(`"hello  world"`);
   });
 
   it("should treat undefined as empty string", () => {
     const result = text`hello ${undefined} world`;
-    expect(result).toBe("hello  world");
+    expect(result).toMatchInlineSnapshot(`"hello  world"`);
   });
 
   it("should unescape dollar-brace syntax", () => {
     const result = text`echo \${HOME}`;
-    expect(result).toBe("echo ${HOME}");
+    expect(result).toMatchInlineSnapshot(`"echo \${HOME}"`);
   });
 
   it("should return empty string for empty template", () => {
     const result = text``;
-    expect(result).toBe("");
+    expect(result).toMatchInlineSnapshot(`""`);
   });
 
   it("should stringify non-string interpolated values", () => {
     const result = text`count=${42}`;
-    expect(result).toBe("count=42");
+    expect(result).toMatchInlineSnapshot(`"count=42"`);
   });
 
   it("should preserve whitespace and newlines as-is", () => {
     const result = text`  line1
   line2  `;
-    expect(result).toBe("  line1\n  line2  ");
+    expect(result).toMatchInlineSnapshot(`
+      "  line1
+        line2  "
+    `);
   });
 
   it("should handle multiple interpolated values", () => {
     const a = "foo";
     const b = "bar";
     const result = text`${a} and ${b}`;
-    expect(result).toBe("foo and bar");
+    expect(result).toMatchInlineSnapshot(`"foo and bar"`);
   });
 
   it("should unescape backticks and backslashes", () => {
     const result = text`echo \\\${HOME}`;
-    expect(result).toBe("echo \\${HOME}");
+    expect(result).toMatchInlineSnapshot(`"echo \\\${HOME}"`);
   });
 });
 
@@ -232,7 +350,10 @@ describe("code", () => {
       line1
       line2
     `;
-    expect(result).toBe("line1\nline2");
+    expect(result).toMatchInlineSnapshot(`
+      "line1
+      line2"
+    `);
   });
 
   it("should trim trailing whitespace from each line", () => {
@@ -240,12 +361,15 @@ describe("code", () => {
       line1${" "}
       line2${"   "}
     `;
-    expect(result).toBe("line1\nline2");
+    expect(result).toMatchInlineSnapshot(`
+      "line1
+      line2"
+    `);
   });
 
   it("should preserve dollar-brace syntax", () => {
     const result = code`echo \${HOME}`;
-    expect(result).toBe("echo ${HOME}");
+    expect(result).toMatchInlineSnapshot(`"echo \${HOME}"`);
   });
 
   it("should splice interpolated values", () => {
@@ -261,12 +385,12 @@ describe("code", () => {
 
   it("should return empty string for empty template", () => {
     const result = code``;
-    expect(result).toBe("");
+    expect(result).toMatchInlineSnapshot(`""`);
   });
 
   it("should handle single line", () => {
     const result = code`  echo hello  `;
-    expect(result).toBe("echo hello");
+    expect(result).toMatchInlineSnapshot(`"echo hello"`);
   });
 
   it("should preserve relative indentation", () => {
@@ -275,6 +399,10 @@ describe("code", () => {
         echo "hello"
       }
     `;
-    expect(result).toBe('function foo() {\n  echo "hello"\n}');
+    expect(result).toMatchInlineSnapshot(`
+      "function foo() {
+        echo "hello"
+      }"
+    `);
   });
 });

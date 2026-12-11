@@ -84,7 +84,7 @@ for (const [themeFile, appearance] of [
     const editorForeground = style["editor.foreground"];
 
     it("should declare a single theme matching the requested appearance", () => {
-      expect(theme.themes).toHaveLength(1);
+      expect((theme.themes).length).toMatchInlineSnapshot(`1`);
       expect(theme.themes[0].appearance).toBe(appearance);
     });
 
@@ -239,7 +239,7 @@ for (const [themeFile, appearance] of [
 
     it("should use lowercase hex for every color value", () => {
       const uppercase = JSON.stringify(style).match(/#[0-9a-fA-F]{6,8}\b/g) || [];
-      expect(uppercase.filter((c) => c !== c.toLowerCase())).toEqual([]);
+      expect(uppercase.filter((c) => c !== c.toLowerCase())).toMatchInlineSnapshot(`[]`);
     });
   });
 }

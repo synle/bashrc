@@ -109,22 +109,28 @@ describe("local integration profile assets", () => {
   it("retains successful Pages content without contacting the release", async () => {
     const f = await fixture([{ status: 200, content: "# published profile\n" }]);
     const response = await f.request("/profile_bashrc_arch_linux.sh");
-    expect(response.status).toBe(200);
-    expect(response.headers["Content-Type"]).toBe("text/plain");
-    expect(response.content).toBe("# published profile\n");
+    expect(response.status).toMatchInlineSnapshot(`200`);
+    expect(response.headers["Content-Type"]).toMatchInlineSnapshot(`"text/plain"`);
+    expect(response.content).toMatchInlineSnapshot(`
+      "# published profile
+      "
+    `);
     expect(f.requests.map(({ url }) => url)).toMatchInlineSnapshot(`
       [
         "https://synle.github.io/bashrc/profile_bashrc_arch_linux.sh",
       ]
     `);
-    expect(f.errors).toEqual([]);
+    expect(f.errors).toMatchInlineSnapshot(`[]`);
   });
 
   it("recovers a Pages 404 from the canonical release and shares one deadline", async () => {
     const f = await fixture([{ status: 404 }, { status: 200, content: "# cached Arch profile\n" }]);
     const response = await f.request("/profile_bashrc_arch_linux.sh");
-    expect(response.status).toBe(200);
-    expect(response.content).toBe("# cached Arch profile\n");
+    expect(response.status).toMatchInlineSnapshot(`200`);
+    expect(response.content).toMatchInlineSnapshot(`
+      "# cached Arch profile
+      "
+    `);
     expect(f.requests.map(({ url }) => url)).toMatchInlineSnapshot(`
       [
         "https://synle.github.io/bashrc/profile_bashrc_arch_linux.sh",
@@ -133,14 +139,14 @@ describe("local integration profile assets", () => {
     `);
     expect(f.requests[0].signal).toBeInstanceOf(AbortSignal);
     expect(f.requests[1].signal).toBe(f.requests[0].signal);
-    expect(f.errors).toEqual([]);
+    expect(f.errors).toMatchInlineSnapshot(`[]`);
   });
 
   it("reuses cached release bytes on subsequent requests", async () => {
     const f = await fixture([{ status: 404 }, { status: 200, content: "# cached profile\n" }]);
     const first = await f.request("/profile_bashrc_arch_linux.sh");
     const second = await f.request("/profile_bashrc_arch_linux.sh");
-    expect(first.status).toBe(200);
+    expect(first.status).toMatchInlineSnapshot(`200`);
     expect(second).toEqual(first);
     expect(f.requests.map(({ url }) => url)).toMatchInlineSnapshot(`
       [
@@ -153,8 +159,8 @@ describe("local integration profile assets", () => {
   it.each([401, 403, 500, 503])("does not hide Pages HTTP %i with a cached profile", async (status) => {
     const f = await fixture([{ status }]);
     const response = await f.request("/profile_bashrc_arch_linux.sh");
-    expect(response.status).toBe(502);
-    expect(response.content).toBe("Published integration profile unavailable");
+    expect(response.status).toMatchInlineSnapshot(`502`);
+    expect(response.content).toMatchInlineSnapshot(`"Published integration profile unavailable"`);
     expect(f.requests.map(({ url }) => url)).toMatchInlineSnapshot(`
       [
         "https://synle.github.io/bashrc/profile_bashrc_arch_linux.sh",
@@ -167,8 +173,8 @@ describe("local integration profile assets", () => {
     const error = new TypeError("Network unavailable");
     const f = await fixture([error]);
     const response = await f.request("/profile_bashrc_arch_linux.sh");
-    expect(response.status).toBe(502);
-    expect(response.content).toBe("Published integration profile unavailable");
+    expect(response.status).toMatchInlineSnapshot(`502`);
+    expect(response.content).toMatchInlineSnapshot(`"Published integration profile unavailable"`);
     expect(f.errors[0][2]).toBe(error);
     expect(f.requests.map(({ url }) => url)).toMatchInlineSnapshot(`
       [
@@ -180,9 +186,9 @@ describe("local integration profile assets", () => {
   it("retains a visible error when the canonical release also returns 404", async () => {
     const f = await fixture([{ status: 404 }, { status: 404 }]);
     const response = await f.request("/profile_bashrc_arch_linux.sh");
-    expect(response.status).toBe(502);
-    expect(response.content).toBe("Published integration profile unavailable");
-    expect(f.errors[0][2].message).toBe("Published profile returned HTTP 404");
+    expect(response.status).toMatchInlineSnapshot(`502`);
+    expect(response.content).toMatchInlineSnapshot(`"Published integration profile unavailable"`);
+    expect(f.errors[0][2].message).toMatchInlineSnapshot(`"Published profile returned HTTP 404"`);
   });
 
   it.each(["", "<!doctype html>not a profile", "#".repeat(4 * 1024 * 1024 + 1)])(
@@ -190,26 +196,29 @@ describe("local integration profile assets", () => {
     async (content) => {
       const f = await fixture([{ status: 404 }, { status: 200, content }]);
       const response = await f.request("/profile_bashrc_arch_linux.sh");
-      expect(response.status).toBe(502);
-      expect(response.content).toBe("Published integration profile unavailable");
-      expect(f.errors[0][2].message).toBe("Published profile is not bounded shell content");
+      expect(response.status).toMatchInlineSnapshot(`502`);
+      expect(response.content).toMatchInlineSnapshot(`"Published integration profile unavailable"`);
+      expect(f.errors[0][2].message).toMatchInlineSnapshot(`"Published profile is not bounded shell content"`);
     },
   );
 
   it("prefers an existing dist profile without contacting either upstream", async () => {
     const f = await fixture([], { [path.join(distFolder, "profile_bashrc_arch_linux.sh")]: "# local profile\n" });
     const response = await f.request("/profile_bashrc_arch_linux.sh");
-    expect(response.status).toBe(200);
-    expect(response.content).toBe("# local profile\n");
-    expect(f.requests).toEqual([]);
+    expect(response.status).toMatchInlineSnapshot(`200`);
+    expect(response.content).toMatchInlineSnapshot(`
+      "# local profile
+      "
+    `);
+    expect(f.requests).toMatchInlineSnapshot(`[]`);
   });
 
   it("never forwards unrecognized profile names to the release cache", async () => {
     const f = await fixture([], { [path.join(distFolder, "index.html")]: "<html>app</html>" });
     const response = await f.request("/profile_bashrc_unknown.sh");
-    expect(response.status).toBe(200);
-    expect(response.content).toBe("<html>app</html>");
-    expect(f.requests).toEqual([]);
+    expect(response.status).toMatchInlineSnapshot(`200`);
+    expect(response.content).toMatchInlineSnapshot(`"<html>app</html>"`);
+    expect(f.requests).toMatchInlineSnapshot(`[]`);
   });
 });
 
@@ -217,7 +226,7 @@ describe("Arch profile production", () => {
   it("upgrades installed packages with the databases before producing the profile", () => {
     const workflow = parse(fs.readFileSync(".github/workflows/build-main.yml", "utf8"));
     const arch = workflow.jobs["build-arch"];
-    expect(arch.steps[0].run).toBe("pacman -Syu --noconfirm git curl sudo make unzip");
-    expect(arch["continue-on-error"]).toBe(true);
+    expect(arch.steps[0].run).toMatchInlineSnapshot(`"pacman -Syu --noconfirm git curl sudo make unzip"`);
+    expect(arch["continue-on-error"]).toMatchInlineSnapshot(`true`);
   });
 });

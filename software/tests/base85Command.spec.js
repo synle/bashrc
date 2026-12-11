@@ -57,9 +57,12 @@ describe("base85 command", () => {
   it("encodes stdin as the known unframed ASCII85 vector", () => {
     const result = run([], Buffer.from("Hello, world!"));
 
-    expect(result.status).toBe(0);
-    expect(result.stdout.toString("ascii")).toBe("87cURD_*#TDfTZ)+T\n");
-    expect(result.stderr.toString("utf8")).toBe("");
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout.toString("ascii")).toMatchInlineSnapshot(`
+      "87cURD_*#TDfTZ)+T
+      "
+    `);
+    expect(result.stderr.toString("utf8")).toMatchInlineSnapshot(`""`);
   });
 
   it("encodes a file whose path contains spaces", () => {
@@ -68,8 +71,11 @@ describe("base85 command", () => {
 
     const result = run([file]);
 
-    expect(result.status).toBe(0);
-    expect(result.stdout.toString("ascii")).toBe("87cURD_*#TDfTZ)+T\n");
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout.toString("ascii")).toMatchInlineSnapshot(`
+      "87cURD_*#TDfTZ)+T
+      "
+    `);
   });
 
   it("preserves arbitrary binary bytes, including repeated zero blocks", () => {
@@ -80,7 +86,7 @@ describe("base85 command", () => {
     const result = run([file]);
     const encoded = result.stdout.toString("ascii").trimEnd();
 
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(base85.decode(encoded, "a85")).toEqual(input);
   });
 });

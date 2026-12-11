@@ -124,7 +124,7 @@ _add_url_steam_shortcut Netflix https://www.netflix.com///`,
       { encoding: "utf-8", env: { ...process.env, HOME: home, PATH: `${binFolder}:${process.env.PATH}` } },
     );
 
-    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toMatchInlineSnapshot(`0`);
     expect(readShortcuts(fs.readFileSync(shortcutsPath))).toMatchInlineSnapshot(`
       [
         {
@@ -161,7 +161,7 @@ _add_url_steam_shortcut Netflix https://www.netflix.com///`,
       },
     );
 
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stdout).toContain("returned success but shortcut is absent");
     expect(result.stdout).not.toContain("Steam: added Example");
   });
@@ -208,8 +208,8 @@ _add_steam_shortcut Example "$1"`,
       },
     );
 
-    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-    expect(fs.existsSync(addedMarker)).toBe(true);
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toMatchInlineSnapshot(`0`);
+    expect(fs.existsSync(addedMarker)).toMatchInlineSnapshot(`true`);
     expect(result.stdout).toContain("Steam: added Example");
   });
 
@@ -241,7 +241,7 @@ _add_steam_shortcut Example "$1"`,
     const output = runInstaller(home, binFolder);
 
     expect(output).toContain(`already installed: ${existing}`);
-    expect(fs.existsSync(path.join(home, "stl"))).toBe(false);
+    expect(fs.existsSync(path.join(home, "stl"))).toMatchInlineSnapshot(`false`);
   });
 
   it("reuses a ProtonUp-Qt layout and exposes it on PATH", () => {
@@ -274,7 +274,11 @@ _add_steam_shortcut Example "$1"`,
 
     expect(output).toContain(`Installing SteamTinkerLaunch to ${path.join(home, "stl/prefix")}`);
     expect(output).toContain(`already installed: ${path.join(home, ".local/bin/steamtinkerlaunch")}`);
-    expect(fs.readFileSync(path.join(home, "stl-calls"), "utf-8")).toBe("\ncompat add\n");
+    expect(fs.readFileSync(path.join(home, "stl-calls"), "utf-8")).toMatchInlineSnapshot(`
+      "
+      compat add
+      "
+    `);
     expect(fs.realpathSync(path.join(home, ".local/bin/steamtinkerlaunch"))).toBe(
       fs.realpathSync(path.join(home, "stl/prefix/steamtinkerlaunch")),
     );

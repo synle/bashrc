@@ -82,7 +82,7 @@ describe("Zed base settings", () => {
   it("trusts all worktrees and uses explicit ISO Git dates", () => {
     const settings = loadZed()._getZedSettings(zedBaseConfig, { is_prebuilt_config: true });
 
-    expect(settings.session.trust_all_worktrees).toBe(true);
+    expect(settings.session.trust_all_worktrees).toMatchInlineSnapshot(`true`);
     expect(settings.git).toMatchInlineSnapshot(`
       {
         "date_format": "iso",
@@ -99,8 +99,8 @@ describe("Zed base settings", () => {
   it("auto-approves tools and keeps edit review consolidated", () => {
     const settings = loadZed()._getZedSettings(zedBaseConfig, { is_prebuilt_config: true });
 
-    expect(settings.agent.tool_permissions.default).toBe("allow");
-    expect(settings.agent.single_file_review).toBe(false);
+    expect(settings.agent.tool_permissions.default).toMatchInlineSnapshot(`"allow"`);
+    expect(settings.agent.single_file_review).toMatchInlineSnapshot(`false`);
   });
 
   it("keeps requested Agent and editor settings in generated settings", () => {
@@ -230,7 +230,11 @@ describe("_getZedSettings > agent merge", () => {
     const zed = loadZed();
     const baseConfig = { agent: { dock: "right" } };
     const result = zed._getZedSettings(baseConfig, { is_prebuilt_config: false, defaultModel: null });
-    expect(result.agent).toEqual({ dock: "right" });
+    expect(result.agent).toMatchInlineSnapshot(`
+      {
+        "dock": "right",
+      }
+    `);
     expect(result.agent.default_model).toBeUndefined();
   });
 
@@ -247,7 +251,13 @@ describe("_getZedSettings > agent merge", () => {
     const zed = loadZed();
     const baseConfig = { edit_predictions: { disabled_globs: ["**/*"] } };
     const result = zed._getZedSettings(baseConfig, { is_prebuilt_config: false, editPredictions: null });
-    expect(result.edit_predictions).toEqual({ disabled_globs: ["**/*"] });
+    expect(result.edit_predictions).toMatchInlineSnapshot(`
+      {
+        "disabled_globs": [
+          "**/*",
+        ],
+      }
+    `);
   });
 
   it("should retain Zed's default exclusions and custom globs with Ollama predictions", () => {
@@ -283,7 +293,11 @@ describe("_getZedSettings > agent merge", () => {
     };
     const result = zed._getZedSettings({}, { is_prebuilt_config: false, editPredictions });
 
-    expect(result.edit_predictions.disabled_globs).toEqual(["..."]);
+    expect(result.edit_predictions.disabled_globs).toMatchInlineSnapshot(`
+      [
+        "...",
+      ]
+    `);
   });
 });
 
@@ -334,7 +348,17 @@ describe("Zed personal instructions deployment", () => {
   }
 
   it("deploys instructions only when the Zed config directory already exists", async () => {
-    await expect(runZedSetup(false)).resolves.toEqual({ shared: 0, personal: 0 });
-    await expect(runZedSetup(true)).resolves.toEqual({ shared: 1, personal: 1 });
+    await expect(runZedSetup(false)).resolves.toMatchInlineSnapshot(`
+      {
+        "personal": 0,
+        "shared": 0,
+      }
+    `);
+    await expect(runZedSetup(true)).resolves.toMatchInlineSnapshot(`
+      {
+        "personal": 1,
+        "shared": 1,
+      }
+    `);
   });
 });

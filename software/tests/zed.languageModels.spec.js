@@ -130,13 +130,21 @@ describe("_getZedKeymap > OS_KEY substitution", () => {
   it("should substitute OS_KEY -> alt on Windows/Linux", () => {
     const zed = loadZed();
     const result = zed._getZedKeymap([{ bindings: { "OS_KEY-\\": "workspace::ToggleLeftDock" } }], false);
-    expect(result[0].bindings).toEqual({ "alt-\\": "workspace::ToggleLeftDock" });
+    expect(result[0].bindings).toMatchInlineSnapshot(`
+      {
+        "alt-\\": "workspace::ToggleLeftDock",
+      }
+    `);
   });
 
   it("should substitute OS_KEY -> cmd on macOS", () => {
     const zed = loadZed();
     const result = zed._getZedKeymap([{ bindings: { "OS_KEY-\\": "workspace::ToggleLeftDock" } }], true);
-    expect(result[0].bindings).toEqual({ "cmd-\\": "workspace::ToggleLeftDock" });
+    expect(result[0].bindings).toMatchInlineSnapshot(`
+      {
+        "cmd-\\": "workspace::ToggleLeftDock",
+      }
+    `);
   });
 });
 
@@ -177,7 +185,11 @@ describe("_getZedKeymap > terminal-context mirroring", () => {
       true,
     );
     const mirror = result.find((e) => e.context === "Terminal");
-    expect(mirror.bindings).toEqual({ "cmd-\\": "workspace::ToggleLeftDock" });
+    expect(mirror.bindings).toMatchInlineSnapshot(`
+      {
+        "cmd-\\": "workspace::ToggleLeftDock",
+      }
+    `);
   });
 
   it("should mirror compound chords containing the OS modifier (ctrl-alt-X)", () => {
@@ -185,7 +197,11 @@ describe("_getZedKeymap > terminal-context mirroring", () => {
     const result = zed._getZedKeymap([{ bindings: { "ctrl-OS_KEY-|": "editor::ToggleSoftWrap" } }], false);
     const mirror = result.find((e) => e.context === "Terminal");
     // ctrl-alt-| has alt as a token in the chord \u2014 should be mirrored.
-    expect(mirror.bindings).toEqual({ "ctrl-alt-|": "editor::ToggleSoftWrap" });
+    expect(mirror.bindings).toMatchInlineSnapshot(`
+      {
+        "ctrl-alt-|": "editor::ToggleSoftWrap",
+      }
+    `);
   });
 
   it("should NOT mirror bindings without the OS modifier", () => {
@@ -219,14 +235,18 @@ describe("_getZedKeymap > terminal-context mirroring", () => {
     expect(result[0]).toEqual({ context: "Editor", bindings: { "alt-d": "editor::DuplicateLine" } });
     // Only the no-context binding is mirrored \u2014 the Editor one is not.
     const mirror = result.find((e) => e.context === "Terminal");
-    expect(mirror.bindings).toEqual({ "alt-\\": "workspace::ToggleLeftDock" });
+    expect(mirror.bindings).toMatchInlineSnapshot(`
+      {
+        "alt-\\": "workspace::ToggleLeftDock",
+      }
+    `);
     expect(mirror.bindings).not.toHaveProperty("alt-d");
   });
 
   it("should not append a Terminal entry when the input has no OS-modifier bindings", () => {
     const zed = loadZed();
     const result = zed._getZedKeymap([{ bindings: { f5: "editor::ReloadFile" } }], false);
-    expect(result).toHaveLength(1);
+    expect((result).length).toMatchInlineSnapshot(`1`);
     expect(result[0].context).toBeUndefined();
   });
 });

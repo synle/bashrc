@@ -27,7 +27,14 @@ describe("execute-plan guidance", () => {
         "Feedback/CI",
       ]
     `);
-    expect(Array.from(BODY.matchAll(/^## (.+)$/gm), ([, heading]) => heading)).toEqual(["Purpose", "Steps", "Safety", "Verification"]);
+    expect(Array.from(BODY.matchAll(/^## (.+)$/gm), ([, heading]) => heading)).toMatchInlineSnapshot(`
+      [
+        "Purpose",
+        "Steps",
+        "Safety",
+        "Verification",
+      ]
+    `);
   });
 
   it("keeps verified pieces resumable and publishes each reviewable implementation", () => {

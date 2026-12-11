@@ -19,7 +19,7 @@ describe("installWindowsSetupExe", () => {
 
   it("is a no-op when not on Windows (no exec calls)", async () => {
     await installWindowsSetupExe("/tmp/foo/bar.exe", "bar");
-    expect(mockExecCommands.length).toBe(0);
+    expect(mockExecCommands.length).toMatchInlineSnapshot(`0`);
   });
 
   it("returns without throwing when called with an arbitrary path", async () => {

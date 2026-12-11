@@ -64,10 +64,13 @@ describe("Markdown open", () => {
     const input = path.join(sandbox, "file with spaces.md");
     fs.writeFileSync(input, "# Title\n");
     const result = run('marked "$1"', input);
-    expect(result.status).toBe(0);
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(result.stdout).toMatch(/^\/tmp\/marked-[^\n]+-file with spaces\.md\.html\n$/);
-    expect(fs.readFileSync(result.stdout.trim(), "utf8")).toBe("<h1>rendered</h1>\n");
+    expect(fs.readFileSync(result.stdout.trim(), "utf8")).toMatchInlineSnapshot(`
+      "<h1>rendered</h1>
+      "
+    `);
     fs.rmSync(result.stdout.trim());
   });
 
@@ -75,9 +78,12 @@ describe("Markdown open", () => {
     const input = path.join(sandbox, "file.md");
     fs.writeFileSync(input, "# Title\n");
     const result = run('open "$1"', input);
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.opened).toMatch(/^\/tmp\/marked-[^\n]+-file\.md\.html$/);
-    expect(fs.readFileSync(result.opened, "utf8")).toBe("<h1>rendered</h1>\n");
+    expect(fs.readFileSync(result.opened, "utf8")).toMatchInlineSnapshot(`
+      "<h1>rendered</h1>
+      "
+    `);
     fs.rmSync(result.opened);
   });
 
@@ -85,14 +91,14 @@ describe("Markdown open", () => {
     const input = path.join(sandbox, "file.md");
     fs.writeFileSync(input, "# Title\n");
     const result = run('open "$1"', input, true);
-    expect(result.status).toBe(5);
-    expect(result.opened).toBe("");
+    expect(result.status).toMatchInlineSnapshot(`5`);
+    expect(result.opened).toMatchInlineSnapshot(`""`);
     expect(result.stderr).toContain("marked: npx exited with 5");
   });
 
   it("passes HTTP links and other file types straight through", () => {
     const url = run('open "$1"', "https://example.com/readme.md");
-    expect(url.opened).toBe("https://example.com/readme.md");
+    expect(url.opened).toMatchInlineSnapshot(`"https://example.com/readme.md"`);
     const input = path.join(sandbox, "file.txt");
     fs.writeFileSync(input, "text\n");
     const file = run('open "$1"', input);

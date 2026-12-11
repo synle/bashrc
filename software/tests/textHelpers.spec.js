@@ -75,14 +75,20 @@ function runShell(command) {
 
 describe("profile text helpers", () => {
   it("truncate_after keeps through the last literal target", () => {
-    expect(runShell(String.raw`printf '%s\n' 'alpha.*beta.*gamma' | truncate_after '.*'`)).toBe("alpha.*beta.*\n");
+    expect(runShell(String.raw`printf '%s\n' 'alpha.*beta.*gamma' | truncate_after '.*'`)).toMatchInlineSnapshot(`
+      "alpha.*beta.*
+      "
+    `);
   });
 
   it("truncate aliases truncate_after", () => {
     expect(
       runShell(String.raw`shopt -s expand_aliases
 printf '%s\n' 'alpha/target/omega' | truncate '/target'`),
-    ).toBe("alpha/target\n");
+    ).toMatchInlineSnapshot(`
+      "alpha/target
+      "
+    `);
   });
 
   it("truncate drops lines without the target", () => {
@@ -92,37 +98,62 @@ printf '%s\n' \
   'tde-tool-backend-worker ltx1 tde-tool-backend.stg extra' \
   'tde-tool-backend lva2 tde-tool-backend.prod extra' |
   truncate 'stg'`),
-    ).toBe("tde-tool-backend-worker ltx1 tde-tool-backend.stg\n");
+    ).toMatchInlineSnapshot(`
+      "tde-tool-backend-worker ltx1 tde-tool-backend.stg
+      "
+    `);
   });
 
   it("truncate_before keeps from the last literal target", () => {
-    expect(runShell(String.raw`printf '%s\n' 'alpha.*beta.*gamma' | truncate_before '.*'`)).toBe(".*gamma\n");
+    expect(runShell(String.raw`printf '%s\n' 'alpha.*beta.*gamma' | truncate_before '.*'`)).toMatchInlineSnapshot(`
+      ".*gamma
+      "
+    `);
   });
 
   it("trim removes only leading and trailing horizontal whitespace", () => {
-    expect(runShell(String.raw`printf '  alpha beta  \n\tgamma\t\n' | trim`)).toBe("alpha beta\ngamma\n");
+    expect(runShell(String.raw`printf '  alpha beta  \n\tgamma\t\n' | trim`)).toMatchInlineSnapshot(`
+      "alpha beta
+      gamma
+      "
+    `);
   });
 
   it("get_column treats runs of spaces and tabs as one delimiter", () => {
-    expect(runShell(String.raw`printf 'alpha   beta\tgamma\n' | get_column 3`)).toBe("gamma\n");
+    expect(runShell(String.raw`printf 'alpha   beta\tgamma\n' | get_column 3`)).toMatchInlineSnapshot(`
+      "gamma
+      "
+    `);
   });
 
   it("get_columns prints selected columns in requested order", () => {
-    expect(runShell(String.raw`printf '%s\n' 'alpha beta gamma delta' | get_columns 4 2 1`)).toBe("delta beta alpha\n");
+    expect(runShell(String.raw`printf '%s\n' 'alpha beta gamma delta' | get_columns 4 2 1`)).toMatchInlineSnapshot(`
+      "delta beta alpha
+      "
+    `);
   });
 
   it("get_columns passes input through when no columns are provided", () => {
-    expect(runShell(String.raw`printf '%s\n' 'alpha beta' | get_columns`)).toBe("alpha beta\n");
+    expect(runShell(String.raw`printf '%s\n' 'alpha beta' | get_columns`)).toMatchInlineSnapshot(`
+      "alpha beta
+      "
+    `);
   });
 
   it("get_column_by treats its delimiter as literal text", () => {
-    expect(runShell(String.raw`printf '%s\n' 'alpha.*beta.*gamma' | get_column_by '.*' 2`)).toBe("beta\n");
+    expect(runShell(String.raw`printf '%s\n' 'alpha.*beta.*gamma' | get_column_by '.*' 2`)).toMatchInlineSnapshot(`
+      "beta
+      "
+    `);
   });
 
   it("get_columns rejects a non-numeric column", () => {
     const result = runShellResult(String.raw`printf '%s\n' 'alpha beta' | get_columns 1 nope`);
-    expect(result.status).toBe(2);
-    expect(result.stderr).toBe("get_columns: every column must be a positive integer\n");
+    expect(result.status).toMatchInlineSnapshot(`2`);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "get_columns: every column must be a positive integer
+      "
+    `);
   });
 
   for (const name of ["truncate_after", "truncate_before", "trim", "get_column", "get_columns", "get_column_by"]) {

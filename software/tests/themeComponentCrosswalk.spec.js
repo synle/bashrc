@@ -96,7 +96,7 @@ describe("native component identity", () => {
   it.each(["vscode", "sublime", "zed", "vim", "pi", "opencode", "claude", "gemini", "windows_terminal"])(
     "accepts an empty %s component set",
     (app) => {
-      expect(componentKeys(app, {})).toEqual([]);
+      expect(componentKeys(app, {})).toMatchInlineSnapshot(`[]`);
     },
   );
   it.each([null, [], "bad", 0, false])("rejects malformed roots: %s", (source) => {
@@ -127,7 +127,7 @@ describe("named native states", () => {
 describe("complete bounded source union", () => {
   it("covers both appearances and leaves captured-only scopes explicit", () => {
     const report = buildCrosswalk();
-    expect(report.entries).toHaveLength(24);
+    expect((report.entries).length).toMatchInlineSnapshot(`24`);
     expect(report.boundary).toContain("not every native schema");
     const dark = report.entries.find((entry) => entry.app === "vim" && entry.mode === "dark");
     expect(dark.components.find((entry) => entry.key === "highlights/CursorLineConceal")).toMatchInlineSnapshot(`
@@ -154,12 +154,12 @@ describe("complete bounded source union", () => {
     expect(JSON.stringify(report)).not.toMatch(/#[0-9a-f]{3,8}\b/i);
     expect(
       report.entries.flatMap((entry) => entry.components.filter((component) => !component.active && !component.capturedReference)),
-    ).toEqual([]);
+    ).toMatchInlineSnapshot(`[]`);
   });
 
   it("emits parseable CLI JSON with the same complete inventory", () => {
     const result = spawnSync(process.execPath, ["software/tools/theme-component-crosswalk.js"], { encoding: "utf8", timeout: 5000 });
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(JSON.parse(result.stdout)).toEqual(buildCrosswalk());
   });
 
@@ -169,6 +169,10 @@ describe("complete bounded source union", () => {
     fs.mkdirSync(path.join(folder, "theme/sy"), { recursive: true });
     fs.writeFileSync(path.join(folder, "theme/sy/vscode_dark.jsonc"), "{ broken");
     expect(() => buildCrosswalk(folder)).toThrow("Invalid theme JSONC");
-    expect(fs.readdirSync(path.join(folder, "theme/sy"))).toEqual(["vscode_dark.jsonc"]);
+    expect(fs.readdirSync(path.join(folder, "theme/sy"))).toMatchInlineSnapshot(`
+      [
+        "vscode_dark.jsonc",
+      ]
+    `);
   });
 });

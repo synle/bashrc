@@ -209,7 +209,7 @@ function formatDirect(body, formatter, extension) {
 
 function readHar(harFolder) {
   const files = fs.readdirSync(harFolder).filter((f) => f.endsWith(".har"));
-  expect(files).toHaveLength(1);
+  expect((files).length).toMatchInlineSnapshot(`1`);
   expect(files[0]).toMatch(/^\d{2}-\d{2}-\d{4}\.har$/);
   return JSON.parse(fs.readFileSync(path.join(harFolder, files[0]), "utf-8"));
 }
@@ -224,14 +224,14 @@ describe("curl wrapper HAR capture", () => {
     });
 
     const har = readHar(harFolder);
-    expect(har.log.version).toBe("1.2");
-    expect(har.log.entries).toHaveLength(1);
+    expect(har.log.version).toMatchInlineSnapshot(`"1.2"`);
+    expect((har.log.entries).length).toMatchInlineSnapshot(`1`);
 
     const entry = har.log.entries[0];
-    expect(entry.request.method).toBe("GET");
-    expect(entry.request.url).toBe("https://api.example.com/thing.json");
-    expect(entry.response.status).toBe(200);
-    expect(entry.response.content.mimeType).toBe("application/json");
+    expect(entry.request.method).toMatchInlineSnapshot(`"GET"`);
+    expect(entry.request.url).toMatchInlineSnapshot(`"https://api.example.com/thing.json"`);
+    expect(entry.response.status).toMatchInlineSnapshot(`200`);
+    expect(entry.response.content.mimeType).toMatchInlineSnapshot(`"application/json"`);
     expect(entry.response.content.text).toBe(body);
     expect(entry.startedDateTime).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$/);
     expect(entry.timings.wait).toBeGreaterThan(0);
@@ -261,7 +261,7 @@ describe("curl wrapper HAR capture", () => {
     });
 
     const entry = readHar(harFolder).log.entries[0];
-    expect(entry.request.method).toBe("POST");
+    expect(entry.request.method).toMatchInlineSnapshot(`"POST"`);
     expect(entry.request.headers).toContainEqual({ name: "X-Trace", value: "abc123" });
   });
 

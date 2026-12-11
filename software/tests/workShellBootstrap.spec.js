@@ -60,8 +60,8 @@ async function renderStartup() {
       timeout: 5000,
     },
   );
-  expect(common.status).toBe(0);
-  expect(common.stderr).toBe("");
+  expect(common.status).toMatchInlineSnapshot(`0`);
+  expect(common.stderr).toMatchInlineSnapshot(`""`);
   const cache = getIndexConstant("BASH_SYLE_CACHE_PATH").split("/mock/home").join(home);
   fs.mkdirSync(path.dirname(cache), { recursive: true });
   fs.writeFileSync(cache, "");
@@ -83,9 +83,13 @@ describe("work shell startup", () => {
       encoding: "utf8",
       timeout: 5000,
     });
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("alpha\nzeta\n");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "alpha
+      zeta
+      "
+    `);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("defers files added after generation until refresh and the next shell", async () => {
@@ -96,25 +100,28 @@ describe("work shell startup", () => {
       encoding: "utf8",
       timeout: 5000,
     });
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     const refresh = spawnSync("/bin/bash", ["--noprofile", "--norc", "-c", '. "$HOME/.bash_syle_common"; refresh_profiles'], {
       env: { ...process.env, HOME: home, BASH_ENV: "" },
       encoding: "utf8",
       timeout: 5000,
     });
-    expect(refresh.status).toBe(0);
-    expect(refresh.stdout).toBe("");
-    expect(refresh.stderr).toBe("");
+    expect(refresh.status).toMatchInlineSnapshot(`0`);
+    expect(refresh.stdout).toMatchInlineSnapshot(`""`);
+    expect(refresh.stderr).toMatchInlineSnapshot(`""`);
     const next = spawnSync("/bin/bash", ["--noprofile", "--norc", startup], {
       env: { ...process.env, HOME: home, BASH_ENV: "" },
       encoding: "utf8",
       timeout: 5000,
     });
-    expect(next.status).toBe(0);
-    expect(next.stdout).toBe("later\n");
-    expect(next.stderr).toBe("");
+    expect(next.status).toMatchInlineSnapshot(`0`);
+    expect(next.stdout).toMatchInlineSnapshot(`
+      "later
+      "
+    `);
+    expect(next.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("does not repeat overlay effects when the entry point is read twice", async () => {
@@ -125,8 +132,11 @@ describe("work shell startup", () => {
       encoding: "utf8",
       timeout: 5000,
     });
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("once\n");
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "once
+      "
+    `);
     expect(result.stderr).toContain("skipped already loaded script:");
   });
 
@@ -138,8 +148,11 @@ describe("work shell startup", () => {
       encoding: "utf8",
       timeout: 5000,
     });
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("once\n");
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "once
+      "
+    `);
     expect(result.stderr).toContain(`[Warning] safe_source skipped already loaded script: ${home}/.work_once.bash\n`);
   });
 
@@ -157,9 +170,12 @@ describe("work shell startup", () => {
       encoding: "utf8",
       timeout: 5000,
     });
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("login\n");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "login
+      "
+    `);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("quotes shell metacharacters in discovered filenames without executing them", async () => {
@@ -170,10 +186,13 @@ describe("work shell startup", () => {
       encoding: "utf8",
       timeout: 5000,
     });
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("quoted\n");
-    expect(result.stderr).toBe("");
-    expect(fs.existsSync(path.join(home, "injected"))).toBe(false);
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "quoted
+      "
+    `);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
+    expect(fs.existsSync(path.join(home, "injected"))).toMatchInlineSnapshot(`false`);
   });
 
   it("skips protected overlay names and symlinks to protected targets", async () => {
@@ -186,9 +205,9 @@ describe("work shell startup", () => {
       encoding: "utf8",
       timeout: 5000,
     });
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("fails before writing profiles when the shared helper is unavailable", async () => {
@@ -203,9 +222,9 @@ describe("work shell startup", () => {
     const startup = await renderStartup();
     const content = fs.readFileSync(startup, "utf8");
     const entry = content.match(/# BEGIN Sy bashrc - entry point\n([\s\S]*?)# END Sy bashrc - entry point/)[1];
-    expect(entry.startsWith(`. '${home}/.bash_syle_common'\n# BEGIN Sy bashrc - autogenerated manged profile sources\n`)).toBe(true);
+    expect(entry.startsWith(`. '${home}/.bash_syle_common'\n# BEGIN Sy bashrc - autogenerated manged profile sources\n`)).toMatchInlineSnapshot(`true`);
     expect(entry).not.toMatch(/declare -F safe_source|function (?:_safe_source_resolve|refresh_profiles)/);
-    expect(entry.endsWith("# END Sy bashrc - autogenerated manged profile sources\n")).toBe(true);
+    expect(entry.endsWith("# END Sy bashrc - autogenerated manged profile sources\n")).toMatchInlineSnapshot(`true`);
     expect(content).not.toContain("for _sy_work_file");
     expect(content).not.toContain("# Generated by refresh_profiles.");
     expect(content).toMatch(/# BEGIN Sy bashrc - autogenerated manged profile sources\n# Refreshed at epoch: [0-9]+\n/);
@@ -224,18 +243,21 @@ describe("work shell startup", () => {
       encoding: "utf8",
       timeout: 5000,
     });
-    expect(current.status).toBe(0);
-    expect(current.stdout).toBe("");
-    expect(current.stderr).toBe("");
+    expect(current.status).toMatchInlineSnapshot(`0`);
+    expect(current.stdout).toMatchInlineSnapshot(`""`);
+    expect(current.stderr).toMatchInlineSnapshot(`""`);
     expect(fs.readFileSync(startup, "utf8")).toContain(".work_added.bash");
     const next = spawnSync("/bin/bash", ["--noprofile", "--norc", startup], {
       env: { ...process.env, HOME: home, BASH_ENV: "" },
       encoding: "utf8",
       timeout: 5000,
     });
-    expect(next.status).toBe(0);
-    expect(next.stdout).toBe("added\n");
-    expect(next.stderr).toBe("");
+    expect(next.status).toMatchInlineSnapshot(`0`);
+    expect(next.stdout).toMatchInlineSnapshot(`
+      "added
+      "
+    `);
+    expect(next.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("retains entry-point placement and unrelated user content on regeneration", async () => {
@@ -243,8 +265,8 @@ describe("work shell startup", () => {
     await renderStartup();
     const startup = await renderStartup();
     const content = fs.readFileSync(startup, "utf8");
-    expect(content.startsWith("# user before\n# BEGIN Sy bashrc - entry point\n")).toBe(true);
-    expect(content.endsWith(`# END ${sourcesKey}\n# END Sy bashrc - entry point\n# user after`)).toBe(true);
+    expect(content.startsWith("# user before\n# BEGIN Sy bashrc - entry point\n")).toMatchInlineSnapshot(`true`);
+    expect(content.endsWith(`# END ${sourcesKey}\n# END Sy bashrc - entry point\n# user after`)).toMatchInlineSnapshot(`true`);
     expect(content.match(/^# BEGIN Sy bashrc - autogenerated manged profile sources$/gm)).toMatchInlineSnapshot(`
       [
         "# BEGIN Sy bashrc - autogenerated manged profile sources",
@@ -255,14 +277,14 @@ describe("work shell startup", () => {
   it("is valid and silent when no overlay matches", async () => {
     const startup = await renderStartup();
     const syntax = spawnSync("/bin/bash", ["-n", startup], { encoding: "utf8", timeout: 5000 });
-    expect(syntax.status).toBe(0);
+    expect(syntax.status).toMatchInlineSnapshot(`0`);
     const result = spawnSync("/bin/bash", ["--noprofile", "--norc", startup], {
       env: { ...process.env, HOME: home, BASH_ENV: "" },
       encoding: "utf8",
       timeout: 5000,
     });
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 });

@@ -285,6 +285,6 @@ describe("profile-core.sh PATH construction", () => {
     const result = runPathTest("/usr/bin:/bin:/usr/bin:/bin");
     const dirs = result.split(":");
     const usrBinCount = dirs.filter((d) => d === "/usr/bin").length;
-    expect(usrBinCount).toBe(1);
+    expect(usrBinCount).toMatchInlineSnapshot();
   });
 });

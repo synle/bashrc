@@ -78,10 +78,10 @@ describe("Decky selected repository bytes win on every rerun", () => {
     fs.writeFileSync(path.join(f.home, "homebrew/plugins/unrelated-plugin/plugin.json"), '{"name":"Unrelated"}');
     apply(f, "selected repo payload");
     apply(f, "selected repo payload");
-    expect(fs.readFileSync(path.join(plugin, "dist/index.js"), "utf8")).toBe("selected repo payload");
-    expect(fs.readFileSync(path.join(plugin, "package.json"), "utf8")).toBe('{"version":"2.0"}');
-    expect(fs.readFileSync(path.join(plugin, "settings.json"), "utf8")).toBe('{"keep":true}');
+    expect(fs.readFileSync(path.join(plugin, "dist/index.js"), "utf8")).toMatchInlineSnapshot(`"selected repo payload"`);
+    expect(fs.readFileSync(path.join(plugin, "package.json"), "utf8")).toMatchInlineSnapshot(`"{"version":"2.0"}"`);
+    expect(fs.readFileSync(path.join(plugin, "settings.json"), "utf8")).toMatchInlineSnapshot(`"{"keep":true}"`);
     expect(fs.statSync(path.join(plugin, "settings.json")).mode & 0o777).toBe(0o600);
-    expect(fs.readFileSync(path.join(f.home, "homebrew/plugins/unrelated-plugin/plugin.json"), "utf8")).toBe('{"name":"Unrelated"}');
+    expect(fs.readFileSync(path.join(f.home, "homebrew/plugins/unrelated-plugin/plugin.json"), "utf8")).toMatchInlineSnapshot(`"{"name":"Unrelated"}"`);
   });
 });

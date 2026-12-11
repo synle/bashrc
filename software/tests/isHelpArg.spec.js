@@ -72,7 +72,7 @@ describe("is_help_arg — profile-core.sh + common-functions.bash mirrored helpe
       describe("recognized triggers (lowercase)", () => {
         for (const arg of ["help", "--help", "-help", "/help", "-h", "?", "-?", "/?"]) {
           it(`'${arg}' → match`, () => {
-            expect(callIsHelpArg(body, arg)).toBe(true);
+            expect(callIsHelpArg(body, arg)).toMatchInlineSnapshot(`true`);
           });
         }
       });
@@ -80,7 +80,7 @@ describe("is_help_arg — profile-core.sh + common-functions.bash mirrored helpe
       describe("recognized triggers (case-insensitive)", () => {
         for (const arg of ["HELP", "Help", "--HELP", "--Help", "-HELP", "/HELP", "-H"]) {
           it(`'${arg}' → match`, () => {
-            expect(callIsHelpArg(body, arg)).toBe(true);
+            expect(callIsHelpArg(body, arg)).toMatchInlineSnapshot(`true`);
           });
         }
       });
@@ -102,7 +102,7 @@ describe("is_help_arg — profile-core.sh + common-functions.bash mirrored helpe
           "help me",
         ]) {
           it(`'${arg}' → no match`, () => {
-            expect(callIsHelpArg(body, arg)).toBe(false);
+            expect(callIsHelpArg(body, arg)).toMatchInlineSnapshot(`false`);
           });
         }
       });
@@ -112,11 +112,11 @@ describe("is_help_arg — profile-core.sh + common-functions.bash mirrored helpe
         // must always work regardless of LC_ALL — these tests catch any
         // accidental switch to a parameter expansion that requires bash 4.
         it("'-h' with weird LC_ALL still matches", () => {
-          expect(runBashScript(`LC_ALL=C\n${body}\nis_help_arg "-h"`)).toBe(true);
+          expect(runBashScript(`LC_ALL=C\n${body}\nis_help_arg "-h"`)).toMatchInlineSnapshot(`true`);
         });
 
         it("missing arg (zero positional params) → no match", () => {
-          expect(runBashScript(`${body}\nis_help_arg`)).toBe(false);
+          expect(runBashScript(`${body}\nis_help_arg`)).toMatchInlineSnapshot(`false`);
         });
       });
     });

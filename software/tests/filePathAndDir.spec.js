@@ -21,7 +21,11 @@ describe("findPathList", () => {
       { name: "index.js", isDirectory: () => false, isFile: () => true },
     ];
     const result = findPathList("/src", /^src$/, { type: "folder" });
-    expect(result).toEqual(["/src/src"]);
+    expect(result).toMatchInlineSnapshot(`
+      [
+        "/src/src",
+      ]
+    `);
   });
 
   it("should return matching files with type file", () => {
@@ -31,7 +35,12 @@ describe("findPathList", () => {
       { name: "app.js", isDirectory: () => false, isFile: () => true },
     ];
     const result = findPathList("/src", /\.js$/, { type: "file" });
-    expect(result).toEqual(["/src/index.js", "/src/app.js"]);
+    expect(result).toMatchInlineSnapshot(`
+      [
+        "/src/index.js",
+        "/src/app.js",
+      ]
+    `);
   });
 
   it("should return all entry types with type any", () => {
@@ -40,18 +49,23 @@ describe("findPathList", () => {
       { name: "target.js", isDirectory: () => false, isFile: () => true },
     ];
     const result = findPathList("/mixed", /target/);
-    expect(result).toEqual(["/mixed/target", "/mixed/target.js"]);
+    expect(result).toMatchInlineSnapshot(`
+      [
+        "/mixed/target",
+        "/mixed/target.js",
+      ]
+    `);
   });
 
   it("should return empty array when no entries match", () => {
     mockFsDirEntries["/src"] = [{ name: "lib", isDirectory: () => true, isFile: () => false }];
     const result = findPathList("/src", /^nothing$/, { type: "folder" });
-    expect(result).toEqual([]);
+    expect(result).toMatchInlineSnapshot(`[]`);
   });
 
   it("should return empty array when directory does not exist", () => {
     const result = findPathList("/nonexistent", /test/);
-    expect(result).toEqual([]);
+    expect(result).toMatchInlineSnapshot(`[]`);
   });
 
   it("should support string matcher", () => {
@@ -60,7 +74,11 @@ describe("findPathList", () => {
       { name: "local", isDirectory: () => true, isFile: () => false },
     ];
     const result = findPathList("/opt", "homebrew", { type: "folder" });
-    expect(result).toEqual(["/opt/homebrew"]);
+    expect(result).toMatchInlineSnapshot(`
+      [
+        "/opt/homebrew",
+      ]
+    `);
   });
 
   it("should find files recursively", () => {
@@ -70,7 +88,11 @@ describe("findPathList", () => {
     ];
     mockFsDirEntries["/project/src"] = [{ name: "app.js", isDirectory: () => false, isFile: () => true }];
     const result = findPathList("/project", /\.js$/, { type: "file", recursive: true });
-    expect(result).toEqual(["/project/src/app.js"]);
+    expect(result).toMatchInlineSnapshot(`
+      [
+        "/project/src/app.js",
+      ]
+    `);
   });
 });
 
@@ -80,7 +102,7 @@ describe("findPath", () => {
       { name: "c", isDirectory: () => true, isFile: () => false },
       { name: "d", isDirectory: () => true, isFile: () => false },
     ];
-    expect(findPath("/mnt", /^d$/, { type: "folder" })).toBe("/mnt/d");
+    expect(findPath("/mnt", /^d$/, { type: "folder" })).toMatchInlineSnapshot(`"/mnt/d"`);
   });
 
   it("should return null when nothing matches", () => {
@@ -95,7 +117,7 @@ describe("findPath", () => {
   it("should find file recursively", () => {
     mockFsDirEntries["/project"] = [{ name: "src", isDirectory: () => true, isFile: () => false }];
     mockFsDirEntries["/project/src"] = [{ name: "app.js", isDirectory: () => false, isFile: () => true }];
-    expect(findPath("/project", /app\.js/, { type: "file", recursive: true })).toBe("/project/src/app.js");
+    expect(findPath("/project", /app\.js/, { type: "file", recursive: true })).toMatchInlineSnapshot(`"/project/src/app.js"`);
   });
 
   it("should return null for recursive search when file not found", () => {
@@ -115,7 +137,7 @@ describe("findPathFromList", () => {
       ],
       { type: "folder" },
     );
-    expect(result).toBe("/opt/homebrew");
+    expect(result).toMatchInlineSnapshot(`"/opt/homebrew"`);
   });
 
   it("should return null when nothing matches", () => {
@@ -128,16 +150,16 @@ describe("findPathFromList", () => {
 describe("pathExists", () => {
   it("should return true when a matching entry exists", () => {
     mockFsDirEntries["/apps"] = [{ name: "Chrome.app", isDirectory: () => true, isFile: () => false }];
-    expect(pathExists("/apps", /^Chrome\.app$/)).toBe(true);
+    expect(pathExists("/apps", /^Chrome\.app$/)).toMatchInlineSnapshot(`true`);
   });
 
   it("should return false when no entry matches", () => {
     mockFsDirEntries["/apps"] = [{ name: "Safari.app", isDirectory: () => true, isFile: () => false }];
-    expect(pathExists("/apps", /^Chrome\.app$/)).toBe(false);
+    expect(pathExists("/apps", /^Chrome\.app$/)).toMatchInlineSnapshot(`false`);
   });
 
   it("should return false when directory does not exist", () => {
-    expect(pathExists("/nonexistent", /test/)).toBe(false);
+    expect(pathExists("/nonexistent", /test/)).toMatchInlineSnapshot(`false`);
   });
 
   it("should match only files when type is file", () => {
@@ -145,8 +167,8 @@ describe("pathExists", () => {
       { name: "chrome", isDirectory: () => false, isFile: () => true },
       { name: "chrome-dir", isDirectory: () => true, isFile: () => false },
     ];
-    expect(pathExists("/bin", /^chrome$/, "file")).toBe(true);
-    expect(pathExists("/bin", /^chrome-dir$/, "file")).toBe(false);
+    expect(pathExists("/bin", /^chrome$/, "file")).toMatchInlineSnapshot(`true`);
+    expect(pathExists("/bin", /^chrome-dir$/, "file")).toMatchInlineSnapshot(`false`);
   });
 
   it("should match only folders when type is folder", () => {
@@ -154,46 +176,46 @@ describe("pathExists", () => {
       { name: "Brave.app", isDirectory: () => true, isFile: () => false },
       { name: "brave-bin", isDirectory: () => false, isFile: () => true },
     ];
-    expect(pathExists("/apps", /^Brave\.app$/, "folder")).toBe(true);
-    expect(pathExists("/apps", /^brave-bin$/, "folder")).toBe(false);
+    expect(pathExists("/apps", /^Brave\.app$/, "folder")).toMatchInlineSnapshot(`true`);
+    expect(pathExists("/apps", /^brave-bin$/, "folder")).toMatchInlineSnapshot(`false`);
   });
 
   it("should match either file or folder when type is omitted", () => {
     mockFsDirEntries["/mixed"] = [{ name: "target", isDirectory: () => false, isFile: () => true }];
-    expect(pathExists("/mixed", /^target$/)).toBe(true);
+    expect(pathExists("/mixed", /^target$/)).toMatchInlineSnapshot(`true`);
 
     mockFsDirEntries["/mixed"] = [{ name: "target", isDirectory: () => true, isFile: () => false }];
-    expect(pathExists("/mixed", /^target$/)).toBe(true);
+    expect(pathExists("/mixed", /^target$/)).toMatchInlineSnapshot(`true`);
   });
 
   it("should check simple path existence without targetMatch", () => {
     mockFsExistence["/exists/file.txt"] = true;
-    expect(pathExists("/exists/file.txt")).toBe(true);
+    expect(pathExists("/exists/file.txt")).toMatchInlineSnapshot(`true`);
   });
 
   it("should return false for non-existent simple path", () => {
-    expect(pathExists("/does/not/exist")).toBe(false);
+    expect(pathExists("/does/not/exist")).toMatchInlineSnapshot(`false`);
   });
 
   it("should check statSync when type is provided without targetMatch", () => {
     mockFsExistence["/test/file.txt"] = { type: "file" };
-    expect(pathExists("/test/file.txt", undefined, "file")).toBe(true);
-    expect(pathExists("/test/file.txt", undefined, "folder")).toBe(false);
+    expect(pathExists("/test/file.txt", undefined, "file")).toMatchInlineSnapshot(`true`);
+    expect(pathExists("/test/file.txt", undefined, "folder")).toMatchInlineSnapshot(`false`);
   });
 
   it("should check statSync for folder type without targetMatch", () => {
     mockFsExistence["/test/mydir"] = { type: "dir" };
-    expect(pathExists("/test/mydir", undefined, "folder")).toBe(true);
-    expect(pathExists("/test/mydir", undefined, "file")).toBe(false);
+    expect(pathExists("/test/mydir", undefined, "folder")).toMatchInlineSnapshot(`true`);
+    expect(pathExists("/test/mydir", undefined, "file")).toMatchInlineSnapshot(`false`);
   });
 
   it("should return true for unknown type without targetMatch", () => {
     mockFsExistence["/test/something"] = { type: "file" };
-    expect(pathExists("/test/something", undefined, "other")).toBe(true);
+    expect(pathExists("/test/something", undefined, "other")).toMatchInlineSnapshot(`true`);
   });
 
   it("should return false when statSync throws (catch block)", () => {
-    expect(pathExists("/nonexistent_path_xyz", undefined, "file")).toBe(false);
+    expect(pathExists("/nonexistent_path_xyz", undefined, "file")).toMatchInlineSnapshot(`false`);
   });
 });
 
@@ -206,7 +228,11 @@ describe("deprecated wrappers", () => {
         { name: "index.js", isDirectory: () => false, isFile: () => true },
       ];
       const result = findDirList("/src", /^src$/);
-      expect(result).toEqual(["/src/src"]);
+      expect(result).toMatchInlineSnapshot(`
+        [
+          "/src/src",
+        ]
+      `);
     });
 
     it("should return first match when returnFirstMatch is true", () => {
@@ -215,7 +241,7 @@ describe("deprecated wrappers", () => {
         { name: "beta", isDirectory: () => true, isFile: () => false },
       ];
       const result = findDirList("/src", /.*/, true);
-      expect(result).toBe("/src/alpha");
+      expect(result).toMatchInlineSnapshot(`"/src/alpha"`);
     });
   });
 
@@ -225,7 +251,7 @@ describe("deprecated wrappers", () => {
         { name: "c", isDirectory: () => true, isFile: () => false },
         { name: "d", isDirectory: () => true, isFile: () => false },
       ];
-      expect(findDirSingle("/mnt", /^d$/)).toBe("/mnt/d");
+      expect(findDirSingle("/mnt", /^d$/)).toMatchInlineSnapshot(`"/mnt/d"`);
     });
   });
 
@@ -233,7 +259,7 @@ describe("deprecated wrappers", () => {
     it("should find a file in a subdirectory", () => {
       mockFsDirEntries["/project"] = [{ name: "src", isDirectory: () => true, isFile: () => false }];
       mockFsDirEntries["/project/src"] = [{ name: "app.js", isDirectory: () => false, isFile: () => true }];
-      expect(findFileRecursive("/project", /app\.js/)).toBe("/project/src/app.js");
+      expect(findFileRecursive("/project", /app\.js/)).toMatchInlineSnapshot(`"/project/src/app.js"`);
     });
   });
 
@@ -244,7 +270,7 @@ describe("deprecated wrappers", () => {
         ["/nonexistent", /test/],
         ["/opt", /homebrew/],
       ]);
-      expect(result).toBe("/opt/homebrew");
+      expect(result).toMatchInlineSnapshot(`"/opt/homebrew"`);
     });
   });
 });

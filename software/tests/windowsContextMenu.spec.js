@@ -142,7 +142,7 @@ describe("Windows startup folder", () => {
       encoding: "utf8",
       timeout: 10000,
     });
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout.trim()).toBe(fs.realpathSync(process.cwd()));
   });
 });
@@ -153,9 +153,9 @@ const hasPwsh = spawnSync("pwsh", ["-NoLogo", "-NoProfile", "-NonInteractive", "
 describe.skipIf(!hasPwsh)("Explorer maintenance consumer (PowerShell integration; registry fixture)", () => {
   it("exports and removes sixteen Git keys and writes three root-safe user commands", () => {
     const result = runMaintenance();
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.output.Removed).toHaveLength(16);
-    expect(result.output.Exports).toHaveLength(24);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect((result.output.Removed).length).toMatchInlineSnapshot(`16`);
+    expect((result.output.Exports).length).toMatchInlineSnapshot(`24`);
     expect(result.output.Removed).toEqual(
       expect.arrayContaining([
         "Registry::HKEY_CURRENT_USER\\Software\\Classes\\Drive\\shell\\git_gui",
@@ -185,9 +185,9 @@ describe.skipIf(!hasPwsh)("Explorer maintenance consumer (PowerShell integration
 
   it.each(["modern", "modern-wsl"])("prefers the discovered pwsh executable with a quoted path (%s)", (scenario) => {
     const result = runMaintenance(scenario);
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     const commands = result.output.Commands.filter(({ Key }) => Key.includes("\\Powershell\\"));
-    expect(commands).toHaveLength(3);
+    expect((commands).length).toMatchInlineSnapshot(`3`);
     expect(commands.every(({ Value }) => Value === '"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -NoExit -WorkingDirectory "%V\\."')).toBe(
       true,
     );
@@ -195,10 +195,10 @@ describe.skipIf(!hasPwsh)("Explorer maintenance consumer (PowerShell integration
 
   it.each(["wsl", "modern-wsl"])("writes consistently labeled optional WSL entries (%s)", (scenario) => {
     const result = runMaintenance(scenario);
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     const commands = result.output.Commands.filter(({ Key }) => Key.includes("\\SyWSL\\"));
-    expect(commands).toHaveLength(3);
-    expect(commands.every(({ Value }) => Value === '"C:\\Windows\\System32\\wsl.exe" --cd "%V\\."')).toBe(true);
+    expect((commands).length).toMatchInlineSnapshot(`3`);
+    expect(commands.every(({ Value }) => Value === '"C:\\Windows\\System32\\wsl.exe" --cd "%V\\."')).toMatchInlineSnapshot(`true`);
     expect(result.output.Labels.map(({ Value }) => Value)).toEqual([
       "Open PowerShell Here",
       "Open Linux Shell Here",
@@ -207,7 +207,7 @@ describe.skipIf(!hasPwsh)("Explorer maintenance consumer (PowerShell integration
       "Open PowerShell Here",
       "Open Linux Shell Here",
     ]);
-    expect(result.output.Exports).toHaveLength(27);
+    expect((result.output.Exports).length).toMatchInlineSnapshot(`27`);
   });
 
   it.each([
@@ -215,7 +215,7 @@ describe.skipIf(!hasPwsh)("Explorer maintenance consumer (PowerShell integration
     ["terminal-modern", '"C:\\Program Files\\PowerShell\\7\\pwsh.exe"'],
   ])("hosts the selected PowerShell in Terminal when available (%s)", (scenario, binary) => {
     const result = runMaintenance(scenario);
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.output.Commands.map(({ Value }) => Value)).toEqual(
       Array(3).fill(
         '"C:\\Users\\Test User\\AppData\\Local\\Microsoft\\WindowsApps\\wt.exe" new-tab --startingDirectory "%V\\." ' + binary + " -NoExit",
@@ -225,9 +225,9 @@ describe.skipIf(!hasPwsh)("Explorer maintenance consumer (PowerShell integration
 
   it("hides denied Git verbs and built-in WSL verbs for the current user", () => {
     const result = runMaintenance("denied");
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.output.Removed).toHaveLength(8);
-    expect(result.output.Hidden).toHaveLength(12);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect((result.output.Removed).length).toMatchInlineSnapshot(`8`);
+    expect((result.output.Hidden).length).toMatchInlineSnapshot(`12`);
     expect(result.output.Hidden[0]).toEqual({
       Key: "Registry::HKEY_CURRENT_USER\\Software\\Classes\\Directory\\shell\\git_gui",
       Name: "LegacyDisable",
@@ -237,45 +237,45 @@ describe.skipIf(!hasPwsh)("Explorer maintenance consumer (PowerShell integration
 
   it("creates PowerShell overrides without deleting or exporting absent keys", () => {
     const result = runMaintenance("absent");
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.output.Removed).toEqual([]);
-    expect(result.output.Exports).toEqual([]);
-    expect(result.output.Commands).toHaveLength(3);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.output.Removed).toMatchInlineSnapshot(`[]`);
+    expect(result.output.Exports).toMatchInlineSnapshot(`[]`);
+    expect((result.output.Commands).length).toMatchInlineSnapshot(`3`);
   });
 
   it("rejects non-Windows execution without registry changes", () => {
     const result = runMaintenance("non-windows");
-    expect(result.status).toBe(1);
-    expect(result.output.Error).toBe("Run this script on Windows.");
-    expect(result.output.Removed).toEqual([]);
-    expect(result.output.Commands).toEqual([]);
-    expect(result.output.Hidden).toEqual([]);
+    expect(result.status).toMatchInlineSnapshot(`1`);
+    expect(result.output.Error).toMatchInlineSnapshot(`"Run this script on Windows."`);
+    expect(result.output.Removed).toMatchInlineSnapshot(`[]`);
+    expect(result.output.Commands).toMatchInlineSnapshot(`[]`);
+    expect(result.output.Hidden).toMatchInlineSnapshot(`[]`);
   });
 
   it("makes no registry changes when the first export fails", () => {
     const result = runMaintenance("backup-failure");
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.output.Error).toContain("Registry backup failed");
-    expect(result.output.Removed).toEqual([]);
-    expect(result.output.Commands).toEqual([]);
-    expect(result.output.Hidden).toEqual([]);
+    expect(result.output.Removed).toMatchInlineSnapshot(`[]`);
+    expect(result.output.Commands).toMatchInlineSnapshot(`[]`);
+    expect(result.output.Hidden).toMatchInlineSnapshot(`[]`);
   });
 
   it("preserves first-run backups when maintenance runs twice", () => {
     const result = runMaintenance("twice");
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.output.Exports).toHaveLength(24);
-    expect(result.output.Blocked).toHaveLength(4);
-    expect(result.output.Hidden).toHaveLength(8);
-    expect(result.output.Commands).toHaveLength(6);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect((result.output.Exports).length).toMatchInlineSnapshot(`24`);
+    expect((result.output.Blocked).length).toMatchInlineSnapshot(`4`);
+    expect((result.output.Hidden).length).toMatchInlineSnapshot(`8`);
+    expect((result.output.Commands).length).toMatchInlineSnapshot(`6`);
     expect(result.output.Commands[3]).toEqual(result.output.Commands[0]);
   });
 
   it("does not disguise unexpected deletion failures as permission fallback", () => {
     const result = runMaintenance("unexpected");
-    expect(result.status).toBe(1);
-    expect(result.output.Error).toBe("fixture IO failure");
-    expect(result.output.Hidden).toEqual([]);
-    expect(result.output.Commands).toEqual([]);
+    expect(result.status).toMatchInlineSnapshot(`1`);
+    expect(result.output.Error).toMatchInlineSnapshot(`"fixture IO failure"`);
+    expect(result.output.Hidden).toMatchInlineSnapshot(`[]`);
+    expect(result.output.Commands).toMatchInlineSnapshot(`[]`);
   });
 });

@@ -93,7 +93,7 @@ describe("MCP client selection", () => {
     await expect(getIndexFunction("deploySharedMcpServers")("/mock/mcp.json", {}, "standard", "pi")).rejects.toThrow(
       "MCP excludeClients must be an array of supported client names",
     );
-    expect(fileSystem["/mock/mcp.json"]).toBe('{"keep":true}');
+    expect(fileSystem["/mock/mcp.json"]).toMatchInlineSnapshot(`"{"keep":true}"`);
     expect(fileSystem["/mock/mcp.json.bak_original"]).toBeUndefined();
     expect(fileSystem["/mock/mcp.json.bak_latest"]).toBeUndefined();
   });
@@ -206,7 +206,7 @@ describe("MCP client selection", () => {
     await expect(getIndexFunction("deploySharedMcpServers")("/mock/mcp.json")).rejects.toThrow(
       "MCP registry names must be unique after lowercasing",
     );
-    expect(fileSystem["/mock/mcp.json"]).toBe('{"mcpServers":{"captain":{"command":"captain"}}}');
+    expect(fileSystem["/mock/mcp.json"]).toMatchInlineSnapshot(`"{"mcpServers":{"captain":{"command":"captain"}}}"`);
     expect(fileSystem["/mock/mcp.json.bak_original"]).toBeUndefined();
   });
 });

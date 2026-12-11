@@ -33,8 +33,8 @@ function runFavorite(shell, setup, selection = "favorite_alias") {
     timeout: 3000,
   });
   expect(result.error).toBeUndefined();
-  expect(result.stderr).toBe("");
-  expect(result.status).toBe(0);
+  expect(result.stderr).toMatchInlineSnapshot(`""`);
+  expect(result.status).toMatchInlineSnapshot(`0`);
   return result.stdout.trimEnd().split("\n");
 }
 
@@ -213,6 +213,10 @@ describe.each(["/bin/bash", "bash"])("bookmark alias chains (%s subprocess)", (s
 
   it("does not resolve or execute anything when the picker is cancelled", () => {
     const lines = runFavorite(shell, "function favorite_alias() { printf '%s\\n' UNEXPECTED; }", "");
-    expect(lines).toEqual([""]);
+    expect(lines).toMatchInlineSnapshot(`
+      [
+        "",
+      ]
+    `);
   });
 });

@@ -94,10 +94,10 @@ describe("Vim mouse settings", () => {
 
 describe("Vim Visual-Multi case keybindings", () => {
   it("keeps the supplied sample's case-sensitive match counts distinct", () => {
-    expect(MULTI_CURSOR_SAMPLE.match(/alpha/gi)).toHaveLength(3);
-    expect(MULTI_CURSOR_SAMPLE.match(/alpha/g)).toHaveLength(1);
-    expect(MULTI_CURSOR_SAMPLE.match(/blue lantern/gi)).toHaveLength(7);
-    expect(MULTI_CURSOR_SAMPLE.match(/blue lantern/g)).toHaveLength(1);
+    expect((MULTI_CURSOR_SAMPLE.match(/alpha/gi)).length).toMatchInlineSnapshot(`3`);
+    expect((MULTI_CURSOR_SAMPLE.match(/alpha/g)).length).toMatchInlineSnapshot(`1`);
+    expect((MULTI_CURSOR_SAMPLE.match(/blue lantern/gi)).length).toMatchInlineSnapshot(`7`);
+    expect((MULTI_CURSOR_SAMPLE.match(/blue lantern/g)).length).toMatchInlineSnapshot(`1`);
   });
 
   it("maps comma-g and comma-G to explicit case modes without auto-Insert", () => {

@@ -66,7 +66,7 @@ describe("registerWithPowershellProfile", () => {
     expect(result).toContain("Set-Alias adb new-path");
     expect(result).not.toContain("Set-Alias adb old-path");
     const beginCount = (result.match(/# BEGIN adb/g) || []).length;
-    expect(beginCount).toBe(1);
+    expect(beginCount).toMatchInlineSnapshot(`1`);
   });
 
   it("should throw if the same key is registered twice within a single flush window", () => {
@@ -113,7 +113,7 @@ describe("profile marker validation", () => {
   it("should not have duplicate BEGIN markers", () => {
     const seen = new Set();
     for (const key of beginKeys) {
-      expect(seen.has(key), `duplicate BEGIN marker: "${key}"`).toBe(false);
+      expect(seen.has(key), `duplicate BEGIN marker: "${key}"`).toMatchInlineSnapshot(`false`);
       seen.add(key);
     }
   });
@@ -182,7 +182,7 @@ describe("PowerShell profile marker validation", () => {
   it("should not have duplicate BEGIN markers", () => {
     const seen = new Set();
     for (const key of psBeginKeys) {
-      expect(seen.has(key), `duplicate BEGIN marker: "${key}"`).toBe(false);
+      expect(seen.has(key), `duplicate BEGIN marker: "${key}"`).toMatchInlineSnapshot(`false`);
       seen.add(key);
     }
   });
@@ -228,7 +228,7 @@ describe("removeProfileBlock", () => {
     removeProfileBlock({ profilePath: TEST_PROFILE, configKey: "nonexistent" });
     await flushProfileBlocks();
 
-    expect(fileSystem[TEST_PROFILE]).toBe("untouched content");
+    expect(fileSystem[TEST_PROFILE]).toMatchInlineSnapshot(`"untouched content"`);
   });
 
   it("should leave other blocks intact", async () => {

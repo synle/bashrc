@@ -66,20 +66,20 @@ describe("dedupeConfigBackups", () => {
     seed("/mock/home/f", { live: "live", original: "pristine", latest: "live" });
     await dedupeConfigBackups();
     expect(fileSystem["/mock/home/f.bak_latest"]).toBeUndefined();
-    expect(fileSystem["/mock/home/f.bak_original"]).toBe("pristine");
+    expect(fileSystem["/mock/home/f.bak_original"]).toMatchInlineSnapshot(`"pristine"`);
   });
 
   it("removes a .bak_latest identical to the original", async () => {
     seed("/mock/home/f", { live: "live", original: "pristine", latest: "pristine" });
     await dedupeConfigBackups();
     expect(fileSystem["/mock/home/f.bak_latest"]).toBeUndefined();
-    expect(fileSystem["/mock/home/f.bak_original"]).toBe("pristine");
+    expect(fileSystem["/mock/home/f.bak_original"]).toMatchInlineSnapshot(`"pristine"`);
   });
 
   it("keeps a .bak_latest that differs from both live and original", async () => {
     seed("/mock/home/f", { live: "v2", original: "pristine", latest: "v1" });
     await dedupeConfigBackups();
-    expect(fileSystem["/mock/home/f.bak_latest"]).toBe("v1");
+    expect(fileSystem["/mock/home/f.bak_latest"]).toMatchInlineSnapshot(`"v1"`);
   });
 
   it("only touches files backed up this run", async () => {
@@ -89,13 +89,13 @@ describe("dedupeConfigBackups", () => {
     fileSystem["/mock/home/f"] = "live";
     fileSystem["/mock/home/f.bak_latest"] = "live";
     await dedupeConfigBackups();
-    expect(fileSystem["/mock/home/f.bak_latest"]).toBe("live");
+    expect(fileSystem["/mock/home/f.bak_latest"]).toMatchInlineSnapshot(`"live"`);
   });
 
   it("clears the tracking set after sweeping", async () => {
     seed("/mock/home/f", { live: "live", original: "pristine", latest: "v1" });
     await dedupeConfigBackups();
-    expect(_backedUpConfigFiles.size).toBe(0);
+    expect(_backedUpConfigFiles.size).toMatchInlineSnapshot(`0`);
   });
 });
 
@@ -116,7 +116,7 @@ describe("backupProfileSnapshot", () => {
     fileSystem["/mock/home/.bash_syle"] = "profile content";
     mockFsExistence["/mock/home/.bash_syle"] = true;
     await backupProfileSnapshot("snapshot.txt");
-    expect(fileSystem["/tmp/test-backup/snapshot.txt"]).toBe("profile content");
+    expect(fileSystem["/tmp/test-backup/snapshot.txt"]).toMatchInlineSnapshot(`"profile content"`);
   });
 
   it("should not write snapshot when content is empty", async () => {
@@ -137,20 +137,20 @@ describe("_readRunTiming", () => {
   it("should return empty object when BASHRC_TEMP_DIR is not set", () => {
     setSandboxGlobal("BASHRC_TEMP_DIR", "");
     const result = _readRunTiming();
-    expect(result).toEqual({});
+    expect(result).toMatchInlineSnapshot(`{}`);
   });
 
   it("should parse timing JSON when file exists", () => {
     setSandboxGlobal("BASHRC_TEMP_DIR", "/tmp/test-timing");
     fileSystem["/tmp/test-timing/run_timing.json"] = JSON.stringify({ start: "2026-01-01", end: "2026-01-02" });
     const result = _readRunTiming();
-    expect(result.start).toBe("2026-01-01");
+    expect(result.start).toMatchInlineSnapshot(`"2026-01-01"`);
   });
 
   it("should return empty object when timing file does not exist", () => {
     setSandboxGlobal("BASHRC_TEMP_DIR", "/tmp/test-timing");
     const result = _readRunTiming();
-    expect(result).toEqual({});
+    expect(result).toMatchInlineSnapshot(`{}`);
   });
 });
 
@@ -163,7 +163,7 @@ describe("backupProfileFilesToTempDir", () => {
   it("should return early if BASHRC_TEMP_DIR is not set", async () => {
     setSandboxGlobal("BASHRC_TEMP_DIR", "");
     await backupProfileFilesToTempDir("before");
-    expect(mockExecCommands.some((c) => c.includes("mkdir"))).toBe(false);
+    expect(mockExecCommands.some((c) => c.includes("mkdir"))).toMatchInlineSnapshot(`false`);
   });
 
   it("should back up existing profile files", async () => {
@@ -175,6 +175,6 @@ describe("backupProfileFilesToTempDir", () => {
     mockFsExistence["/mock/home/.bash_profile"] = true;
     mockFsExistence["/mock/home/.bash_syle"] = true;
     await backupProfileFilesToTempDir("before");
-    expect(fileSystem["/tmp/test-prof/before/.bashrc"]).toBe("bashrc content");
+    expect(fileSystem["/tmp/test-prof/before/.bashrc"]).toMatchInlineSnapshot(`"bashrc content"`);
   });
 });

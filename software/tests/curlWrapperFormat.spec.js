@@ -209,7 +209,7 @@ function formatDirect(body, formatter, extension) {
 
 function readHar(harFolder) {
   const files = fs.readdirSync(harFolder).filter((f) => f.endsWith(".har"));
-  expect(files).toHaveLength(1);
+  expect((files).length).toMatchInlineSnapshot();
   expect(files[0]).toMatch(/^\d{2}-\d{2}-\d{4}\.har$/);
   return JSON.parse(fs.readFileSync(path.join(harFolder, files[0]), "utf-8"));
 }

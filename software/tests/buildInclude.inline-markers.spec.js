@@ -61,53 +61,53 @@ describe("cleanInlineMarkers", () => {
   it("should replace double-quoted strings with empty string", () => {
     const input = '"background": "#000000", // {{dark.background}}';
     const { content, changed } = cleanInlineMarkers(input);
-    expect(changed).toBe(true);
-    expect(content).toBe('"background": "", // {{dark.background}}');
+    expect(changed).toMatchInlineSnapshot(`true`);
+    expect(content).toMatchInlineSnapshot(`""background": "", // {{dark.background}}"`);
   });
 
   it("should replace single-quoted strings with empty string preserving quotes", () => {
     const input = "const bg = '#000000'; // {{dark.background}}";
     const { content, changed } = cleanInlineMarkers(input);
-    expect(changed).toBe(true);
-    expect(content).toBe("const bg = ''; // {{dark.background}}");
+    expect(changed).toMatchInlineSnapshot(`true`);
+    expect(content).toMatchInlineSnapshot(`"const bg = ''; // {{dark.background}}"`);
   });
 
   it("should replace booleans with false", () => {
     const input = '"enabled": true, // {{config.enabled}}';
     const { content, changed } = cleanInlineMarkers(input);
-    expect(changed).toBe(true);
-    expect(content).toBe('"enabled": false, // {{config.enabled}}');
+    expect(changed).toMatchInlineSnapshot(`true`);
+    expect(content).toMatchInlineSnapshot(`""enabled": false, // {{config.enabled}}"`);
   });
 
   it("should not mark changed when boolean is already false", () => {
     const input = '"enabled": false, // {{config.enabled}}';
     const { changed } = cleanInlineMarkers(input);
-    expect(changed).toBe(false);
+    expect(changed).toMatchInlineSnapshot(`false`);
   });
 
   it("should replace numbers with 0", () => {
     const input = '"count": 42, // {{config.count}}';
     const { content, changed } = cleanInlineMarkers(input);
-    expect(changed).toBe(true);
-    expect(content).toBe('"count": 0, // {{config.count}}');
+    expect(changed).toMatchInlineSnapshot(`true`);
+    expect(content).toMatchInlineSnapshot(`""count": 0, // {{config.count}}"`);
   });
 
   it("should not mark changed when number is already 0", () => {
     const input = '"count": 0, // {{config.count}}';
     const { changed } = cleanInlineMarkers(input);
-    expect(changed).toBe(false);
+    expect(changed).toMatchInlineSnapshot(`false`);
   });
 
   it("should keep null as null", () => {
     const input = '"value": null, // {{config.value}}';
     const { changed } = cleanInlineMarkers(input);
-    expect(changed).toBe(false);
+    expect(changed).toMatchInlineSnapshot(`false`);
   });
 
   it("should not mark changed when string is already empty", () => {
     const input = '"background": "", // {{dark.background}}';
     const { changed } = cleanInlineMarkers(input);
-    expect(changed).toBe(false);
+    expect(changed).toMatchInlineSnapshot(`false`);
   });
 
   it("should clean multiple markers in one content block", () => {
@@ -117,7 +117,7 @@ describe("cleanInlineMarkers", () => {
       '"count": 42, // {{config.count}}',
     ].join("\n");
     const { content, changed } = cleanInlineMarkers(input);
-    expect(changed).toBe(true);
+    expect(changed).toMatchInlineSnapshot(`true`);
     expect(content).toContain('"", // {{dark.background}}');
     expect(content).toContain("false, // {{config.enabled}}");
     expect(content).toContain("0, // {{config.count}}");
@@ -126,49 +126,49 @@ describe("cleanInlineMarkers", () => {
   it("should preserve trailing punctuation and whitespace", () => {
     const input = '"background": "#000000",  // {{dark.background}}';
     const { content } = cleanInlineMarkers(input);
-    expect(content).toBe('"background": "",  // {{dark.background}}');
+    expect(content).toMatchInlineSnapshot(`""background": "",  // {{dark.background}}"`);
   });
 });
 
 describe("toJsonLiteral", () => {
   it("should wrap strings in quotes", () => {
-    expect(toJsonLiteral("#FF0000")).toBe('"#FF0000"');
-    expect(toJsonLiteral("hello")).toBe('"hello"');
+    expect(toJsonLiteral("#FF0000")).toMatchInlineSnapshot(`""#FF0000""`);
+    expect(toJsonLiteral("hello")).toMatchInlineSnapshot(`""hello""`);
   });
 
   it("should serialize booleans without quotes", () => {
-    expect(toJsonLiteral(true)).toBe("true");
-    expect(toJsonLiteral(false)).toBe("false");
+    expect(toJsonLiteral(true)).toMatchInlineSnapshot(`"true"`);
+    expect(toJsonLiteral(false)).toMatchInlineSnapshot(`"false"`);
   });
 
   it("should serialize null without quotes", () => {
-    expect(toJsonLiteral(null)).toBe("null");
+    expect(toJsonLiteral(null)).toMatchInlineSnapshot(`"null"`);
   });
 
   it("should serialize integers without quotes", () => {
-    expect(toJsonLiteral(42)).toBe("42");
-    expect(toJsonLiteral(-7)).toBe("-7");
-    expect(toJsonLiteral(0)).toBe("0");
+    expect(toJsonLiteral(42)).toMatchInlineSnapshot(`"42"`);
+    expect(toJsonLiteral(-7)).toMatchInlineSnapshot(`"-7"`);
+    expect(toJsonLiteral(0)).toMatchInlineSnapshot(`"0"`);
   });
 
   it("should serialize floats without quotes", () => {
-    expect(toJsonLiteral(3.14)).toBe("3.14");
-    expect(toJsonLiteral(-0.5)).toBe("-0.5");
+    expect(toJsonLiteral(3.14)).toMatchInlineSnapshot(`"3.14"`);
+    expect(toJsonLiteral(-0.5)).toMatchInlineSnapshot(`"-0.5"`);
   });
 
   it("should use single quotes when quoteChar is single quote", () => {
-    expect(toJsonLiteral("#FF0000", "'")).toBe("'#FF0000'");
-    expect(toJsonLiteral("hello", "'")).toBe("'hello'");
+    expect(toJsonLiteral("#FF0000", "'")).toMatchInlineSnapshot(`"'#FF0000'"`);
+    expect(toJsonLiteral("hello", "'")).toMatchInlineSnapshot(`"'hello'"`);
   });
 
   it("should default to double quotes when quoteChar is omitted", () => {
-    expect(toJsonLiteral("test")).toBe('"test"');
-    expect(toJsonLiteral("test", '"')).toBe('"test"');
+    expect(toJsonLiteral("test")).toMatchInlineSnapshot(`""test""`);
+    expect(toJsonLiteral("test", '"')).toMatchInlineSnapshot(`""test""`);
   });
 
   it("should ignore quoteChar for non-string values", () => {
-    expect(toJsonLiteral(true, "'")).toBe("true");
-    expect(toJsonLiteral(42, "'")).toBe("42");
-    expect(toJsonLiteral(null, "'")).toBe("null");
+    expect(toJsonLiteral(true, "'")).toMatchInlineSnapshot(`"true"`);
+    expect(toJsonLiteral(42, "'")).toMatchInlineSnapshot(`"42"`);
+    expect(toJsonLiteral(null, "'")).toMatchInlineSnapshot(`"null"`);
   });
 });

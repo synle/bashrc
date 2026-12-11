@@ -248,10 +248,10 @@ describe("list_prs — ready-to-merge filter", () => {
       threads: [{ isResolved: false, comments: { nodes: [{ author: { login: "carol", __typename: "User" } }] } }],
     };
     const row = rowFor(withThread);
-    expect(row.group).toBe("READY TO MERGE (with comments)");
+    expect(row.group).toMatchInlineSnapshot(`"READY TO MERGE (with comments)"`);
   });
 
   it("always keeps a PR still awaiting review", () => {
-    expect(rowFor(AWAITING_REVIEW).group).toBe("NEED APPROVAL");
+    expect(rowFor(AWAITING_REVIEW).group).toMatchInlineSnapshot(`"NEED APPROVAL"`);
   });
 });

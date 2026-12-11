@@ -14,17 +14,31 @@ describe("findFailures", () => {
       scripts: { "a.js": { status: "success" }, "b.js": { status: "skipped", error: "not mac" } },
       results: [{ file: "a.js", status: "success" }],
     };
-    expect(findFailures(timing)).toEqual([]);
+    expect(findFailures(timing)).toMatchInlineSnapshot(`[]`);
   });
 
   it("reports a script that threw, with its error text", () => {
     const timing = { scripts: { "a.js": { status: "error", error: "Error: boom" } } };
-    expect(findFailures(timing)).toEqual([{ file: "a.js", detail: "Error: boom" }]);
+    expect(findFailures(timing)).toMatchInlineSnapshot(`
+      [
+        {
+          "detail": "Error: boom",
+          "file": "a.js",
+        },
+      ]
+    `);
   });
 
   it("reports a --files entry that failed to resolve", () => {
     const timing = { results: [{ file: "nope.js", status: "error", description: "does not exist" }] };
-    expect(findFailures(timing)).toEqual([{ file: "nope.js", detail: "does not exist" }]);
+    expect(findFailures(timing)).toMatchInlineSnapshot(`
+      [
+        {
+          "detail": "does not exist",
+          "file": "nope.js",
+        },
+      ]
+    `);
   });
 
   it("lists a file failing in both sections only once, keeping the script error", () => {
@@ -32,11 +46,18 @@ describe("findFailures", () => {
       scripts: { "a.js": { status: "error", error: "Error: boom" } },
       results: [{ file: "a.js", status: "error", description: "resolution" }],
     };
-    expect(findFailures(timing)).toEqual([{ file: "a.js", detail: "Error: boom" }]);
+    expect(findFailures(timing)).toMatchInlineSnapshot(`
+      [
+        {
+          "detail": "Error: boom",
+          "file": "a.js",
+        },
+      ]
+    `);
   });
 
   it("returns no failures for an empty timing object", () => {
-    expect(findFailures({})).toEqual([]);
+    expect(findFailures({})).toMatchInlineSnapshot(`[]`);
   });
 });
 
@@ -74,7 +95,7 @@ describe("findTimingFile", () => {
 
   it("returns an empty string when every timing file predates the start time", () => {
     writeTiming("2026_01_01_00_00", 1_000_000);
-    expect(findTimingFile([root], 2_000_000)).toBe("");
+    expect(findTimingFile([root], 2_000_000)).toMatchInlineSnapshot(`""`);
   });
 
   it("ignores a missing root and sibling log files that are not run folders", () => {

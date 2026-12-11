@@ -32,13 +32,20 @@ describe("removeBlock", () => {
   it("should remove an HTML-comment block (markers, body, and one trailing newline)", () => {
     const input = `before\n<!-- BEGIN managed-rules -->\nrule one\nrule two\n<!-- END managed-rules -->\nafter\n`;
     const result = removeBlock(input, "managed-rules", "<!--", " -->");
-    expect(result).toBe("before\nafter\n");
+    expect(result).toMatchInlineSnapshot(`
+      "before
+      after
+      "
+    `);
   });
 
   it("should remove a bash-style block keyed with a comment suffix-less prefix", () => {
     const input = `header\n# ${TEXT_BLOCK_START_MARKER} my-key\nbody\n# ${TEXT_BLOCK_END_MARKER} my-key\nfooter`;
     const result = removeBlock(input, "my-key", "#");
-    expect(result).toBe("header\nfooter");
+    expect(result).toMatchInlineSnapshot(`
+      "header
+      footer"
+    `);
   });
 
   it("should be a no-op when the block is absent (idempotent for legacy-marker cleanup)", () => {
@@ -47,17 +54,25 @@ describe("removeBlock", () => {
   });
 
   it("should be a no-op on empty content", () => {
-    expect(removeBlock("", "any-key", "<!--", " -->")).toBe("");
+    expect(removeBlock("", "any-key", "<!--", " -->")).toMatchInlineSnapshot(`""`);
   });
 
   it("should support keys containing spaces, pipes, slashes, and dots (descriptive marker keys)", () => {
     const key = "synle/bashrc | software/scripts/advanced/llm/_common/v_current/instructions.md";
     const input = `header\n<!-- BEGIN ${key} -->\nbody\n<!-- END ${key} -->\nfooter\n`;
-    expect(removeBlock(input, key, "<!--", " -->")).toBe("header\nfooter\n");
+    expect(removeBlock(input, key, "<!--", " -->")).toMatchInlineSnapshot(`
+      "header
+      footer
+      "
+    `);
   });
 
   it("should match the LAST END marker so block bodies that mention the END text are safe", () => {
     const input = `before\n<!-- BEGIN k -->\nintro\nliteral "<!-- END k -->" in quoted docs\nmore body\n<!-- END k -->\nafter\n`;
-    expect(removeBlock(input, "k", "<!--", " -->")).toBe("before\nafter\n");
+    expect(removeBlock(input, "k", "<!--", " -->")).toMatchInlineSnapshot(`
+      "before
+      after
+      "
+    `);
   });
 });

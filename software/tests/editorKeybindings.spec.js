@@ -91,15 +91,25 @@ describe("VS Code keybindings \u2014 no duplicate keys", () => {
   it("F5 is bound to runCommands (chained refresh + revert)", () => {
     const f5 = keybindings.find((e) => e.key === "f5");
     expect(f5).toBeDefined();
-    expect(f5.command).toBe("runCommands");
-    expect(f5.args.commands).toEqual(["workbench.files.action.refreshFilesExplorer", "workbench.action.files.revert"]);
+    expect(f5.command).toMatchInlineSnapshot(`"runCommands"`);
+    expect(f5.args.commands).toMatchInlineSnapshot(`
+      [
+        "workbench.files.action.refreshFilesExplorer",
+        "workbench.action.files.revert",
+      ]
+    `);
   });
 
   it("OS_KEY+shift+r is bound to runCommands (chained refresh + revert)", () => {
     const shiftR = keybindings.find((e) => e.key === "OS_KEY+shift+r");
     expect(shiftR).toBeDefined();
-    expect(shiftR.command).toBe("runCommands");
-    expect(shiftR.args.commands).toEqual(["workbench.files.action.refreshFilesExplorer", "workbench.action.files.revert"]);
+    expect(shiftR.command).toMatchInlineSnapshot(`"runCommands"`);
+    expect(shiftR.args.commands).toMatchInlineSnapshot(`
+      [
+        "workbench.files.action.refreshFilesExplorer",
+        "workbench.action.files.revert",
+      ]
+    `);
   });
 });
 
@@ -159,7 +169,7 @@ describe("Sublime Text keybindings \u2014 no duplicate keys", () => {
 
   it("has no undisambiguated duplicate key chords in the windows file", () => {
     const winKeybindings = readJsonc("software/scripts/advanced/sublime-text-keys.windows.jsonc");
-    expect(findUndisambiguatedDuplicates(winKeybindings)).toEqual([]);
+    expect(findUndisambiguatedDuplicates(winKeybindings)).toMatchInlineSnapshot(`[]`);
   });
 
   it("F5 is bound to chain (refresh_folder_list + revert)", () => {
@@ -168,7 +178,7 @@ describe("Sublime Text keybindings \u2014 no duplicate keys", () => {
       return k === "f5";
     });
     expect(f5).toBeDefined();
-    expect(f5.command).toBe("chain");
+    expect(f5.command).toMatchInlineSnapshot(`"chain"`);
     expect(f5.args.commands).toEqual([["refresh_folder_list"], ["revert"]]);
   });
 
@@ -178,7 +188,7 @@ describe("Sublime Text keybindings \u2014 no duplicate keys", () => {
       return k === "os_key+shift+r";
     });
     expect(shiftR).toBeDefined();
-    expect(shiftR.command).toBe("chain");
+    expect(shiftR.command).toMatchInlineSnapshot(`"chain"`);
     expect(shiftR.args.commands).toEqual([["refresh_folder_list"], ["revert"]]);
   });
 });
@@ -212,20 +222,20 @@ describe("Zed keybindings \u2014 no duplicate keys", () => {
           seen.set(k, action);
         }
       }
-      expect(duplicates).toEqual([]);
+      expect(duplicates).toMatchInlineSnapshot(`[]`);
     }
   });
 
   it("F5 is bound to ReloadFile (revert + reload from disk)", () => {
     const noContext = keybindings.find((e) => !e.context);
     expect(noContext).toBeDefined();
-    expect(noContext.bindings["f5"]).toBe("editor::ReloadFile");
+    expect(noContext.bindings["f5"]).toMatchInlineSnapshot(`"editor::ReloadFile"`);
   });
 
   it("OS_KEY-shift-r is bound to ReloadFile (revert + reload from disk)", () => {
     const noContext = keybindings.find((e) => !e.context);
     expect(noContext).toBeDefined();
-    expect(noContext.bindings["OS_KEY-shift-r"]).toBe("editor::ReloadFile");
+    expect(noContext.bindings["OS_KEY-shift-r"]).toMatchInlineSnapshot(`"editor::ReloadFile"`);
   });
 });
 
@@ -257,7 +267,12 @@ describe("Terminal emulator quick-terminal keybindings", () => {
     const bindings = readJsonc("software/scripts/windows-terminal-keys.jsonc");
     const quakeMode = bindings.find((binding) => binding.command === "quakeMode");
 
-    expect(quakeMode).toEqual({ command: "quakeMode", keys: "alt+escape" });
+    expect(quakeMode).toMatchInlineSnapshot(`
+      {
+        "command": "quakeMode",
+        "keys": "alt+escape",
+      }
+    `);
   });
 });
 

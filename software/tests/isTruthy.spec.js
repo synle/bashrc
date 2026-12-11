@@ -68,25 +68,25 @@ for (const [label, source] of sources) {
       ])("checks %j before the interactive profile loads", (value, status) => {
         const result = runTruthy(source, [value], surface);
         expect(result.status).toBe(status);
-        expect(result.stdout).toBe("");
-        expect(result.stderr).toBe("");
+        expect(result.stdout).toMatchInlineSnapshot(`""`);
+        expect(result.stderr).toMatchInlineSnapshot(`""`);
       });
 
       it("returns false without arguments before the interactive profile loads", () => {
         const result = runTruthy(source, [], surface);
-        expect(result.status).toBe(1);
-        expect(result.stdout).toBe("");
-        expect(result.stderr).toBe("");
+        expect(result.status).toMatchInlineSnapshot(`1`);
+        expect(result.stdout).toMatchInlineSnapshot(`""`);
+        expect(result.stderr).toMatchInlineSnapshot(`""`);
       });
 
       it.each(["help", "--help", "-help", "/help", "-h", "?", "-?", "/?", "--HELP"])(
         "prints help for %s before the interactive profile loads",
         (arg) => {
           const result = runTruthy(source, [arg], surface);
-          expect(result.status).toBe(0);
+          expect(result.status).toMatchInlineSnapshot(`0`);
           expect(result.stdout).toContain("is_truthy: check if a value is truthy");
           expect(result.stdout).toContain("is_truthy false");
-          expect(result.stderr).toBe("");
+          expect(result.stderr).toMatchInlineSnapshot(`""`);
         },
       );
     });

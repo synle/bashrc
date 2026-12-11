@@ -253,7 +253,7 @@ describe("list_prs — reason tags", () => {
       const line = runCli(["--me=1", "--all"], [pullRequest(overrides)])
         .stdout.split("\n")
         .filter(Boolean)[0];
-      expect(line.startsWith(`${icon} ${tag} `)).toBe(true);
+      expect(line.startsWith(`${icon} ${tag} `)).toMatchInlineSnapshot(`true`);
     });
   }
 
@@ -266,7 +266,7 @@ describe("list_prs — reason tags", () => {
   for (const [label, overrides] of UNTAGGED) {
     it(`leaves ${label} untagged — the icon already says it`, () => {
       const row = rowFor(overrides, ["--all"]);
-      expect(row.reasonTag).toBe("");
+      expect(row.reasonTag).toMatchInlineSnapshot(`""`);
       const line = runCli(["--me=1", "--all"], [pullRequest(overrides)])
         .stdout.split("\n")
         .filter(Boolean)[0];

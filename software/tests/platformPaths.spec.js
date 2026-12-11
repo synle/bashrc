@@ -47,24 +47,24 @@ const TEXT_BLOCK_SOURCE_END_MARKER = getIndexConstant("TEXT_BLOCK_SOURCE_END_MAR
 
 describe("toWindowsPath", () => {
   it("should convert WSL path to Windows path", () => {
-    expect(toWindowsPath("/mnt/c/Users/test")).toBe("C:\\Users\\test");
+    expect(toWindowsPath("/mnt/c/Users/test")).toMatchInlineSnapshot(`"C:\\Users\\test"`);
   });
 
   it("should handle lowercase drive letters", () => {
-    expect(toWindowsPath("/mnt/d/Documents")).toBe("D:\\Documents");
+    expect(toWindowsPath("/mnt/d/Documents")).toMatchInlineSnapshot(`"D:\\Documents"`);
   });
 
   it("should convert all forward slashes to backslashes", () => {
-    expect(toWindowsPath("/mnt/c/Users/test/file.txt")).toBe("C:\\Users\\test\\file.txt");
+    expect(toWindowsPath("/mnt/c/Users/test/file.txt")).toMatchInlineSnapshot(`"C:\\Users\\test\\file.txt"`);
   });
 
   it("should handle paths without /mnt/ prefix", () => {
     const result = toWindowsPath("/home/user/file.txt");
-    expect(result).toBe("\\home\\user\\file.txt");
+    expect(result).toMatchInlineSnapshot(`"\\home\\user\\file.txt"`);
   });
 
   it("should handle deep nested paths", () => {
-    expect(toWindowsPath("/mnt/c/Program Files/App/bin/tool.exe")).toBe("C:\\Program Files\\App\\bin\\tool.exe");
+    expect(toWindowsPath("/mnt/c/Program Files/App/bin/tool.exe")).toMatchInlineSnapshot(`"C:\\Program Files\\App\\bin\\tool.exe"`);
   });
 });
 
@@ -74,7 +74,7 @@ describe("hidePaths", () => {
     setSandboxGlobal("is_os_wsl", true);
     await hidePaths("/mnt/c/Users/Sy Le/.aws", true);
 
-    expect(mockExecCommands).toHaveLength(1);
+    expect((mockExecCommands).length).toMatchInlineSnapshot(`1`);
     expect(mockExecCommands[0]).toContain("powershell.exe -NoProfile -NonInteractive -EncodedCommand");
     const powershellScript = Buffer.from(mockExecCommands[0].split("-EncodedCommand ")[1], "base64").toString("utf16le");
     const encodedWindowsPath = Buffer.from("C:\\Users\\Sy Le\\.aws", "utf16le").toString("base64");
@@ -98,12 +98,16 @@ describe("hidePaths", () => {
     setSandboxGlobal("is_os_wsl", false);
     setSandboxGlobal("is_os_mac", true);
     await hidePaths("/Users/test/.aws", false);
-    expect(mockExecCommands).toEqual(["chflags nohidden '/Users/test/.aws'"]);
+    expect(mockExecCommands).toMatchInlineSnapshot(`
+      [
+        "chflags nohidden '/Users/test/.aws'",
+      ]
+    `);
 
     mockExecCommands.length = 0;
     setSandboxGlobal("is_os_mac", false);
     await hidePaths("/home/test/.aws");
-    expect(mockExecCommands).toEqual([]);
+    expect(mockExecCommands).toMatchInlineSnapshot(`[]`);
   });
 
   it("does not invoke Windows PowerShell outside WSL", async () => {
@@ -111,7 +115,7 @@ describe("hidePaths", () => {
     setSandboxGlobal("is_os_windows", true);
     setSandboxGlobal("is_os_wsl", false);
     await hidePaths("/mnt/c/Users/Sy Le/.aws");
-    expect(mockExecCommands).toEqual([]);
+    expect(mockExecCommands).toMatchInlineSnapshot(`[]`);
   });
 
   it("hides only matching top-level Windows home entries", async () => {
@@ -177,12 +181,12 @@ describe("getCustomTweaksPath", () => {
 describe("getEtcHostsPath", () => {
   it("should return /etc/hosts when Windows host file does not exist", () => {
     // default mock: nothing exists
-    expect(getEtcHostsPath()).toBe("/etc/hosts");
+    expect(getEtcHostsPath()).toMatchInlineSnapshot(`"/etc/hosts"`);
   });
 
   it("should return Windows hosts path when it exists", () => {
     mockFsExistence["/mnt/c/Windows/System32/drivers/etc/hosts"] = true;
-    expect(getEtcHostsPath()).toBe("/mnt/c/Windows/System32/drivers/etc/hosts");
+    expect(getEtcHostsPath()).toMatchInlineSnapshot(`"/mnt/c/Windows/System32/drivers/etc/hosts"`);
   });
 });
 
@@ -280,7 +284,7 @@ describe("replaceBlocks", () => {
   it("should not insert when insertMode is not specified and block is missing", () => {
     const input = "existing content";
     const result = replaceBlocks(input, { MISSING: "new" }, "#");
-    expect(result).toBe("existing content");
+    expect(result).toMatchInlineSnapshot(`"existing content"`);
     expect(result).not.toContain(TEXT_BLOCK_START_MARKER);
   });
 
@@ -293,6 +297,6 @@ describe("replaceBlocks", () => {
   it("should handle empty blockMap", () => {
     const input = "some content";
     const result = replaceBlocks(input, {}, "#");
-    expect(result).toBe("some content");
+    expect(result).toMatchInlineSnapshot(`"some content"`);
   });
 });

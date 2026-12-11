@@ -68,16 +68,16 @@ describe("repo-agents-symlink.standalone.js", () => {
     const sandbox = loadSandbox({ BASHRC_AGENTS_REPO_ROOTS: tmpRoot });
     await sandbox.doWork();
     const link = path.join(tmpRoot, "repo1", "AGENTS.md");
-    expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
-    expect(fs.readlinkSync(link)).toBe("CLAUDE.md");
-    expect(fs.readFileSync(link, "utf-8")).toBe("rules content");
+    expect(fs.lstatSync(link).isSymbolicLink()).toMatchInlineSnapshot(`true`);
+    expect(fs.readlinkSync(link)).toMatchInlineSnapshot(`"CLAUDE.md"`);
+    expect(fs.readFileSync(link, "utf-8")).toMatchInlineSnapshot(`"rules content"`);
   });
 
   it("skips repos that don't have a CLAUDE.md", async () => {
     makeRepo(tmpRoot, "no-claude", {});
     const sandbox = loadSandbox({ BASHRC_AGENTS_REPO_ROOTS: tmpRoot });
     await sandbox.doWork();
-    expect(fs.existsSync(path.join(tmpRoot, "no-claude", "AGENTS.md"))).toBe(false);
+    expect(fs.existsSync(path.join(tmpRoot, "no-claude", "AGENTS.md"))).toMatchInlineSnapshot(`false`);
   });
 
   it("is idempotent — leaves an existing AGENTS.md -> CLAUDE.md symlink alone", async () => {
@@ -88,7 +88,7 @@ describe("repo-agents-symlink.standalone.js", () => {
     await sandbox.doWork();
     const after = fs.lstatSync(path.join(repo, "AGENTS.md")).mtimeMs;
     expect(after).toBe(before);
-    expect(fs.readlinkSync(path.join(repo, "AGENTS.md"))).toBe("CLAUDE.md");
+    expect(fs.readlinkSync(path.join(repo, "AGENTS.md"))).toMatchInlineSnapshot(`"CLAUDE.md"`);
   });
 
   it("does not clobber an existing AGENTS.md regular file", async () => {
@@ -99,8 +99,8 @@ describe("repo-agents-symlink.standalone.js", () => {
     const sandbox = loadSandbox({ BASHRC_AGENTS_REPO_ROOTS: tmpRoot });
     await sandbox.doWork();
     const agents = path.join(repo, "AGENTS.md");
-    expect(fs.lstatSync(agents).isSymbolicLink()).toBe(false);
-    expect(fs.readFileSync(agents, "utf-8")).toBe("hand-written agent rules");
+    expect(fs.lstatSync(agents).isSymbolicLink()).toMatchInlineSnapshot(`false`);
+    expect(fs.readFileSync(agents, "utf-8")).toMatchInlineSnapshot(`"hand-written agent rules"`);
   });
 
   it("does not clobber a foreign symlink pointing somewhere other than CLAUDE.md", async () => {
@@ -111,7 +111,7 @@ describe("repo-agents-symlink.standalone.js", () => {
     fs.symlinkSync("OTHER.md", path.join(repo, "AGENTS.md"));
     const sandbox = loadSandbox({ BASHRC_AGENTS_REPO_ROOTS: tmpRoot });
     await sandbox.doWork();
-    expect(fs.readlinkSync(path.join(repo, "AGENTS.md"))).toBe("OTHER.md");
+    expect(fs.readlinkSync(path.join(repo, "AGENTS.md"))).toMatchInlineSnapshot(`"OTHER.md"`);
   });
 
   it("walks multiple repo roots from comma-separated env var", async () => {
@@ -122,8 +122,8 @@ describe("repo-agents-symlink.standalone.js", () => {
       makeRepo(rootB, "beta", { "CLAUDE.md": "b" });
       const sandbox = loadSandbox({ BASHRC_AGENTS_REPO_ROOTS: `${rootA},${rootB}` });
       await sandbox.doWork();
-      expect(fs.readlinkSync(path.join(rootA, "alpha", "AGENTS.md"))).toBe("CLAUDE.md");
-      expect(fs.readlinkSync(path.join(rootB, "beta", "AGENTS.md"))).toBe("CLAUDE.md");
+      expect(fs.readlinkSync(path.join(rootA, "alpha", "AGENTS.md"))).toMatchInlineSnapshot(`"CLAUDE.md"`);
+      expect(fs.readlinkSync(path.join(rootB, "beta", "AGENTS.md"))).toMatchInlineSnapshot(`"CLAUDE.md"`);
     } finally {
       fs.rmSync(rootA, { recursive: true, force: true });
       fs.rmSync(rootB, { recursive: true, force: true });
@@ -134,7 +134,7 @@ describe("repo-agents-symlink.standalone.js", () => {
     makeRepo(tmpRoot, "real-repo", { "CLAUDE.md": "rules" });
     const sandbox = loadSandbox({ BASHRC_AGENTS_REPO_ROOTS: `/nonexistent-foo,${tmpRoot}` });
     await sandbox.doWork();
-    expect(fs.readlinkSync(path.join(tmpRoot, "real-repo", "AGENTS.md"))).toBe("CLAUDE.md");
+    expect(fs.readlinkSync(path.join(tmpRoot, "real-repo", "AGENTS.md"))).toMatchInlineSnapshot(`"CLAUDE.md"`);
   });
 
   it("skips top-level entries that are not git repos (no .git child)", async () => {
@@ -142,7 +142,7 @@ describe("repo-agents-symlink.standalone.js", () => {
     fs.writeFileSync(path.join(tmpRoot, "not-a-repo", "CLAUDE.md"), "rules");
     const sandbox = loadSandbox({ BASHRC_AGENTS_REPO_ROOTS: tmpRoot });
     await sandbox.doWork();
-    expect(fs.existsSync(path.join(tmpRoot, "not-a-repo", "AGENTS.md"))).toBe(false);
+    expect(fs.existsSync(path.join(tmpRoot, "not-a-repo", "AGENTS.md"))).toMatchInlineSnapshot(`false`);
   });
 
   it("expands ~ in the configured repo root", async () => {
@@ -161,7 +161,7 @@ describe("repo-agents-symlink.standalone.js", () => {
       };
       vm.runInNewContext(varSrc, sandbox);
       await sandbox.doWork();
-      expect(fs.readlinkSync(path.join(fakeHome, "home-repo", "AGENTS.md"))).toBe("CLAUDE.md");
+      expect(fs.readlinkSync(path.join(fakeHome, "home-repo", "AGENTS.md"))).toMatchInlineSnapshot(`"CLAUDE.md"`);
     } finally {
       fs.rmSync(fakeHome, { recursive: true, force: true });
     }

@@ -43,6 +43,10 @@ describe("indented // SOURCE markers", () => {
 
   it("runtime expansion recognizes an indented marker", () => {
     const { sourceFiles } = expandRuntime(INDENTED, "//");
-    expect(sourceFiles).toEqual(["software/scripts/advanced/llm/llm-models.jsonc"]);
+    expect(sourceFiles).toMatchInlineSnapshot(`
+      [
+        "software/scripts/advanced/llm/llm-models.jsonc",
+      ]
+    `);
   });
 });

@@ -168,45 +168,107 @@ exit "$_status"
 describe("interval watcher subprocess", () => {
   it("streams the first frame and keeps it visible until the next cached capture finishes", () => {
     const result = runWatcher(["probe"]);
-    expect(result.status, result.stderr).toBe(73);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("old screen\n<clear>\nout:1\nerr:1\n<clear>\nout:2\nerr:2\n");
-    expect(result.observations.split("<during:2>\n")[1]).toBe("old screen\n<clear>\nout:1\nerr:1\n");
-    expect(result.events).toBe("mktemp\nmktemp\nclear\nsleep:30\nclear\nsleep:30\n");
-    expect(result.cacheFiles).toEqual([]);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`73`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "old screen
+      <clear>
+      out:1
+      err:1
+      <clear>
+      out:2
+      err:2
+      "
+    `);
+    expect(result.observations.split("<during:2>\n")[1]).toMatchInlineSnapshot(`
+      "old screen
+      <clear>
+      out:1
+      err:1
+      "
+    `);
+    expect(result.events).toMatchInlineSnapshot(`
+      "mktemp
+      mktemp
+      clear
+      sleep:30
+      clear
+      sleep:30
+      "
+    `);
+    expect(result.cacheFiles).toMatchInlineSnapshot(`[]`);
   });
   it.each([
     ["f5", "60"],
     ["f5_120", "120"],
   ])("runs %s pr_list at its fixed interval", (alias, interval) => {
     const result = runWatcher(["pr_list"], { cycles: 1, invocation: `${alias} "$@"` });
-    expect(result.status, result.stderr).toBe(73);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("old screen\n<clear>\nout:1\nerr:1\n");
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`73`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "old screen
+      <clear>
+      out:1
+      err:1
+      "
+    `);
     expect(result.events).toBe(`mktemp\nmktemp\nclear\nsleep:${interval}\n`);
-    expect(result.cacheFiles).toEqual([]);
+    expect(result.cacheFiles).toMatchInlineSnapshot(`[]`);
   });
   it.each(["1", "5", "86400"])("uses explicit interval %s without waiting before the first run", (interval) => {
     const result = runWatcher([interval, "probe"], { cycles: 1 });
-    expect(result.status, result.stderr).toBe(73);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`73`);
     expect(result.events).toBe(`mktemp\nmktemp\nclear\nsleep:${interval}\n`);
     expect(result.stdout).toContain("<clear>\nout:1\nerr:1\n");
   });
 
   it("clears first and streams live without creating any cache when opted out", () => {
     const result = runWatcher(["--no-cache", "5", "probe"], { mktempStatus: 65 });
-    expect(result.status, result.stderr).toBe(73);
-    expect(result.stdout).toBe("old screen\n<clear>\nout:1\n<clear>\nout:2\n");
-    expect(result.stderr).toBe("err:1\nerr:2\n");
-    expect(result.observations).toBe("<during:1>\nold screen\n<clear>\nout:1\n<during:2>\nold screen\n<clear>\nout:1\n<clear>\nout:2\n");
-    expect(result.events).toBe("clear\nsleep:5\nclear\nsleep:5\n");
-    expect(result.cacheFiles).toEqual([]);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`73`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "old screen
+      <clear>
+      out:1
+      <clear>
+      out:2
+      "
+    `);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "err:1
+      err:2
+      "
+    `);
+    expect(result.observations).toMatchInlineSnapshot(`
+      "<during:1>
+      old screen
+      <clear>
+      out:1
+      <during:2>
+      old screen
+      <clear>
+      out:1
+      <clear>
+      out:2
+      "
+    `);
+    expect(result.events).toMatchInlineSnapshot(`
+      "clear
+      sleep:5
+      clear
+      sleep:5
+      "
+    `);
+    expect(result.cacheFiles).toMatchInlineSnapshot(`[]`);
   });
 
   it("defaults to thirty seconds in live mode too", () => {
     const result = runWatcher(["--no-cache", "probe"], { cycles: 1 });
-    expect(result.status).toBe(73);
-    expect(result.events).toBe("clear\nsleep:30\n");
+    expect(result.status).toMatchInlineSnapshot(`73`);
+    expect(result.events).toMatchInlineSnapshot(`
+      "clear
+      sleep:30
+      "
+    `);
   });
 
   it.each([
@@ -223,32 +285,35 @@ describe("interval watcher subprocess", () => {
     ["5", "probe", "extra"],
   ])("rejects invalid input %j without changing the display or creating a cache", (...args) => {
     const result = runWatcher(args);
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe("old screen\n");
+    expect(result.status).toMatchInlineSnapshot(`1`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "old screen
+      "
+    `);
     expect(result.stderr).toContain("watch_interval:");
-    expect(result.events).toBe("");
-    expect(result.cacheFiles).toEqual([]);
+    expect(result.events).toMatchInlineSnapshot(`""`);
+    expect(result.cacheFiles).toMatchInlineSnapshot(`[]`);
   });
 
   it("prints inline help without running commands or creating a cache", () => {
     const result = runWatcher(["--help"]);
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("Usage: watch_interval [--no-cache] [interval_seconds] <command>");
-    expect(result.stderr).toBe("");
-    expect(result.events).toBe("");
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
+    expect(result.events).toMatchInlineSnapshot(`""`);
   });
 
   it.each([[], ["--no-cache"]])("continues after failed commands in mode %j", (...flags) => {
     const result = runWatcher([...flags, "probe"], { commandStatus: 7 });
-    expect(result.status).toBe(73);
+    expect(result.status).toMatchInlineSnapshot(`73`);
     expect(result.stdout).toContain("out:2\n");
     expect(result.stdout + result.stderr).toContain("err:2\n");
-    expect(result.cacheFiles).toEqual([]);
+    expect(result.cacheFiles).toMatchInlineSnapshot(`[]`);
   });
 
   it("runs quoted shell expressions without corrupting quotes or Unicode", () => {
     const result = runWatcher(["probe; printf '%s\\n' \"space 'quote' \\ slash \u2603\" | command cat"], { cycles: 1 });
-    expect(result.status, result.stderr).toBe(73);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`73`);
     expect(result.stdout, JSON.stringify({ stderr: result.stderr, events: result.events, observations: result.observations })).toContain(
       "space 'quote' \\ slash \u2603\n",
     );
@@ -256,35 +321,55 @@ describe("interval watcher subprocess", () => {
 
   it("replaces stale cached bytes with genuinely empty output", () => {
     const result = runWatcher(["probe >/dev/null 2>&1"], { cycles: 1 });
-    expect(result.status).toBe(73);
-    expect(result.stdout).toBe("old screen\n<clear>\n");
-    expect(result.cacheFiles).toEqual([]);
+    expect(result.status).toMatchInlineSnapshot(`73`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "old screen
+      <clear>
+      "
+    `);
+    expect(result.cacheFiles).toMatchInlineSnapshot(`[]`);
   });
 
   it("leaves the display intact when cache creation fails", () => {
     const result = runWatcher(["probe"], { mktempStatus: 65 });
-    expect(result.status).toBe(65);
-    expect(result.stdout).toBe("old screen\n");
+    expect(result.status).toMatchInlineSnapshot(`65`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "old screen
+      "
+    `);
     expect(result.stderr).toContain("cache creation failed");
-    expect(result.events).toBe("mktemp\n");
-    expect(result.cacheFiles).toEqual([]);
+    expect(result.events).toMatchInlineSnapshot(`
+      "mktemp
+      "
+    `);
+    expect(result.cacheFiles).toMatchInlineSnapshot(`[]`);
   });
 
   it("removes the first cache if creating the second cache fails", () => {
     const result = runWatcher(["probe"], { mktempStatus: 65, mktempFailureAt: 2 });
-    expect(result.status).toBe(65);
-    expect(result.stdout).toBe("old screen\n");
+    expect(result.status).toMatchInlineSnapshot(`65`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "old screen
+      "
+    `);
     expect(result.stderr).toContain("cache creation failed");
-    expect(result.events).toBe("mktemp\nmktemp\n");
-    expect(result.cacheFiles).toEqual([]);
+    expect(result.events).toMatchInlineSnapshot(`
+      "mktemp
+      mktemp
+      "
+    `);
+    expect(result.cacheFiles).toMatchInlineSnapshot(`[]`);
   });
 
   it("cleans the cache if terminal clearing fails", () => {
     const result = runWatcher(["probe"], { clearStatus: 66 });
-    expect(result.status).toBe(66);
-    expect(result.stdout).toBe("old screen\n");
+    expect(result.status).toMatchInlineSnapshot(`66`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "old screen
+      "
+    `);
     expect(result.stderr).toContain("clear failed");
-    expect(result.cacheFiles).toEqual([]);
+    expect(result.cacheFiles).toMatchInlineSnapshot(`[]`);
   });
 
   it.each([
@@ -294,7 +379,13 @@ describe("interval watcher subprocess", () => {
     const result = runWatcher(["probe"], { signal });
     expect(result.status, result.stderr).toBe(status);
     expect(result.stdout).toContain("<clear>\nout:1\nerr:1\n");
-    expect(result.events).toBe("mktemp\nmktemp\nclear\nsleep:30\n");
-    expect(result.cacheFiles).toEqual([]);
+    expect(result.events).toMatchInlineSnapshot(`
+      "mktemp
+      mktemp
+      clear
+      sleep:30
+      "
+    `);
+    expect(result.cacheFiles).toMatchInlineSnapshot(`[]`);
   });
 });
