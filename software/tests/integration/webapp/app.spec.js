@@ -25,10 +25,17 @@ describe("webapp integration test", () => {
       const browser = await puppeteer.default.launch({ headless: "new", args: ["--no-sandbox"] });
       try {
         const page = await browser.newPage();
-        // Initialization depends on rendered DOM, not completion of background source downloads.
+        // Wait for the rendered title as a value, not a transient element handle.
         await page.goto(WEBAPP_URL, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
-        await page.waitForSelector('[data-testid="app-container"]', { timeout: 10000 });
-        const title = await page.$eval("h1", (el) => el.textContent);
+        const title = await page
+          .waitForFunction(
+            () => {
+              const text = document.querySelector('[data-testid="app-container"] h1')?.textContent?.trim() ?? "";
+              return text.toLowerCase().includes("bashrc") ? text : false;
+            },
+            { timeout: TIMEOUT },
+          )
+          .then((handle) => handle.jsonValue());
         expect(title.toLowerCase()).toContain("bashrc");
       } finally {
         await browser.close();
