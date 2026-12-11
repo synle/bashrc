@@ -108,5 +108,45 @@
       "WINDOWS_REMOTE": true,
       "IS_FIRST_IP_IN_GROUP": true
     }
+  ],
+  [
+    "sy-s26-ultra",
+    "192.168.1.150",
+    {
+      "NO_SSH": false,
+      "OSX_REMOTE": false,
+      "WINDOWS_REMOTE": false,
+      "IS_FIRST_IP_IN_GROUP": true
+    }
+  ],
+  [
+    "sy-tab-s9-ultra",
+    "192.168.1.130",
+    {
+      "NO_SSH": false,
+      "OSX_REMOTE": false,
+      "WINDOWS_REMOTE": false,
+      "IS_FIRST_IP_IN_GROUP": true
+    }
+  ],
+  [
+    "sy-z5-fold",
+    "192.168.1.233",
+    {
+      "NO_SSH": false,
+      "OSX_REMOTE": false,
+      "WINDOWS_REMOTE": false,
+      "IS_FIRST_IP_IN_GROUP": true
+    }
+  ],
+  [
+    "doan-tab-s7-fe",
+    "192.168.1.122",
+    {
+      "NO_SSH": false,
+      "OSX_REMOTE": false,
+      "WINDOWS_REMOTE": false,
+      "IS_FIRST_IP_IN_GROUP": true
+    }
   ]
 ]

@@ -63,4 +63,16 @@ Host sy-g14-2020
 Host sy-g14-2023
   HostName 192.168.1.29
   Port 22
+Host sy-s26-ultra
+  HostName 192.168.1.150
+  Port 22
+Host sy-tab-s9-ultra
+  HostName 192.168.1.130
+  Port 22
+Host sy-z5-fold
+  HostName 192.168.1.233
+  Port 22
+Host doan-tab-s7-fe
+  HostName 192.168.1.122
+  Port 22
 # END SY CUSTOM CONFIG - Home Network Hosts
