@@ -29,6 +29,6 @@ describe("literal file selector expansion", () => {
     expect(
       expandFiles([selector], ["software/scripts/a[1].js", "software/scripts/a1.js", "software/scripts/tool💡.js"], confirmations),
     ).toEqual(matches);
-    expect(confirmations).toMatchInlineSnapshot();
+    expect(confirmations).toMatchInlineSnapshot(`[]`);
   });
 });

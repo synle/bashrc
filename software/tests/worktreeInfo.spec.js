@@ -74,14 +74,14 @@ describe("shared worktree info", () => {
       },
     );
     expect(row).toBe(`\u{1f9f9} REMOVED [50MB] \ue0b1 task \ue0b1 ${folder} \ue0b1 forced\\u000aremoval\\u0009\\u001b`);
-    expect(fs.existsSync(capture)).toMatchInlineSnapshot();
+    expect(fs.existsSync(capture)).toMatchInlineSnapshot(`false`);
   });
 
   it("preserves an explicitly empty reason and a zero-byte saved size", () => {
     expect(worktreeInfo({ path: path.join(root, "tree"), branch: "main" }, { size: "0B", reason: "" })).toBe(
       `\u{1f333} [0B] \ue0b1 main \ue0b1 ${root}/tree \ue0b1 `,
     );
-    expect(fs.existsSync(capture)).toMatchInlineSnapshot();
+    expect(fs.existsSync(capture)).toMatchInlineSnapshot(`false`);
   });
 
   it("preserves branch display names that literally start with refs/heads/", () => {
@@ -102,8 +102,14 @@ describe("shared worktree info", () => {
     const folder = `${root}/space $(touch ${root}/injected)\n`;
     const row = worktreeInfo({ path: folder, branch: "feature/size\t\u001b\u0085" });
     expect(row).toBe(`\u{1f333} [50MB] \ue0b1 feature/size\\u0009\\u001b\\u0085 \ue0b1 ${root}/space $(touch ${root}/injected)\\u000a`);
-    expect(JSON.parse(fs.readFileSync(capture, "utf8"))).toMatchInlineSnapshot();
-    expect(fs.existsSync(path.join(root, "injected"))).toMatchInlineSnapshot();
+    expect(JSON.parse(fs.readFileSync(capture, "utf8"))).toMatchInlineSnapshot(`
+      [
+        "-skP",
+        "/tmp/worktree-info-KoSfDf/space $(touch /tmp/worktree-info-KoSfDf/injected)
+      ",
+      ]
+    `);
+    expect(fs.existsSync(path.join(root, "injected"))).toMatchInlineSnapshot(`false`);
   });
 
   it.each(["", "not-a-size\n", "-1\tfixture\n", "1.5\tfixture\n", "9007199254740991\tfixture\n", "9007199254740992\tfixture\n"])(
@@ -122,19 +128,19 @@ describe("shared worktree info", () => {
   it("keeps the row visible when du is unavailable", () => {
     vi.stubEnv("PATH", "");
     expect(worktreeInfo({ path: path.join(root, "tree"), branch: "main" })).toBe(`\u{1f333} [unknown] \ue0b1 main \ue0b1 ${root}/tree`);
-    expect(fs.existsSync(capture)).toMatchInlineSnapshot();
+    expect(fs.existsSync(capture)).toMatchInlineSnapshot(`false`);
   });
 
   it("bounds a blocked disk probe and reports unknown instead of a partial value", () => {
     vi.stubEnv("DU_DELAY", "5000");
     expect(worktreeInfo({ path: path.join(root, "tree"), branch: "main" })).toBe(`\u{1f333} [unknown] \ue0b1 main \ue0b1 ${root}/tree`);
-    expect(fs.existsSync(capture)).toMatchInlineSnapshot();
+    expect(fs.existsSync(capture)).toMatchInlineSnapshot(`true`);
   });
 
   it("bounds native output and rejects oversized results", () => {
     vi.stubEnv("DU_FLOOD", "1");
     expect(worktreeInfo({ path: path.join(root, "tree"), branch: "main" })).toBe(`\u{1f333} [unknown] \ue0b1 main \ue0b1 ${root}/tree`);
-    expect(fs.existsSync(capture)).toMatchInlineSnapshot();
+    expect(fs.existsSync(capture)).toMatchInlineSnapshot(`true`);
   });
 
   it("leaves raw inventory fields unchanged without probing storage", () => {
@@ -150,9 +156,19 @@ describe("shared worktree info", () => {
       timeout: 5000,
       env: { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: "1" },
     });
-    expect(result.status).toMatchInlineSnapshot();
-    expect(JSON.parse(result.stdout)).toMatchInlineSnapshot();
-    expect(fs.existsSync(capture)).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(JSON.parse(result.stdout)).toMatchInlineSnapshot(`
+      [
+        {
+          "branch_name": "main",
+          "org": null,
+          "repo": "tree",
+          "root_path": "/tmp/worktree-info-aVTEOG/tree",
+          "worktree_path": "/tmp/worktree-info-aVTEOG/tree",
+        },
+      ]
+    `);
+    expect(fs.existsSync(capture)).toMatchInlineSnapshot(`false`);
   });
 
   it("measures real local storage without following a symlink outside the worktree", () => {

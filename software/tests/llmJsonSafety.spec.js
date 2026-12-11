@@ -13,7 +13,7 @@ beforeEach(() => {
 describe("data-only JSONC", () => {
   it("rejects expressions without executing them", () => {
     expect(() => getIndexFunction("parseJsonWithComments")('({"value": (global.jsonExecuted = true)})')).toThrow();
-    expect(getIndexFunction("jsonExecuted")).toMatchInlineSnapshot();
+    expect(getIndexFunction("jsonExecuted")).toMatchInlineSnapshot(`false`);
   });
 
   it("preserves comment markers and comma-like text inside strings", () => {
@@ -38,7 +38,11 @@ describe("data-only JSONC", () => {
   );
 
   it("accepts CR-only comment line endings", () => {
-    expect(getIndexFunction("parseJsonWithComments")('{// comment\r"a":1}')).toMatchInlineSnapshot();
+    expect(getIndexFunction("parseJsonWithComments")('{// comment\r"a":1}')).toMatchInlineSnapshot(`
+      {
+        "a": 1,
+      }
+    `);
   });
 
   it.each([0, false, [], {}])("rejects non-string input %j", (value) => {

@@ -48,23 +48,49 @@ function runWrapper(flag, invocation, refreshDue = false) {
 
 describe("OpenCode Code Mode wrapper", () => {
   it("enables Code Mode by default without leaking the flag into the caller", () => {
-    expect(runWrapper(undefined, 'opencode run "two words"').output).toMatchInlineSnapshot();
+    expect(runWrapper(undefined, 'opencode run "two words"').output).toMatchInlineSnapshot(`
+      "mode=1
+      <run>
+      <two words>
+      parent=unset
+      "
+    `);
   });
 
   it("preserves an explicit opt-out", () => {
-    expect(runWrapper("0", "opencode --version").output).toMatchInlineSnapshot();
+    expect(runWrapper("0", "opencode --version").output).toMatchInlineSnapshot(`
+      "mode=0
+      <--version>
+      parent=0
+      "
+    `);
   });
 
   it("preserves an explicitly enabled flag", () => {
-    expect(runWrapper("1", "opencode --version").output).toMatchInlineSnapshot();
+    expect(runWrapper("1", "opencode --version").output).toMatchInlineSnapshot(`
+      "mode=1
+      <--version>
+      parent=1
+      "
+    `);
   });
 
   it("uses the enabled default for an empty override without changing the caller", () => {
-    expect(runWrapper("", "opencode --version").output).toMatchInlineSnapshot();
+    expect(runWrapper("", "opencode --version").output).toMatchInlineSnapshot(`
+      "mode=1
+      <--version>
+      parent=
+      "
+    `);
   });
 
   it("enables Code Mode through the op alias after repeated profile sourcing", () => {
-    expect(runWrapper(undefined, "eval 'op --version'").output).toMatchInlineSnapshot();
+    expect(runWrapper(undefined, "eval 'op --version'").output).toMatchInlineSnapshot(`
+      "mode=1
+      <--version>
+      parent=unset
+      "
+    `);
   });
 
   it.each([
@@ -79,7 +105,20 @@ describe("OpenCode Code Mode wrapper", () => {
   it("refreshes models and marks the cache before sending a readable-file prompt", () => {
     const result = runWrapper(undefined, 'opencode "$PROMPT_FILE"', true);
 
-    expect(result.output).toMatchInlineSnapshot();
-    expect(result.marked).toMatchInlineSnapshot();
+    expect(result.output).toMatchInlineSnapshot(`
+      "mode=1
+      <models>
+      <--refresh>
+      mode=1
+      <--prompt>
+      <Read this prompt.
+      Keep both lines.>
+      parent=unset
+      "
+    `);
+    expect(result.marked).toMatchInlineSnapshot(`
+      "opencode-models-refresh
+      "
+    `);
   });
 });

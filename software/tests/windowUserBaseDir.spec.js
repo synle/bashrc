@@ -9,6 +9,6 @@ describe("getWindowUserBaseDir", () => {
   it("translates cmd.exe %USERPROFILE% into its /mnt/<drive> WSL path", () => {
     setMockExecSyncReturn("C:\\Users\\Bob\r\n");
     mockFsExistence["/mnt/c/Users/Bob"] = true;
-    expect(getWindowUserBaseDir()).toMatchInlineSnapshot();
+    expect(getWindowUserBaseDir()).toMatchInlineSnapshot(`"/mnt/c/Users/Bob"`);
   });
 });

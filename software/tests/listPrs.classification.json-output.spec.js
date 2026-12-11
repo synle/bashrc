@@ -274,8 +274,8 @@ describe("list_prs — output shape", () => {
       expect(row, `row.${field} missing`).toHaveProperty(field);
     }
     // headRefName / baseRefName are exactly the pair `gh search prs` cannot return.
-    expect(row.headRefName).toMatchInlineSnapshot();
-    expect(row.baseRefName).toMatchInlineSnapshot();
+    expect(row.headRefName).toMatchInlineSnapshot(`"syle/retry-token-refresh"`);
+    expect(row.baseRefName).toMatchInlineSnapshot(`"main"`);
     expect(row.color).toBe(row.signal);
     expect(row).not.toHaveProperty("activityAt");
   });
@@ -300,6 +300,6 @@ describe("list_prs — output shape", () => {
       },
       ["--activity"],
     );
-    expect(activity.activityAt).toMatchInlineSnapshot();
+    expect(activity.activityAt).toMatchInlineSnapshot(`"2026-01-07T00:00:00Z"`);
   });
 });

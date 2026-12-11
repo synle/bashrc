@@ -76,7 +76,7 @@ function launchEditor(
     mkdirSync(path.join(sandbox, "folder"));
     writeFileSync(path.join(bin, "wslpath"), WSLPATH, { mode: 0o755 });
     const fifo = spawnSync("/usr/bin/mkfifo", [capture], { encoding: "utf8", timeout: 1000 });
-    expect(fifo.status, fifo.stderr).toMatchInlineSnapshot();
+    expect(fifo.status, fifo.stderr).toMatchInlineSnapshot(`0`);
     const result = spawnSync("/bin/bash", ["-c", `${HELPER_SOURCE}\n${LAUNCHERS}\n${FIXTURE}`, "fixture", ...args], {
       cwd: sandbox,
       encoding: "utf8",
@@ -94,8 +94,8 @@ function launchEditor(
         CAPTURE: capture,
       },
     });
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     const [summary, recorded] = result.stdout.split("LAUNCH\0");
     expect(recorded).toBeDefined();
     return { summary, launch: recorded.split("\0").slice(0, -1) };
@@ -107,7 +107,14 @@ function launchEditor(
 describe("Windows VS Code WSL routing", () => {
   it("launches code . in the current WSL distribution and prefixes both summary commands", () => {
     const result = launchEditor(["."]);
-    expect(result.launch).toMatchInlineSnapshot();
+    expect(result.launch).toMatchInlineSnapshot(`
+      [
+        "/mnt/c/Program Files/VS Code/Code.exe",
+        "--remote",
+        "wsl+Ubuntu-24.04",
+        "/home/test/project",
+      ]
+    `);
     expect(result.summary.split("\n").filter((line) => line.startsWith('"/mnt/c/Program Files/VS Code/Code.exe"'))).toEqual([
       '"/mnt/c/Program Files/VS Code/Code.exe" "--remote" "wsl+Ubuntu-24.04" "/home/test/project"',
       '"/mnt/c/Program Files/VS Code/Code.exe" "--remote" "wsl+Ubuntu-24.04" "//wsl.localhost/Ubuntu-24.04/home/test/project"',
@@ -138,7 +145,12 @@ describe("Windows VS Code WSL routing", () => {
   });
 
   it("keeps a relative Windows-drive folder local", () => {
-    expect(launchEditor(["."], { resolvedFolder: "/mnt/d/work" }).launch).toMatchInlineSnapshot();
+    expect(launchEditor(["."], { resolvedFolder: "/mnt/d/work" }).launch).toMatchInlineSnapshot(`
+      [
+        "/mnt/c/Program Files/VS Code/Code.exe",
+        "d:/work",
+      ]
+    `);
   });
 
   it("preserves flags and uses Linux paths for mixed remote targets", () => {
@@ -160,7 +172,12 @@ describe("Windows VS Code WSL routing", () => {
   });
 
   it("leaves native Linux launches unchanged", () => {
-    expect(launchEditor(["."], { windows: 0, wsl: 0 }).launch).toMatchInlineSnapshot();
+    expect(launchEditor(["."], { windows: 0, wsl: 0 }).launch).toMatchInlineSnapshot(`
+      [
+        "/mnt/c/Program Files/VS Code/Code.exe",
+        ".",
+      ]
+    `);
   });
 
   it("does not use WSL remote mode on Windows without the WSL flag", () => {

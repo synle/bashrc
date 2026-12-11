@@ -67,44 +67,44 @@ describe("sy-commands dispatcher", () => {
   it("defaults to claude when no override and $LLM is unset", () => {
     writeCommand("foo", "the prompt body");
     const out = runBash("sy-foo 2>/dev/null");
-    expect(out).toMatchInlineSnapshot();
+    expect(out).toMatchInlineSnapshot(`"claude [/sy-foo]"`);
   });
 
   it("uses $LLM when the env var names a supported CLI", () => {
     writeCommand("foo", "body");
     const out = runBash("LLM=gemini sy-foo 2>/dev/null");
-    expect(out).toMatchInlineSnapshot();
+    expect(out).toMatchInlineSnapshot(`"gemini [-i] [/sy-foo]"`);
   });
 
   it("uses the leading positional arg when it names a supported CLI, stripping it from prompt args", () => {
     writeCommand("foo", "body");
     const out = runBash("sy-foo opencode arg1 arg2 2>/dev/null");
-    expect(out).toMatchInlineSnapshot();
+    expect(out).toMatchInlineSnapshot(`"opencode [--prompt] [/sy-foo arg1 arg2]"`);
   });
 
   it("does NOT strip the first arg when it is not a supported CLI", () => {
     writeCommand("foo", "body");
     const out = runBash("sy-foo somerandomthing 2>/dev/null");
     expect(out).toContain("claude");
-    expect(out).toMatchInlineSnapshot();
+    expect(out).toMatchInlineSnapshot(`"claude [/sy-foo somerandomthing]"`);
   });
 
   it("substitutes $ARGUMENTS into the body when the body references it", () => {
     writeCommand("foo", "Review this PR: $ARGUMENTS — be thorough.");
     const out = runBash("sy-foo https://example.com/pr/1 2>/dev/null");
-    expect(out).toMatchInlineSnapshot();
+    expect(out).toMatchInlineSnapshot(`"claude [/sy-foo https://example.com/pr/1]"`);
   });
 
   it("appends a trailing `Arguments:` line when the body has no $ARGUMENTS placeholder", () => {
     writeCommand("foo", "Do the thing.");
     const out = runBash("sy-foo first second 2>/dev/null");
-    expect(out).toMatchInlineSnapshot();
+    expect(out).toMatchInlineSnapshot(`"claude [/sy-foo first second]"`);
   });
 
   it("dispatches without an args appendix when no prompt args were forwarded", () => {
     writeCommand("foo", "Plain body.");
     const out = runBash("sy-foo 2>/dev/null");
-    expect(out).toMatchInlineSnapshot();
+    expect(out).toMatchInlineSnapshot(`"claude [/sy-foo]"`);
   });
 
   it("prints help via is_help_arg without invoking any CLI", () => {
@@ -153,19 +153,19 @@ describe("sy-commands dispatcher", () => {
 
 describe("sy-commands CLI registry", () => {
   it("derives _SY_SUPPORTED_LLMS from the single _SY_LLM_SPECS registry", () => {
-    expect(runBash("echo ${_SY_SUPPORTED_LLMS[*]}")).toMatchInlineSnapshot();
+    expect(runBash("echo ${_SY_SUPPORTED_LLMS[*]}")).toMatchInlineSnapshot(`"claude copilot gemini opencode pi"`);
   });
 
   it("declares a native dispatch kind only for CLIs that expose one", () => {
-    expect(runBash("_sy_native_kind claude")).toMatchInlineSnapshot();
-    expect(runBash("_sy_native_kind copilot")).toMatchInlineSnapshot();
-    expect(runBash("_sy_native_kind gemini")).toMatchInlineSnapshot();
-    expect(runBash("_sy_native_kind opencode")).toMatchInlineSnapshot();
-    expect(runBash("_sy_native_kind pi")).toMatchInlineSnapshot();
+    expect(runBash("_sy_native_kind claude")).toMatchInlineSnapshot(`"slash"`);
+    expect(runBash("_sy_native_kind copilot")).toMatchInlineSnapshot(`"slash"`);
+    expect(runBash("_sy_native_kind gemini")).toMatchInlineSnapshot(`"slash"`);
+    expect(runBash("_sy_native_kind opencode")).toMatchInlineSnapshot(`"slash"`);
+    expect(runBash("_sy_native_kind pi")).toMatchInlineSnapshot(`"skill"`);
   });
 
   it("returns non-zero for a CLI that is not in the registry", () => {
-    expect(runBash("_sy_native_kind nope > /dev/null; echo exit=$?")).toMatchInlineSnapshot();
+    expect(runBash("_sy_native_kind nope > /dev/null; echo exit=$?")).toMatchInlineSnapshot(`"exit=1"`);
   });
 
   it("keeps the registry the ONLY place a CLI name is written", () => {
@@ -180,7 +180,7 @@ describe("sy-commands CLI registry", () => {
       .filter(({ line }) => !/^\s*#/.test(line) && !/^\s*"[a-z]+\|/.test(line))
       .filter(({ line }) => /\b(claude|copilot|gemini|opencode)\b/.test(line))
       .map(({ line, n }) => `${n}: ${line.trim()}`);
-    expect(offenders).toMatchInlineSnapshot();
+    expect(offenders).toMatchInlineSnapshot(`[]`);
   });
 
   it("derives the default CLI from the registry rather than restating it", () => {
@@ -192,9 +192,17 @@ describe("sy-commands pinned <cli>_skill_<name> wrappers", () => {
   it("registers one wrapper per CLI for every deployed skill", () => {
     writeCommand("foo", "body");
     const fns = runBash("compgen -A function | grep _skill_foo").split(/\s+/).filter(Boolean);
-    expect(fns.sort()).toMatchInlineSnapshot();
-    expect(runBash("compgen -A function opencode_skill_run_foo")).toMatchInlineSnapshot();
-    expect(runBash("compgen -A function sy-run-foo")).toMatchInlineSnapshot();
+    expect(fns.sort()).toMatchInlineSnapshot(`
+      [
+        "claude_skill_foo",
+        "copilot_skill_foo",
+        "gemini_skill_foo",
+        "opencode_skill_foo",
+        "pi_skill_foo",
+      ]
+    `);
+    expect(runBash("compgen -A function opencode_skill_run_foo")).toMatchInlineSnapshot(`"opencode_skill_run_foo"`);
+    expect(runBash("compgen -A function sy-run-foo")).toMatchInlineSnapshot(`"sy-run-foo"`);
   });
 
   it("flattens hyphens in the skill name to underscores", () => {
@@ -208,12 +216,12 @@ describe("sy-commands pinned <cli>_skill_<name> wrappers", () => {
   it("pins its CLI instead of reading the leading positional override", () => {
     writeCommand("foo", "body");
     const out = runBash("gemini_skill_foo opencode 2>/dev/null");
-    expect(out).toMatchInlineSnapshot();
+    expect(out).toMatchInlineSnapshot(`"gemini [-i] [/sy-foo opencode]"`);
   });
 
   it("pins its CLI over the $LLM env var", () => {
     writeCommand("foo", "body");
-    expect(runBash("LLM=claude gemini_skill_foo 2>/dev/null")).toMatchInlineSnapshot();
+    expect(runBash("LLM=claude gemini_skill_foo 2>/dev/null")).toMatchInlineSnapshot(`"gemini [-i] [/sy-foo]"`);
   });
 
   it("prints pinned help via is_help_arg without invoking any CLI", () => {

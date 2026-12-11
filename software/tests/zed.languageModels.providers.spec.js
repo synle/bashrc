@@ -116,10 +116,14 @@ describe("_buildZedLanguageModelsBlock > remote provider", () => {
     const zed = loadZed();
     const result = zed._buildZedLanguageModelsBlock([makeProvider("192.0.2.45", ["qwen3.6:latest", "qwen2.5-coder:14b"])]);
     expect(result.languageModels.openai_compatible).toBeDefined();
-    expect(Object.keys(result.languageModels.openai_compatible)).toMatchInlineSnapshot();
+    expect(Object.keys(result.languageModels.openai_compatible)).toMatchInlineSnapshot(`
+      [
+        "Ollama (my-desktop)",
+      ]
+    `);
     const remote = result.languageModels.openai_compatible["Ollama (my-desktop)"];
-    expect(remote.api_url).toMatchInlineSnapshot();
-    expect((remote.available_models).length).toMatchInlineSnapshot();
+    expect(remote.api_url).toMatchInlineSnapshot(`"http://192.0.2.45:11434/v1"`);
+    expect(remote.available_models.length).toMatchInlineSnapshot(`2`);
     expect(remote.available_models[0]).toMatchInlineSnapshot(`
       {
         "capabilities": {
@@ -168,7 +172,7 @@ describe("_buildZedLanguageModelsBlock > default_model selection", () => {
     const zed = loadZed();
     const result = zed._buildZedLanguageModelsBlock([]);
     expect(result.defaultModel).toBeNull();
-    expect(result.languageModels).toMatchInlineSnapshot();
+    expect(result.languageModels).toMatchInlineSnapshot(`{}`);
   });
 });
 
@@ -192,10 +196,18 @@ describe("_buildZedLanguageModelsBlock > LM Studio provider", () => {
   it("registers LM Studio as an openai_compatible provider keyed by its id", () => {
     const zed = loadZed();
     const result = zed._buildZedLanguageModelsBlock([makeLmStudioProvider("127.0.0.1", ["qwen/qwen3.8-27b"])]);
-    expect(Object.keys(result.languageModels.openai_compatible)).toMatchInlineSnapshot();
+    expect(Object.keys(result.languageModels.openai_compatible)).toMatchInlineSnapshot(`
+      [
+        "LM Studio (local)",
+      ]
+    `);
     const provider = result.languageModels.openai_compatible["LM Studio (local)"];
-    expect(provider.api_url).toMatchInlineSnapshot();
-    expect(provider.available_models.map((model) => model.name)).toMatchInlineSnapshot();
+    expect(provider.api_url).toMatchInlineSnapshot(`"http://127.0.0.1:1234/v1"`);
+    expect(provider.available_models.map((model) => model.name)).toMatchInlineSnapshot(`
+      [
+        "qwen/qwen3.8-27b",
+      ]
+    `);
     expect(result.defaultModel).toMatchInlineSnapshot(`
       {
         "model": "qwen/qwen3.8-27b",
@@ -210,7 +222,11 @@ describe("_buildZedLanguageModelsBlock > LM Studio provider", () => {
       makeProvider("127.0.0.1", ["qwen2.5-coder:3b"]),
       makeLmStudioProvider("192.0.2.45", ["qwen/qwen3.8-27b"]),
     ]);
-    expect(Object.keys(result.languageModels.openai_compatible)).toMatchInlineSnapshot();
+    expect(Object.keys(result.languageModels.openai_compatible)).toMatchInlineSnapshot(`
+      [
+        "LM Studio (my-desktop)",
+      ]
+    `);
     expect(result.defaultModel).toMatchInlineSnapshot(`
       {
         "model": "qwen2.5-coder:3b",

@@ -67,20 +67,24 @@ it("installs the tagged stable AppImage instead of a disappearing nightly asset"
   const result = install(home);
   const executable = path.join(home, "Applications/Ghostty.AppImage");
 
-  expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
+  expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot(`0`);
   expect(result.stdout).toContain(`REGISTER|Ghostty|${executable}|\n`);
-  expect(fs.readdirSync(path.join(home, "Applications"))).toMatchInlineSnapshot();
-  expect(fs.readFileSync(executable, "utf8")).toMatchInlineSnapshot();
+  expect(fs.readdirSync(path.join(home, "Applications"))).toMatchInlineSnapshot(`
+    [
+      "Ghostty.AppImage",
+    ]
+  `);
+  expect(fs.readFileSync(executable, "utf8")).toMatchInlineSnapshot(`"#!/bin/sh"`);
   expect(fs.statSync(executable).mode & 0o111).toBe(0o111);
   expect(fs.readFileSync(path.join(home, "download-args"), "utf8").split("\n")).toContain(
     "https://github.com/pkgforge-dev/ghostty-appimage/releases/download/v1.4.0/Ghostty-1.4.0-x86_64.AppImage",
   );
   fs.unlinkSync(path.join(home, "download-args"));
   const rerun = install(home, "22");
-  expect(rerun.status, rerun.stdout + rerun.stderr).toMatchInlineSnapshot();
+  expect(rerun.status, rerun.stdout + rerun.stderr).toMatchInlineSnapshot(`0`);
   expect(rerun.stdout).toContain("Ghostty AppImage already present");
-  expect(fs.existsSync(path.join(home, "download-args"))).toMatchInlineSnapshot();
-  expect(fs.readFileSync(executable, "utf8")).toMatchInlineSnapshot();
+  expect(fs.existsSync(path.join(home, "download-args"))).toMatchInlineSnapshot(`false`);
+  expect(fs.readFileSync(executable, "utf8")).toMatchInlineSnapshot(`"#!/bin/sh"`);
 });
 
 it("reuses an existing AppImage and repairs executable permissions without downloading", () => {
@@ -89,11 +93,11 @@ it("reuses an existing AppImage and repairs executable permissions without downl
   fs.writeFileSync(executable, "existing ghostty", { mode: 0o644 });
   const result = install(home);
 
-  expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
+  expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot(`0`);
   expect(result.stdout).toContain("Ghostty AppImage already present");
-  expect(fs.readFileSync(executable, "utf8")).toMatchInlineSnapshot();
+  expect(fs.readFileSync(executable, "utf8")).toMatchInlineSnapshot(`"existing ghostty"`);
   expect(fs.statSync(executable).mode & 0o111).toBe(0o111);
-  expect(fs.existsSync(path.join(home, "download-args"))).toMatchInlineSnapshot();
+  expect(fs.existsSync(path.join(home, "download-args"))).toMatchInlineSnapshot(`false`);
 });
 
 it.each([
@@ -103,9 +107,9 @@ it.each([
   const home = createHome();
   const result = install(home, status, content);
 
-  expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
+  expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot(`0`);
   expect(result.stdout + result.stderr).toContain("Ghostty AppImage download or preparation failed");
-  expect(fs.readdirSync(path.join(home, "Applications"))).toMatchInlineSnapshot();
+  expect(fs.readdirSync(path.join(home, "Applications"))).toMatchInlineSnapshot(`[]`);
   expect(result.stdout).not.toContain("REGISTER|");
 });
 
@@ -123,6 +127,6 @@ ${registration}`,
     { encoding: "utf8", timeout: 10000, env: { ...process.env, HOME: home } },
   );
 
-  expect(result.status, result.stderr).toMatchInlineSnapshot();
+  expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
   expect(result.stdout).toBe(`Ghostty|${home}/Applications/Ghostty.AppImage|\n`);
 });

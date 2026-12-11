@@ -95,11 +95,17 @@ describe.each([
   ["profile", PROFILE],
 ])("%s shell hyperlinks", (_name, source) => {
   it("rejects a missing URL under nounset without output", () => {
-    expect(render(source, "set -u; format_hyperlink")).toMatchInlineSnapshot();
+    expect(render(source, "set -u; format_hyperlink")).toMatchInlineSnapshot(`
+      {
+        "error": "",
+        "output": "",
+        "status": 2,
+      }
+    `);
   });
   it("documents blue output through inline help", () => {
     const result = render(source, "format_hyperlink --help");
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.output).toContain("print a blue HTTP(S)/file URL");
   });
   it("preserves the complete URL in a pipe", () => {
@@ -117,33 +123,51 @@ describe.each([
     });
   });
   it("rejects unsafe protocols without writing terminal controls", () => {
-    expect(render(source, 'format_hyperlink "javascript:alert"')).toMatchInlineSnapshot();
+    expect(render(source, 'format_hyperlink "javascript:alert"')).toMatchInlineSnapshot(`
+      {
+        "error": "",
+        "output": "",
+        "status": 2,
+      }
+    `);
   });
   it("rejects control bytes in URLs without output", () => {
-    expect(render(source, "format_hyperlink $'https://example.com/\\033]52;bad'")).toMatchInlineSnapshot();
+    expect(render(source, "format_hyperlink $'https://example.com/\\033]52;bad'")).toMatchInlineSnapshot(`
+      {
+        "error": "",
+        "output": "",
+        "status": 2,
+      }
+    `);
   });
   it("rejects control bytes in labels without output", () => {
-    expect(render(source, "format_hyperlink 'https://example.com' $'bad\\nlabel'")).toMatchInlineSnapshot();
+    expect(render(source, "format_hyperlink 'https://example.com' $'bad\\nlabel'")).toMatchInlineSnapshot(`
+      {
+        "error": "",
+        "output": "",
+        "status": 2,
+      }
+    `);
   });
   it.skipIf(!HAS_PTY)("emits blue OSC 8 labels without extra text on a PTY", () => {
     const result = render(source, 'format_hyperlink "https://example.com"', { tty: true });
-    expect(result.status, result.error).toMatchInlineSnapshot();
-    expect(result.output).toMatchInlineSnapshot();
+    expect(result.status, result.error).toMatchInlineSnapshot(`0`);
+    expect(result.output).toMatchInlineSnapshot(`"]8;;https://example.com\\[34mhttps://example.com[0m]8;;\\"`);
   });
   it.skipIf(!HAS_PTY)("colors custom labels blue without changing the target", () => {
     const result = render(source, 'format_hyperlink "https://example.com" "Docs"', { tty: true });
-    expect(result.status, result.error).toMatchInlineSnapshot();
-    expect(result.output).toMatchInlineSnapshot();
+    expect(result.status, result.error).toMatchInlineSnapshot(`0`);
+    expect(result.output).toMatchInlineSnapshot(`"]8;;https://example.com\\[34mDocs[0m]8;;\\"`);
   });
   it.skipIf(!HAS_PTY)("falls back to plain output on a dumb terminal", () => {
     const result = render(source, 'format_hyperlink "https://example.com"', { tty: true, term: "dumb" });
-    expect(result.status, result.error).toMatchInlineSnapshot();
-    expect(result.output).toMatchInlineSnapshot();
+    expect(result.status, result.error).toMatchInlineSnapshot(`0`);
+    expect(result.output).toMatchInlineSnapshot(`"https://example.com"`);
   });
   it.skipIf(!HAS_PTY)("does not mistake terminal stderr for captured stdout", () => {
     const result = render(source, 'value=$(format_hyperlink "https://example.com"); printf "%s" "$value"', { tty: true });
-    expect(result.status, result.error).toMatchInlineSnapshot();
-    expect(result.output).toMatchInlineSnapshot();
+    expect(result.status, result.error).toMatchInlineSnapshot(`0`);
+    expect(result.output).toMatchInlineSnapshot(`"https://example.com"`);
   });
 });
 
@@ -159,7 +183,7 @@ describe("search tool hyperlink shortcuts", () => {
     ["fd_link", "fd"],
   ])("%s documents native search behavior without running a search", (name) => {
     const result = render(PROFILE, `${name} --help`, { name });
-    expect(result.status, result.error).toMatchInlineSnapshot();
+    expect(result.status, result.error).toMatchInlineSnapshot(`0`);
     expect(result.output).toContain("Pipes and older binaries stay plain");
   });
   it.skipIf(!HAS_PTY || spawnSync("rg", ["--version"]).status !== 0)("ripgrep emits real file links on a PTY", () => {
@@ -190,7 +214,7 @@ describe.each(GIT_RENDERERS)("%s terminal URL rendering", (file, name, expected)
     [true, "dumb"],
     [true, ""],
   ])("retains plain URLs with tty=%s and TERM=%s", (tty, term) => {
-    expect(gitRenderer(file, name, tty, term)("https://example.com", tty)).toMatchInlineSnapshot();
+    expect(gitRenderer(file, name, tty, term)("https://example.com", tty)).toMatchInlineSnapshot(`"https://example.com"`);
   });
 });
 

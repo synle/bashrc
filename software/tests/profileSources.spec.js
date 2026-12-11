@@ -81,9 +81,9 @@ describe("refresh_profiles", () => {
   it("keeps a fresh cached list byte-identical and does not discover new work files", () => {
     fs.writeFileSync(path.join(home, ".work_later.bash"), "printf 'later\\n'\n");
     const result = run("refresh_profiles --if-stale");
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(fs.readFileSync(path.join(home, ".bashrc"), "utf8")).toBe(original);
     expect(fs.readdirSync(home).filter((name) => name.includes("refresh"))).toMatchInlineSnapshot("[]");
   });
@@ -101,9 +101,9 @@ describe("refresh_profiles", () => {
     fs.writeFileSync(path.join(home, ".bashrc"), startup(stamp));
     fs.writeFileSync(path.join(home, ".work_later.bash"), ":\n");
     const result = run("refresh_profiles --if-stale");
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(fs.readFileSync(path.join(home, ".bashrc"), "utf8").includes(".work_later.bash")).toBe(refreshed);
   });
 
@@ -113,9 +113,9 @@ describe("refresh_profiles", () => {
     fs.writeFileSync(path.join(home, ".work_notes.md"), "not shell");
     fs.writeFileSync(path.join(home, ".bash_syle.bak_latest"), "not shell");
     const result = run("refresh_profiles");
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(fs.readFileSync(path.join(home, ".bashrc"), "utf8").split(home).join("HOME")).toMatchInlineSnapshot(`
       "# user before
       # BEGIN Sy bashrc - entry point
@@ -140,9 +140,9 @@ describe("refresh_profiles", () => {
   it("preserves a user suffix without adding a final newline", () => {
     fs.writeFileSync(path.join(home, ".bashrc"), original.trimEnd());
     const result = run("refresh_profiles");
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
-    expect(fs.readFileSync(path.join(home, ".bashrc"), "utf8").endsWith("# user after")).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
+    expect(fs.readFileSync(path.join(home, ".bashrc"), "utf8").endsWith("# user after")).toMatchInlineSnapshot(`true`);
   });
 
   it("preserves backslashes in home paths while rendering the complete block", () => {
@@ -150,8 +150,8 @@ describe("refresh_profiles", () => {
     fs.renameSync(home, renamed);
     home = renamed;
     const result = run("refresh_profiles");
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(fs.readFileSync(path.join(home, ".bashrc"), "utf8")).toContain(`safe_source '${home}/.bash_syle_common' || return`);
   });
 
@@ -161,11 +161,11 @@ describe("refresh_profiles", () => {
       "# user before\n# BEGIN Sy bashrc - entry point\n:\n# END Sy bashrc - entry point\n# user after\n",
     );
     const result = run("refresh_profiles --if-stale");
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     const content = fs.readFileSync(path.join(home, ".bashrc"), "utf8");
     expect(content).toContain(`# BEGIN Sy bashrc - entry point\n:\n# BEGIN ${key}\n`);
-    expect(content.endsWith(`# END ${key}\n# END Sy bashrc - entry point\n# user after\n`)).toMatchInlineSnapshot();
+    expect(content.endsWith(`# END ${key}\n# END Sy bashrc - entry point\n# user after\n`)).toMatchInlineSnapshot(`true`);
   });
 
   it("skips protected, cyclic, directory, and control-character work entries", () => {
@@ -175,28 +175,34 @@ describe("refresh_profiles", () => {
     fs.mkdirSync(path.join(home, ".work_folder.bash"));
     fs.writeFileSync(path.join(home, ".work_\nmarker.bash"), ":\n");
     const result = run("refresh_profiles");
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(fs.readFileSync(path.join(home, ".bashrc"), "utf8")).not.toContain(".work_");
   });
 
   it("quotes shell metacharacters without executing them during refresh or later loading", () => {
     fs.writeFileSync(path.join(home, ".work_'$(touch injected).bash"), "printf 'quoted\\n'\n");
     const result = run('refresh_profiles; . "$HOME/.bashrc"');
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
-    expect(fs.existsSync(path.join(home, "injected"))).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "quoted
+      "
+    `);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
+    expect(fs.existsSync(path.join(home, "injected"))).toMatchInlineSnapshot(`false`);
   });
 
   it("does not replace invalid user syntax or advance its timestamp", () => {
     const before = original + "if then\n";
     fs.writeFileSync(path.join(home, ".bashrc"), before);
     const result = run("refresh_profiles");
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "[Warning] refresh_profiles generated invalid startup syntax
+      "
+    `);
     expect(fs.readFileSync(path.join(home, ".bashrc"), "utf8")).toBe(before);
     expect(fs.readdirSync(home).filter((name) => name.includes("refresh"))).toMatchInlineSnapshot("[]");
   });
@@ -205,20 +211,23 @@ describe("refresh_profiles", () => {
     fs.renameSync(path.join(home, ".bashrc"), path.join(home, "private.secret.bash"));
     fs.symlinkSync("private.secret.bash", path.join(home, ".bashrc"));
     const result = run("refresh_profiles");
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "[Warning] refresh_profiles cannot resolve an eligible startup file
+      "
+    `);
     expect(fs.readdirSync(home).filter((name) => name.includes("refresh"))).toMatchInlineSnapshot("[]");
-    expect(fs.lstatSync(path.join(home, ".bashrc")).isSymbolicLink()).toMatchInlineSnapshot();
+    expect(fs.lstatSync(path.join(home, ".bashrc")).isSymbolicLink()).toMatchInlineSnapshot(`true`);
   });
 
   it("preserves eligible startup symlinks while replacing their canonical file", () => {
     fs.renameSync(path.join(home, ".bashrc"), path.join(home, "actual.bash"));
     fs.symlinkSync("actual.bash", path.join(home, ".bashrc"));
     const result = run("refresh_profiles");
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
-    expect(fs.lstatSync(path.join(home, ".bashrc")).isSymbolicLink()).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
+    expect(fs.lstatSync(path.join(home, ".bashrc")).isSymbolicLink()).toMatchInlineSnapshot(`true`);
     expect(fs.readFileSync(path.join(home, "actual.bash"), "utf8")).toContain("# Refreshed at epoch: 100000\n");
   });
 
@@ -226,12 +235,15 @@ describe("refresh_profiles", () => {
     fs.writeFileSync(path.join(home, ".bashrc"), startup("0"));
     fs.mkdirSync(path.join(home, ".bashrc.profile-refresh.lock"));
     const automatic = run("refresh_profiles --if-stale");
-    expect(automatic.status).toMatchInlineSnapshot();
-    expect(automatic.stderr).toMatchInlineSnapshot();
+    expect(automatic.status).toMatchInlineSnapshot(`0`);
+    expect(automatic.stderr).toMatchInlineSnapshot(`""`);
     const manual = run("refresh_profiles");
-    expect(manual.status).toMatchInlineSnapshot();
-    expect(manual.stderr).toMatchInlineSnapshot();
-    expect(fs.statSync(path.join(home, ".bashrc.profile-refresh.lock")).isDirectory()).toMatchInlineSnapshot();
+    expect(manual.status).toMatchInlineSnapshot(`1`);
+    expect(manual.stderr).toMatchInlineSnapshot(`
+      "[Warning] refresh_profiles cannot acquire the refresh lock
+      "
+    `);
+    expect(fs.statSync(path.join(home, ".bashrc.profile-refresh.lock")).isDirectory()).toMatchInlineSnapshot(`true`);
     expect(fs.readFileSync(path.join(home, ".bashrc"), "utf8")).toBe(startup("0"));
   });
 
@@ -243,9 +255,12 @@ describe("refresh_profiles", () => {
       { mode: 0o755 },
     );
     const result = run('PATH="$HOME/bin:$PATH"; refresh_profiles');
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "[Warning] refresh_profiles startup file changed; retry is safe
+      "
+    `);
     expect(fs.readFileSync(path.join(home, ".bashrc"), "utf8")).toBe(original + "# concurrent edit\n");
     expect(fs.readdirSync(home).filter((name) => name.includes("refresh"))).toMatchInlineSnapshot("[]");
   });
@@ -281,16 +296,19 @@ describe("refresh_profiles", () => {
   it("prints inline help without needing a startup file", () => {
     fs.unlinkSync(path.join(home, ".bashrc"));
     const result = run("refresh_profiles --help");
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("refresh_profiles: refresh the cached startup-source list.");
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it.each(["unexpected", "--if-stale extra"])("rejects invalid arguments %s without effects", (args) => {
     const result = run(`refresh_profiles ${args}`);
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`2`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "[Warning] refresh_profiles expects [--if-stale]
+      "
+    `);
     expect(fs.readFileSync(path.join(home, ".bashrc"), "utf8")).toBe(original);
   });
 });

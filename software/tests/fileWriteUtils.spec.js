@@ -23,7 +23,7 @@ describe("touchFile", () => {
     mockFsExistence[filePath] = true;
     fileSystem[filePath] = "old content";
     await touchFile(filePath, "new content");
-    expect(fileSystem[filePath]).toMatchInlineSnapshot();
+    expect(fileSystem[filePath]).toMatchInlineSnapshot(`"old content"`);
   });
 });
 
@@ -34,11 +34,11 @@ describe("backupText", () => {
 
     await backupText(filePath, "new hosts content");
 
-    expect(fileSystem[filePath]).toMatchInlineSnapshot();
+    expect(fileSystem[filePath]).toMatchInlineSnapshot(`"new hosts content"`);
     // a backup file should also have been created with a timestamp key
     const backupKeys = Object.keys(fileSystem).filter((k) => k.startsWith(filePath + ".") && k !== filePath);
     expect(backupKeys.length).toBeGreaterThanOrEqual(1);
-    expect(fileSystem[backupKeys[0]]).toMatchInlineSnapshot();
+    expect(fileSystem[backupKeys[0]]).toMatchInlineSnapshot(`"old hosts content"`);
   });
 
   it("should skip backup when content is the same", async () => {
@@ -57,21 +57,21 @@ describe("writeTextIfSignificantChange", () => {
   it("should write when file is new (empty)", async () => {
     const filePath = "/mock/home/newfile.txt";
     await writeTextIfSignificantChange(filePath, "brand new content");
-    expect(fileSystem[filePath]).toMatchInlineSnapshot();
+    expect(fileSystem[filePath]).toMatchInlineSnapshot(`"brand new content"`);
   });
 
   it("should skip when content is identical", async () => {
     const filePath = "/mock/home/samefile.txt";
     fileSystem[filePath] = "identical content";
     await writeTextIfSignificantChange(filePath, "identical content");
-    expect(fileSystem[filePath]).toMatchInlineSnapshot();
+    expect(fileSystem[filePath]).toMatchInlineSnapshot(`"identical content"`);
   });
 
   it("should write when change exceeds threshold", async () => {
     const filePath = "/mock/home/bigchange.txt";
     fileSystem[filePath] = "short";
     await writeTextIfSignificantChange(filePath, "this is a much longer string with significant changes", 0.1);
-    expect(fileSystem[filePath]).toMatchInlineSnapshot();
+    expect(fileSystem[filePath]).toMatchInlineSnapshot(`"this is a much longer string with significant changes"`);
   });
 
   it("should skip when change is below threshold", async () => {
@@ -90,16 +90,16 @@ describe("writeJsonWithMerge", () => {
     fileSystem[filePath] = '{"name": "test", "version": 1}';
     await writeJsonWithMerge(filePath, { version: 2, author: "someone" });
     const result = JSON.parse(fileSystem[filePath]);
-    expect(result.name).toMatchInlineSnapshot();
-    expect(result.version).toMatchInlineSnapshot();
-    expect(result.author).toMatchInlineSnapshot();
+    expect(result.name).toMatchInlineSnapshot(`"test"`);
+    expect(result.version).toMatchInlineSnapshot(`2`);
+    expect(result.author).toMatchInlineSnapshot(`"someone"`);
   });
 
   it("should create new JSON when file does not exist", async () => {
     const filePath = "/mock/home/new.json";
     await writeJsonWithMerge(filePath, { key: "value" });
     const result = JSON.parse(fileSystem[filePath]);
-    expect(result.key).toMatchInlineSnapshot();
+    expect(result.key).toMatchInlineSnapshot(`"value"`);
   });
 
   it("should throw and leave the file untouched when existing JSON is unparseable", async () => {
@@ -119,15 +119,19 @@ describe("replaceTextLineByLine", () => {
 
     await replaceTextLineByLine(filePath, [[/FOO=\w+/, "FOO=new"]]);
 
-    expect(fileSystem[filePath]).toMatchInlineSnapshot();
+    expect(fileSystem[filePath]).toMatchInlineSnapshot(`
+      "FOO=new
+      BAR=keep
+      FOO=new"
+    `);
   });
 
   it("should create .bak backup", async () => {
     const filePath = "/mock/home/file.conf";
     fileSystem[filePath] = "original";
     await replaceTextLineByLine(filePath, [[/original/, "replaced"]]);
-    expect(fileSystem[`${filePath}.bak`]).toMatchInlineSnapshot();
-    expect(fileSystem[filePath]).toMatchInlineSnapshot();
+    expect(fileSystem[`${filePath}.bak`]).toMatchInlineSnapshot(`"original"`);
+    expect(fileSystem[filePath]).toMatchInlineSnapshot(`"replaced"`);
   });
 
   it("should handle multiple replacement patterns", async () => {
@@ -139,7 +143,7 @@ describe("replaceTextLineByLine", () => {
       [/foo/, "bar"],
     ]);
 
-    expect(fileSystem[filePath]).toMatchInlineSnapshot();
+    expect(fileSystem[filePath]).toMatchInlineSnapshot(`"hi world bar"`);
   });
 });
 
@@ -147,7 +151,7 @@ describe("safeWriteText", () => {
   it("should write content when it is valid", async () => {
     const filePath = "/mock/home/safe.txt";
     await safeWriteText(filePath, "valid content", "backup content");
-    expect(fileSystem[filePath]).toMatchInlineSnapshot();
+    expect(fileSystem[filePath]).toMatchInlineSnapshot(`"valid content"`);
   });
 
   it("should throw when content is empty", async () => {
@@ -174,13 +178,27 @@ describe("safeWriteText", () => {
 describe("safeSymlink", () => {
   it("should create symlink on success", () => {
     safeSymlink("src.txt", "/mock/home/dest.txt");
-    expect(mockSymlinkCalls).toMatchInlineSnapshot();
+    expect(mockSymlinkCalls).toMatchInlineSnapshot(`
+      [
+        {
+          "dest": "/mock/home/dest.txt",
+          "src": "src.txt",
+        },
+      ]
+    `);
   });
 
   it("should log warning on failure without throwing", () => {
     mockSymlinkError.value = new Error("EACCES: permission denied");
     expect(() => safeSymlink("src.txt", "/locked/dest.txt")).not.toThrow();
-    expect(mockSymlinkCalls).toMatchInlineSnapshot();
+    expect(mockSymlinkCalls).toMatchInlineSnapshot(`
+      [
+        {
+          "dest": "/locked/dest.txt",
+          "src": "src.txt",
+        },
+      ]
+    `);
   });
 });
 

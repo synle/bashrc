@@ -46,7 +46,7 @@ describe("Decky repository ZIP distribution (real archives, offline transport)",
       },
     };
     await runtime.build(path.join(f.root, "bundle.zip"), options);
-    expect(calls).toMatchInlineSnapshot();
+    expect(calls).toMatchInlineSnapshot(`[]`);
     const pins = await runtime.stage(path.join(f.root, "staged"), {
       ...options,
       downloader: async (url, target) => {
@@ -54,7 +54,11 @@ describe("Decky repository ZIP distribution (real archives, offline transport)",
         fs.writeFileSync(target, fs.readFileSync(path.join(f.root, "bundle.zip")));
       },
     });
-    expect(calls).toMatchInlineSnapshot();
+    expect(calls).toMatchInlineSnapshot(`
+      [
+        "https://github.com/synle/bashrc/releases/download/binary-cache/steamos-decky__bundle.zip",
+      ]
+    `);
     expect(pins[0]).toMatchInlineSnapshot(`
       {
         "local_path": "assets/steamos/decky_loader_plugins/Example_v2.0.zip",
@@ -84,7 +88,11 @@ describe("Decky repository ZIP distribution (real archives, offline transport)",
         fs.writeFileSync(target, fs.readFileSync(path.join(f.root, "old.zip")));
       },
     });
-    expect(calls).toMatchInlineSnapshot();
+    expect(calls).toMatchInlineSnapshot(`
+      [
+        "https://github.com/synle/bashrc/releases/download/binary-cache/steamos-decky__bundle.zip",
+      ]
+    `);
     expect(fs.readFileSync(path.join(f.root, "staged/decky_plugin/Example_v2.0.zip"))).toEqual(artifact("new repo payload"));
   });
 
@@ -102,7 +110,11 @@ describe("Decky repository ZIP distribution (real archives, offline transport)",
         fs.writeFileSync(target, artifact("remote repo bytes"));
       },
     });
-    expect(calls).toMatchInlineSnapshot();
+    expect(calls).toMatchInlineSnapshot(`
+      [
+        "https://example.test/repo/HEAD/assets/steamos/decky_loader_plugins/Example_v2.0.zip",
+      ]
+    `);
     expect(result[0]).toMatchInlineSnapshot(`
       {
         "local_path": "assets/steamos/decky_loader_plugins/Example_v2.0.zip",
@@ -131,9 +143,13 @@ describe("Decky repository ZIP distribution (real archives, offline transport)",
         },
       }),
     ).rejects.toThrow("repo unavailable");
-    expect(calls).toMatchInlineSnapshot();
-    expect(fs.existsSync(path.join(f.root, "staged/metadata.json"))).toMatchInlineSnapshot();
-    expect(fs.existsSync(path.join(f.root, "staged/decky_plugin"))).toMatchInlineSnapshot();
+    expect(calls).toMatchInlineSnapshot(`
+      [
+        "https://example.test/repo/assets/steamos/decky_loader_plugins/Example_v2.0.zip",
+      ]
+    `);
+    expect(fs.existsSync(path.join(f.root, "staged/metadata.json"))).toMatchInlineSnapshot(`false`);
+    expect(fs.existsSync(path.join(f.root, "staged/decky_plugin"))).toMatchInlineSnapshot(`false`);
   });
 
   it("rejects an unsafe raw path before requesting that URL", async () => {
@@ -149,7 +165,7 @@ describe("Decky repository ZIP distribution (real archives, offline transport)",
         },
       }),
     ).rejects.toThrow("package path");
-    expect(calls).toMatchInlineSnapshot();
-    expect(fs.existsSync(path.join(f.root, "staged/metadata.json"))).toMatchInlineSnapshot();
+    expect(calls).toMatchInlineSnapshot(`[]`);
+    expect(fs.existsSync(path.join(f.root, "staged/metadata.json"))).toMatchInlineSnapshot(`false`);
   });
 });

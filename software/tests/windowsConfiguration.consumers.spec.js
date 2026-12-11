@@ -35,8 +35,8 @@ describe("generated Windows configuration consumers (integration)", () => {
       ],
       { input: source, encoding: "utf8", timeout: 10000 },
     );
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
-    expect(result.stdout.trim()).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.stdout.trim()).toMatchInlineSnapshot(`"profile parse OK"`);
   });
 
   it.skipIf(!hasStarship)("renders the Windows-deployed TOML through Starship without scan warnings in an empty folder", async () => {

@@ -55,32 +55,41 @@ describe("macOS container setup", () => {
       ["--noprofile", "--norc", "-p", "-c", `function installBrewPackageInBackground() { printf '%s\\n' "$*"; }\n${guiPackages}`],
       { encoding: "utf8", env: { PATH: "/usr/bin:/bin" } },
     );
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("--cask --app=OrbStack.app orbstack\n");
     expect(result.stdout).not.toContain("Docker.app");
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("replaces an installed Ghostty tip cask with stable", () => {
     const result = runGhosttyInstallBlock("ghostty@tip");
 
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.brewLog).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "FOREGROUND|--cask --app=Ghostty.app ghostty
+      "
+    `);
+    expect(result.brewLog).toMatchInlineSnapshot(`
+      "uninstall --cask --force ghostty@tip
+      "
+    `);
   });
 
   it("queues the stable Ghostty cask when tip is absent", () => {
     const result = runGhosttyInstallBlock("ghostty");
 
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.brewLog).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "BACKGROUND|--cask --app=Ghostty.app ghostty
+      "
+    `);
+    expect(result.brewLog).toMatchInlineSnapshot(`""`);
   });
 
   it("stops stable installation when tip removal fails", () => {
     const result = runGhosttyInstallBlock("ghostty@tip", 1);
 
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain("Ghostty tip cask uninstall failed; stable cask was not installed.");
     expect(result.stdout).not.toContain("FOREGROUND|");
     expect(result.stdout).not.toContain("BACKGROUND|");

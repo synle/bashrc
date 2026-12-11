@@ -86,7 +86,7 @@ afterEach(() => {
 describe("Decky CI publication (local API simulation, not a live GitHub release)", () => {
   it("preserves the previous consumer-visible asset when candidate upload fails", () => {
     const result = publish({ failure: "upload" });
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain("fixture transport failure");
     expect(result.assets).toMatchInlineSnapshot(`
       [
@@ -100,8 +100,8 @@ describe("Decky CI publication (local API simulation, not a live GitHub release)
   });
   it.each([true, false])("publishes the completed candidate with previous asset present=%s", (previous) => {
     const result = publish({ previous });
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(result.assets).toMatchInlineSnapshot(`
       [
         {
@@ -114,7 +114,7 @@ describe("Decky CI publication (local API simulation, not a live GitHub release)
   });
   it("restores the previous consumer-visible asset when candidate activation fails", () => {
     const result = publish({ failure: "activation" });
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain("fixture transport failure");
     expect(result.assets).toMatchInlineSnapshot(`
       [
@@ -133,7 +133,7 @@ describe("Decky CI publication (local API simulation, not a live GitHub release)
   });
   it("retains the previous backup and reports a failed rollback without claiming success", () => {
     const result = publish({ failure: "activation-and-rollback" });
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain("Decky cache rollback failed; previous asset retained as steamos-decky__bundle.previous-123-1.zip");
     expect(result.assets).toMatchInlineSnapshot(`
       [
@@ -152,7 +152,7 @@ describe("Decky CI publication (local API simulation, not a live GitHub release)
   });
   it("keeps the activated bundle and reports retained backup when cleanup fails", () => {
     const result = publish({ failure: "cleanup" });
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stderr).toContain("Decky cache published; retained backup steamos-decky__bundle.previous-123-1.zip");
     expect(result.assets).toMatchInlineSnapshot(`
       [

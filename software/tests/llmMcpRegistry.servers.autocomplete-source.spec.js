@@ -92,7 +92,11 @@ describe("getAutocompleteProvider > tagged host discovery", () => {
   it("returns null when no reachable host has a preferred model", async () => {
     const sandbox = loadLlmCommon(null, { remoteIps: [], tagsByHost: {} });
     expect(await sandbox.getAutocompleteProvider()).toBeNull();
-    expect(sandbox.probedHosts).toMatchInlineSnapshot();
+    expect(sandbox.probedHosts).toMatchInlineSnapshot(`
+      [
+        "127.0.0.1",
+      ]
+    `);
   });
 });
 
@@ -107,8 +111,8 @@ describe("_common/mcp-servers.jsonc (checked-in source-of-truth)", () => {
       .replace(/^\s*\/\/.*$/gm, "")
       .replace(/,(\s*[}\]])/g, "$1");
     const parsed = JSON.parse(cleaned);
-    expect(typeof parsed).toMatchInlineSnapshot();
+    expect(typeof parsed).toMatchInlineSnapshot(`"object"`);
     expect(parsed).toHaveProperty("mcpServers");
-    expect(typeof parsed.mcpServers).toMatchInlineSnapshot();
+    expect(typeof parsed.mcpServers).toMatchInlineSnapshot(`"object"`);
   });
 });

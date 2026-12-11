@@ -110,31 +110,31 @@ source ${JSON.stringify(INSTALLER)}
 describe("winget installer", () => {
   it("matches installed package ids exactly", () => {
     const result = runInstaller();
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.installs).toContain("Python.Python.3.12");
     expect(result.installs).toContain("SumatraPDF.SumatraPDF");
-    expect(result.stampExists).toMatchInlineSnapshot();
+    expect(result.stampExists).toMatchInlineSnapshot(`true`);
   });
 
   it("does not install Ollama on a work profile", () => {
     const result = runInstaller({ isWorkProfile: true });
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.installs).not.toContain("Ollama.Ollama");
   });
 
   it("fails closed when installed packages cannot be listed", () => {
     const result = runInstaller({ listStatus: 1 });
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.output).toContain("refusing to reinstall the full package set");
-    expect(result.installs).toMatchInlineSnapshot();
-    expect(result.stampExists).toMatchInlineSnapshot();
+    expect(result.installs).toMatchInlineSnapshot(`[]`);
+    expect(result.stampExists).toMatchInlineSnapshot(`false`);
   });
 
   it("leaves no success stamp when any package install fails", () => {
     const result = runInstaller({ installStatus: 1 });
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.output).toContain("package(s) failed to install");
-    expect(result.stampExists).toMatchInlineSnapshot();
+    expect(result.stampExists).toMatchInlineSnapshot(`false`);
   });
 
   it("reports a package id that winget cannot find and leaves it retryable", () => {
@@ -146,11 +146,11 @@ describe("winget installer", () => {
       installOutput: "No package found matching input criteria.\n",
       searchStatus: 1,
     });
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.output).toContain("exact winget source lookup failed. No package found matching input criteria.");
     expect(result.output).toContain("package id(s) were not found by an exact winget source lookup");
     expect(result.output).toContain("Refresh the winget source or correct/remove these ids before retrying.");
-    expect(result.stampExists).toMatchInlineSnapshot();
+    expect(result.stampExists).toMatchInlineSnapshot(`false`);
   });
 
   it("propagates generated shell failures through the run.sh logging pipeline", () => {
@@ -172,6 +172,6 @@ run_files
       { mode: 0o755 },
     );
     const result = spawnSync("/bin/bash", [runner], { encoding: "utf-8" });
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`23`);
   });
 });

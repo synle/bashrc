@@ -118,8 +118,8 @@ describe.each([
   it("resolves every modifier and emits no duplicate managed trigger", async () => {
     const bindings = await getIndexFunction("_getKeyBindings")(isMac);
     const triggers = bindings.map((binding) => binding.keys[0]);
-    expect(triggers.filter((trigger, index) => triggers.indexOf(trigger) !== index)).toMatchInlineSnapshot();
-    expect(triggers.some((trigger) => trigger.includes("OS_KEY"))).toMatchInlineSnapshot();
+    expect(triggers.filter((trigger, index) => triggers.indexOf(trigger) !== index)).toMatchInlineSnapshot(`[]`);
+    expect(triggers.some((trigger) => trigger.includes("OS_KEY"))).toMatchInlineSnapshot(`false`);
   });
 });
 
@@ -139,7 +139,7 @@ describe("Windows Terminal scroll and resize separation", () => {
   ])("maps %s without changing pane navigation or Shift+Enter", (key, command) => {
     const errors = [];
     const bindings = parse(fs.readFileSync("software/scripts/windows-terminal-keys.jsonc", "utf8"), errors, { allowTrailingComma: true });
-    expect(errors).toMatchInlineSnapshot();
+    expect(errors).toMatchInlineSnapshot(`[]`);
     expect(bindings.filter((binding) => binding.keys === key).map((binding) => binding.command)).toMatchInlineSnapshot();
   });
 });

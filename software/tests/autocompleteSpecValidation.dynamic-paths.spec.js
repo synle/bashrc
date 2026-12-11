@@ -213,9 +213,9 @@ describe("dynamic token expansion (bash integration)", () => {
       expect(results).toContain("file1.txt");
       expect(results).toContain("file2.js");
       const hasNested = results.some((r) => r.includes("nested.txt"));
-      expect(hasNested, "should include nested files").toMatchInlineSnapshot();
+      expect(hasNested, "should include nested files").toMatchInlineSnapshot(`true`);
       const hasComponent = results.some((r) => r.includes("app.js"));
-      expect(hasComponent, "should include src/components/app.js").toMatchInlineSnapshot();
+      expect(hasComponent, "should include src/components/app.js").toMatchInlineSnapshot(`true`);
       // files inside ignored dirs should not appear
       expect(all).not.toContain("node_modules");
       expect(all).not.toContain("pre-commit");
@@ -232,7 +232,7 @@ describe("dynamic token expansion (bash integration)", () => {
       const script = buildCompletionTestScript("|__nested_files__", ["testcmd", ""], 1);
       const results = runCompletionScript(script, { cwd: tmpDir });
       const hasReport = results.some((r) => r.includes("My Documents/report.js"));
-      expect(hasReport, "should include My Documents/report.js").toMatchInlineSnapshot();
+      expect(hasReport, "should include My Documents/report.js").toMatchInlineSnapshot(`true`);
     });
   });
 

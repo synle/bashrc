@@ -98,8 +98,8 @@ describe("worktree_list", () => {
 
     const result = run(scope, ["--raw"]);
 
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(JSON.parse(result.stdout.replaceAll(parent, "<fixture>"))).toMatchInlineSnapshot(`
       [
         {
@@ -133,7 +133,10 @@ describe("worktree_list", () => {
       ]
     `);
     expect(execFileSync("git", ["worktree", "list", "--porcelain", "-z"], { cwd: root })).toEqual(before);
-    expect(fs.readFileSync(path.join(parent, "external tree", "untracked.txt"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(parent, "external tree", "untracked.txt"), "utf8")).toMatchInlineSnapshot(`
+      "preserve me
+      "
+    `);
   });
 
   it("prints the requested default pretty layout and accepts explicit pretty mode", () => {
@@ -145,11 +148,11 @@ describe("worktree_list", () => {
     fs.writeFileSync(path.join(bin, "du"), '#!/bin/sh\nprintf "48828\\t%s\\n" "$2"\n', { mode: 0o755 });
     const env = { PATH: `${bin}:${process.env.PATH}` };
     const result = run(root, [], env);
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(result.stdout).toBe(`\u{1f4e6} acme/widget-store \ue0b1 ${root}\n\u{1f333} [50MB] \ue0b1 main \ue0b1 ${root}\n`);
     const explicit = run(root, ["--pretty"], env);
-    expect(explicit.status).toMatchInlineSnapshot();
+    expect(explicit.status).toMatchInlineSnapshot(`0`);
     expect(explicit.stdout).toBe(result.stdout);
   });
 
@@ -161,7 +164,7 @@ describe("worktree_list", () => {
     git(root, ["worktree", "add", "--quiet", "-b", "feature/list", linked]);
     fs.mkdirSync(path.join(linked, "subfolder"));
     const result = run(path.join(linked, "subfolder"), ["--raw"]);
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(JSON.parse(result.stdout)).toEqual([
       { branch_name: "main", org: null, repo: "repo", root_path: root, worktree_path: root },
       { branch_name: "feature/list", org: null, repo: "repo", root_path: root, worktree_path: linked },
@@ -175,10 +178,19 @@ describe("worktree_list", () => {
     repo(root);
     git(root, ["worktree", "add", "--quiet", "--detach", linked]);
     const result = run(root, ["--raw"]);
-    expect(result.status).toMatchInlineSnapshot();
-    expect(JSON.parse(result.stdout)[1]).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(JSON.parse(result.stdout)[1]).toMatchInlineSnapshot(`
+      {
+        "branch_name": null,
+        "org": null,
+        "repo": "repo",
+        "root_path": "/tmp/worktree-list-2PcyWF/repo",
+        "worktree_path": "/tmp/worktree-list-2PcyWF/space 	line
+      quote"\\☃",
+      }
+    `);
     const pretty = run(root);
-    expect(pretty.status).toMatchInlineSnapshot();
+    expect(pretty.status).toMatchInlineSnapshot(`0`);
     expect(pretty.stdout.replace(/\[[^\]\n]+\]/g, "[size]")).toContain(
       `\u{1f333} [size] \ue0b1 (detached) \ue0b1 ${parent}/space \\u0009line\\u000aquote"\\\u2603\n`,
     );
@@ -189,10 +201,20 @@ describe("worktree_list", () => {
     fs.mkdirSync(root);
     git(root, ["init", "--quiet", "--bare"]);
     const raw = run(root, ["--raw"]);
-    expect(raw.status).toMatchInlineSnapshot();
-    expect(JSON.parse(raw.stdout)).toMatchInlineSnapshot();
+    expect(raw.status).toMatchInlineSnapshot(`0`);
+    expect(JSON.parse(raw.stdout)).toMatchInlineSnapshot(`
+      [
+        {
+          "branch_name": null,
+          "org": null,
+          "repo": "bare.git",
+          "root_path": "/tmp/worktree-list-yZlueE/bare.git",
+          "worktree_path": "/tmp/worktree-list-yZlueE/bare.git",
+        },
+      ]
+    `);
     const pretty = run(root);
-    expect(pretty.status).toMatchInlineSnapshot();
+    expect(pretty.status).toMatchInlineSnapshot(`0`);
     expect(pretty.stdout.replace(/\[[^\]\n]+\]/g, "[size]")).toContain(`\u{1f333} [size] \ue0b1 (bare) \ue0b1 ${root}\n`);
   });
 
@@ -205,7 +227,7 @@ describe("worktree_list", () => {
     repo(root);
     git(root, ["remote", "add", "origin", origin]);
     const result = run(root, ["--raw"]);
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(JSON.parse(result.stdout)[0]).toMatchInlineSnapshot();
   });
 
@@ -214,8 +236,8 @@ describe("worktree_list", () => {
     repo(root);
     git(root, ["remote", "add", "origin", "https://[invalid/acme/repo.git"]);
     const result = run(root, ["--raw"]);
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
     expect(result.stderr).toBe(`worktree_list: invalid origin URL in ${root}\n`);
   });
 
@@ -225,7 +247,7 @@ describe("worktree_list", () => {
     repo(included);
     repo(path.join(parent, "deep", "two", "three", "four"));
     const result = run(parent, ["--raw"]);
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(JSON.parse(result.stdout)).toEqual([
       { branch_name: "main", org: null, repo: "three", root_path: included, worktree_path: included },
     ]);
@@ -234,24 +256,30 @@ describe("worktree_list", () => {
   it("handles an empty scope in both modes", () => {
     const root = fixture();
     const raw = run(root, ["--raw"]);
-    expect(raw.status).toMatchInlineSnapshot();
-    expect(raw.stdout).toMatchInlineSnapshot();
+    expect(raw.status).toMatchInlineSnapshot(`0`);
+    expect(raw.stdout).toMatchInlineSnapshot(`
+      "[]
+      "
+    `);
     const pretty = run(root);
-    expect(pretty.status).toMatchInlineSnapshot();
-    expect(pretty.stdout).toMatchInlineSnapshot();
+    expect(pretty.status).toMatchInlineSnapshot(`0`);
+    expect(pretty.stdout).toMatchInlineSnapshot(`
+      "No Git repositories found.
+      "
+    `);
   });
 
   it.each(["--help", "-h"])("shows %s without inspecting Git", (flag) => {
     const result = run(fixture(), [flag], { PATH: "" });
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("Usage: worktree_list [--raw | --pretty]");
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it.each([["--unknown"], ["--raw", "--pretty"]])("rejects invalid arguments %s", (...args) => {
     const result = run(fixture(), args);
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
     expect(result.stderr).toContain("worktree_list:");
   });
 
@@ -270,20 +298,23 @@ describe("worktree_list", () => {
     await vm.runInContext("doWork()", context);
     const installed = path.join(home, ".local", "bin", "worktree_list");
     const result = spawnSync(process.execPath, [installed, "--raw"], { cwd: home, encoding: "utf8", timeout: 10000 });
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "[]
+      "
+    `);
     expect(fs.statSync(installed).mode & 0o777).toBe(0o755);
     const shared = path.join(home, ".local", "bin", "git.worktree_info.cjs");
     expect(fs.statSync(shared).mode & 0o777).toBe(0o644);
     await vm.runInContext("undoWork()", context);
-    expect(fs.existsSync(installed)).toMatchInlineSnapshot();
-    expect(fs.existsSync(shared)).toMatchInlineSnapshot();
+    expect(fs.existsSync(installed)).toMatchInlineSnapshot(`false`);
+    expect(fs.existsSync(shared)).toMatchInlineSnapshot(`false`);
   });
 
   it("reports unavailable Git instead of returning an empty inventory", () => {
     const result = run(fixture(), ["--raw"], { PATH: "" });
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
     expect(result.stderr).toContain("ENOENT");
   });
 });

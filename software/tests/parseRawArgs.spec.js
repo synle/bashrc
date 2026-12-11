@@ -24,60 +24,60 @@ describe("parseRawArgs", () => {
   it("should return defaults when BASHRC_RAW_ARGS is empty", () => {
     proc.env.BASHRC_RAW_ARGS = "[]";
     const result = parseRawArgs();
-    expect(result.files).toMatchInlineSnapshot();
-    expect(result.forceRefresh).toMatchInlineSnapshot();
-    expect(result.debug).toMatchInlineSnapshot();
-    expect(result.dryrun).toMatchInlineSnapshot();
-    expect(result.remove).toMatchInlineSnapshot();
-    expect(result.presets).toMatchInlineSnapshot();
-    expect(result.setup).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot(`""`);
+    expect(result.forceRefresh).toMatchInlineSnapshot(`false`);
+    expect(result.debug).toMatchInlineSnapshot(`false`);
+    expect(result.dryrun).toMatchInlineSnapshot(`false`);
+    expect(result.remove).toMatchInlineSnapshot(`false`);
+    expect(result.presets).toMatchInlineSnapshot(`[]`);
+    expect(result.setup).toMatchInlineSnapshot(`false`);
   });
 
   it("should parse --files= flag", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--files=git.js"]);
     const result = parseRawArgs();
-    expect(result.files).toMatchInlineSnapshot();
-    expect(proc.env.TEST_SCRIPT_FILES).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot(`"git.js"`);
+    expect(proc.env.TEST_SCRIPT_FILES).toMatchInlineSnapshot(`"git.js"`);
   });
 
   it("should parse -files= flag (single dash)", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["-files=fzf.js"]);
     const result = parseRawArgs();
-    expect(result.files).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot(`"fzf.js"`);
   });
 
   it("should accumulate multiple --files= flags", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--files=a.js", "--files=b.js"]);
     const result = parseRawArgs();
-    expect(result.files).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot(`"a.js,b.js"`);
   });
 
   it("should parse --force-refresh flag", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--force-refresh"]);
     const result = parseRawArgs();
-    expect(result.forceRefresh).toMatchInlineSnapshot();
-    expect(proc.env.IS_FORCE_REFRESH).toMatchInlineSnapshot();
+    expect(result.forceRefresh).toMatchInlineSnapshot(`true`);
+    expect(proc.env.IS_FORCE_REFRESH).toMatchInlineSnapshot(`"1"`);
   });
 
   it("should parse --force shorthand", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--force"]);
     const result = parseRawArgs();
-    expect(result.forceRefresh).toMatchInlineSnapshot();
+    expect(result.forceRefresh).toMatchInlineSnapshot(`true`);
   });
 
   it("should parse -f shorthand", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["-f"]);
     const result = parseRawArgs();
-    expect(result.forceRefresh).toMatchInlineSnapshot();
+    expect(result.forceRefresh).toMatchInlineSnapshot(`true`);
   });
 
   it("should parse --refresh= flag and set both files and forceRefresh", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--refresh=fzf.js,fonts.js"]);
     const result = parseRawArgs();
-    expect(result.files).toMatchInlineSnapshot();
-    expect(result.refreshFiles).toMatchInlineSnapshot();
-    expect(result.forceRefresh).toMatchInlineSnapshot();
-    expect(proc.env.REFRESH_FILES).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot(`"fzf.js,fonts.js"`);
+    expect(result.refreshFiles).toMatchInlineSnapshot(`"fzf.js,fonts.js"`);
+    expect(result.forceRefresh).toMatchInlineSnapshot(`true`);
+    expect(proc.env.REFRESH_FILES).toMatchInlineSnapshot(`"fzf.js,fonts.js"`);
   });
 
   it("should expand --preset=lightweight into its file list", () => {
@@ -86,9 +86,13 @@ describe("parseRawArgs", () => {
     });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--preset=lightweight"]);
     const result = parseRawArgs();
-    expect(result.presets).toMatchInlineSnapshot();
-    expect(result.files).toMatchInlineSnapshot();
-    expect(proc.env.TEST_SCRIPT_FILES).toMatchInlineSnapshot();
+    expect(result.presets).toMatchInlineSnapshot(`
+      [
+        "lightweight",
+      ]
+    `);
+    expect(result.files).toMatchInlineSnapshot(`"git.js,vim.js"`);
+    expect(proc.env.TEST_SCRIPT_FILES).toMatchInlineSnapshot(`"git.js,vim.js"`);
   });
 
   it("should accept --presets= alias (plural)", () => {
@@ -97,8 +101,12 @@ describe("parseRawArgs", () => {
     });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--presets=lightweight"]);
     const result = parseRawArgs();
-    expect(result.presets).toMatchInlineSnapshot();
-    expect(result.files).toMatchInlineSnapshot();
+    expect(result.presets).toMatchInlineSnapshot(`
+      [
+        "lightweight",
+      ]
+    `);
+    expect(result.files).toMatchInlineSnapshot(`"git.js"`);
   });
 
   it("should compose multiple presets (files union)", () => {
@@ -108,15 +116,20 @@ describe("parseRawArgs", () => {
     });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--preset=a,b"]);
     const result = parseRawArgs();
-    expect(result.presets).toMatchInlineSnapshot();
-    expect(result.files).toMatchInlineSnapshot();
+    expect(result.presets).toMatchInlineSnapshot(`
+      [
+        "a",
+        "b",
+      ]
+    `);
+    expect(result.files).toMatchInlineSnapshot(`"a.js,b.js"`);
   });
 
   it("should compose --preset with explicit --files=", () => {
     proc.env.PRESETS_JSON = JSON.stringify({ lightweight: { files: ["a.js"] } });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--files=extra.js", "--preset=lightweight"]);
     const result = parseRawArgs();
-    expect(result.files).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot(`"extra.js,a.js"`);
   });
 
   it("should throw on unknown preset name", () => {
@@ -132,15 +145,23 @@ describe("parseRawArgs", () => {
     });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--preset=editor*"]);
     const result = parseRawArgs();
-    expect(result.presets).toMatchInlineSnapshot();
-    expect(result.files).toMatchInlineSnapshot();
+    expect(result.presets).toMatchInlineSnapshot(`
+      [
+        "editors",
+      ]
+    `);
+    expect(result.files).toMatchInlineSnapshot(`"a.js"`);
   });
 
   it("should resolve a case-insensitive exact match", () => {
     proc.env.PRESETS_JSON = JSON.stringify({ Lightweight: { files: ["a.js"] } });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--preset=LIGHTWEIGHT"]);
     const result = parseRawArgs();
-    expect(result.presets).toMatchInlineSnapshot();
+    expect(result.presets).toMatchInlineSnapshot(`
+      [
+        "Lightweight",
+      ]
+    `);
   });
 
   it("should collect multiple preset matches for confirmation before execution", () => {
@@ -180,8 +201,12 @@ describe("parseRawArgs", () => {
     });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--preset=_editors"]);
     const result = parseRawArgs();
-    expect(result.presets).toMatchInlineSnapshot();
-    expect(result.files).toMatchInlineSnapshot();
+    expect(result.presets).toMatchInlineSnapshot(`
+      [
+        "_editors",
+      ]
+    `);
+    expect(result.files).toMatchInlineSnapshot(`"internal.js"`);
   });
 
   it("should prefer exact match over partial when both exist", () => {
@@ -192,8 +217,12 @@ describe("parseRawArgs", () => {
     });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--preset=edit"]);
     const result = parseRawArgs();
-    expect(result.presets).toMatchInlineSnapshot();
-    expect(result.files).toMatchInlineSnapshot();
+    expect(result.presets).toMatchInlineSnapshot(`
+      [
+        "edit",
+      ]
+    `);
+    expect(result.files).toMatchInlineSnapshot(`"exact.js"`);
   });
 
   it("should recursively expand a preset that references other presets via presets:[]", () => {
@@ -204,7 +233,7 @@ describe("parseRawArgs", () => {
     });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--preset=combo"]);
     const result = parseRawArgs();
-    expect(result.files).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot(`"vim.js,vs-code.js,ghostty.js"`);
   });
 
   it("should expand nested preset references multiple levels deep", () => {
@@ -216,7 +245,7 @@ describe("parseRawArgs", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--preset=root"]);
     const result = parseRawArgs();
     // Referenced presets contribute first, this preset's own files appended after.
-    expect(result.files).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot(`"leaf.js,mid.js,root.js"`);
   });
 
   it("should dedup files within a single preset expansion (shared sub-preset files run once)", () => {
@@ -227,15 +256,15 @@ describe("parseRawArgs", () => {
     });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--preset=combo"]);
     const result = parseRawArgs();
-    expect(result.files).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot(`"shared.js,a.js,b.js"`);
   });
 
   it("should treat empty --preset= value as a no-op", () => {
     proc.env.PRESETS_JSON = JSON.stringify({ lightweight: { files: ["a.js"] } });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--preset="]);
     const result = parseRawArgs();
-    expect(result.presets).toMatchInlineSnapshot();
-    expect(result.files).toMatchInlineSnapshot();
+    expect(result.presets).toMatchInlineSnapshot(`[]`);
+    expect(result.files).toMatchInlineSnapshot(`""`);
   });
 
   it("should handle missing PRESETS_JSON env var by treating any preset as unknown", () => {
@@ -255,20 +284,20 @@ describe("parseRawArgs", () => {
     proc.env.PRESETS_JSON = JSON.stringify({ lightweight: { files: ["a.js"] } });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--files=git.js"]);
     const result = parseRawArgs();
-    expect(result.presets).toMatchInlineSnapshot();
-    expect(result.files).toMatchInlineSnapshot();
+    expect(result.presets).toMatchInlineSnapshot(`[]`);
+    expect(result.files).toMatchInlineSnapshot(`"git.js"`);
   });
 
   it("should parse --setup flag", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--setup"]);
     const result = parseRawArgs();
-    expect(result.setup).toMatchInlineSnapshot();
-    expect(proc.env.IS_SETUP).toMatchInlineSnapshot();
+    expect(result.setup).toMatchInlineSnapshot(`true`);
+    expect(proc.env.IS_SETUP).toMatchInlineSnapshot(`"1"`);
   });
 
   it("should parse --is-setup alias", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--is-setup"]);
     const result = parseRawArgs();
-    expect(result.setup).toMatchInlineSnapshot();
+    expect(result.setup).toMatchInlineSnapshot(`true`);
   });
 });

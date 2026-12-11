@@ -104,23 +104,28 @@ describe("OpenCode Ollama metadata", () => {
   it("refreshes the upstream model catalog during an explicit script refresh", () => {
     const result = runOpencodeInstall(true);
 
-    expect(result.stable).toMatchInlineSnapshot();
+    expect(result.stable).toMatchInlineSnapshot(`"models --refresh"`);
   });
 
   it("does not refresh the upstream model catalog during a normal setup run", () => {
     const result = runOpencodeInstall(false);
 
-    expect(result.stable).toMatchInlineSnapshot();
+    expect(result.stable).toMatchInlineSnapshot(`""`);
   });
 
   it("installs the latest OpenCode package as the canonical command", () => {
     const npmArgs = runOpencodeInstall(false).npm;
 
-    expect(npmArgs.trim()).toMatchInlineSnapshot();
+    expect(npmArgs.trim()).toMatchInlineSnapshot(`"opencode-ai@latest opencode"`);
   });
 
   it("routes opencode and op to the canonical v2 binary", () => {
-    expect(runOpencodeAliases()).toMatchInlineSnapshot();
+    expect(runOpencodeAliases()).toMatchInlineSnapshot(`
+      [
+        "v2:--version",
+        "v2:--version",
+      ]
+    `);
   });
 
   it("migrates the isolated prefix into a backup without touching shared data", async () => {
@@ -132,9 +137,9 @@ describe("OpenCode Ollama metadata", () => {
     fs.writeFileSync(canonicalBinary, "v2");
     try {
       await loadOpencodeMigrationSandbox(tempFolder).doWork();
-      expect(fs.existsSync(legacyPrefix)).toMatchInlineSnapshot();
+      expect(fs.existsSync(legacyPrefix)).toMatchInlineSnapshot(`false`);
       expect(fs.readdirSync(path.join(tempFolder, ".local/opencode-migrations"))).toHaveLength(1);
-      expect(fs.readFileSync(canonicalBinary, "utf-8")).toMatchInlineSnapshot();
+      expect(fs.readFileSync(canonicalBinary, "utf-8")).toMatchInlineSnapshot(`"v2"`);
     } finally {
       fs.rmSync(tempFolder, { recursive: true, force: true });
     }
@@ -143,14 +148,19 @@ describe("OpenCode Ollama metadata", () => {
   it("allows one nested dispatcher level without pinning the general agent model", () => {
     const config = getIndexFunction("_buildOpencodeConfig")([]);
 
-    expect(config.subagent_depth).toMatchInlineSnapshot();
+    expect(config.subagent_depth).toMatchInlineSnapshot(`2`);
     expect(config.agent.general).toEqual({ permission: { task: "allow" } });
   });
 
   it("keeps leaf-agent permissions unchanged when nested dispatch is enabled", () => {
     const config = getIndexFunction("_buildOpencodeConfig")([]);
 
-    expect(config.agent.review.permission).toMatchInlineSnapshot();
+    expect(config.agent.review.permission).toMatchInlineSnapshot(`
+      {
+        "bash": "allow",
+        "edit": "deny",
+      }
+    `);
     expect(config.agent).not.toHaveProperty("local");
   });
 
@@ -158,7 +168,7 @@ describe("OpenCode Ollama metadata", () => {
     const buildOpencodeConfig = getIndexFunction("_buildOpencodeConfig");
     const config = buildOpencodeConfig([]);
 
-    expect(config.experimental.disable_paste_summary).toMatchInlineSnapshot();
+    expect(config.experimental.disable_paste_summary).toMatchInlineSnapshot(`false`);
   });
 
   it("leaves GitHub Copilot model discovery native when no extension is verified", () => {
@@ -166,37 +176,74 @@ describe("OpenCode Ollama metadata", () => {
     const config = buildOpencodeConfig([]);
 
     expect(config.provider).not.toHaveProperty("github-copilot");
-    expect(config.agent.review.model).toMatchInlineSnapshot();
+    expect(config.agent.review.model).toMatchInlineSnapshot(`"github-copilot/claude-opus-4.8"`);
   });
 
   it("pulls the requested default models on a 24 GB card", () => {
     const getOllamaModelsForVram = getIndexFunction("getOllamaModelsForVram");
-    expect(getOllamaModelsForVram(24576)).toMatchInlineSnapshot();
+    expect(getOllamaModelsForVram(24576)).toMatchInlineSnapshot(`
+      [
+        "qwen3.8:latest",
+        "qwen2.5-coder:32b",
+        "gemma4:26b",
+        "qwen2.5-coder:3b-base",
+      ]
+    `);
   });
 
   it("pulls the medium tier on a 16 GB card", () => {
     const getOllamaModelsForVram = getIndexFunction("getOllamaModelsForVram");
-    expect(getOllamaModelsForVram(16376)).toMatchInlineSnapshot();
+    expect(getOllamaModelsForVram(16376)).toMatchInlineSnapshot(`
+      [
+        "gpt-oss:20b",
+        "gemma4:12b",
+        "qwen2.5-coder:3b-base",
+      ]
+    `);
   });
 
   it("drops a 12 GB card to the small tier", () => {
     const getOllamaModelsForVram = getIndexFunction("getOllamaModelsForVram");
-    expect(getOllamaModelsForVram(12288)).toMatchInlineSnapshot();
+    expect(getOllamaModelsForVram(12288)).toMatchInlineSnapshot(`
+      [
+        "qwen2.5-coder:7b",
+        "gemma3:4b",
+        "qwen2.5-coder:1.5b-base",
+      ]
+    `);
   });
 
   it("pulls the small tier on an 8 GB card", () => {
     const getOllamaModelsForVram = getIndexFunction("getOllamaModelsForVram");
-    expect(getOllamaModelsForVram(8192)).toMatchInlineSnapshot();
+    expect(getOllamaModelsForVram(8192)).toMatchInlineSnapshot(`
+      [
+        "qwen2.5-coder:7b",
+        "gemma3:4b",
+        "qwen2.5-coder:1.5b-base",
+      ]
+    `);
   });
 
   it("falls back to the tiny tier when VRAM is unknown", () => {
     const getOllamaModelsForVram = getIndexFunction("getOllamaModelsForVram");
-    expect(getOllamaModelsForVram(0)).toMatchInlineSnapshot();
+    expect(getOllamaModelsForVram(0)).toMatchInlineSnapshot(`
+      [
+        "qwen2.5-coder:3b",
+        "gemma3:4b",
+        "qwen2.5-coder:1.5b-base",
+      ]
+    `);
   });
 
   it("falls back to the tiny tier on a 6 GB card", () => {
     const getOllamaModelsForVram = getIndexFunction("getOllamaModelsForVram");
-    expect(getOllamaModelsForVram(6144)).toMatchInlineSnapshot();
+    expect(getOllamaModelsForVram(6144)).toMatchInlineSnapshot(`
+      [
+        "qwen2.5-coder:3b",
+        "gemma3:4b",
+        "qwen2.5-coder:1.5b-base",
+      ]
+    `);
   });
 
   it("prefers the configured Qwen model for the local coding agent", () => {
@@ -210,7 +257,7 @@ describe("OpenCode Ollama metadata", () => {
       },
     ]);
 
-    expect(config.agent.local.model).toMatchInlineSnapshot();
+    expect(config.agent.local.model).toMatchInlineSnapshot(`"ol-local/qwen3.8:latest"`);
     expect(config.provider["ol-local"].models["qwen3.8:latest"]).not.toHaveProperty("limit");
   });
 
@@ -225,9 +272,9 @@ describe("OpenCode Ollama metadata", () => {
       },
     ]);
 
-    expect(config.provider["ol-my-desktop"].name).toMatchInlineSnapshot();
-    expect(config.provider["ol-my-desktop"].models["gpt-oss:20b"].name).toMatchInlineSnapshot();
-    expect(config.agent.local.model).toMatchInlineSnapshot();
+    expect(config.provider["ol-my-desktop"].name).toMatchInlineSnapshot(`"ol-my-desktop"`);
+    expect(config.provider["ol-my-desktop"].models["gpt-oss:20b"].name).toMatchInlineSnapshot(`"gpt-oss:20b / 192.168.1.45:11434"`);
+    expect(config.agent.local.model).toMatchInlineSnapshot(`"ol-my-desktop/gpt-oss:20b"`);
     expect(config.provider["ollama-my-desktop"]).toBeUndefined();
   });
 
@@ -243,8 +290,8 @@ describe("OpenCode Ollama metadata", () => {
     ]);
 
     const provider = config.provider["lm-my-desktop"];
-    expect(provider.options.baseURL).toMatchInlineSnapshot();
-    expect(provider.models["qwen/qwen3.8-27b"].name).toMatchInlineSnapshot();
+    expect(provider.options.baseURL).toMatchInlineSnapshot(`"http://192.0.2.45:1234/v1"`);
+    expect(provider.models["qwen/qwen3.8-27b"].name).toMatchInlineSnapshot(`"qwen/qwen3.8-27b / 192.0.2.45:1234"`);
     expect(config.provider["lm-studio-my-desktop"]).toBeUndefined();
   });
 });

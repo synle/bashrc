@@ -41,11 +41,11 @@ describe("Pi hidden persona guidance", () => {
     const tool = Object.freeze({ role: "toolResult", toolCallId: "one", content: [] });
     const first = hooks.context_with_system({ messages: [system, user] });
     const next = hooks.context_with_system({ messages: [...first.messages, tool] });
-    expect((next.messages).length).toMatchInlineSnapshot();
+    expect(next.messages.length).toMatchInlineSnapshot(`4`);
     expect(next.messages[0]).toBe(system);
     expect(next.messages[1]).toBe(user);
     expect(next.messages[2]).toBe(tool);
-    expect(next.messages[3].display).toMatchInlineSnapshot();
+    expect(next.messages[3].display).toMatchInlineSnapshot(`false`);
     expect(next.messages[3].content).toContain("voice, not broken grammar");
   });
 
@@ -54,8 +54,8 @@ describe("Pi hidden persona guidance", () => {
     hooks.session_start({}, { sessionManager: { getSessionId: () => "one", getBranch: () => [] } });
     const event = { messageType: "user", prompt: "/ultracave", systemPrompt: "Preserve base" };
     const result = hooks.before_agent_start(event);
-    expect(event.systemPrompt).toMatchInlineSnapshot();
-    expect(result.message.display).toMatchInlineSnapshot();
+    expect(event.systemPrompt).toMatchInlineSnapshot(`"Preserve base"`);
+    expect(result.message.display).toMatchInlineSnapshot(`false`);
     expect(result.message.content).toContain('mode="ultracave"');
     hooks.session_compact();
     expect(entries).toEqual([
@@ -78,7 +78,7 @@ describe("Pi hidden persona guidance", () => {
     );
     const result = hooks.before_agent_start({ messageType: "user", prompt: "/caveman status" });
     expect(result.message.content).toContain('mode="off"');
-    expect(entries).toMatchInlineSnapshot();
+    expect(entries).toMatchInlineSnapshot(`[]`);
   });
 
   it("leaves an empty transcript untouched", async () => {

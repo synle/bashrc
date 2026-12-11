@@ -130,7 +130,7 @@ afterEach(async () => {
 
 describe("localhost-service-gateway MCP action", () => {
   it("creates its MCP server before a client connects", () => {
-    expect(createGatewayServer().isConnected()).toMatchInlineSnapshot();
+    expect(createGatewayServer().isConnected()).toMatchInlineSnapshot(`false`);
   });
 
   it("registers tools without loading native converter packages at startup", () => {
@@ -150,9 +150,9 @@ createGatewayServer();
       encoding: "utf8",
       timeout: 5000,
     });
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("lists supported extensions and parser packages from the shared registry", () => {
@@ -237,7 +237,15 @@ createGatewayServer();
     try {
       const result = await callInMemoryTool(createTestGateway(spawnProcess), fixture.filePath);
       expect(result.isError).toBeUndefined();
-      expect(result.content).toMatchInlineSnapshot();
+      expect(result.content).toMatchInlineSnapshot(`
+        [
+          {
+            "text": "# converted
+        ",
+            "type": "text",
+          },
+        ]
+      `);
       expect(spawnProcess).toHaveBeenCalledWith("uvx", ["--python", "3.12", "--from", "markitdown[all]", "markitdown", fixture.filePath], {
         cwd: ROOT,
         stdio: ["ignore", "pipe", "pipe"],
@@ -281,7 +289,7 @@ createGatewayServer();
   it("rejects unsupported extensions before starting MarkItDown", async () => {
     const { spawnProcess } = makeFakeChild({ output: "should not run" });
     const result = await callInMemoryTool(createTestGateway(spawnProcess), path.join(ROOT, "package.json"));
-    expect(result.isError).toMatchInlineSnapshot();
+    expect(result.isError).toMatchInlineSnapshot(`true`);
     expect(result.content).toEqual([
       {
         type: "text",
@@ -296,7 +304,7 @@ createGatewayServer();
     const fixture = createDocumentFixture(".pdf", "not a PDF");
     try {
       const result = await callInMemoryTool(createTestGateway(spawnProcess), fixture.filePath);
-      expect(result.isError).toMatchInlineSnapshot();
+      expect(result.isError).toMatchInlineSnapshot(`true`);
       expect(result.content).toEqual([
         {
           type: "text",
@@ -313,8 +321,15 @@ createGatewayServer();
     const { spawnProcess } = makeFakeChild({ output: "should not run" });
     const missingPath = path.join(tmpdir(), `missing-${process.pid}-document.pdf`);
     const result = await callInMemoryTool(createTestGateway(spawnProcess), missingPath);
-    expect(result.isError).toMatchInlineSnapshot();
-    expect(result.content).toMatchInlineSnapshot();
+    expect(result.isError).toMatchInlineSnapshot(`true`);
+    expect(result.content).toMatchInlineSnapshot(`
+      [
+        {
+          "text": "file_path does not exist or cannot be accessed",
+          "type": "text",
+        },
+      ]
+    `);
     expect(spawnProcess).not.toHaveBeenCalled();
   });
 
@@ -329,8 +344,15 @@ createGatewayServer();
         closeSync(descriptor);
       }
       const result = await callInMemoryTool(createTestGateway(spawnProcess), fixture.filePath);
-      expect(result.isError).toMatchInlineSnapshot();
-      expect(result.content).toMatchInlineSnapshot();
+      expect(result.isError).toMatchInlineSnapshot(`true`);
+      expect(result.content).toMatchInlineSnapshot(`
+        [
+          {
+            "text": "file exceeds the 157286400-byte limit",
+            "type": "text",
+          },
+        ]
+      `);
       expect(spawnProcess).not.toHaveBeenCalled();
     } finally {
       fixture.cleanup();
@@ -344,8 +366,15 @@ createGatewayServer();
     const missingFixture = createDocumentFixture(".docx");
     try {
       const missingResult = await callInMemoryTool(createTestGateway(missingLauncher.spawnProcess), missingFixture.filePath);
-      expect(missingResult.isError).toMatchInlineSnapshot();
-      expect(missingResult.content).toMatchInlineSnapshot();
+      expect(missingResult.isError).toMatchInlineSnapshot(`true`);
+      expect(missingResult.content).toMatchInlineSnapshot(`
+        [
+          {
+            "text": "uvx is not installed or is not on PATH",
+            "type": "text",
+          },
+        ]
+      `);
     } finally {
       missingFixture.cleanup();
     }
@@ -357,7 +386,7 @@ createGatewayServer();
     const failedFixture = createDocumentFixture(".docx");
     try {
       const failedResult = await callInMemoryTool(createTestGateway(failedConversion.spawnProcess), failedFixture.filePath);
-      expect(failedResult.isError).toMatchInlineSnapshot();
+      expect(failedResult.isError).toMatchInlineSnapshot(`true`);
       expect(failedResult.content).toEqual([
         {
           type: "text",
@@ -374,7 +403,7 @@ createGatewayServer();
     const oversizedFixture = createDocumentFixture(".docx");
     try {
       const outputResult = await callInMemoryTool(createTestGateway(oversizedOutput.spawnProcess), oversizedFixture.filePath);
-      expect(outputResult.isError).toMatchInlineSnapshot();
+      expect(outputResult.isError).toMatchInlineSnapshot(`true`);
       expect(outputResult.content).toEqual([
         {
           type: "text",
@@ -390,13 +419,18 @@ createGatewayServer();
     const { tools } = await connectGateway().then((connected) => connected.listTools());
     const anydocAction = tools.find(({ name }) => name === "anydoc_convert");
     const ocrAction = tools.find(({ name }) => name === "light_ocr_convert");
-    expect(tools.map(({ name }) => name)).toMatchInlineSnapshot();
-    expect(anydocAction.title).toMatchInlineSnapshot();
+    expect(tools.map(({ name }) => name)).toMatchInlineSnapshot(`
+      [
+        "anydoc_convert",
+        "light_ocr_convert",
+      ]
+    `);
+    expect(anydocAction.title).toMatchInlineSnapshot(`"Convert a local document with AnyDoc"`);
     expect(anydocAction.description).toContain("Firecrawl AnyDoc");
     expect(anydocAction.description).toContain("without OCR or hosted-conversion options");
     expect(anydocAction.description).toContain(".doc, .docx, .docm");
     expect(anydocAction.inputSchema.properties.file_path.description).toContain(".rtf");
-    expect(ocrAction.title).toMatchInlineSnapshot();
+    expect(ocrAction.title).toMatchInlineSnapshot(`"Read text with local Light OCR"`);
     expect(ocrAction.description).toContain("local OCR");
     expect(ocrAction.description).toContain(".pdf, .jpg, .jpeg, .png");
   });
@@ -408,7 +442,7 @@ createGatewayServer();
       name: "anydoc_convert",
       arguments: { file_path: path.join(ROOT, "package.json") },
     });
-    expect(result.isError).toMatchInlineSnapshot();
+    expect(result.isError).toMatchInlineSnapshot(`true`);
     expect(result.content).toMatchObject([
       {
         type: "text",

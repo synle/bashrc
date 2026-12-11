@@ -207,41 +207,62 @@ describe("_expandSourceMarkers", () => {
   it("should return the list of source file paths", () => {
     const input = [`# ${TEXT_BLOCK_SOURCE_MARKER} path/to/a.bash`, `# ${TEXT_BLOCK_SOURCE_MARKER} path/to/b.sh`].join("\n");
     const result = _expandSourceMarkers(input, "#");
-    expect(result.sourceFiles).toMatchInlineSnapshot();
+    expect(result.sourceFiles).toMatchInlineSnapshot(`
+      [
+        "path/to/a.bash",
+        "path/to/b.sh",
+      ]
+    `);
   });
 
   it("should return empty sourceFiles when no SOURCE markers present", () => {
     const input = "no markers here";
     const result = _expandSourceMarkers(input, "#");
-    expect(result.sourceFiles).toMatchInlineSnapshot();
+    expect(result.sourceFiles).toMatchInlineSnapshot(`[]`);
     expect(result.content).toBe(input);
   });
 
   it("should trim whitespace from file paths", () => {
     const input = `# ${TEXT_BLOCK_SOURCE_MARKER}   path/to/file.bash  `;
     const result = _expandSourceMarkers(input, "#");
-    expect(result.sourceFiles).toMatchInlineSnapshot();
+    expect(result.sourceFiles).toMatchInlineSnapshot(`
+      [
+        "path/to/file.bash",
+      ]
+    `);
     expect(result.content).toContain(`# ${TEXT_BLOCK_SOURCE_START_MARKER} path/to/file.bash`);
   });
 
   it("should extract path from SOURCE marker with dash prefix", () => {
     const input = `# ${TEXT_BLOCK_SOURCE_MARKER} - path/to/file.bash`;
     const result = _expandSourceMarkers(input, "#");
-    expect(result.sourceFiles).toMatchInlineSnapshot();
+    expect(result.sourceFiles).toMatchInlineSnapshot(`
+      [
+        "path/to/file.bash",
+      ]
+    `);
     expect(result.content).toContain(`# ${TEXT_BLOCK_SOURCE_START_MARKER} path/to/file.bash`);
   });
 
   it("should extract path from SOURCE marker with label prefix", () => {
     const input = `# ${TEXT_BLOCK_SOURCE_MARKER} Bash Keys - software/scripts/bash-keys.profile.bash`;
     const result = _expandSourceMarkers(input, "#");
-    expect(result.sourceFiles).toMatchInlineSnapshot();
+    expect(result.sourceFiles).toMatchInlineSnapshot(`
+      [
+        "software/scripts/bash-keys.profile.bash",
+      ]
+    `);
     expect(result.content).toContain(`# ${TEXT_BLOCK_SOURCE_START_MARKER} software/scripts/bash-keys.profile.bash`);
   });
 
   it("should collect file paths from existing SOURCE_BEGIN markers", () => {
     const input = `# ${TEXT_BLOCK_SOURCE_START_MARKER} path/to/file.bash\nold content\n# ${TEXT_BLOCK_SOURCE_END_MARKER} path/to/file.bash`;
     const result = _expandSourceMarkers(input, "#");
-    expect(result.sourceFiles).toMatchInlineSnapshot();
+    expect(result.sourceFiles).toMatchInlineSnapshot(`
+      [
+        "path/to/file.bash",
+      ]
+    `);
     expect(result.content).toContain(`# ${TEXT_BLOCK_SOURCE_START_MARKER} path/to/file.bash`);
   });
 
@@ -253,7 +274,12 @@ describe("_expandSourceMarkers", () => {
       `# ${TEXT_BLOCK_SOURCE_END_MARKER} path/to/existing.bash`,
     ].join("\n");
     const result = _expandSourceMarkers(input, "#");
-    expect(result.sourceFiles).toMatchInlineSnapshot();
+    expect(result.sourceFiles).toMatchInlineSnapshot(`
+      [
+        "path/to/new.bash",
+        "path/to/existing.bash",
+      ]
+    `);
   });
 });
 

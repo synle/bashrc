@@ -25,7 +25,7 @@ function runCleanupAlias(options = {}) {
     encoding: "utf8",
     timeout: 1000,
   });
-  expect(alias.status).toMatchInlineSnapshot();
+  expect(alias.status).toMatchInlineSnapshot(`0`);
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "clean-output-"));
   TEMP_FOLDERS.push(folder);
   const script = `
@@ -63,29 +63,36 @@ describe("Git cleanup output", () => {
   it.each([{ LOCAL_TAGS: "kept\n" }, { LOCAL_TAGS: "" }])("subprocess: reports empty results inline %j", (options) => {
     const result = runCleanupAlias(options);
 
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
-    expect(result.deleted).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
+    expect(result.deleted).toMatchInlineSnapshot(`""`);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "-> merged branches (target: main): none found
+      -> tags pruned from origin: none found
+      "
+    `);
   });
 
   it("subprocess: keeps remote tag uncertainty on one line without deleting local tags", () => {
     const result = runCleanupAlias({ REMOTE_TAGS: "", LOCAL_TAGS: "local-only\n" });
 
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
-    expect(result.deleted).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
+    expect(result.deleted).toMatchInlineSnapshot(`""`);
     expect(result.stdout).toContain("-> tags pruned from origin: origin has no tags (or unreachable); skipping tag prune");
     expect(result.stdout).not.toMatch(/^\s+->/m);
-    expect((result.stdout.split("\n")).length).toMatchInlineSnapshot();
+    expect(result.stdout.split("\n").length).toMatchInlineSnapshot(`3`);
   });
 
   it("subprocess: keeps rejected branch deletion unindented and identifies the branch", () => {
     const result = runCleanupAlias({ MERGED: "  topic\n", BRANCH_STATUS: "1" });
 
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
-    expect(result.deleted).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
+    expect(result.deleted).toMatchInlineSnapshot(`
+      "branch:topic
+      "
+    `);
     expect(result.stdout).toContain("-> merged branches (target: main): skip 'topic' (not fully merged)\n");
     expect(result.stdout).not.toMatch(/^\s+->/m);
   });
@@ -93,9 +100,13 @@ describe("Git cleanup output", () => {
   it("subprocess: labels each deletion inline and preserves cleanup targets", () => {
     const result = runCleanupAlias({ MERGED: "  topic\n", LOCAL_TAGS: "kept\nstale\n" });
 
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
-    expect(result.deleted).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
+    expect(result.deleted).toMatchInlineSnapshot(`
+      "branch:topic
+      tag:stale
+      "
+    `);
     expect(result.stdout).toBe(
       "-> merged branches (target: main): deleting merged branch 'topic'\n-> tags pruned from origin: deleting stale tag 'stale'\n",
     );

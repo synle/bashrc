@@ -24,23 +24,23 @@ describe("native terminal renderers", () => {
   });
   it("rejects unknown terminal appearances before writing output", async () => {
     await expect(getIndexFunction("_buildTermuxColors")("auto")).rejects.toThrow("Invalid Sy theme selector");
-    expect(Object.keys(fileSystem)).toMatchInlineSnapshot();
+    expect(Object.keys(fileSystem)).toMatchInlineSnapshot(`[]`);
   });
 });
 
 describe("canonical editor source loading", () => {
   it("reads both native Zed themes with required appearance and player data", async () => {
     const result = await getIndexFunction("_readZedSources")();
-    expect(result.darkTheme.themes[0].appearance).toMatchInlineSnapshot();
-    expect(result.lightTheme.themes[0].appearance).toMatchInlineSnapshot();
-    expect((result.darkTheme.themes[0].style.players).length).toMatchInlineSnapshot();
+    expect(result.darkTheme.themes[0].appearance).toMatchInlineSnapshot(`"dark"`);
+    expect(result.lightTheme.themes[0].appearance).toMatchInlineSnapshot(`"light"`);
+    expect(result.darkTheme.themes[0].style.players.length).toMatchInlineSnapshot(`8`);
   });
   it("deploys Sublime native schemes instead of archival wrappers", async () => {
     await getIndexFunction("_doConfigWork")("/mock/sublime", []);
     const dark = JSON.parse(fileSystem["/mock/sublime/Packages/User/Sy Dark.sublime-color-scheme"]);
     const light = JSON.parse(fileSystem["/mock/sublime/Packages/User/Sy Light.sublime-color-scheme"]);
-    expect(dark.globals.find_highlight_foreground).toMatchInlineSnapshot();
-    expect(light.globals.find_highlight_foreground).toMatchInlineSnapshot();
+    expect(dark.globals.find_highlight_foreground).toMatchInlineSnapshot(`"#e8e8e8"`);
+    expect(light.globals.find_highlight_foreground).toMatchInlineSnapshot(`"#1e1e1e"`);
     expect(dark).not.toHaveProperty("definition");
   });
   it("rejects malformed Sublime light shape before either scheme is written", async () => {

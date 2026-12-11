@@ -256,7 +256,11 @@ describe("list_prs — audience (--me)", () => {
     const { stdout, ghArgs } = runCli(["--me=0", "--links", "acme/api"], [mine, theirs]);
     const searchLine = ghArgs.find((line) => line.startsWith("search prs"));
     expect(searchLine).not.toContain("--author");
-    expect(stdout.trim().split("\n")).toMatchInlineSnapshot();
+    expect(stdout.trim().split("\n")).toMatchInlineSnapshot(`
+      [
+        "https://github.com/acme/api/pull/2",
+      ]
+    `);
   });
 
   it("lists everyone, yourself included, when --me is omitted", () => {
@@ -264,7 +268,7 @@ describe("list_prs — audience (--me)", () => {
     const theirs = pullRequest({ ...AWAITING_REVIEW, number: 2, author: { login: "alice" } });
     const { stdout, ghArgs } = runCli(["--links", "acme/api"], [mine, theirs]);
     expect(ghArgs.find((line) => line.startsWith("search prs"))).not.toContain("--author");
-    expect((stdout.trim().split("\n")).length).toMatchInlineSnapshot();
+    expect(stdout.trim().split("\n").length).toMatchInlineSnapshot(`2`);
   });
 
   it("an explicit --author wins over --me", () => {
@@ -277,7 +281,7 @@ describe("list_prs — audience (--me)", () => {
     try {
       const { stderr, ghArgs } = runCli(["--me=0"], [pullRequest(AWAITING_REVIEW)], { cwd: empty });
       expect(stderr).toContain("scoping to git repos at/below");
-      expect(ghArgs.some((line) => line.startsWith("search prs"))).toMatchInlineSnapshot();
+      expect(ghArgs.some((line) => line.startsWith("search prs"))).toMatchInlineSnapshot(`false`);
     } finally {
       fs.rmSync(empty, { recursive: true, force: true });
     }

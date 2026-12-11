@@ -40,39 +40,39 @@ const OS_SCRIPT_PATHS = getIndexConstant("OS_SCRIPT_PATHS");
 describe("getRuntimeOption", () => {
   it("should read from process.env", () => {
     const result = getRuntimeOption("REPO_BRANCH_NAME", parseString);
-    expect(result).toMatchInlineSnapshot();
+    expect(result).toMatchInlineSnapshot(`"master"`);
   });
 
   it("should return parsed boolean from env", () => {
     const result = getRuntimeOption("NONEXISTENT_BOOL", parseBoolean);
-    expect(result).toMatchInlineSnapshot();
+    expect(result).toMatchInlineSnapshot(`false`);
   });
 
   it("should return parsed integer from env", () => {
     const result = getRuntimeOption("LINE_BREAK_COUNT", parseInteger);
-    expect(result).toMatchInlineSnapshot();
+    expect(result).toMatchInlineSnapshot(`80`);
   });
 
   it("should return empty string for missing env var with parseString", () => {
     const result = getRuntimeOption("NONEXISTENT_VAR", parseString);
-    expect(result).toMatchInlineSnapshot();
+    expect(result).toMatchInlineSnapshot(`""`);
   });
 
   it("should return false for missing env var with parseBoolean", () => {
     const result = getRuntimeOption("NONEXISTENT_VAR", parseBoolean);
-    expect(result).toMatchInlineSnapshot();
+    expect(result).toMatchInlineSnapshot(`false`);
   });
 });
 
 describe("constants", () => {
   it("should have correct text block markers", () => {
-    expect(TEXT_BLOCK_START_MARKER).toMatchInlineSnapshot();
-    expect(TEXT_BLOCK_END_MARKER).toMatchInlineSnapshot();
+    expect(TEXT_BLOCK_START_MARKER).toMatchInlineSnapshot(`"BEGIN"`);
+    expect(TEXT_BLOCK_END_MARKER).toMatchInlineSnapshot(`"END"`);
   });
 
   it("should have LINE_BREAK_COUNT as a number", () => {
-    expect(typeof LINE_BREAK_COUNT).toMatchInlineSnapshot();
-    expect(LINE_BREAK_COUNT).toMatchInlineSnapshot();
+    expect(typeof LINE_BREAK_COUNT).toMatchInlineSnapshot(`"number"`);
+    expect(LINE_BREAK_COUNT).toMatchInlineSnapshot(`80`);
   });
 
   it("should have LINE_BREAK_HASH as a string of # characters", () => {
@@ -96,30 +96,30 @@ describe("constants", () => {
   });
 
   it("should have TEMP_SCRIPT_PREFIX derived from BASHRC_TEMP_ROOT_DIR when BASHRC_TEMP_DIR is unset", () => {
-    expect(TEMP_SCRIPT_PREFIX).toMatchInlineSnapshot();
+    expect(TEMP_SCRIPT_PREFIX).toMatchInlineSnapshot(`"/tmp/test/bashrc/sw_"`);
   });
 
   it("should have BASHRC_TEMP_ROOT_DIR from sandbox env", () => {
     const BASHRC_TEMP_ROOT_DIR = getIndexConstant("BASHRC_TEMP_ROOT_DIR");
-    expect(BASHRC_TEMP_ROOT_DIR).toMatchInlineSnapshot();
+    expect(BASHRC_TEMP_ROOT_DIR).toMatchInlineSnapshot(`"/tmp/test/bashrc"`);
   });
 
   it("should have _URL_CACHE_DIR derived from BASHRC_TEMP_ROOT_DIR", () => {
     const _URL_CACHE_DIR = getIndexConstant("_URL_CACHE_DIR");
-    expect(_URL_CACHE_DIR).toMatchInlineSnapshot();
+    expect(_URL_CACHE_DIR).toMatchInlineSnapshot(`"/tmp/test/bashrc/url_cache"`);
   });
 
   it("should have BASH_SYLE_PATH", () => {
-    expect(BASH_SYLE_PATH).toMatchInlineSnapshot();
+    expect(BASH_SYLE_PATH).toMatchInlineSnapshot(`"/mock/home/.bash_syle"`);
   });
 
   it("should have BASE_HOMEDIR_LINUX from os.homedir() fallback when env var is not set", () => {
     const BASE_HOMEDIR_LINUX = getIndexConstant("BASE_HOMEDIR_LINUX");
-    expect(BASE_HOMEDIR_LINUX).toMatchInlineSnapshot();
+    expect(BASE_HOMEDIR_LINUX).toMatchInlineSnapshot(`"/mock/home"`);
   });
 
   it("should have IS_LOCAL_REPO as true", () => {
-    expect(IS_LOCAL_REPO).toMatchInlineSnapshot();
+    expect(IS_LOCAL_REPO).toMatchInlineSnapshot(`true`);
   });
 
   it("should have editor defaults", () => {
@@ -153,10 +153,10 @@ describe("constants", () => {
   });
 
   it("should have ignoredFoldersRegex as compilable regex strings with canonical entries", () => {
-    expect(Array.isArray(EDITOR_CONFIGS.ignoredFoldersRegex)).toMatchInlineSnapshot();
+    expect(Array.isArray(EDITOR_CONFIGS.ignoredFoldersRegex)).toMatchInlineSnapshot(`true`);
     expect(EDITOR_CONFIGS.ignoredFoldersRegex.length).toBeGreaterThan(20);
     for (const p of EDITOR_CONFIGS.ignoredFoldersRegex) {
-      expect(typeof p).toMatchInlineSnapshot();
+      expect(typeof p).toMatchInlineSnapshot(`"string"`);
       expect(() => new RegExp(p), `failed to compile: ${p}`).not.toThrow();
     }
     for (const r of ["\\.git/", "node_modules", "__pycache", "\\.next/", "\\.venv/", "/build/", "/dist/"]) {
@@ -165,10 +165,10 @@ describe("constants", () => {
   });
 
   it("should have ignoredFilesRegex as compilable regex strings with canonical entries", () => {
-    expect(Array.isArray(EDITOR_CONFIGS.ignoredFilesRegex)).toMatchInlineSnapshot();
+    expect(Array.isArray(EDITOR_CONFIGS.ignoredFilesRegex)).toMatchInlineSnapshot(`true`);
     expect(EDITOR_CONFIGS.ignoredFilesRegex.length).toBeGreaterThan(10);
     for (const p of EDITOR_CONFIGS.ignoredFilesRegex) {
-      expect(typeof p).toMatchInlineSnapshot();
+      expect(typeof p).toMatchInlineSnapshot(`"string"`);
       expect(() => new RegExp(p), `failed to compile: ${p}`).not.toThrow();
     }
     for (const r of ["\\.DS_Store$", "Thumbs\\.db$", "\\.exe$", "\\.dll$", "\\.so$", "\\.pyc$", "\\.bak_original$"]) {
@@ -177,10 +177,10 @@ describe("constants", () => {
   });
 
   it("should have textFilesRegex as compilable regex strings with canonical entries", () => {
-    expect(Array.isArray(EDITOR_CONFIGS.textFilesRegex)).toMatchInlineSnapshot();
+    expect(Array.isArray(EDITOR_CONFIGS.textFilesRegex)).toMatchInlineSnapshot(`true`);
     expect(EDITOR_CONFIGS.textFilesRegex.length).toBeGreaterThan(40);
     for (const p of EDITOR_CONFIGS.textFilesRegex) {
-      expect(typeof p).toMatchInlineSnapshot();
+      expect(typeof p).toMatchInlineSnapshot(`"string"`);
       expect(() => new RegExp(p), `failed to compile: ${p}`).not.toThrow();
     }
     for (const r of ["\\.js$", "\\.ts$", "\\.py$", "\\.md$", "Makefile$", "Dockerfile$", "\\.gitignore$"]) {
@@ -205,7 +205,7 @@ describe("constants", () => {
   });
 
   it("should have LIMITED_SUPPORT_OSES as an array", () => {
-    expect(Array.isArray(LIMITED_SUPPORT_OSES)).toMatchInlineSnapshot();
+    expect(Array.isArray(LIMITED_SUPPORT_OSES)).toMatchInlineSnapshot(`true`);
     expect(LIMITED_SUPPORT_OSES.length).toBeGreaterThan(0);
     expect(LIMITED_SUPPORT_OSES).toContain("is_os_android_termux");
   });
@@ -214,12 +214,12 @@ describe("constants", () => {
 describe("color", () => {
   it("should wrap text with ANSI escape codes", () => {
     const result = color("hello", "32m");
-    expect(result).toMatchInlineSnapshot();
+    expect(result).toMatchInlineSnapshot(`"[32mhello[0m"`);
   });
 
   it("should handle empty string", () => {
     const result = color("", "31m");
-    expect(result).toMatchInlineSnapshot();
+    expect(result).toMatchInlineSnapshot(`"[31m[0m"`);
   });
 });
 
@@ -251,50 +251,50 @@ describe("color helper via color()", () => {
 
 describe("additional constants", () => {
   it("should have POWERSHELL_SYLE_PATH as a path string", () => {
-    expect(typeof POWERSHELL_SYLE_PATH).toMatchInlineSnapshot();
+    expect(typeof POWERSHELL_SYLE_PATH).toMatchInlineSnapshot(`"string"`);
     expect(POWERSHELL_SYLE_PATH).toContain(".powershell_syle");
   });
 
   it("should have CURRENT_USER as a non-empty string", () => {
-    expect(typeof CURRENT_USER).toMatchInlineSnapshot();
+    expect(typeof CURRENT_USER).toMatchInlineSnapshot(`"string"`);
   });
 
   it("should have DEFAULT_FONT_SIZE as a positive number", () => {
-    expect(typeof DEFAULT_FONT_SIZE).toMatchInlineSnapshot();
+    expect(typeof DEFAULT_FONT_SIZE).toMatchInlineSnapshot(`"number"`);
     expect(DEFAULT_FONT_SIZE).toBeGreaterThan(0);
   });
 
   it("should have NODE_JS_VERSION as a string", () => {
-    expect(typeof NODE_JS_VERSION).toMatchInlineSnapshot();
-    expect(NODE_JS_VERSION).toMatchInlineSnapshot();
+    expect(typeof NODE_JS_VERSION).toMatchInlineSnapshot(`"string"`);
+    expect(NODE_JS_VERSION).toMatchInlineSnapshot(`"20"`);
   });
 
   it("should have PRINT_WIDTH_BREAK_COUNT as a positive number", () => {
-    expect(typeof PRINT_WIDTH_BREAK_COUNT).toMatchInlineSnapshot();
+    expect(typeof PRINT_WIDTH_BREAK_COUNT).toMatchInlineSnapshot(`"number"`);
     expect(PRINT_WIDTH_BREAK_COUNT).toBeGreaterThan(0);
   });
 
   it("should have IS_FORCE_REFRESH as a boolean", () => {
-    expect(typeof IS_FORCE_REFRESH).toMatchInlineSnapshot();
+    expect(typeof IS_FORCE_REFRESH).toMatchInlineSnapshot(`"boolean"`);
   });
 
   it("should have IS_DEBUG as a boolean", () => {
-    expect(typeof IS_DEBUG).toMatchInlineSnapshot();
+    expect(typeof IS_DEBUG).toMatchInlineSnapshot(`"boolean"`);
   });
 
   it("should have IS_SETUP as a boolean", () => {
-    expect(typeof IS_SETUP).toMatchInlineSnapshot();
+    expect(typeof IS_SETUP).toMatchInlineSnapshot(`"boolean"`);
   });
 
   it("should have OS_SCRIPT_PATHS as an array", () => {
-    expect(Array.isArray(OS_SCRIPT_PATHS)).toMatchInlineSnapshot();
+    expect(Array.isArray(OS_SCRIPT_PATHS)).toMatchInlineSnapshot(`true`);
   });
 
   it("should have IS_DRY_RUN as a boolean", () => {
-    expect(typeof IS_DRY_RUN).toMatchInlineSnapshot();
+    expect(typeof IS_DRY_RUN).toMatchInlineSnapshot(`"boolean"`);
   });
 
   it("should have IS_REMOVE_MODE as a boolean", () => {
-    expect(typeof IS_REMOVE_MODE).toMatchInlineSnapshot();
+    expect(typeof IS_REMOVE_MODE).toMatchInlineSnapshot(`"boolean"`);
   });
 });

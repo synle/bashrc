@@ -104,15 +104,25 @@ describe("OpenCode explicit UI preferences", () => {
         "tool_details_visibility": true,
       }
     `);
-    expect(state.commands).toMatchInlineSnapshot();
+    expect(state.commands).toMatchInlineSnapshot(`[]`);
   });
 
   it("updates app-local signals as well as saved state when toggles were disabled", async () => {
     await getIndexFunction("_writeOpencodeTuiConfig")(HOME, false);
     const state = startup({ paste_summary_enabled: false, terminal_title_enabled: false });
     await deployedPlugin().tui(state.api);
-    expect(state.signals).toMatchInlineSnapshot();
-    expect(state.commands).toMatchInlineSnapshot();
+    expect(state.signals).toMatchInlineSnapshot(`
+      {
+        "pasteSummary": true,
+        "terminalTitle": true,
+      }
+    `);
+    expect(state.commands).toMatchInlineSnapshot(`
+      [
+        "app.toggle.paste_summary",
+        "terminal.title.toggle",
+      ]
+    `);
   });
 
   it("preserves unrequested preferences while replacing contrary managed values", async () => {
@@ -153,7 +163,11 @@ describe("OpenCode explicit UI preferences", () => {
     await getIndexFunction("_writeOpencodeTuiConfig")(HOME, false);
     expect(fileSystem[TUI_PATH]).toBe(config);
     expect(fileSystem[PLUGIN_PATH]).toBe(plugin);
-    expect(JSON.parse(fileSystem[TUI_PATH]).plugin).toMatchInlineSnapshot();
+    expect(JSON.parse(fileSystem[TUI_PATH]).plugin).toMatchInlineSnapshot(`
+      [
+        "/mock/home with spaces/.config/opencode/sy-ui-preferences.mjs",
+      ]
+    `);
   });
 
   it("does not toggle enabled features off on repeated startup", async () => {
@@ -164,7 +178,7 @@ describe("OpenCode explicit UI preferences", () => {
     const saved = { ...state.saved };
     await plugin.tui(state.api);
     expect(state.saved).toEqual(saved);
-    expect(state.commands).toMatchInlineSnapshot();
+    expect(state.commands).toMatchInlineSnapshot(`[]`);
   });
 
   it("does not write the session-owned KV file during deployment", async () => {

@@ -100,7 +100,7 @@ describe("compact Decky repository inventory", () => {
         "version": "0.1.8",
       }
     `);
-    expect((members.get("DeckyPlumber/dist/index.js").read()).length).toMatchInlineSnapshot();
+    expect(members.get("DeckyPlumber/dist/index.js").read().length).toMatchInlineSnapshot(`847251`);
     expect(members.get("DeckyPlumber/backend/entrypoint.sh").mode & 0o777).toBe(0o755);
   });
 
@@ -116,7 +116,7 @@ describe("compact Decky repository inventory", () => {
         "version": "0.17",
       }
     `);
-    expect(fs.existsSync("assets/steamos/decky_loader_plugins/Decky-Framegen_v0.17.zip")).toMatchInlineSnapshot();
+    expect(fs.existsSync("assets/steamos/decky_loader_plugins/Decky-Framegen_v0.17.zip")).toMatchInlineSnapshot(`false`);
   });
 
   it("does not assume the archive root matches the filename or display name", () => {
@@ -161,8 +161,19 @@ describe("compact Decky repository inventory", () => {
       url: "https://example.test/plugin.zip",
       sha256: "a".repeat(64),
     };
-    expect(packages.resolvePackages([pin])).toMatchInlineSnapshot();
-    expect(packages.resolvePackages([])).toMatchInlineSnapshot();
+    expect(packages.resolvePackages([pin])).toMatchInlineSnapshot(`
+      [
+        {
+          "name": "Example",
+          "path": "decky_plugin/Example_v2.0.zip",
+          "root": "Native Root",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "url": "https://example.test/plugin.zip",
+          "version": "2.0",
+        },
+      ]
+    `);
+    expect(packages.resolvePackages([])).toMatchInlineSnapshot(`[]`);
   });
 
   it.each([null, {}, "bad", 0])("rejects non-array selections %j", (value) => {
@@ -205,7 +216,7 @@ describe("compact Decky repository inventory", () => {
   it.each(["symlink", "hardlink", "parent symlink", "empty", "oversized", "folder"])("rejects a %s source before parsing", (kind) => {
     const f = unsafeSource(kind);
     expect(() => packages.resolvePackages([f.selection], f.root)).toThrow();
-    expect(fs.existsSync(path.join(f.root, "homebrew"))).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(f.root, "homebrew"))).toMatchInlineSnapshot(`false`);
   });
 
   it.each([
@@ -265,7 +276,7 @@ describe("compact Decky repository inventory", () => {
 });
 describe("exact Decky Loader inventory version", () => {
   it("accepts the selected stable Loader version", () => {
-    expect(packages.loaderVersion(inventory)).toMatchInlineSnapshot();
+    expect(packages.loaderVersion(inventory)).toMatchInlineSnapshot(`"3.3.0"`);
   });
   it.each([null, [], {}, { decky_loader_version: "3.3.0" }])("rejects invalid inventory shape %j", (value) => {
     expect(() => packages.loaderVersion(value)).toThrow("inventory requires");

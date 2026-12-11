@@ -112,7 +112,7 @@ describe("ensure_binary_alias", () => {
       flags: { is_os_ubuntu: 1 },
       bins: ["batcat"],
     });
-    expect(isSymlink).toMatchInlineSnapshot();
+    expect(isSymlink).toMatchInlineSnapshot(`true`);
     expect(linkTarget).toBe(path.join(sandbox, "bin", "batcat"));
     expect(stdout).toMatch(/Linked .*\/bat -> .*\/batcat/);
   });
@@ -123,7 +123,7 @@ describe("ensure_binary_alias", () => {
       flags: { is_os_chromeos: 1 },
       bins: ["fdfind"],
     });
-    expect(isSymlink).toMatchInlineSnapshot();
+    expect(isSymlink).toMatchInlineSnapshot(`true`);
     expect(linkTarget).toBe(path.join(sandbox, "bin", "fdfind"));
     expect(stdout).toMatch(/Linked .*\/fd -> .*\/fdfind/);
   });
@@ -134,7 +134,7 @@ describe("ensure_binary_alias", () => {
       flags: { is_os_ubuntu: 1 },
       bins: ["bat", "batcat"],
     });
-    expect(linkExists).toMatchInlineSnapshot();
+    expect(linkExists).toMatchInlineSnapshot(`false`);
     expect(stdout).toMatch(/Skipped \(already on PATH\)/);
   });
 
@@ -145,7 +145,7 @@ describe("ensure_binary_alias", () => {
         flags: { [flag]: 1 },
         bins: ["batcat"], // present, but should be ignored on these OSes
       });
-      expect(linkExists, `no link should be created on ${flag}`).toMatchInlineSnapshot();
+      expect(linkExists, `no link should be created on ${flag}`).toMatchInlineSnapshot(`false`);
       // No "Skipped" message printed in this branch — just silent return.
       expect(stdout).not.toMatch(/Linked/);
     }
@@ -157,7 +157,7 @@ describe("ensure_binary_alias", () => {
       flags: { is_os_ubuntu: 1 },
       bins: [], // no fdfind installed
     });
-    expect(linkExists).toMatchInlineSnapshot();
+    expect(linkExists).toMatchInlineSnapshot(`false`);
     expect(stdout).toMatch(/Skipped \(no fdfind found\)/);
   });
 
@@ -171,8 +171,8 @@ describe("ensure_binary_alias", () => {
       flags: { is_os_ubuntu: 1 },
       bins: ["batcat"],
     });
-    expect(isSymlink).toMatchInlineSnapshot();
-    expect(fs.readFileSync(realFile, "utf-8")).toMatchInlineSnapshot();
+    expect(isSymlink).toMatchInlineSnapshot(`false`);
+    expect(fs.readFileSync(realFile, "utf-8")).toMatchInlineSnapshot(`"real binary stub"`);
     expect(stdout).toMatch(/Skipped \(real file at/);
   });
 
@@ -185,7 +185,7 @@ describe("ensure_binary_alias", () => {
       flags: { is_os_ubuntu: 1 },
       bins: ["batcat"],
     });
-    expect(isSymlink).toMatchInlineSnapshot();
+    expect(isSymlink).toMatchInlineSnapshot(`true`);
     expect(linkTarget).toBe(path.join(sandbox, "bin", "batcat"));
   });
 });

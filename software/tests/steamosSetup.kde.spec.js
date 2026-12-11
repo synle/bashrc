@@ -37,8 +37,16 @@ ${removal}
     ],
     { encoding: "utf8", timeout: 5000, env: { ...process.env, HOME: home, BASH_ENV: "", ENV: "" } },
   );
-  expect(result.status, result.stderr).toMatchInlineSnapshot();
-  expect(result.stdout).toMatchInlineSnapshot();
+  expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+  expect(result.stdout).toMatchInlineSnapshot(`
+    "Kate removal
+    sudo
+    pacman
+    -R
+    --noconfirm
+    kate
+    "
+  `);
 });
 
 it("joins the background Zed installer before deploying editor configuration", () => {
@@ -62,7 +70,7 @@ wait "$ZED_INSTALL_PID"
     ],
     { encoding: "utf8", timeout: 5000, env: { ...process.env, HOME: home, BASH_ENV: "", ENV: "" } },
   );
-  expect(result.status).toMatchInlineSnapshot();
+  expect(result.status).toMatchInlineSnapshot(`19`);
   expect(setup.indexOf('wait "$ZED_INSTALL_PID"')).toBeLessThan(setup.indexOf("--files=url-porter,skippy-ff"));
 });
 
@@ -92,7 +100,7 @@ it("persists launcher icons and adds favorites and pins only once by name", () =
     "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute('CREATE TABLE ResourceLink (targettedResource TEXT, initiatingAgent TEXT)'); c.execute('INSERT INTO ResourceLink VALUES (?, ?)', ('applications:custom-brave.desktop', 'org.kde.plasma.favorites.applications')); c.commit()",
     database,
   ]);
-  expect(seeded.status, seeded.stderr?.toString()).toMatchInlineSnapshot();
+  expect(seeded.status, seeded.stderr?.toString()).toMatchInlineSnapshot(`0`);
   const state = path.join(home, "dbus.json");
   fs.writeFileSync(
     state,
@@ -135,7 +143,7 @@ fs.writeFileSync(file, JSON.stringify(state));
       KDE_STATE: state,
     },
   });
-  expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
+  expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot(`0`);
   expect(JSON.parse(fs.readFileSync(state, "utf8"))).toEqual({
     favorites: [
       "applications:custom-brave.desktop",
@@ -147,11 +155,13 @@ fs.writeFileSync(file, JSON.stringify(state));
     launchers: ["applications:custom-brave.desktop", "applications:dev.zed.Zed.desktop", "applications:steamos-setup-ghostty.desktop"],
     writes: 1,
   });
-  expect(fs.existsSync(path.join(apps, "org.kde.konsole.desktop"))).toMatchInlineSnapshot();
+  expect(fs.existsSync(path.join(apps, "org.kde.konsole.desktop"))).toMatchInlineSnapshot(`false`);
   expect(fs.readFileSync(path.join(apps, "custom-brave.desktop"), "utf8")).toContain("Exec=custom-brave");
   const persistedIcon = fs.readdirSync(path.join(home, ".local/share/icons/steamos-setup"));
-  expect((persistedIcon).length).toMatchInlineSnapshot();
-  expect(fs.readFileSync(path.join(home, ".local/share/icons/steamos-setup", persistedIcon[0]), "utf8")).toMatchInlineSnapshot();
+  expect(persistedIcon.length).toMatchInlineSnapshot(`1`);
+  expect(fs.readFileSync(path.join(home, ".local/share/icons/steamos-setup", persistedIcon[0]), "utf8")).toMatchInlineSnapshot(
+    `"zed icon"`,
+  );
   expect(fs.readFileSync(path.join(apps, "dev.zed.Zed.desktop"), "utf8")).toContain(`Exec="${home}/.local/zed.app/bin/zed" %U`);
   expect(fs.readFileSync(path.join(apps, "steamos-setup-ghostty.desktop"), "utf8")).toBe(
     `[Desktop Entry]\nType=Application\nName=Ghostty\nExec="${home}/Applications/Ghostty.AppImage"\nIcon=utilities-terminal\nTerminal=false\n`,
@@ -181,7 +191,7 @@ fs.writeFileSync(file, JSON.stringify(state));
       },
     },
   );
-  expect(unfixed.status).toMatchInlineSnapshot();
+  expect(unfixed.status).toMatchInlineSnapshot(`1`);
   expect(unfixed.stderr).toContain(
     "org.kde.ActivityManager.Resources.Linking.IsResourceLinkedToActivity failed (exit 1): Cannot find 'org.kde.ActivityManager.Resources.Linking.IsResourceLinkedToActivity' in object /ActivityManager/Resources/Linking",
   );

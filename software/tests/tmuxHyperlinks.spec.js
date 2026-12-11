@@ -105,7 +105,7 @@ describe("shared shell hyperlink helper (format_hyperlink)", () => {
     const out = execFileSync("bash", ["-c", `source "${COMMON_FUNCTIONS}"; format_hyperlink "https://example.com/pr/1"`], {
       encoding: "utf8",
     });
-    expect(out).toMatchInlineSnapshot();
+    expect(out).toMatchInlineSnapshot(`"https://example.com/pr/1"`);
     expect(out).not.toContain("\x1b]8;;");
   });
 
@@ -113,7 +113,7 @@ describe("shared shell hyperlink helper (format_hyperlink)", () => {
     const out = execFileSync("bash", ["-c", `source "${COMMON_FUNCTIONS}"; format_hyperlink "https://example.com/pr/1" "PR 1"`], {
       encoding: "utf8",
     });
-    expect(out).toMatchInlineSnapshot();
+    expect(out).toMatchInlineSnapshot(`"PR 1"`);
   });
 });
 

@@ -11,13 +11,13 @@ const _getScriptProfile = getIndexFunction("_getScriptProfile");
 
 describe("profile script suffix contract", () => {
   it("recognizes only exact executable suffixes", () => {
-    expect(_getScriptProfile("abc.js")).toMatchInlineSnapshot();
-    expect(_getScriptProfile("abc.personal.js")).toMatchInlineSnapshot();
-    expect(_getScriptProfile("abc.work.js")).toMatchInlineSnapshot();
-    expect(_getScriptProfile("abc.personal.sh")).toMatchInlineSnapshot();
-    expect(_getScriptProfile("abc.work.sh")).toMatchInlineSnapshot();
-    expect(_getScriptProfile("personal-tools.js")).toMatchInlineSnapshot();
-    expect(_getScriptProfile("abc.personal.profile.bash")).toMatchInlineSnapshot();
+    expect(_getScriptProfile("abc.js")).toMatchInlineSnapshot(`"common"`);
+    expect(_getScriptProfile("abc.personal.js")).toMatchInlineSnapshot(`"personal"`);
+    expect(_getScriptProfile("abc.work.js")).toMatchInlineSnapshot(`"work"`);
+    expect(_getScriptProfile("abc.personal.sh")).toMatchInlineSnapshot(`"personal"`);
+    expect(_getScriptProfile("abc.work.sh")).toMatchInlineSnapshot(`"work"`);
+    expect(_getScriptProfile("personal-tools.js")).toMatchInlineSnapshot(`"common"`);
+    expect(_getScriptProfile("abc.personal.profile.bash")).toMatchInlineSnapshot(`"common"`);
   });
 
   it("uses the same filter for full discovery and explicit targets", () => {

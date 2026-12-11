@@ -244,7 +244,12 @@ describe("list_prs — output shape", () => {
       title: "DO NOT MERGE — older migration",
       createdAt: "2026-01-01T00:00:00Z",
     });
-    expect(rowsFor([wip, ready]).map((row) => row.number)).toMatchInlineSnapshot();
+    expect(rowsFor([wip, ready]).map((row) => row.number)).toMatchInlineSnapshot(`
+      [
+        1,
+        2,
+      ]
+    `);
   });
 
   it("places placeholder drafts after ordinary WIP entries", () => {
@@ -262,7 +267,13 @@ describe("list_prs — output shape", () => {
       title: "WIP: DO NOT MERGE — [api] Placeholder",
       createdAt: "2025-12-01T00:00:00Z",
     });
-    expect(rowsFor([placeholder, wip, ready], ["--all"]).map((row) => row.number)).toMatchInlineSnapshot();
+    expect(rowsFor([placeholder, wip, ready], ["--all"]).map((row) => row.number)).toMatchInlineSnapshot(`
+      [
+        1,
+        2,
+        3,
+      ]
+    `);
   });
 
   it.each([
@@ -276,7 +287,7 @@ describe("list_prs — output shape", () => {
   ])("reports progress only every ten completions for %i PRs", (count, expected) => {
     const prs = Array.from({ length: count }, (_, index) => pullRequest({ ...AWAITING_REVIEW, number: index + 1 }));
     const result = runCli(["--me=1", "--json"], prs);
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(JSON.parse(result.stdout)).toHaveLength(count);
     expect(Array.from(result.stderr.matchAll(/>>> enriching (\d+\/\d+)/g), (match) => match[1])).toEqual(expected);
   });
@@ -289,6 +300,6 @@ describe("list_prs — output shape", () => {
       }),
     );
     const result = runCli(["--me=1", "--json"], prs, { env: { FAKE_GH_DELAY: "1" } });
-    expect(result.ghMaxConcurrency).toMatchInlineSnapshot();
+    expect(result.ghMaxConcurrency).toMatchInlineSnapshot(`3`);
   });
 });

@@ -48,7 +48,7 @@ function expectMarkersBound(file) {
     const found = literal.startsWith("#") ? new RegExp(`${literal}(?![0-9a-fA-F])`).test(window) : window.includes(literal);
     if (!found) drifted.push(`${file}:${index + 1} expected ${expected} for ${theme}.${key} -> ${line.trim()}`);
   });
-  expect(drifted).toMatchInlineSnapshot();
+  expect(drifted).toMatchInlineSnapshot(`[]`);
 }
 
 const SUBLIME_COLOR_GLOBALS = new Set([
@@ -156,7 +156,7 @@ describe("sublime text theme", () => {
             wrongNumber.push(`globals.${key} = ${JSON.stringify(value)} is not a number`);
           }
         }
-        expect([...wrongColor, ...wrongNumber]).toMatchInlineSnapshot();
+        expect([...wrongColor, ...wrongNumber]).toMatchInlineSnapshot(`[]`);
       });
 
       it("should resolve every var() reference in globals and rules", () => {
@@ -169,7 +169,7 @@ describe("sublime text theme", () => {
           const ref = (rule.foreground || "").match(/^var\((\w+)\)$/);
           if (ref && !(ref[1] in vars)) unresolved.push(`${rule.scope} -> var(${ref[1]})`);
         }
-        expect(unresolved).toMatchInlineSnapshot();
+        expect(unresolved).toMatchInlineSnapshot(`[]`);
       });
 
       it("should keep every syntax color legible on the editor background", () => {

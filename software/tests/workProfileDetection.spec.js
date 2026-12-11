@@ -59,35 +59,35 @@ function detectWorkProfile({ isMac = false, hostname = "personal.local", overrid
 
 describe("_detect_work_profile", () => {
   it("defaults to personal off macOS", () => {
-    expect(detectWorkProfile({ hostname: "managed.example.com" })).toMatchInlineSnapshot();
+    expect(detectWorkProfile({ hostname: "managed.example.com" })).toMatchInlineSnapshot(`0`);
   });
 
   it("treats a macOS .local hostname as personal case-insensitively", () => {
-    expect(detectWorkProfile({ isMac: true, hostname: "Personal-Mac.LOCAL" })).toMatchInlineSnapshot();
+    expect(detectWorkProfile({ isMac: true, hostname: "Personal-Mac.LOCAL" })).toMatchInlineSnapshot(`0`);
   });
 
   it("treats a macOS .lan hostname as personal case-insensitively", () => {
-    expect(detectWorkProfile({ isMac: true, hostname: "office-mini.LAN" })).toMatchInlineSnapshot();
+    expect(detectWorkProfile({ isMac: true, hostname: "office-mini.LAN" })).toMatchInlineSnapshot(`0`);
   });
 
   it("treats a macOS MacBookPro. hostname as personal", () => {
-    expect(detectWorkProfile({ isMac: true, hostname: "MacBookPro.dhcp" })).toMatchInlineSnapshot();
+    expect(detectWorkProfile({ isMac: true, hostname: "MacBookPro.dhcp" })).toMatchInlineSnapshot(`0`);
   });
 
   it("treats the reported MacBookPro.lan hostname as personal", () => {
-    expect(detectWorkProfile({ isMac: true, hostname: "MacBookPro.lan" })).toMatchInlineSnapshot();
+    expect(detectWorkProfile({ isMac: true, hostname: "MacBookPro.lan" })).toMatchInlineSnapshot(`0`);
   });
 
   it("treats an unrecognized macOS hostname as work", () => {
-    expect(detectWorkProfile({ isMac: true, hostname: "managed.example.com" })).toMatchInlineSnapshot();
+    expect(detectWorkProfile({ isMac: true, hostname: "managed.example.com" })).toMatchInlineSnapshot(`1`);
   });
 
   it("lets an explicit false override beat macOS detection", () => {
-    expect(detectWorkProfile({ isMac: true, hostname: "managed.example.com", override: "0" })).toMatchInlineSnapshot();
+    expect(detectWorkProfile({ isMac: true, hostname: "managed.example.com", override: "0" })).toMatchInlineSnapshot(`0`);
   });
 
   it("lets a truthy override enable work profile off macOS", () => {
-    expect(detectWorkProfile({ hostname: "personal.local", override: "yes" })).toMatchInlineSnapshot();
+    expect(detectWorkProfile({ hostname: "personal.local", override: "yes" })).toMatchInlineSnapshot(`1`);
   });
 
   it("keeps the run.sh detector identical to common-env.sh", () => {

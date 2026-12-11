@@ -69,7 +69,7 @@ describe("required binaries must not be queued via *InBackground", () => {
       expect(
         offenders,
         `Required binaries queued in background (will race the 5-minute _waitForBackgroundPackages cap → CI binary verification failure). Move these to the foreground installXxxPackage call: ${offenders.join(", ")}`,
-      ).toMatchInlineSnapshot();
+      ).toMatchInlineSnapshot(`[]`);
     });
   }
 

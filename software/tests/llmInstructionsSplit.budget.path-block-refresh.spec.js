@@ -212,7 +212,10 @@ describe("refreshPathKeyedBlocks", () => {
 
   it("never adds a block that is not already in the file", () => {
     fs.writeFileSync(path.join(home, "ctx.md"), "new rules");
-    expect(llm.refreshPathKeyedBlocks("no markers here\n", home)).toMatchInlineSnapshot();
+    expect(llm.refreshPathKeyedBlocks("no markers here\n", home)).toMatchInlineSnapshot(`
+      "no markers here
+      "
+    `);
   });
 
   it("skips repo-owned synle/bashrc keys", () => {

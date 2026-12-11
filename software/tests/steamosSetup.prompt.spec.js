@@ -87,7 +87,7 @@ ${source}
         stdio: ["ignore", "pipe", "pipe"],
       },
     );
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(fs.readFileSync(log, "utf8").trim().split("\n")).toEqual([
       "platform=1 override=1",
       "--skip-prompt",
@@ -96,6 +96,11 @@ ${source}
       "--skip-prompt",
       selector,
     ]);
-    expect(fs.readdirSync(folder).sort()).toMatchInlineSnapshot();
+    expect(fs.readdirSync(folder).sort()).toMatchInlineSnapshot(`
+      [
+        "arguments.log",
+        "installer.bash",
+      ]
+    `);
   });
 });

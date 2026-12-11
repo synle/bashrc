@@ -73,14 +73,14 @@ describe("common.js path array validation", () => {
         const paths = arrays[name];
 
         it(`${name} - is a non-empty string array`, () => {
-          expect(Array.isArray(paths)).toMatchInlineSnapshot();
+          expect(Array.isArray(paths)).toMatchInlineSnapshot(`true`);
           expect(paths.length).toBeGreaterThan(0);
-          paths.forEach((p) => expect(typeof p).toMatchInlineSnapshot());
+          paths.forEach((p) => expect(typeof p).toMatchInlineSnapshot(`"string"`));
         });
 
         it(`${name} - every entry starts with /, ~, or a drive letter`, () => {
           const bad = paths.filter((p) => !/^(\/|~|[A-Za-z]:)/.test(p));
-          expect(bad, `invalid path roots:\n${bad.map((p) => `  "${p}"`).join("\n")}`).toMatchInlineSnapshot();
+          expect(bad, `invalid path roots:\n${bad.map((p) => `  "${p}"`).join("\n")}`).toMatchInlineSnapshot(`[]`);
         });
 
         it(`${name} - no bash-hazardous patterns`, () => {

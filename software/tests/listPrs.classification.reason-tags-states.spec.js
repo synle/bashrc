@@ -253,7 +253,7 @@ describe("list_prs — reason tags", () => {
       const line = runCli(["--me=1", "--all"], [pullRequest(overrides)])
         .stdout.split("\n")
         .filter(Boolean)[0];
-      expect(line.startsWith(`${icon} ${tag} `)).toMatchInlineSnapshot();
+      expect(line.startsWith(`${icon} ${tag} `)).toMatchInlineSnapshot(`true`);
     });
   }
 
@@ -266,7 +266,7 @@ describe("list_prs — reason tags", () => {
   for (const [label, overrides] of UNTAGGED) {
     it(`leaves ${label} untagged — the icon already says it`, () => {
       const row = rowFor(overrides, ["--all"]);
-      expect(row.reasonTag).toMatchInlineSnapshot();
+      expect(row.reasonTag).toMatchInlineSnapshot(`""`);
       const line = runCli(["--me=1", "--all"], [pullRequest(overrides)])
         .stdout.split("\n")
         .filter(Boolean)[0];
@@ -280,7 +280,7 @@ describe("list_prs — reason tags", () => {
     const iconTable = CLI_SOURCE.slice(CLI_SOURCE.indexOf("const REASON_ICONS"), CLI_SOURCE.indexOf("const REASON_TAGS"));
     const tagTable = CLI_SOURCE.slice(CLI_SOURCE.indexOf("const REASON_TAGS"), CLI_SOURCE.indexOf("const RUNNING_SUFFIX"));
     const keysOf = (src) => [...src.matchAll(/^\s*([A-Z_]+):\s*`/gm)].map((m) => m[1]);
-    expect(keysOf(tagTable).every((k) => keysOf(iconTable).includes(k))).toMatchInlineSnapshot();
+    expect(keysOf(tagTable).every((k) => keysOf(iconTable).includes(k))).toMatchInlineSnapshot(`true`);
     expect(CLI_SOURCE).toContain("function reasonKeyFor");
     expect(CLI_SOURCE).not.toContain("function reasonIconFor");
   });

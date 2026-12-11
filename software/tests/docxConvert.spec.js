@@ -68,10 +68,13 @@ describe("pandoc convert wrappers", () => {
     const input = fixture("report.docx", "PKfake");
     const output = path.join(sandbox, "out.md");
     const result = run('docx "$1" "$2"', [input, output]);
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
-    expect(result.pandocArgs).toMatchInlineSnapshot();
-    expect(fs.readFileSync(output, "utf8")).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
+    expect(result.pandocArgs).toMatchInlineSnapshot(`"-f docx -t gfm-raw_html -o <S>/out.md <S>/report.docx"`);
+    expect(fs.readFileSync(output, "utf8")).toMatchInlineSnapshot(`
+      "converted
+      "
+    `);
     expect(result.stdout).toContain("docx: wrote");
   });
 
@@ -79,14 +82,17 @@ describe("pandoc convert wrappers", () => {
     const input = fixture("quiz_6.md", "# Title\n");
     const output = path.join(sandbox, "out.docx");
     const result = run('docx "$1" "$2"', [input, output]);
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.pandocArgs).toMatchInlineSnapshot();
-    expect(fs.readFileSync(output, "utf8")).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.pandocArgs).toMatchInlineSnapshot(`"-f markdown -t docx -o <S>/out.docx <S>/quiz_6.md"`);
+    expect(fs.readFileSync(output, "utf8")).toMatchInlineSnapshot(`
+      "converted
+      "
+    `);
   });
 
   it("forces Markdown to DOCX for piped stdin with --to-docx", () => {
     const result = run("docx --to-docx", [], "# Title\n");
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.pandocArgs).toMatch(
       /^-f markdown -t docx -o \/tmp\/docx-\d{4}-\d{2}-\d{2}-[A-Za-z0-9]+-clipboard\.docx \/tmp\/docx-input-\w+$/,
     );
@@ -97,7 +103,7 @@ describe("pandoc convert wrappers", () => {
 
   it("prints help covering both directions", () => {
     const result = run("docx --help");
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("docx input.docx output.md");
     expect(result.stdout).toContain("docx input.md output.docx");
     expect(result.stdout).toContain("--to-docx");
@@ -107,8 +113,11 @@ describe("pandoc convert wrappers", () => {
     const input = fixture("page.html", "<h1>Title</h1>");
     const output = path.join(sandbox, "page.md");
     const result = run('html "$1" "$2"', [input, output]);
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.pandocArgs).toMatchInlineSnapshot();
-    expect(fs.readFileSync(output, "utf8")).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.pandocArgs).toMatchInlineSnapshot(`"-f html -t gfm-raw_html -o <S>/page.md <S>/page.html"`);
+    expect(fs.readFileSync(output, "utf8")).toMatchInlineSnapshot(`
+      "converted
+      "
+    `);
   });
 });

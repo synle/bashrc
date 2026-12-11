@@ -74,7 +74,7 @@ describe("_replaceSourceBlocks", () => {
   it("should leave content unchanged when markers are not found", () => {
     const input = "no markers here";
     const result = _replaceSourceBlocks(input, { "missing.bash": "content" }, "#");
-    expect(result).toMatchInlineSnapshot();
+    expect(result).toMatchInlineSnapshot(`"no markers here"`);
   });
 
   it("should handle empty blockMap", () => {

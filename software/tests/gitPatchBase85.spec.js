@@ -83,7 +83,7 @@ function shell(script) {
 function readPayload(frame) {
   const lines = frame.trimEnd().split("\n");
   const payloadLines = lines.slice(3, -2);
-  expect(payloadLines.every((line) => line.startsWith("> "))).toMatchInlineSnapshot();
+  expect(payloadLines.every((line) => line.startsWith("> "))).toMatchInlineSnapshot(`true`);
   const encoded = payloadLines.map((line) => line.slice(2)).join("");
   const envelope = base85.decode(encoded, "a85");
   const magicEnd = envelope.indexOf(10);
@@ -92,7 +92,7 @@ function readPayload(frame) {
   const digest = envelope.subarray(magicEnd + 1, digestEnd).toString("latin1");
   const patch = envelope.subarray(digestEnd + 1);
 
-  expect(magic).toMatchInlineSnapshot();
+  expect(magic).toMatchInlineSnapshot(`"SY_GIT_PATCH_85_v1"`);
   expect(digest).toBe(createHash("sha256").update(patch).digest("hex"));
   return patch;
 }
@@ -138,8 +138,8 @@ describe("Base85 patch transfer", () => {
   it("makes patch an alias of patch_85", () => {
     const result = shell("alias patch");
 
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
-    expect(result.stdout.trim()).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.stdout.trim()).toMatchInlineSnapshot(`"alias patch='patch_85'"`);
   });
 
   it("exports a verified Base85 frame for the patch alias", () => {
@@ -147,11 +147,11 @@ describe("Base85 patch transfer", () => {
     const frame = fs.readFileSync(path.join(folder, ".git/clipboard"), "utf8");
     const lines = frame.trimEnd().split("\n");
 
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(lines[0]).toMatch(/^# BEGIN SY_GIT_PATCH_85_v1 \u00b7 acme\/widget-store \u00b7 patch 1 of 1 \u00b7 /);
-    expect(lines[1]).toMatchInlineSnapshot();
-    expect(lines[2]).toMatchInlineSnapshot();
-    expect(lines.at(-2)).toMatchInlineSnapshot();
+    expect(lines[1]).toMatchInlineSnapshot(`"# Commit: Change text"`);
+    expect(lines[2]).toMatchInlineSnapshot(`"##################################################"`);
+    expect(lines.at(-2)).toMatchInlineSnapshot(`"##################################################"`);
     expect(lines.at(-1)).toMatch(/^# END SY_GIT_PATCH_85_v1 \u00b7 acme\/widget-store \u00b7 patch 1 of 1 \u00b7 /);
     expect(readPayload(frame).toString("utf8")).toContain("+after \u2014 text");
     expect(fs.readdirSync(path.join(folder, ".git/shared"))[0]).toMatch(/\.patch\.b85$/);
@@ -174,17 +174,17 @@ describe("Base85 patch transfer", () => {
     const result = shell("eval 'patch'");
     const frame = fs.readFileSync(path.join(folder, ".git/clipboard"), "utf8");
 
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("Latest Patch copied to clipboard");
     expect(result.stderr).not.toContain("invalid or noncanonical Base85 envelope");
     expect(readPayload(frame).toString("utf8")).toContain("+after \u2014 text");
     expect(git("rev-parse", "HEAD")).toBe(head);
-    expect(git("status", "--porcelain")).toMatchInlineSnapshot();
+    expect(git("status", "--porcelain")).toMatchInlineSnapshot(`""`);
     expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe(AFTER);
   });
 
   it.each(["clipboard", "file"])("round-trips Unicode patch bytes through %s", (source) => {
-    expect(shell("patch_85 1").status).toMatchInlineSnapshot();
+    expect(shell("patch_85 1").status).toMatchInlineSnapshot(`0`);
     const encoded = fs.readFileSync(path.join(folder, ".git/clipboard"), "utf8");
     expect(readPayload(encoded).toString("utf8")).toContain("\u2014");
     const input = path.join(folder, ".git/input with spaces.b85");
@@ -193,18 +193,18 @@ describe("Base85 patch transfer", () => {
 
     const result = shell(source === "clipboard" ? "patch_85 -y" : 'patch_85 "$PWD/.git/input with spaces.b85"');
 
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("Patch Applied");
     expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe(AFTER);
-    expect(git("log", "-1", "--format=%s")).toMatchInlineSnapshot();
-    expect(git("status", "--porcelain")).toMatchInlineSnapshot();
+    expect(git("log", "-1", "--format=%s")).toMatchInlineSnapshot(`"Change text"`);
+    expect(git("status", "--porcelain")).toMatchInlineSnapshot(`""`);
   });
 
   it.each([
     ["Option glyph", String.fromCodePoint(0x03a9)],
     ["Unicode whitespace", String.fromCodePoint(0x00a0)],
   ])("ignores %s noise in the Base85 payload before decoding", (_label, noise) => {
-    expect(shell("patch_85 1").status).toMatchInlineSnapshot();
+    expect(shell("patch_85 1").status).toMatchInlineSnapshot(`0`);
     const lines = fs.readFileSync(path.join(folder, ".git/clipboard"), "utf8").split("\n");
     lines[3] = lines[3].slice(0, 14) + noise + lines[3].slice(14);
     fs.writeFileSync(path.join(folder, ".git/clipboard"), lines.join("\n"));
@@ -212,7 +212,7 @@ describe("Base85 patch transfer", () => {
 
     const result = shell("patch_85 -y");
 
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe(AFTER);
   });
 
@@ -228,20 +228,20 @@ describe("Base85 patch transfer", () => {
 
     const result = shell(source === "clipboard" ? "patch_85 -y" : 'patch_85 "$PWD/.git/input.b85"');
 
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toMatch(/Base85|base85/);
     expect(result.stdout).not.toContain("patch copied to clipboard");
     expect(result.stdout).not.toContain("Patch Applied");
     expect(git("rev-parse", "HEAD")).toBe(head);
-    expect(git("status", "--porcelain")).toMatchInlineSnapshot();
+    expect(git("status", "--porcelain")).toMatchInlineSnapshot(`""`);
     expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe(AFTER);
     expect(fs.readFileSync(path.join(folder, ".git/clipboard"), "utf8")).toBe(input);
     expect(fs.readFileSync(path.join(folder, ".git/input.b85"), "utf8")).toBe(input);
-    expect(fs.readdirSync(path.join(folder, ".git/shared"))).toMatchInlineSnapshot();
+    expect(fs.readdirSync(path.join(folder, ".git/shared"))).toMatchInlineSnapshot(`[]`);
   });
 
   it("rejects a corrupted clipboard frame without applying or replacing it", () => {
-    expect(shell("patch_85 1").status).toMatchInlineSnapshot();
+    expect(shell("patch_85 1").status).toMatchInlineSnapshot(`0`);
     const original = fs.readFileSync(path.join(folder, ".git/clipboard"), "utf8");
     const lines = original.split("\n");
     const encodedLine = lines[3];
@@ -253,11 +253,11 @@ describe("Base85 patch transfer", () => {
 
     const result = shell("patch_85 -y");
 
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toMatch(/Base85|SHA-256/);
     expect(result.stdout).not.toContain("Patch Applied");
     expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe(BEFORE);
-    expect(git("log", "-1", "--format=%s")).toMatchInlineSnapshot();
+    expect(git("log", "-1", "--format=%s")).toMatchInlineSnapshot(`"Base"`);
     expect(fs.readFileSync(path.join(folder, ".git/clipboard"), "utf8")).toBe(corrupted);
   });
 });

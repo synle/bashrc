@@ -18,75 +18,75 @@ const _parseGitAliases = sandbox._parseGitAliases;
 
 describe("_getTokenForAlias", () => {
   it("should return branches + files for checkout", () => {
-    expect(_getTokenForAlias("checkout -b")).toMatchInlineSnapshot();
+    expect(_getTokenForAlias("checkout -b")).toMatchInlineSnapshot(`"__git_branches__,__git_files__"`);
   });
 
   it("should return branches for merge", () => {
-    expect(_getTokenForAlias("merge --no-ff")).toMatchInlineSnapshot();
+    expect(_getTokenForAlias("merge --no-ff")).toMatchInlineSnapshot(`"__git_branches__"`);
   });
 
   it("should return remotes + branches for push", () => {
-    expect(_getTokenForAlias("push origin")).toMatchInlineSnapshot();
+    expect(_getTokenForAlias("push origin")).toMatchInlineSnapshot(`"__git_remotes__,__git_branches__"`);
   });
 
   it("should return branches + rebase flags for rebase", () => {
-    expect(_getTokenForAlias("rebase -i")).toMatchInlineSnapshot();
+    expect(_getTokenForAlias("rebase -i")).toMatchInlineSnapshot(`"__git_branches__,__git_rebase_flags__"`);
   });
 
   it("should return branches + files for shell wrapper with checkout", () => {
-    expect(_getTokenForAlias('"!git checkout $1"')).toMatchInlineSnapshot();
+    expect(_getTokenForAlias('"!git checkout $1"')).toMatchInlineSnapshot(`"__git_branches__,__git_files__"`);
   });
 
   it("should return files + add flags for add", () => {
-    expect(_getTokenForAlias("add -A")).toMatchInlineSnapshot();
+    expect(_getTokenForAlias("add -A")).toMatchInlineSnapshot(`"__git_files__,__git_add_flags__"`);
   });
 
   it("should return files + diff flags for diff", () => {
-    expect(_getTokenForAlias("diff --word-diff -w")).toMatchInlineSnapshot();
+    expect(_getTokenForAlias("diff --word-diff -w")).toMatchInlineSnapshot(`"__git_files__,__git_diff_flags__"`);
   });
 
   it("should return files for restore", () => {
-    expect(_getTokenForAlias("restore --staged")).toMatchInlineSnapshot();
+    expect(_getTokenForAlias("restore --staged")).toMatchInlineSnapshot(`"__git_files__"`);
   });
 
   it("should return remotes for fetch", () => {
-    expect(_getTokenForAlias("fetch --all --prune")).toMatchInlineSnapshot();
+    expect(_getTokenForAlias("fetch --all --prune")).toMatchInlineSnapshot(`"__git_remotes__"`);
   });
 
   it("should return remotes for remote", () => {
-    expect(_getTokenForAlias("remote -v")).toMatchInlineSnapshot();
+    expect(_getTokenForAlias("remote -v")).toMatchInlineSnapshot(`"__git_remotes__"`);
   });
 
   it("should return commit flags for commit", () => {
-    expect(_getTokenForAlias("commit --allow-empty --no-verify -m")).toMatchInlineSnapshot();
+    expect(_getTokenForAlias("commit --allow-empty --no-verify -m")).toMatchInlineSnapshot(`"__git_commit_flags__"`);
   });
 
   it("should return log flags for log", () => {
-    expect(_getTokenForAlias("log --oneline --graph")).toMatchInlineSnapshot();
+    expect(_getTokenForAlias("log --oneline --graph")).toMatchInlineSnapshot(`"__git_log_flags__"`);
   });
 
   it("should return show flags for show", () => {
-    expect(_getTokenForAlias("show --stat")).toMatchInlineSnapshot();
+    expect(_getTokenForAlias("show --stat")).toMatchInlineSnapshot(`"__git_show_flags__"`);
   });
 
   it("should return files + head refs for reset", () => {
-    expect(_getTokenForAlias("reset HEAD~1")).toMatchInlineSnapshot();
+    expect(_getTokenForAlias("reset HEAD~1")).toMatchInlineSnapshot(`"__git_files__,__git_head_refs__"`);
   });
 
   it("should return branches + branch flags for branch", () => {
-    expect(_getTokenForAlias("branch -vv")).toMatchInlineSnapshot();
+    expect(_getTokenForAlias("branch -vv")).toMatchInlineSnapshot(`"__git_branches__,__git_branch_flags__"`);
   });
 
   it("should return empty string for unknown commands", () => {
-    expect(_getTokenForAlias("status -sb")).toMatchInlineSnapshot();
+    expect(_getTokenForAlias("status -sb")).toMatchInlineSnapshot(`""`);
   });
 
   it("should handle !git prefix in shell aliases", () => {
-    expect(_getTokenForAlias('"!git rebase -i HEAD~1"')).toMatchInlineSnapshot();
+    expect(_getTokenForAlias('"!git rebase -i HEAD~1"')).toMatchInlineSnapshot(`"__git_branches__,__git_rebase_flags__"`);
   });
 
   it("should handle !f() shell function wrapper", () => {
-    expect(_getTokenForAlias('"!f() { git checkout $1; }; f"')).toMatchInlineSnapshot();
+    expect(_getTokenForAlias('"!f() { git checkout $1; }; f"')).toMatchInlineSnapshot(`"__git_branches__,__git_files__"`);
   });
 });
 
@@ -145,7 +145,11 @@ describe("_parseGitAliases", () => {
   it("should skip comment lines", () => {
     const config = "[alias]\n# this is a comment\nco = checkout\n";
     const result = _parseGitAliases(config, staticLines);
-    expect(result).toMatchInlineSnapshot();
+    expect(result).toMatchInlineSnapshot(`
+      [
+        "co|__git_branches__,__git_files__",
+      ]
+    `);
   });
 
   it("should skip blank lines", () => {
@@ -158,7 +162,11 @@ describe("_parseGitAliases", () => {
   it("should stop parsing at next section", () => {
     const config = "[alias]\nco = checkout\n[core]\nautocrlf = input\n";
     const result = _parseGitAliases(config, staticLines);
-    expect(result).toMatchInlineSnapshot();
+    expect(result).toMatchInlineSnapshot(`
+      [
+        "co|__git_branches__,__git_files__",
+      ]
+    `);
   });
 
   it("should strip inline comments from definitions", () => {
@@ -168,15 +176,15 @@ describe("_parseGitAliases", () => {
   });
 
   it("should return empty array for empty content", () => {
-    expect(_parseGitAliases("", staticLines)).toMatchInlineSnapshot();
-    expect(_parseGitAliases(null, staticLines)).toMatchInlineSnapshot();
-    expect(_parseGitAliases(undefined, staticLines)).toMatchInlineSnapshot();
+    expect(_parseGitAliases("", staticLines)).toMatchInlineSnapshot(`[]`);
+    expect(_parseGitAliases(null, staticLines)).toMatchInlineSnapshot(`[]`);
+    expect(_parseGitAliases(undefined, staticLines)).toMatchInlineSnapshot(`[]`);
   });
 
   it("should return empty array when no alias section exists", () => {
     const config = "[core]\nautocrlf = input\n";
     const result = _parseGitAliases(config, staticLines);
-    expect(result).toMatchInlineSnapshot();
+    expect(result).toMatchInlineSnapshot(`[]`);
   });
 
   it("should handle mixed indentation styles", () => {

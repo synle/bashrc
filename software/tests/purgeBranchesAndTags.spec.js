@@ -91,14 +91,17 @@ describe("purge_branches_and_tags", () => {
     const folder = fixture(branch);
     fs.writeFileSync(path.join(folder, "untracked.txt"), "keep\n");
     const result = purge(folder);
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain(`keeping default branch '${branch}'`);
     expect(git(folder, ["for-each-ref", "--format=%(refname)"])).toBe(
       `refs/heads/${branch}\nrefs/remotes/origin/HEAD\nrefs/remotes/origin/${branch}`,
     );
     expect(git(folder, ["branch", "--show-current"])).toBe(branch);
-    expect(fs.readFileSync(path.join(folder, "untracked.txt"), "utf8")).toMatchInlineSnapshot();
-    expect(purge(folder).status).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(folder, "untracked.txt"), "utf8")).toMatchInlineSnapshot(`
+      "keep
+      "
+    `);
+    expect(purge(folder).status).toMatchInlineSnapshot(`0`);
   });
 
   it.each(["main", "master"])("falls back to local %s without origin refs", (branch) => {
@@ -106,7 +109,7 @@ describe("purge_branches_and_tags", () => {
     git(folder, ["symbolic-ref", "--delete", "refs/remotes/origin/HEAD"]);
     git(folder, ["update-ref", "-d", `refs/remotes/origin/${branch}`]);
     const result = purge(folder);
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(git(folder, ["for-each-ref", "--format=%(refname)"])).toBe(`refs/heads/${branch}`);
   });
 
@@ -122,7 +125,7 @@ describe("purge_branches_and_tags", () => {
     expect(result.status).toBe(status);
     expect(result.stdout + result.stderr).toContain(output);
     expect(git(folder, ["show-ref"])).toBe(before);
-    expect(git(folder, ["branch", "--show-current"])).toMatchInlineSnapshot();
+    expect(git(folder, ["branch", "--show-current"])).toMatchInlineSnapshot(`"topic/quote's"`);
   });
 
   it("fails without changing refs when default is unknown", () => {
@@ -130,7 +133,7 @@ describe("purge_branches_and_tags", () => {
     git(folder, ["symbolic-ref", "--delete", "refs/remotes/origin/HEAD"]);
     const before = git(folder, ["show-ref"]);
     const result = purge(folder);
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain("default branch must exist locally; nothing deleted");
     expect(git(folder, ["show-ref"])).toBe(before);
   });
@@ -143,10 +146,13 @@ describe("purge_branches_and_tags", () => {
     fs.writeFileSync(path.join(folder, "tracked.txt"), "dirty\n");
     const before = git(folder, ["show-ref"]);
     const result = purge(folder);
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain("would be overwritten by checkout");
     expect(git(folder, ["show-ref"])).toBe(before);
-    expect(fs.readFileSync(path.join(folder, "tracked.txt"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(folder, "tracked.txt"), "utf8")).toMatchInlineSnapshot(`
+      "dirty
+      "
+    `);
   });
 
   it("reports linked-worktree branch deletion failure and retains its files and tags", () => {
@@ -155,10 +161,10 @@ describe("purge_branches_and_tags", () => {
     const linked = path.join(folder, "linked");
     git(folder, ["worktree", "add", linked, "topic/quote's"]);
     const result = purge(folder);
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain("used by worktree");
     expect(git(folder, ["branch", "--list", "topic/quote's"])).toContain("topic/quote's");
-    expect(git(folder, ["tag", "--list"])).toMatchInlineSnapshot();
-    expect(fs.existsSync(path.join(linked, ".git"))).toMatchInlineSnapshot();
+    expect(git(folder, ["tag", "--list"])).toMatchInlineSnapshot(`"local-tag"`);
+    expect(fs.existsSync(path.join(linked, ".git"))).toMatchInlineSnapshot(`true`);
   });
 });

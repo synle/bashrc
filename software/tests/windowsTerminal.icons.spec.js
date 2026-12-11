@@ -10,7 +10,9 @@ describe("Windows Terminal managed PowerShell icons", () => {
       "https://raw.githubusercontent.com/PowerShell/PowerShell/master/assets/Powershell_black_64.png",
       "/mnt/c/Users/Test User/AppData/Local/Packages/Terminal/LocalState/powershell7.png",
     );
-    expect(settings.profiles.list[0].icon).toMatchInlineSnapshot();
+    expect(settings.profiles.list[0].icon).toMatchInlineSnapshot(
+      `"C:\\Users\\Test User\\AppData\\Local\\Packages\\Terminal\\LocalState\\powershell7.png"`,
+    );
     expect(settings.profiles.defaults).not.toHaveProperty("icon");
   });
 
@@ -18,14 +20,14 @@ describe("Windows Terminal managed PowerShell icons", () => {
     const downloadAsset = vi.fn();
     const settings = await generateAppearance({}, false, { downloadAsset });
     expect(downloadAsset).not.toHaveBeenCalled();
-    expect(settings.profiles.list).toMatchInlineSnapshot();
+    expect(settings.profiles.list).toMatchInlineSnapshot(`[]`);
   });
 
   it("does not download a managed icon when PowerShell 7 is absent", async () => {
     const downloadAsset = vi.fn();
     const settings = await generateAppearance({}, true, { hasBinary: () => false, downloadAsset });
     expect(downloadAsset).not.toHaveBeenCalled();
-    expect(settings.profiles.list).toMatchInlineSnapshot();
+    expect(settings.profiles.list).toMatchInlineSnapshot(`[]`);
   });
 
   it("leaves saved settings and backups untouched when the icon download fails", async () => {
@@ -61,6 +63,8 @@ describe("Windows Terminal managed PowerShell icons", () => {
 
   it("allows an offline dry-run without downloading a physical icon", async () => {
     const settings = await generateAppearance({}, true, { IS_DRY_RUN: true, pathExists: () => false });
-    expect(settings.profiles.list[0].icon).toMatchInlineSnapshot();
+    expect(settings.profiles.list[0].icon).toMatchInlineSnapshot(
+      `"C:\\Users\\Test User\\AppData\\Local\\Packages\\Terminal\\LocalState\\powershell7.png"`,
+    );
   });
 });

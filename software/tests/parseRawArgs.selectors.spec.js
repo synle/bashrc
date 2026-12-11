@@ -45,7 +45,7 @@ describe("setup selectors", () => {
         "skipPrompt": true,
       }
     `);
-    expect(proc.env.TEST_SCRIPT_FILES).toMatchInlineSnapshot();
+    expect(proc.env.TEST_SCRIPT_FILES).toMatchInlineSnapshot(`"vim*"`);
   });
 
   it.each(["--file", "--files", "-file", "-files"])("accepts %s with a separate filename", (flag) => {
@@ -58,7 +58,7 @@ describe("setup selectors", () => {
         "forceRefresh": false,
       }
     `);
-    expect(proc.env.TEST_SCRIPT_FILES).toMatchInlineSnapshot();
+    expect(proc.env.TEST_SCRIPT_FILES).toMatchInlineSnapshot(`"git.js"`);
     expect(proc.env.IS_FORCE_REFRESH).toBeUndefined();
   });
 
@@ -258,9 +258,13 @@ describe("setup selectors", () => {
   it.each([["vim*"], ["--file", "vim*"], ["--file=vim*"], ["--files", "vim*"]])("expands file aliases %j", (...args) => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(args);
     const parsed = parseRawArgs();
-    expect(
-      expandFiles(parsed.files.split(","), ["software/scripts/vim.js", "software/scripts/vim-config.js", "software/scripts/git.js"]),
-    ).toMatchInlineSnapshot();
+    expect(expandFiles(parsed.files.split(","), ["software/scripts/vim.js", "software/scripts/vim-config.js", "software/scripts/git.js"]))
+      .toMatchInlineSnapshot(`
+      [
+        "software/scripts/vim.js",
+        "software/scripts/vim-config.js",
+      ]
+    `);
   });
 
   it.each(["--file", "--files", "--preset", "--presets"])("rejects missing values for %s before selecting anything", (flag) => {

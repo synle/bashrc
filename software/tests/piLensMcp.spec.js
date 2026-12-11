@@ -109,22 +109,22 @@ ${INSTALLER}`,
 describe("standalone pi-lens MCP bootstrap", () => {
   it("completes a first install through the real helper when binary discovery returns nonzero", () => {
     const result = runInstaller("real");
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("installed; verify");
     expect(result.requests).toEqual(EXPECTED_REQUESTS);
   });
 
   it("installs the pinned server and both runtime peers without Pi or lifecycle scripts", () => {
     const result = runInstaller();
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.requests).toEqual(EXPECTED_REQUESTS);
     expect(result.stdout).toContain("TODO: EXPERIMENTAL pi-lens MCP");
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("forces reconciliation when an installed package does not match the pin", () => {
     const result = runInstaller("success", "0.0.0");
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.requests).toEqual([
       "@earendil-works/pi-tui@1.4.0|pi-tui|true|0|eof|KEPT/p:npm_config_ignore_scripts/w",
       "typebox@1.4.3|typebox|true|0|eof|KEPT/p:npm_config_ignore_scripts/w",
@@ -134,7 +134,7 @@ describe("standalone pi-lens MCP bootstrap", () => {
 
   it("keeps normal freshness for an already-matching server", () => {
     const result = runInstaller("success", "4.4.4");
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.requests).toEqual(EXPECTED_REQUESTS);
   });
 
@@ -151,9 +151,9 @@ describe("standalone pi-lens MCP bootstrap", () => {
 
   it("rejects an unsupported Node runtime without installing anything", () => {
     const result = runInstaller("unsupported-node");
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain("requires Node >=22.19.0");
-    expect(result.requests).toMatchInlineSnapshot();
+    expect(result.requests).toMatchInlineSnapshot(`[]`);
     expect(result.stdout).not.toContain("installed; verify");
   });
 

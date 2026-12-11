@@ -85,11 +85,11 @@ describe("Windows Terminal modern appearance", () => {
         "suppressApplicationTitle": false,
       }
     `);
-    expect(first.profiles.defaults.font.cellHeight).toMatchInlineSnapshot();
+    expect(first.profiles.defaults.font.cellHeight).toMatchInlineSnapshot(`"1.1"`);
     expect(first.profiles.defaults).not.toHaveProperty("elevate");
     expect(await generateAppearance(first)).toEqual(first);
-    expect(oldProfile.font.weight).toMatchInlineSnapshot();
-    expect(oldProfile.font.cellHeight).toMatchInlineSnapshot();
+    expect(oldProfile.font.weight).toMatchInlineSnapshot(`"light"`);
+    expect(oldProfile.font.cellHeight).toMatchInlineSnapshot(`1.1`);
   });
 
   it.each(["default.ico", null, ""])("preserves the saved default icon %j without adding explicit WSL overrides", async (icon) => {
@@ -102,7 +102,7 @@ describe("Windows Terminal modern appearance", () => {
   it("removes a previously saved forced repaint setting without dropping unrelated settings", async () => {
     const settings = await generateAppearance({ "experimental.rendering.forceFullRepaint": true, customSetting: "keep" });
     expect(settings).not.toHaveProperty("experimental.rendering.forceFullRepaint");
-    expect(settings.customSetting).toMatchInlineSnapshot();
+    expect(settings.customSetting).toMatchInlineSnapshot(`"keep"`);
   });
 
   it("preserves saved tab colors and icons while unifying terminal content", async () => {
@@ -158,7 +158,7 @@ describe("Windows Terminal modern appearance", () => {
         },
       ]
     `);
-    expect(settings.defaultProfile).toMatchInlineSnapshot();
+    expect(settings.defaultProfile).toMatchInlineSnapshot(`"u"`);
   });
 
   it("preserves existing managed tab colors and hidden values on repeat deployment", async () => {
@@ -188,7 +188,7 @@ describe("Windows Terminal modern appearance", () => {
       ]
     `);
     expect(await generateAppearance(first)).toEqual(first);
-    expect(oldSettings.profiles.list[0].icon).toMatchInlineSnapshot();
+    expect(oldSettings.profiles.list[0].icon).toMatchInlineSnapshot(`"old.ico"`);
   });
 
   it("migrates frozen legacy default fonts without losing nested custom font settings", async () => {

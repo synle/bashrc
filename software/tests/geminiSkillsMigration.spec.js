@@ -59,9 +59,13 @@ describe("Gemini canonical skill migration", () => {
 
     await getIndexFunction("doWork")();
 
-    expect(fs.readdirSync(gemini)).toMatchInlineSnapshot();
+    expect(fs.readdirSync(gemini)).toMatchInlineSnapshot(`
+      [
+        "gemini-only",
+      ]
+    `);
     expect(fs.readFileSync(path.join(canonical, "SKILL.md"), "utf8")).toBe(before);
-    expect(fs.existsSync(path.join(gemini, "gemini-only", "SKILL.md"))).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(gemini, "gemini-only", "SKILL.md"))).toMatchInlineSnapshot(`true`);
   });
 
   it("matches folder names rather than Sy ownership or symlink target identity", async () => {
@@ -72,8 +76,8 @@ describe("Gemini canonical skill migration", () => {
 
     await getIndexFunction("doWork")();
 
-    expect(fs.readdirSync(gemini)).toMatchInlineSnapshot();
-    expect(fs.existsSync(path.join(foreign, "SKILL.md"))).toMatchInlineSnapshot();
+    expect(fs.readdirSync(gemini)).toMatchInlineSnapshot(`[]`);
+    expect(fs.existsSync(path.join(foreign, "SKILL.md"))).toMatchInlineSnapshot(`true`);
   });
 
   it("backs up a real duplicate folder and extra user files outside Gemini discovery", async () => {
@@ -86,13 +90,13 @@ describe("Gemini canonical skill migration", () => {
 
     await getIndexFunction("doWork")();
 
-    expect(fs.readdirSync(gemini)).toMatchInlineSnapshot();
+    expect(fs.readdirSync(gemini)).toMatchInlineSnapshot(`[]`);
     const backups = fs.readdirSync(path.dirname(gemini)).filter((name) => name.startsWith("skills-backup-"));
-    expect((backups).length).toMatchInlineSnapshot();
+    expect(backups.length).toMatchInlineSnapshot(`1`);
     const backedUp = path.join(path.dirname(gemini), backups[0], "shared");
     expect(fs.readFileSync(path.join(backedUp, "SKILL.md"), "utf8")).toBe(before);
-    expect(fs.readFileSync(path.join(backedUp, "notes.txt"), "utf8")).toMatchInlineSnapshot();
-    expect(fs.existsSync(path.join(path.dirname(backedUp), "shared-two", "SKILL.md"))).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(backedUp, "notes.txt"), "utf8")).toMatchInlineSnapshot(`"do not lose"`);
+    expect(fs.existsSync(path.join(path.dirname(backedUp), "shared-two", "SKILL.md"))).toMatchInlineSnapshot(`true`);
   });
 
   it("keeps a Gemini skill when the same-name .agents entry is not a valid skill", async () => {
@@ -101,7 +105,7 @@ describe("Gemini canonical skill migration", () => {
 
     await getIndexFunction("doWork")();
 
-    expect(fs.existsSync(path.join(local, "SKILL.md"))).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(local, "SKILL.md"))).toMatchInlineSnapshot(`true`);
   });
 
   it("leaves Gemini skills intact when the canonical root is absent", async () => {
@@ -109,8 +113,8 @@ describe("Gemini canonical skill migration", () => {
 
     await getIndexFunction("doWork")();
 
-    expect(fs.existsSync(path.join(local, "SKILL.md"))).toMatchInlineSnapshot();
-    expect(fs.existsSync(agents)).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(local, "SKILL.md"))).toMatchInlineSnapshot(`true`);
+    expect(fs.existsSync(agents)).toMatchInlineSnapshot(`false`);
   });
 
   it("does not create a Gemini skills root when only canonical skills exist", async () => {
@@ -118,7 +122,7 @@ describe("Gemini canonical skill migration", () => {
 
     await getIndexFunction("doWork")();
 
-    expect(fs.existsSync(gemini)).toMatchInlineSnapshot();
+    expect(fs.existsSync(gemini)).toMatchInlineSnapshot(`false`);
   });
 
   it("refuses a symlinked Gemini root instead of removing skills through it", async () => {
@@ -128,15 +132,19 @@ describe("Gemini canonical skill migration", () => {
 
     await expect(getIndexFunction("doWork")()).rejects.toThrow("Gemini skills root must not be a symlink");
 
-    expect(fs.existsSync(path.join(canonical, "SKILL.md"))).toMatchInlineSnapshot();
-    expect(fs.lstatSync(gemini).isSymbolicLink()).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(canonical, "SKILL.md"))).toMatchInlineSnapshot(`true`);
+    expect(fs.lstatSync(gemini).isSymbolicLink()).toMatchInlineSnapshot(`true`);
   });
 
   it("keeps Gemini entries when the canonical SKILL.md is a folder rather than a file", async () => {
     fs.mkdirSync(path.join(agents, "shared", "SKILL.md"), { recursive: true });
     skill(gemini, "shared");
     await getIndexFunction("doWork")();
-    expect(fs.readdirSync(gemini)).toMatchInlineSnapshot();
+    expect(fs.readdirSync(gemini)).toMatchInlineSnapshot(`
+      [
+        "shared",
+      ]
+    `);
   });
 
   it("refuses to remove a real folder that the canonical skill still points into", async () => {
@@ -144,8 +152,8 @@ describe("Gemini canonical skill migration", () => {
     fs.mkdirSync(agents, { recursive: true });
     fs.symlinkSync(local, path.join(agents, "shared"));
     await expect(getIndexFunction("doWork")()).rejects.toThrow("Canonical skill must not live inside Gemini skills root");
-    expect(fs.existsSync(path.join(local, "SKILL.md"))).toMatchInlineSnapshot();
-    expect(fs.existsSync(path.join(agents, "shared", "SKILL.md"))).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(local, "SKILL.md"))).toMatchInlineSnapshot(`true`);
+    expect(fs.existsSync(path.join(agents, "shared", "SKILL.md"))).toMatchInlineSnapshot(`true`);
   });
 
   it("stays stable on a second setup without making more backups", async () => {
@@ -158,6 +166,10 @@ describe("Gemini canonical skill migration", () => {
     await getIndexFunction("doWork")();
 
     expect(fs.readdirSync(path.dirname(gemini))).toEqual(first);
-    expect(fs.readdirSync(gemini)).toMatchInlineSnapshot();
+    expect(fs.readdirSync(gemini)).toMatchInlineSnapshot(`
+      [
+        "unique",
+      ]
+    `);
   });
 });

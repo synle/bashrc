@@ -246,7 +246,7 @@ describe("list_prs — reason icon encoding hygiene", () => {
       ["🔄", "behind base"],
     ]) {
       expect(codepoints(glyph), `${slot} must stay VS16-free`).not.toContain(0xfe0f);
-      expect(codepoints(glyph).length, `${slot} must be a single codepoint`).toMatchInlineSnapshot();
+      expect(codepoints(glyph).length, `${slot} must be a single codepoint`).toMatchInlineSnapshot(`1`);
     }
   });
 

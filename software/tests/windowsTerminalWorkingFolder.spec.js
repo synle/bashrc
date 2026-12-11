@@ -174,7 +174,7 @@ describe("Windows Terminal current-folder inheritance (native shell integration)
         .replace(/,\s*([}\]])/g, "$1"),
     );
     const matches = bindings.filter((binding) => [binding.keys].flat().includes(key));
-    expect((matches).length).toMatchInlineSnapshot();
+    expect(matches.length).toMatchInlineSnapshot(`1`);
     expect(matches[0].command).toEqual(expected);
   });
 
@@ -184,16 +184,16 @@ describe("Windows Terminal current-folder inheritance (native shell integration)
     ["0", "1", "cygpath", "D:\\Project café"],
   ])("reports converted Windows folder for WSL=%s MinGW=%s", (wsl, mingw, converter, converted) => {
     const result = reportBash({ wsl, mingw, converter, converted });
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toBe(`\x1b]9;9;"${converted}"\x1b\\`);
   });
 
   it("refreshes the reported folder after cd through the actual prompt hook without losing title updates", () => {
     const result = reportBash({ hook: true });
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain('\x1b]9;9;"C:\\Project café"\x1b\\');
     expect(result.stdout).toContain('\x1b]9;9;"D:\\Next Folder"\x1b\\');
-    expect((result.stdout.split("\x1b]0;fixture-title\x07\x1b[2 q")).length).toMatchInlineSnapshot();
+    expect(result.stdout.split("\x1b]0;fixture-title\x07\x1b[2 q").length).toMatchInlineSnapshot(`3`);
   });
 
   it.each([
@@ -206,8 +206,8 @@ describe("Windows Terminal current-folder inheritance (native shell integration)
     ...["\x01", "\x07", "\x1b", "\n", "\r", "\x7f"].map((control) => ({ converted: `C:\\bad${control}folder` })),
   ])("does not report an unsupported or unsafe Bash folder: %j", (options) => {
     const result = reportBash(options);
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
     if (options.failure) expect(result.stderr).toContain("conversion failed");
   });
 
@@ -215,12 +215,12 @@ describe("Windows Terminal current-folder inheritance (native shell integration)
     const first = path.join(folder, "Project café");
     fs.mkdirSync(first);
     const result = reportPowerShell("fixture", first);
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     for (const current of [first, folder]) {
-      expect((result.stdout.split(`\x1b]9;9;"${current}"\x1b\\`)).length).toMatchInlineSnapshot();
+      expect(result.stdout.split(`\x1b]9;9;"${current}"\x1b\\`).length).toMatchInlineSnapshot(`3`);
     }
-    expect((result.stdout.match(/STARSHIP:37/g)).length).toMatchInlineSnapshot();
-    expect((result.stdout.match(/>>> /g)).length).toMatchInlineSnapshot();
+    expect(result.stdout.match(/STARSHIP:37/g).length).toMatchInlineSnapshot(`2`);
+    expect(result.stdout.match(/>>> /g).length).toMatchInlineSnapshot(`2`);
   });
 
   it.skipIf(!hasPwsh).each(['bad"folder', "bad\x07folder", "bad\x1bfolder", "bad\nfolder"])(
@@ -229,9 +229,9 @@ describe("Windows Terminal current-folder inheritance (native shell integration)
       const unsafe = path.join(folder, name);
       fs.mkdirSync(unsafe);
       const result = reportPowerShell("fixture", unsafe);
-      expect(result.status, result.stderr).toMatchInlineSnapshot();
+      expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
       expect(result.stdout).not.toContain(`\x1b]9;9;"${unsafe}"`);
-      expect((result.stdout.split(`\x1b]9;9;"${folder}"\x1b\\`)).length).toMatchInlineSnapshot();
+      expect(result.stdout.split(`\x1b]9;9;"${folder}"\x1b\\`).length).toMatchInlineSnapshot(`3`);
     },
   );
 
@@ -240,7 +240,7 @@ describe("Windows Terminal current-folder inheritance (native shell integration)
     ["fixture", "Env:"],
   ])("PowerShell stays silent for terminal=%j location=%s", (terminal, location) => {
     const result = reportPowerShell(terminal, location === "filesystem" ? folder : location);
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).not.toContain("\x1b]9;9;");
     expect(result.stdout).toContain("STARSHIP:37");
     expect(result.stdout).toContain(">>> ");

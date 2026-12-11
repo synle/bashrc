@@ -8,6 +8,11 @@ describe("_extractAppImageMetadata", () => {
   it("returns empty metadata when the temp extraction folder cannot be created", async () => {
     // The sandbox fs has no mkdtempSync, so the first fs call throws — the same shape as a real EACCES.
     const result = await _extractAppImageMetadata("/mock/home/app.AppImage", "App", "/mock/home/dest");
-    expect(result).toMatchInlineSnapshot();
+    expect(result).toMatchInlineSnapshot(`
+      {
+        "desktopFields": null,
+        "iconPath": "",
+      }
+    `);
   });
 });

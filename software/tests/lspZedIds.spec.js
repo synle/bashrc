@@ -52,7 +52,7 @@ describe("lsp-common - Zed language-server ids", () => {
     // "Shell Script" language. Zed ships no bash LSP of its own, so this id plus the
     // `basher` entry in zed-config.jsonc auto_install_extensions is what makes bash
     // diagnostics work at all.
-    expect(servers.bash.zedId).toMatchInlineSnapshot();
+    expect(servers.bash.zedId).toMatchInlineSnapshot(`"bash-language-server"`);
     expect(zedBlock["bash-language-server"]).toMatchInlineSnapshot(`
       {
         "binary": {
@@ -67,9 +67,9 @@ describe("lsp-common - Zed language-server ids", () => {
 
   it("gives every emitted entry a binary path and an arguments array", () => {
     for (const [id, value] of Object.entries(zedBlock)) {
-      expect(typeof value.binary.path, `${id} binary.path`).toMatchInlineSnapshot();
+      expect(typeof value.binary.path, `${id} binary.path`).toMatchInlineSnapshot(`"string"`);
       expect(value.binary.path.length, `${id} binary.path`).toBeGreaterThan(0);
-      expect(Array.isArray(value.binary.arguments), `${id} binary.arguments`).toMatchInlineSnapshot();
+      expect(Array.isArray(value.binary.arguments), `${id} binary.arguments`).toMatchInlineSnapshot(`true`);
     }
   });
 

@@ -35,7 +35,11 @@ describe("register_command_variants", () => {
       run(`${FAMILY}
         register_command_variants --prefix=i --select-fn='^demo_' --env='DEMO_MODE=on'
         type -t idemo_one idemo_two; type -t iunrelated || echo NOT_GENERATED`),
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`
+      "function
+      function
+      NOT_GENERATED"
+    `);
   });
 
   it("injects the env assignment and forwards arguments", () => {
@@ -43,7 +47,7 @@ describe("register_command_variants", () => {
       run(`${FAMILY}
         register_command_variants --prefix=i --select-fn='^demo_one$' --env='DEMO_MODE=on'
         idemo_one alpha beta`),
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`"one args=[alpha beta] mode=on"`);
   });
 
   it("keeps the injected env out of the calling shell", () => {
@@ -51,7 +55,7 @@ describe("register_command_variants", () => {
       run(`${FAMILY}
         register_command_variants --prefix=i --select-fn='^demo_one$' --env='DEMO_MODE=on'
         idemo_one x > /dev/null; echo "[\${DEMO_MODE:-unset}]"`),
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`"[unset]"`);
   });
 
   it("appends extra args after the caller's own", () => {
@@ -61,7 +65,7 @@ describe("register_command_variants", () => {
       run(`${FAMILY}
         register_command_variants --prefix=v --select-fn='^demo_two$' --args='--long --git'
         vdemo_two mine`),
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`"two args=[mine --long --git]"`);
   });
 
   it("supports a suffix instead of a prefix", () => {
@@ -69,7 +73,7 @@ describe("register_command_variants", () => {
       run(`${FAMILY}
         register_command_variants --suffix=_verbose --select-fn='^demo_two$' --args='--long'
         demo_two_verbose x`),
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`"two args=[x --long]"`);
   });
 
   it("selects aliases by target and embeds the target, not the alias name", () => {
@@ -79,7 +83,10 @@ describe("register_command_variants", () => {
       run(`${FAMILY}
         register_command_variants --prefix=i --select-alias='^demo_' --env='DEMO_MODE=on'
         idemo_alias tail; type -t iother_alias || echo NOT_GENERATED`),
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`
+      "one args=[cat tail] mode=on
+      NOT_GENERATED"
+    `);
   });
 
   it("flattens an alias whose body starts with another alias", () => {
@@ -92,7 +99,7 @@ describe("register_command_variants", () => {
         alias top='mid --top'
         register_command_variants --suffix=_x --select-alias-name='^top$' --args='--extra'
         top_x caller`),
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`"base args=[--mid --top caller --extra]"`);
   });
 
   it("terminates on a self-referential alias", () => {
@@ -100,7 +107,7 @@ describe("register_command_variants", () => {
     expect(
       run(`alias loopy='loopy --again'
         register_command_variants --suffix=_x --select-alias-name='^loopy$' --dry-run`),
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`"loopy_x -> loopy --again "$@""`);
   });
 
   it("selects aliases by name", () => {
@@ -108,7 +115,7 @@ describe("register_command_variants", () => {
       run(`${FAMILY}
         register_command_variants --prefix=i --select-alias-name='^other_' --args='--flag'
         declare -f iother_alias | command grep -c unrelated`),
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`"1"`);
   });
 
   it("never clobbers an existing command", () => {
@@ -117,7 +124,7 @@ describe("register_command_variants", () => {
         function idemo_one() { echo PRESERVED; }
         register_command_variants --prefix=i --select-fn='^demo_one$' --env='DEMO_MODE=on'
         idemo_one`),
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`"PRESERVED"`);
   });
 
   it("is idempotent across repeated runs", () => {
@@ -126,7 +133,7 @@ describe("register_command_variants", () => {
         register_command_variants --prefix=i --select-fn='^demo_one$' --env='DEMO_MODE=on'
         register_command_variants --prefix=i --select-fn='^demo_one$' --env='DEMO_MODE=on'
         command_variants | command grep -c '^idemo_one'`),
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`"1"`);
   });
 
   it("previews without defining under --dry-run", () => {
@@ -134,7 +141,10 @@ describe("register_command_variants", () => {
       run(`${FAMILY}
         register_command_variants --prefix=i --select-fn='^demo_one$' --env='DEMO_MODE=on' --dry-run
         type -t idemo_one || echo NOT_DEFINED`),
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`
+      "idemo_one -> DEMO_MODE=on demo_one "$@"
+      NOT_DEFINED"
+    `);
   });
 
   it("records every variant in the discovery registry", () => {
@@ -144,7 +154,7 @@ describe("register_command_variants", () => {
       run(`${FAMILY}
         register_command_variants --prefix=i --select-fn='^demo_one$' --env='DEMO_MODE=on'
         command_variants idemo_one`),
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`"idemo_one	DEMO_MODE=on demo_one "$@""`);
   });
 
   it.each([

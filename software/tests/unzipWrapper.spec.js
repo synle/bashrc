@@ -49,7 +49,7 @@ function archive(name = ARCHIVE, members = ["bashrc.patch"]) {
     encoding: "utf8",
     timeout: 5000,
   });
-  expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
+  expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot(`0`);
   return filename;
 }
 
@@ -79,8 +79,15 @@ describe("unzip wrapper subprocess integration", () => {
   it("extracts the example archive into its filename stem instead of scattering members", () => {
     archive();
     const result = runUnzip([`../${ARCHIVE}`], { loads: 2 });
-    expect(result.status, [result.error?.message, result.signal, result.stdout, result.stderr].filter(Boolean).join("\n")).toMatchInlineSnapshot();
-    expect(readdirSync(output)).toMatchInlineSnapshot();
+    expect(
+      result.status,
+      [result.error?.message, result.signal, result.stdout, result.stderr].filter(Boolean).join("\n"),
+    ).toMatchInlineSnapshot(`0`);
+    expect(readdirSync(output)).toMatchInlineSnapshot(`
+      [
+        "bashrc.patch-20261025-090534",
+      ]
+    `);
     expect(readFileSync(path.join(output, "bashrc.patch-20261025-090534/bashrc.patch"), "utf8")).toBe("patch bytes\n");
   });
 
@@ -88,23 +95,36 @@ describe("unzip wrapper subprocess integration", () => {
     const original = readFileSync(archive());
     writeFileSync(path.join(output, ARCHIVE), original);
     const result = runUnzip([`./${ARCHIVE}`]);
-    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
-    expect(readdirSync(output)).toMatchInlineSnapshot();
+    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot(`0`);
+    expect(readdirSync(output)).toMatchInlineSnapshot(`
+      [
+        "bashrc.patch-20261025-090534",
+        "bashrc.patch-20261025-090534.zip",
+      ]
+    `);
     expect(readFileSync(path.join(output, ARCHIVE))).toEqual(original);
     expect(readFileSync(path.join(output, "bashrc.patch-20261025-090534/bashrc.patch"), "utf8")).toBe("patch bytes\n");
   });
 
   it("uses the current working folder even for an absolute archive path", () => {
     const result = runUnzip([archive()]);
-    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
-    expect(readdirSync(output)).toMatchInlineSnapshot();
+    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot(`0`);
+    expect(readdirSync(output)).toMatchInlineSnapshot(`
+      [
+        "bashrc.patch-20261025-090534",
+      ]
+    `);
     expect(readFileSync(path.join(sandbox, "source/bashrc.patch"), "utf8")).toBe("patch bytes\n");
   });
 
   it("preserves nested archive members below the extra output folder", () => {
     const result = runUnzip([archive("folder.zip", ["nested"])]);
-    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
-    expect(readdirSync(path.join(output, "folder"))).toMatchInlineSnapshot();
+    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot(`0`);
+    expect(readdirSync(path.join(output, "folder"))).toMatchInlineSnapshot(`
+      [
+        "nested",
+      ]
+    `);
     expect(readFileSync(path.join(output, "folder/nested/note.txt"), "utf8")).toBe("nested bytes\n");
   });
 
@@ -114,7 +134,7 @@ describe("unzip wrapper subprocess integration", () => {
     ["-patch.zip", "-patch"],
   ])("uses the literal filename stem for %s", (name, stem) => {
     const result = runUnzip([archive(name)]);
-    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot(`0`);
     expect(readdirSync(output)).toMatchInlineSnapshot();
     expect(readFileSync(path.join(output, stem, "bashrc.patch"), "utf8")).toBe("patch bytes\n");
   });
@@ -124,11 +144,19 @@ describe("unzip wrapper subprocess integration", () => {
     mkdirSync(path.join(output, "chosen"));
     writeFileSync(path.join(output, "chosen/bashrc.patch"), "keep original");
     const result = runUnzip([filename]);
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain("PROMPT:");
-    expect(readFileSync(path.join(output, "chosen/bashrc.patch"), "utf8")).toMatchInlineSnapshot();
-    expect(readdirSync(path.join(output, "chosen"))).toMatchInlineSnapshot();
-    expect(readdirSync(output)).toMatchInlineSnapshot();
+    expect(readFileSync(path.join(output, "chosen/bashrc.patch"), "utf8")).toMatchInlineSnapshot(`"keep original"`);
+    expect(readdirSync(path.join(output, "chosen"))).toMatchInlineSnapshot(`
+      [
+        "bashrc.patch",
+      ]
+    `);
+    expect(readdirSync(output)).toMatchInlineSnapshot(`
+      [
+        "chosen",
+      ]
+    `);
   });
 
   it("overwrites matching members only after confirmation and preserves unrelated files", () => {
@@ -137,19 +165,23 @@ describe("unzip wrapper subprocess integration", () => {
     writeFileSync(path.join(output, "chosen/bashrc.patch"), "old");
     writeFileSync(path.join(output, "chosen/unrelated.txt"), "keep me");
     const result = runUnzip([filename], { confirm: 0 });
-    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stderr).toContain("PROMPT:");
     expect(readFileSync(path.join(output, "chosen/bashrc.patch"), "utf8")).toBe("patch bytes\n");
-    expect(readFileSync(path.join(output, "chosen/unrelated.txt"), "utf8")).toMatchInlineSnapshot();
+    expect(readFileSync(path.join(output, "chosen/unrelated.txt"), "utf8")).toMatchInlineSnapshot(`"keep me"`);
   });
 
   it("declines an existing folder without a terminal", () => {
     const filename = archive("chosen.zip");
     mkdirSync(path.join(output, "chosen"));
     const result = runUnzip([filename], { realPrompt: true });
-    expect(result.status).toMatchInlineSnapshot();
-    expect(readdirSync(path.join(output, "chosen"))).toMatchInlineSnapshot();
-    expect(readdirSync(output)).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
+    expect(readdirSync(path.join(output, "chosen"))).toMatchInlineSnapshot(`[]`);
+    expect(readdirSync(output)).toMatchInlineSnapshot(`
+      [
+        "chosen",
+      ]
+    `);
   });
 
   it("rejects a destination symlink without writing through it", () => {
@@ -157,55 +189,67 @@ describe("unzip wrapper subprocess integration", () => {
     mkdirSync(path.join(sandbox, "target"));
     symlinkSync(path.join(sandbox, "target"), path.join(output, "chosen"));
     const result = runUnzip([filename], { confirm: 0 });
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain("destination");
-    expect(readdirSync(path.join(sandbox, "target"))).toMatchInlineSnapshot();
-    expect(readdirSync(output)).toMatchInlineSnapshot();
+    expect(readdirSync(path.join(sandbox, "target"))).toMatchInlineSnapshot(`[]`);
+    expect(readdirSync(output)).toMatchInlineSnapshot(`
+      [
+        "chosen",
+      ]
+    `);
   });
 
   it("rejects a destination occupied by a file without overwriting it", () => {
     const filename = archive("chosen.zip");
     writeFileSync(path.join(output, "chosen"), "keep me");
     const result = runUnzip([filename], { confirm: 0 });
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain("destination");
-    expect(readFileSync(path.join(output, "chosen"), "utf8")).toMatchInlineSnapshot();
-    expect(readdirSync(output)).toMatchInlineSnapshot();
+    expect(readFileSync(path.join(output, "chosen"), "utf8")).toMatchInlineSnapshot(`"keep me"`);
+    expect(readdirSync(output)).toMatchInlineSnapshot(`
+      [
+        "chosen",
+      ]
+    `);
   });
 
   it.each([{ args: [] }, { args: ["--help"] }])("shows wrapper help for $args without filesystem writes", ({ args }) => {
     const result = runUnzip(args);
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("Usage: unzip <archive.zip>");
-    expect(readdirSync(output)).toMatchInlineSnapshot();
+    expect(readdirSync(output)).toMatchInlineSnapshot(`[]`);
   });
 
   it.each(["", "missing.zip"])("rejects missing archive %j without output", (input) => {
     const result = runUnzip([input]);
     expect(result.status).not.toBe(0);
     expect(result.stderr).not.toBe("");
-    expect(readdirSync(output)).toMatchInlineSnapshot();
+    expect(readdirSync(output)).toMatchInlineSnapshot(`[]`);
   });
 
   it.each([".zip", "..zip", "...zip", "not-a-zip.txt"])("rejects unsafe or unsupported archive basename %s", (name) => {
     const filename = archive(name);
     const result = runUnzip([filename]);
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).not.toBe("");
-    expect(readdirSync(output)).toMatchInlineSnapshot();
+    expect(readdirSync(output)).toMatchInlineSnapshot(`[]`);
   });
 
   it("preserves native option-first listing behavior without extracting", () => {
     const result = runUnzip(["-Z1", archive()]);
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toBe("bashrc.patch\n");
-    expect(readdirSync(output)).toMatchInlineSnapshot();
+    expect(readdirSync(output)).toMatchInlineSnapshot(`[]`);
   });
 
   it("preserves native multi-argument extraction into an explicit destination", () => {
     const result = runUnzip([archive(), "-d", "chosen"]);
-    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
-    expect(readdirSync(output)).toMatchInlineSnapshot();
+    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot(`0`);
+    expect(readdirSync(output)).toMatchInlineSnapshot(`
+      [
+        "chosen",
+      ]
+    `);
     expect(readFileSync(path.join(output, "chosen/bashrc.patch"), "utf8")).toBe("patch bytes\n");
   });
 
@@ -215,6 +259,6 @@ describe("unzip wrapper subprocess integration", () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("End-of-central-directory signature not found");
     expect(result.stdout).not.toContain("Extracted:");
-    expect(readdirSync(output)).toMatchInlineSnapshot();
+    expect(readdirSync(output)).toMatchInlineSnapshot(`[]`);
   });
 });

@@ -173,8 +173,8 @@ describe("shared skill invocation semantics", () => {
 
   it("keeps internal sync argument examples separate from terminal commands", () => {
     const body = fs.readFileSync(path.join(SOURCE_FOLDER, "skills/babysit-pr.md"), "utf8");
-    expect(body.includes("`/sy-sync-pr-branch <PR-URL>")).toMatchInlineSnapshot();
-    expect(body.includes("`<PR-URL> workspace=<resolved-checkout> server-side=never report=structured`")).toMatchInlineSnapshot();
+    expect(body.includes("`/sy-sync-pr-branch <PR-URL>")).toMatchInlineSnapshot(`false`);
+    expect(body.includes("`<PR-URL> workspace=<resolved-checkout> server-side=never report=structured`")).toMatchInlineSnapshot(`true`);
   });
 
   it("requires clear dispositions, direct evidence links, and verified tracking-item closure", () => {

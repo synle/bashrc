@@ -54,7 +54,10 @@ describe("work instruction discovery", () => {
     ".bash_prompt_acme",
   ])("does not discover nonmatching filename %s", (name) => {
     fs.writeFileSync(path.join(home, name), "not an automatic instruction");
-    expect(llm.refreshPathKeyedBlocks("common\n", home)).toMatchInlineSnapshot();
+    expect(llm.refreshPathKeyedBlocks("common\n", home)).toMatchInlineSnapshot(`
+      "common
+      "
+    `);
   });
 
   it("does not duplicate a document already included under another label or path form", () => {
@@ -87,7 +90,7 @@ describe("work instruction discovery", () => {
   it("does not append empty documents or folders", () => {
     fs.writeFileSync(path.join(home, ".work_empty_instructions.md"), "  \n");
     fs.mkdirSync(path.join(home, ".work_folder_instructions.md"));
-    expect(llm.refreshPathKeyedBlocks("common", home)).toMatchInlineSnapshot();
+    expect(llm.refreshPathKeyedBlocks("common", home)).toMatchInlineSnapshot(`"common"`);
   });
 });
 
@@ -116,7 +119,7 @@ describe("all client instruction writers", () => {
     const updated = fs.readFileSync(target, "utf8");
     expect(updated).toContain("\nrefreshed\n");
     expect(updated).not.toContain("\nfirst\n");
-    expect(updated.split("<!-- BEGIN Custom Work Prompt | ").length).toMatchInlineSnapshot();
+    expect(updated.split("<!-- BEGIN Custom Work Prompt | ").length).toMatchInlineSnapshot(`2`);
     await llm[writer](targetFolder);
     expect(fs.readFileSync(target, "utf8")).toBe(updated);
 
@@ -125,6 +128,6 @@ describe("all client instruction writers", () => {
     const preserved = fs.readFileSync(target, "utf8");
     expect(preserved).toContain("user prefix");
     expect(preserved).toContain("user suffix");
-    expect(preserved.split("<!-- BEGIN Custom Work Prompt | ").length).toMatchInlineSnapshot();
+    expect(preserved.split("<!-- BEGIN Custom Work Prompt | ").length).toMatchInlineSnapshot(`2`);
   });
 });

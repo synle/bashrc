@@ -83,7 +83,7 @@ afterEach(() => {
 describe("SteamOS URL shortcut protocols", () => {
   it.each(["DEBUG=1", "export DEBUG=1"])("shows shell and Python diagnostics with %s", (debugSetup) => {
     const { result } = runShortcut("_upsert_url_steam_shortcut", "Plex", "https://example.com", debugSetup);
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("[DEBUG] Steam URL upsert: Plex; preflight");
     expect(result.stdout).toContain("[DEBUG] Steam URL upsert: parsed 1 entries; matching title count 1");
     expect(result.stderr).toContain("[DEBUG] Steam shortcuts: parsed 1 entries for title lookup");
@@ -105,7 +105,7 @@ describe("SteamOS URL shortcut protocols", () => {
       { encoding: "utf-8", timeout: 10000 },
     );
 
-    expect(result.status, `${result.stdout}\n${result.stderr}`).toMatchInlineSnapshot();
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toMatchInlineSnapshot(`0`);
     expect(result.stdout.split("\n")).toContain(registration);
   });
 
@@ -143,7 +143,7 @@ describe("SteamOS URL shortcut protocols", () => {
   ])("%s registers Brave flags and preserves %s on repeat execution", (helper, url, launchoptions) => {
     const { result, home, shortcutsPath } = runShortcut(helper, "Plex", url);
 
-    expect(result.status, `${result.stdout}\n${result.stderr}`).toMatchInlineSnapshot();
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toMatchInlineSnapshot(`0`);
     expect(result.stdout + result.stderr).not.toContain("[DEBUG]");
     expect(fs.readFileSync(path.join(home, "registration-args"), "utf-8")).toBe(
       `--appname=Plex\n--exepath=/usr/bin/flatpak\n--startdir=/usr/bin/\n--launchoptions=${launchoptions}\n--tags=Streaming,Apps\n`,
@@ -168,10 +168,14 @@ describe("SteamOS URL shortcut protocols", () => {
   ])("%s rejects title=%j URL=%j without changing shortcuts", (helper, title, url) => {
     const { result, home, accountFolder, shortcutsPath } = runShortcut(helper, title, url);
 
-    expect(result.status, `${result.stdout}\n${result.stderr}`).toMatchInlineSnapshot();
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toMatchInlineSnapshot(`1`);
     expect(result.stdout).toContain("Steam: skipping URL shortcut; title and HTTP or HTTPS URL required.");
     expect(fs.readFileSync(shortcutsPath)).toEqual(EMPTY_SHORTCUTS);
-    expect(fs.readdirSync(accountFolder)).toMatchInlineSnapshot();
-    expect(fs.existsSync(path.join(home, "registration-args"))).toMatchInlineSnapshot();
+    expect(fs.readdirSync(accountFolder)).toMatchInlineSnapshot(`
+      [
+        "shortcuts.vdf",
+      ]
+    `);
+    expect(fs.existsSync(path.join(home, "registration-args"))).toMatchInlineSnapshot(`false`);
   });
 });

@@ -68,7 +68,7 @@ describe("bounded ZIP32 artifact codec", () => {
   it("reads independent stored and deflated vectors, including the known IEEE CRC-32 value", () => {
     const bytes = independentZip();
     const entries = zip.readZip(bytes);
-    expect(entries.get("vector.txt").read().toString()).toMatchInlineSnapshot();
+    expect(entries.get("vector.txt").read().toString()).toMatchInlineSnapshot(`"123456789"`);
     expect(entries.get("compress.txt").read().toString()).toBe("compress me\n".repeat(100));
     const written = simple();
     expect(written.readUInt32LE(14)).toBe(0xcbf43926);
@@ -83,10 +83,10 @@ describe("bounded ZIP32 artifact codec", () => {
     );
     fs.writeFileSync(path.join(folder, "output.zip"), payload);
     const result = spawnSync("unzip", ["-t", path.join(folder, "output.zip")], { encoding: "utf8", timeout: 10000 });
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("No errors detected");
     expect(zip.readZip(payload).get("empty").read()).toEqual(Buffer.alloc(0));
-    expect(zip.readZip(payload).get("日本語 🚀.txt").read().toString()).toMatchInlineSnapshot();
+    expect(zip.readZip(payload).get("日本語 🚀.txt").read().toString()).toMatchInlineSnapshot(`"héllo"`);
   });
   it.each(["../escape", "/absolute", "a/./b", "a//b", "a\\b", "a:b", "a\nb", "a\u0000b", "a\u007fb"])("rejects unsafe name %j", (name) => {
     expect(() => zip.readZip(renamed(name))).toThrow("unsafe or duplicate");
@@ -165,7 +165,7 @@ describe("bounded ZIP32 artifact codec", () => {
     const central = bytes.readUInt32LE(bytes.length - 6);
     bytes.writeUInt16LE(0x808, 6);
     bytes.writeUInt16LE(0x808, central + 8);
-    expect(zip.readZip(bytes).get("folder/file").read().toString()).toMatchInlineSnapshot();
+    expect(zip.readZip(bytes).get("folder/file").read().toString()).toMatchInlineSnapshot(`"data"`);
   });
   it("rejects empty archives and invalid writer names", () => {
     expect(() => zip.writeZip(new Map())).toThrow("1 to 10000");

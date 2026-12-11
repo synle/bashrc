@@ -238,10 +238,10 @@ function runWrapper(command) {
 describe("list_prs — classification", () => {
   it("marks a draft placeholder separately from ordinary WIP", () => {
     const row = rowFor({ isDraft: true, title: "WIP: DO NOT MERGE — [api] Placeholder", checks: [PASSING_CHECK] }, ["--all"]);
-    expect(row.isPlaceholder).toMatchInlineSnapshot();
-    expect(row.reasonTag).toMatchInlineSnapshot();
-    expect(row.reasonIcon).toMatchInlineSnapshot();
-    expect(row.group).toMatchInlineSnapshot();
+    expect(row.isPlaceholder).toMatchInlineSnapshot(`true`);
+    expect(row.reasonTag).toMatchInlineSnapshot(`"[placeholder]"`);
+    expect(row.reasonIcon).toMatchInlineSnapshot(`"▫"`);
+    expect(row.group).toMatchInlineSnapshot(`"NOT READY / WIP / DRAFT"`);
   });
 
   it("detects DNM and normalizes leading WIP markers to one prefix", () => {
@@ -249,16 +249,20 @@ describe("list_prs — classification", () => {
       title: "WIP: DO NOT MERGE — Repoint -default LCD pipeline to stage-only (Phase 2: cutover)",
       reviewDecision: "REVIEW_REQUIRED",
     });
-    expect(row.isWip).toMatchInlineSnapshot();
-    expect(row.title).toMatchInlineSnapshot();
+    expect(row.isWip).toMatchInlineSnapshot(`true`);
+    expect(row.title).toMatchInlineSnapshot(`"WIP: Repoint -default LCD pipeline to stage-only (Phase 2: cutover)"`);
 
     const dnm = rowFor({ title: "DNM Add production-only LCD pipeline", reviewDecision: "REVIEW_REQUIRED" });
-    expect(dnm.title).toMatchInlineSnapshot();
+    expect(dnm.title).toMatchInlineSnapshot(`"WIP: Add production-only LCD pipeline"`);
   });
 
   it("strips a leading [repo] tag that just repeats the PR's own repo", () => {
-    expect(rowFor({ title: "[api] Retry token refresh", reviewDecision: "REVIEW_REQUIRED" }).title).toMatchInlineSnapshot();
-    expect(rowFor({ title: "[infra] Retry token refresh", reviewDecision: "REVIEW_REQUIRED" }).title).toMatchInlineSnapshot();
+    expect(rowFor({ title: "[api] Retry token refresh", reviewDecision: "REVIEW_REQUIRED" }).title).toMatchInlineSnapshot(
+      `"Retry token refresh"`,
+    );
+    expect(rowFor({ title: "[infra] Retry token refresh", reviewDecision: "REVIEW_REQUIRED" }).title).toMatchInlineSnapshot(
+      `"[infra] Retry token refresh"`,
+    );
   });
 
   it("flags a BEHIND base branch", () => {

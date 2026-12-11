@@ -30,7 +30,7 @@ const uniqueSpecFiles = [...new Set(SPEC_COMMANDS.map((c) => c.specFile).filter(
 describe("SPEC_COMMANDS integrity", () => {
   it("should reference spec files that exist on disk", () => {
     const missing = uniqueSpecFiles.filter((f) => !fs.existsSync(f));
-    expect(missing, `Missing spec files: ${missing.join(", ")}`).toMatchInlineSnapshot();
+    expect(missing, `Missing spec files: ${missing.join(", ")}`).toMatchInlineSnapshot(`[]`);
   });
 
   it("should have matching spec files for all files in the spec directory", () => {
@@ -38,7 +38,7 @@ describe("SPEC_COMMANDS integrity", () => {
     const filesOnDisk = fs.readdirSync(specDir).map((f) => path.join(specDir, f));
     const referenced = new Set(uniqueSpecFiles);
     const unreferenced = filesOnDisk.filter((f) => !referenced.has(f));
-    expect(unreferenced, `Spec files not referenced in SPEC_COMMANDS: ${unreferenced.join(", ")}`).toMatchInlineSnapshot();
+    expect(unreferenced, `Spec files not referenced in SPEC_COMMANDS: ${unreferenced.join(", ")}`).toMatchInlineSnapshot(`[]`);
   });
 
   it("should be sorted alphabetically by command name within each group", () => {
@@ -75,7 +75,7 @@ describe("SPEC_COMMANDS integrity", () => {
         if (!validOs.has(part)) invalid.push(`command:invalidos"{part}"`);
       }
     }
-    expect(invalid, `Invalid os values`).toMatchInlineSnapshot();
+    expect(invalid, `Invalid os values`).toMatchInlineSnapshot(`[]`);
   });
 
   it("should have either specFile or specCommand for every entry", () => {
@@ -83,7 +83,7 @@ describe("SPEC_COMMANDS integrity", () => {
     expect(
       invalid.map((c) => c.command),
       `Entries missing both specFile and specCommand`,
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`[]`);
   });
 
   it("should have specCommand references that point to existing commands with specFile", () => {
@@ -92,7 +92,7 @@ describe("SPEC_COMMANDS integrity", () => {
     expect(
       invalid.map((c) => `${c.command} -> ${c.specCommand}`),
       `specCommand references to non-existent commands`,
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`[]`);
   });
 
   it("should not have duplicate command names", () => {
@@ -102,7 +102,7 @@ describe("SPEC_COMMANDS integrity", () => {
       if (seen.has(command)) duplicates.push(command);
       seen.add(command);
     }
-    expect(duplicates, `Duplicate commands: ${duplicates.join(", ")}`).toMatchInlineSnapshot();
+    expect(duplicates, `Duplicate commands: ${duplicates.join(", ")}`).toMatchInlineSnapshot(`[]`);
   });
 });
 
@@ -119,11 +119,11 @@ describe("spec file formatting", () => {
         expect(
           bad.map((b) => `line ${b.num}`),
           `Lines with trailing whitespace`,
-        ).toMatchInlineSnapshot();
+        ).toMatchInlineSnapshot(`[]`);
       });
 
       it("should not end with multiple trailing newlines", () => {
-        expect(content.endsWith("\n\n"), "File should not end with multiple newlines").toMatchInlineSnapshot();
+        expect(content.endsWith("\n\n"), "File should not end with multiple newlines").toMatchInlineSnapshot(`false`);
       });
 
       it("should allow at most one blank line, used only as a separator before the macro section", () => {
@@ -139,7 +139,7 @@ describe("spec file formatting", () => {
         expect(
           nextNonBlank && nextNonBlank.trim().startsWith(">"),
           `Blank line at line ${blankIdx + 1} is not a macro-section separator`,
-        ).toMatchInlineSnapshot();
+        ).toMatchInlineSnapshot(`true`);
       });
 
       it("should not have duplicate prefixes (left of |)", () => {
@@ -155,7 +155,7 @@ describe("spec file formatting", () => {
             prefixes.set(prefix, lines.indexOf(line) + 1);
           }
         }
-        expect(duplicates, `Duplicate prefixes`).toMatchInlineSnapshot();
+        expect(duplicates, `Duplicate prefixes`).toMatchInlineSnapshot(`[]`);
       });
 
       it("should only use valid dynamic tokens or local macros", () => {
@@ -185,7 +185,7 @@ describe("spec file formatting", () => {
             }
           }
         }
-        expect(invalid, `Invalid dynamic tokens`).toMatchInlineSnapshot();
+        expect(invalid, `Invalid dynamic tokens`).toMatchInlineSnapshot(`[]`);
       });
 
       it("should not have trailing pipe characters", () => {
@@ -193,7 +193,7 @@ describe("spec file formatting", () => {
         expect(
           bad.map((b) => `line b.num:"{lines[b.num - 1]}"`),
           `Lines with trailing pipe`,
-        ).toMatchInlineSnapshot();
+        ).toMatchInlineSnapshot(`[]`);
       });
     });
   }

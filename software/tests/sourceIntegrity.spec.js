@@ -128,7 +128,7 @@ describe("shell source syntax", () => {
       }
     }
 
-    expect(broken, `shell files that do not parse under ${BASH}:\n${broken.join("\n")}`).toMatchInlineSnapshot();
+    expect(broken, `shell files that do not parse under ${BASH}:\n${broken.join("\n")}`).toMatchInlineSnapshot(`[]`);
   });
 });
 
@@ -203,6 +203,6 @@ describe("transport corruption", () => {
       `Underscores stripped from a known function name — the signature of text moved through a\n` +
         `Markdown/LaTeX renderer, which eats "_" as subscript inside a ... span.\n` +
         `Move patches as files and re-check with "git apply --check".\n${found.join("\n")}`,
-    ).toMatchInlineSnapshot();
+    ).toMatchInlineSnapshot(`[]`);
   });
 });

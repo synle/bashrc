@@ -41,7 +41,7 @@ describe("active theme compiler CLI", () => {
     const original = fs.readFileSync(path.join(folder, "theme/sy/_palette_dark.jsonc"));
     const result = run(folder, ["theme/sy/example_dark.jsonc", "theme/baseline/example_dark.jsonc", "theme/sy/_palette_dark.jsonc"]);
     expect(result.error).toBeUndefined();
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(fs.readFileSync(path.join(folder, "theme/sy/example_dark.jsonc"), "utf8")).toContain('"foreground": "#5ca0d7"');
     expect(fs.readFileSync(path.join(folder, "theme/baseline/example_dark.jsonc"), "utf8")).toBe(active);
     expect(fs.readFileSync(path.join(folder, "theme/sy/_palette_dark.jsonc"))).toEqual(original);
@@ -51,7 +51,7 @@ describe("active theme compiler CLI", () => {
     const folder = fixture();
     execFileSync("git", ["init", "--quiet", folder]);
     const result = run(folder);
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(fs.readFileSync(path.join(folder, "theme/sy/example_dark.jsonc"), "utf8")).toContain("#5ca0d7");
   });
 

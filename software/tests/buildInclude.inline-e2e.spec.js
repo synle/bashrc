@@ -66,49 +66,49 @@ describe("processInlineMarkers", () => {
   it("should replace string values from map", () => {
     const input = '"background": "#AAAAAA", // {{dark.background}}';
     const { content, changed } = processInlineMarkers(input, testMap, "test.jsonc");
-    expect(content).toMatchInlineSnapshot();
-    expect(changed).toMatchInlineSnapshot();
+    expect(content).toMatchInlineSnapshot(`""background": "#000000", // {{dark.background}}"`);
+    expect(changed).toMatchInlineSnapshot(`true`);
   });
 
   it("should not mark changed when value already matches", () => {
     const input = '"background": "#000000", // {{dark.background}}';
     const { content, changed } = processInlineMarkers(input, testMap, "test.jsonc");
     expect(content).toBe(input);
-    expect(changed).toMatchInlineSnapshot();
+    expect(changed).toMatchInlineSnapshot(`false`);
   });
 
   it("should replace boolean values", () => {
     const input = '"enabled": false, // {{dark.enabled}}';
     const { content, changed } = processInlineMarkers(input, testMap, "test.jsonc");
-    expect(content).toMatchInlineSnapshot();
-    expect(changed).toMatchInlineSnapshot();
+    expect(content).toMatchInlineSnapshot(`""enabled": true, // {{dark.enabled}}"`);
+    expect(changed).toMatchInlineSnapshot(`true`);
   });
 
   it("should not mark changed when boolean already matches", () => {
     const input = '"enabled": true, // {{dark.enabled}}';
     const { changed } = processInlineMarkers(input, testMap, "test.jsonc");
-    expect(changed).toMatchInlineSnapshot();
+    expect(changed).toMatchInlineSnapshot(`false`);
   });
 
   it("should replace number values", () => {
     const input = '"count": 99, // {{dark.count}}';
     const { content, changed } = processInlineMarkers(input, testMap, "test.jsonc");
-    expect(content).toMatchInlineSnapshot();
-    expect(changed).toMatchInlineSnapshot();
+    expect(content).toMatchInlineSnapshot(`""count": 42, // {{dark.count}}"`);
+    expect(changed).toMatchInlineSnapshot(`true`);
   });
 
   it("should replace float values", () => {
     const input = '"ratio": 1.0, // {{dark.ratio}}';
     const { content, changed } = processInlineMarkers(input, testMap, "test.jsonc");
-    expect(content).toMatchInlineSnapshot();
-    expect(changed).toMatchInlineSnapshot();
+    expect(content).toMatchInlineSnapshot(`""ratio": 3.14, // {{dark.ratio}}"`);
+    expect(changed).toMatchInlineSnapshot(`true`);
   });
 
   it("should replace null values", () => {
     const input = '"empty": "#123456", // {{dark.empty}}';
     const { content, changed } = processInlineMarkers(input, testMap, "test.jsonc");
-    expect(content).toMatchInlineSnapshot();
-    expect(changed).toMatchInlineSnapshot();
+    expect(content).toMatchInlineSnapshot(`""empty": null, // {{dark.empty}}"`);
+    expect(changed).toMatchInlineSnapshot(`true`);
   });
 
   // A marker sitting after the closing braces of an inline object still binds to the value
@@ -117,8 +117,8 @@ describe("processInlineMarkers", () => {
   it("should bind a marker that trails a nested inline object", () => {
     const input = '{ "scope": "comment", "settings": { "foreground": "#111111" } }, // {{dark.background}}';
     const { content, changed } = processInlineMarkers(input, testMap, "test.jsonc");
-    expect(content).toMatchInlineSnapshot();
-    expect(changed).toMatchInlineSnapshot();
+    expect(content).toMatchInlineSnapshot(`"{ "scope": "comment", "settings": { "foreground": "#000000" } }, // {{dark.background}}"`);
+    expect(changed).toMatchInlineSnapshot(`true`);
   });
 
   it("should bind a marker that trails a multi-line object", () => {
@@ -133,13 +133,13 @@ describe("processInlineMarkers", () => {
     const input = '{ "settings": { "foreground": "#111111", "fontStyle": "bold" } }, // {{dark.background}}';
     const { content, changed } = processInlineMarkers(input, testMap, "test.jsonc");
     expect(content).toBe(input);
-    expect(changed).toMatchInlineSnapshot();
+    expect(changed).toMatchInlineSnapshot(`false`);
   });
 
   it("should handle multiple markers in one content block", () => {
     const input = ['"background": "#AAAAAA", // {{dark.background}}', '"foreground": "#BBBBBB", // {{dark.foreground}}'].join("\n");
     const { content, changed } = processInlineMarkers(input, testMap, "test.jsonc");
-    expect(changed).toMatchInlineSnapshot();
+    expect(changed).toMatchInlineSnapshot(`true`);
     expect(content).toContain('"#000000", // {{dark.background}}');
     expect(content).toContain('"#FFFFFF", // {{dark.foreground}}');
   });
@@ -154,42 +154,42 @@ describe("processInlineMarkers", () => {
   it("should warn on unknown map name", () => {
     const input = '"val": "#000000", // {{unknown.key}}';
     const { content, changed, warnings } = processInlineMarkers(input, testMap, "test.jsonc");
-    expect(changed).toMatchInlineSnapshot();
+    expect(changed).toMatchInlineSnapshot(`false`);
     expect(content).toBe(input);
-    expect((warnings).length).toMatchInlineSnapshot();
+    expect(warnings.length).toMatchInlineSnapshot(`1`);
     expect(warnings[0]).toContain("unknown.key");
   });
 
   it("should warn on unknown key in valid map", () => {
     const input = '"val": "#000000", // {{dark.nonexistent}}';
     const { warnings } = processInlineMarkers(input, testMap, "test.jsonc");
-    expect((warnings).length).toMatchInlineSnapshot();
+    expect(warnings.length).toMatchInlineSnapshot(`1`);
     expect(warnings[0]).toContain("dark.nonexistent");
   });
 
   it("should preserve trailing comma and whitespace", () => {
     const input = '"background": "#AAAAAA",  // {{dark.background}}';
     const { content } = processInlineMarkers(input, testMap, "test.jsonc");
-    expect(content).toMatchInlineSnapshot();
+    expect(content).toMatchInlineSnapshot(`""background": "#000000",  // {{dark.background}}"`);
   });
 
   it("should handle value without trailing comma", () => {
     const input = '"background": "#AAAAAA" // {{dark.background}}';
     const { content } = processInlineMarkers(input, testMap, "test.jsonc");
-    expect(content).toMatchInlineSnapshot();
+    expect(content).toMatchInlineSnapshot(`""background": "#000000" // {{dark.background}}"`);
   });
 
   it("should replace single-quoted string values and preserve quotes", () => {
     const input = "const bg = '#AAAAAA'; // {{dark.background}}";
     const { content, changed } = processInlineMarkers(input, testMap, "test.jsonc");
-    expect(changed).toMatchInlineSnapshot();
-    expect(content).toMatchInlineSnapshot();
+    expect(changed).toMatchInlineSnapshot(`true`);
+    expect(content).toMatchInlineSnapshot(`"const bg = '#000000'; // {{dark.background}}"`);
   });
 
   it("should not mark changed when single-quoted value already matches", () => {
     const input = "const bg = '#000000'; // {{dark.background}}";
     const { changed } = processInlineMarkers(input, testMap, "test.jsonc");
-    expect(changed).toMatchInlineSnapshot();
+    expect(changed).toMatchInlineSnapshot(`false`);
   });
 
   it("should handle mixed double and single quotes in same content", () => {
@@ -215,13 +215,13 @@ describe("e2e: compile, clean, recompile flow", () => {
     ].join("\n");
 
     const compiled = processInlineMarkers(original, testMap, "test.jsonc");
-    expect(compiled.changed).toMatchInlineSnapshot();
+    expect(compiled.changed).toMatchInlineSnapshot(`true`);
     expect(compiled.content).toContain('"#000000", // {{dark.background}}');
     expect(compiled.content).toContain('"#FFFFFF", // {{dark.foreground}}');
 
     // Step 2: Recompile already-correct content (no changes)
     const recompiled = processInlineMarkers(compiled.content, testMap, "test.jsonc");
-    expect(recompiled.changed).toMatchInlineSnapshot();
+    expect(recompiled.changed).toMatchInlineSnapshot(`false`);
     expect(recompiled.content).toBe(compiled.content);
   });
 
@@ -231,15 +231,27 @@ describe("e2e: compile, clean, recompile flow", () => {
 
     // Step 1: Compile - replace block content
     const compiled = replaceBlock(original, "mykey", newContent, "#", "");
-    expect(compiled).toMatchInlineSnapshot();
+    expect(compiled).toMatchInlineSnapshot(`
+      "# BEGIN mykey
+      new content
+      # END mykey"
+    `);
 
     // Step 2: Clean - empty the block
     const cleaned = cleanBlock(compiled, "mykey", "#", "");
-    expect(cleaned).toMatchInlineSnapshot();
+    expect(cleaned).toMatchInlineSnapshot(`
+      "# BEGIN mykey
+
+      # END mykey"
+    `);
 
     // Step 3: Recompile - fill it back in
     const recompiled = replaceBlock(cleaned, "mykey", newContent, "#", "");
-    expect(recompiled).toMatchInlineSnapshot();
+    expect(recompiled).toMatchInlineSnapshot(`
+      "# BEGIN mykey
+      new content
+      # END mykey"
+    `);
     expect(recompiled).toBe(compiled);
   });
 
@@ -254,7 +266,7 @@ describe("e2e: compile, clean, recompile flow", () => {
 
     // Step 2: Process inline markers
     const afterInline = processInlineMarkers(afterBlock, testMap, "test.jsonc");
-    expect(afterInline.changed).toMatchInlineSnapshot();
+    expect(afterInline.changed).toMatchInlineSnapshot(`true`);
     expect(afterInline.content).toContain('"#000000", // {{dark.background}}');
     expect(afterInline.content).toContain("new header");
 
@@ -274,17 +286,17 @@ describe("e2e: compile, clean, recompile flow", () => {
 
     // Compile with original map
     const first = processInlineMarkers(input, testMap, "test.jsonc");
-    expect(first.changed).toMatchInlineSnapshot();
+    expect(first.changed).toMatchInlineSnapshot(`false`);
 
     // Simulate color map change
     const updatedMap = { dark: { background: "#111111" } };
     const second = processInlineMarkers(first.content, updatedMap, "test.jsonc");
-    expect(second.changed).toMatchInlineSnapshot();
-    expect(second.content).toMatchInlineSnapshot();
+    expect(second.changed).toMatchInlineSnapshot(`true`);
+    expect(second.content).toMatchInlineSnapshot(`""background": "#111111", // {{dark.background}}"`);
 
     // Compile again with same updated map (idempotent)
     const third = processInlineMarkers(second.content, updatedMap, "test.jsonc");
-    expect(third.changed).toMatchInlineSnapshot();
+    expect(third.changed).toMatchInlineSnapshot(`false`);
     expect(third.content).toBe(second.content);
   });
 });

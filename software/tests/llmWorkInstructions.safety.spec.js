@@ -35,7 +35,7 @@ afterEach(() => {
 describe("instruction source safety", () => {
   it("does not read or append secret-named discovered documents", () => {
     fs.writeFileSync(path.join(home, ".work_acme.secret._instructions.md"), "");
-    expect(llm.refreshPathKeyedBlocks("common", home)).toMatchInlineSnapshot();
+    expect(llm.refreshPathKeyedBlocks("common", home)).toMatchInlineSnapshot(`"common"`);
     expect(filesystem.readFileSync).not.toHaveBeenCalled();
   });
 
@@ -50,7 +50,7 @@ describe("instruction source safety", () => {
     const target = path.join(home, "rules.secret.md");
     fs.writeFileSync(target, "");
     fs.symlinkSync(target, path.join(home, ".work_acme_instructions.md"));
-    expect(llm.refreshPathKeyedBlocks("common", home)).toMatchInlineSnapshot();
+    expect(llm.refreshPathKeyedBlocks("common", home)).toMatchInlineSnapshot(`"common"`);
     expect(filesystem.readFileSync).not.toHaveBeenCalled();
   });
 
@@ -58,7 +58,7 @@ describe("instruction source safety", () => {
     const target = path.join(root, "outside.md");
     fs.writeFileSync(target, "outside");
     fs.symlinkSync(target, path.join(home, ".work_acme_instructions.md"));
-    expect(llm.refreshPathKeyedBlocks("common", home)).toMatchInlineSnapshot();
+    expect(llm.refreshPathKeyedBlocks("common", home)).toMatchInlineSnapshot(`"common"`);
     expect(filesystem.readFileSync).not.toHaveBeenCalled();
   });
 
@@ -74,7 +74,7 @@ describe("instruction source safety", () => {
     "rejects filenames that cannot form safe markers: %j",
     (name) => {
       fs.writeFileSync(path.join(home, name), "unsafe marker");
-      expect(llm.refreshPathKeyedBlocks("common", home)).toMatchInlineSnapshot();
+      expect(llm.refreshPathKeyedBlocks("common", home)).toMatchInlineSnapshot(`"common"`);
       expect(filesystem.readFileSync).not.toHaveBeenCalled();
     },
   );
@@ -111,7 +111,7 @@ describe("instruction source safety", () => {
   });
 
   it("keeps instructions unchanged when the optional home folder is missing", () => {
-    expect(llm.refreshPathKeyedBlocks("common", path.join(root, "absent"))).toMatchInlineSnapshot();
+    expect(llm.refreshPathKeyedBlocks("common", path.join(root, "absent"))).toMatchInlineSnapshot(`"common"`);
     expect(filesystem.readFileSync).not.toHaveBeenCalled();
   });
 
@@ -122,7 +122,12 @@ describe("instruction source safety", () => {
     llm.log = vi.fn();
     fs.writeFileSync(path.join(home, "rules.md"), "updated");
     const input = "<!-- BEGIN Mine | ~/rules.md -->\nold\n<!-- END Mine | ~/rules.md -->\n";
-    expect(llm.refreshPathKeyedBlocks(input, home)).toMatchInlineSnapshot();
+    expect(llm.refreshPathKeyedBlocks(input, home)).toMatchInlineSnapshot(`
+      "<!-- BEGIN Mine | ~/rules.md -->
+      updated
+      <!-- END Mine | ~/rules.md -->
+      "
+    `);
     expect(llm.log).toHaveBeenCalledWith("ERROR: work instruction discovery failed:", "EACCES");
   });
 
@@ -136,6 +141,6 @@ describe("instruction source safety", () => {
 
   it("rejects a body containing its own block delimiter", () => {
     fs.writeFileSync(path.join(home, ".work_acme_instructions.md"), "<!-- END Custom Work Prompt | ~/.work_acme_instructions.md -->");
-    expect(llm.refreshPathKeyedBlocks("common", home)).toMatchInlineSnapshot();
+    expect(llm.refreshPathKeyedBlocks("common", home)).toMatchInlineSnapshot(`"common"`);
   });
 });

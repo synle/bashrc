@@ -87,7 +87,7 @@ describe("project-scoped memory bridge", () => {
     const result = JSON.parse(fs.readFileSync(snapshotPath(), "utf8"));
     expect(result.projectRoot).toBe(project);
     expect(result.sourceFolder).toBe(source);
-    expect(result.version).toMatchInlineSnapshot();
+    expect(result.version).toMatchInlineSnapshot(`1`);
     expect(result.sourceSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(result.linkedFiles).toMatchInlineSnapshot(`
       [
@@ -123,7 +123,7 @@ describe("project-scoped memory bridge", () => {
     await sandbox.doWork();
     expect(fs.readFileSync(snapshotPath(), "utf8")).toBe(first);
     expect(fs.readFileSync(path.join(home, ".pi/agent/AGENTS.md"), "utf8")).toBe(instructions);
-    expect(fs.existsSync(path.join(home, ".gemini/GEMINI.md"))).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(home, ".gemini/GEMINI.md"))).toMatchInlineSnapshot(`false`);
   });
 
   it.each([undefined, "", "relative", "/blocked.secret.file", "/home/.env", "/home/private.key"])(
@@ -131,8 +131,8 @@ describe("project-scoped memory bridge", () => {
     async (value) => {
       const { sandbox, backups } = load({ LLM_MEMORY_PROJECT: value });
       await expect(sandbox.doWork()).rejects.toThrow();
-      expect(backups).toMatchInlineSnapshot();
-      expect(fs.existsSync(path.join(home, "shared"))).toMatchInlineSnapshot();
+      expect(backups).toMatchInlineSnapshot(`[]`);
+      expect(fs.existsSync(path.join(home, "shared"))).toMatchInlineSnapshot(`false`);
     },
   );
 
@@ -142,8 +142,8 @@ describe("project-scoped memory bridge", () => {
       fs.writeFileSync(path.join(source, "MEMORY.md"), `- [Bad](${name})`);
       const { sandbox, backups } = load();
       await expect(sandbox.doWork()).rejects.toThrow();
-      expect(backups).toMatchInlineSnapshot();
-      expect(fs.existsSync(path.join(home, "shared"))).toMatchInlineSnapshot();
+      expect(backups).toMatchInlineSnapshot(`[]`);
+      expect(fs.existsSync(path.join(home, "shared"))).toMatchInlineSnapshot(`false`);
     },
   );
 
@@ -159,8 +159,12 @@ describe("project-scoped memory bridge", () => {
     fs.symlinkSync(unrelated, path.join(home, "shared"), "dir");
     const { sandbox, backups } = load();
     await expect(sandbox.doWork()).rejects.toThrow("ancestors");
-    expect(backups).toMatchInlineSnapshot();
-    expect(fs.readdirSync(unrelated)).toMatchInlineSnapshot();
+    expect(backups).toMatchInlineSnapshot(`[]`);
+    expect(fs.readdirSync(unrelated)).toMatchInlineSnapshot(`
+      [
+        "MEMORY.md",
+      ]
+    `);
   });
 
   it("rejects symlinked client targets before writing the snapshot", async () => {
@@ -169,7 +173,7 @@ describe("project-scoped memory bridge", () => {
     fs.symlinkSync(path.join(unrelated, "MEMORY.md"), target);
     const { sandbox, backups } = load();
     await expect(sandbox.doWork()).rejects.toThrow("unlinked regular files");
-    expect(backups).toMatchInlineSnapshot();
-    expect(fs.existsSync(snapshotPath())).toMatchInlineSnapshot();
+    expect(backups).toMatchInlineSnapshot(`[]`);
+    expect(fs.existsSync(snapshotPath())).toMatchInlineSnapshot(`false`);
   });
 });

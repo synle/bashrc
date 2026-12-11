@@ -35,7 +35,13 @@ describe("Pi collapsed tool output", () => {
 
   it("registers session startup and both tool execution boundaries", async () => {
     const hooks = await loadToolOutputHooks();
-    expect(Object.keys(hooks).sort()).toMatchInlineSnapshot();
+    expect(Object.keys(hooks).sort()).toMatchInlineSnapshot(`
+      [
+        "session_start",
+        "tool_execution_end",
+        "tool_execution_start",
+      ]
+    `);
   });
 
   it("re-collapses expanded output at every lifecycle boundary without modifying tool data", async () => {
@@ -53,11 +59,18 @@ describe("Pi collapsed tool output", () => {
     for (const name of ["session_start", "tool_execution_start", "tool_execution_end", "session_start"]) {
       expanded = true;
       expect(hooks[name](event, context)).toBeUndefined();
-      expect(expanded).toMatchInlineSnapshot();
+      expect(expanded).toMatchInlineSnapshot(`false`);
     }
 
     expect(setToolsExpanded.mock.calls).toEqual([[false], [false], [false], [false]]);
-    expect(event.result.content).toMatchInlineSnapshot();
+    expect(event.result.content).toMatchInlineSnapshot(`
+      [
+        {
+          "text": "Preserve complete tool output",
+          "type": "text",
+        },
+      ]
+    `);
   });
 
   it.each(["print", "json", "rpc"])("does not access terminal UI in %s mode", async (mode) => {
@@ -78,7 +91,23 @@ describe("Pi collapsed tool output", () => {
 
     await loadToolOutputHooks();
 
-    expect(fileSystem).toMatchInlineSnapshot();
+    expect(fileSystem).toMatchInlineSnapshot(`
+      {
+        "/mock/home/.pi/agent/extensions/sy-collapsed-tools.js": "/** Keeps tool output collapsed at session startup and tool execution boundaries.
+       * @param {import("@earendil-works/pi-coding-agent").ExtensionAPI} pi - Pi extension API.
+       * @returns {void} Registers TUI-only lifecycle handlers; tool data is unchanged.
+       */
+      export default function (pi) {
+        for (const event of ["session_start", "tool_execution_start", "tool_execution_end"]) {
+          pi.on(event, (_event, ctx) => {
+            if (ctx.mode === "tui") ctx.ui.setToolsExpanded(false);
+          });
+        }
+      }",
+        "/mock/home/.pi/agent/extensions/user.js": "export default function () {}",
+        "/mock/home/.pi/agent/settings.json": "{"quietStartup": false, "packages": ["npm:example-package"]}",
+      }
+    `);
     expect(first).toContain("setToolsExpanded(false)");
   });
 });

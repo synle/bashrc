@@ -40,7 +40,12 @@ describe("text-server startup", () => {
   it("answers the HEAD / liveness probe with 200 and no body, not 404", async () => {
     const { port } = await serverHarness.start(path.join(sandbox, "root"), await serverHarness.freePort(), "1");
     const res = await fetch(`http://127.0.0.1:${port}/`, { method: "HEAD" });
-    expect({ status: res.status, body: await res.text() }).toMatchInlineSnapshot();
+    expect({ status: res.status, body: await res.text() }).toMatchInlineSnapshot(`
+      {
+        "body": "",
+        "status": 200,
+      }
+    `);
   });
 
   it("injects the server's upload limit into the page", async () => {
@@ -55,7 +60,7 @@ describe("text-server startup", () => {
       const server = await serverHarness.start(path.join(sandbox, "root"), busyPort, "0");
       expect(server.port).not.toBe(busyPort);
       expect(server.stderr()).toContain(`port ${busyPort} in use, picking a free port`);
-      expect((await serverHarness.call(server.port, "/api/file?path=a.txt")).status).toMatchInlineSnapshot();
+      expect((await serverHarness.call(server.port, "/api/file?path=a.txt")).status).toMatchInlineSnapshot(`200`);
     } finally {
       blocker.close();
     }
@@ -72,8 +77,10 @@ describe("text-server startup", () => {
 describe("text-server request log", () => {
   it("answers /.well-known/ probes with 404 without logging them", async () => {
     const server = await serverHarness.start(path.join(sandbox, "root"), await serverHarness.freePort(), "0");
-    expect((await serverHarness.call(server.port, "/.well-known/appspecific/com.chrome.devtools.json")).status).toMatchInlineSnapshot();
-    expect((await serverHarness.call(server.port, "/nope")).status).toMatchInlineSnapshot();
+    expect((await serverHarness.call(server.port, "/.well-known/appspecific/com.chrome.devtools.json")).status).toMatchInlineSnapshot(
+      `404`,
+    );
+    expect((await serverHarness.call(server.port, "/nope")).status).toMatchInlineSnapshot(`404`);
     // Requests are logged in order, so once the later /nope line is in, a /.well-known/ line would be too.
     await serverHarness.waitForLog(server.stderr, "GET /nope -> 404");
     expect(server.stderr()).not.toContain(".well-known");
@@ -84,15 +91,27 @@ describe("build-text-server tag patterns", () => {
   const CSS_URL = "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css";
 
   it("matches a plain stylesheet link", () => {
-    expect([...`<link rel="stylesheet" href="${CSS_URL}">`.matchAll(STYLESHEET_TAG_PATTERN)].map((m) => m[1])).toMatchInlineSnapshot();
+    expect([...`<link rel="stylesheet" href="${CSS_URL}">`.matchAll(STYLESHEET_TAG_PATTERN)].map((m) => m[1])).toMatchInlineSnapshot(`
+      [
+        "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css",
+      ]
+    `);
   });
 
   it("matches oxfmt's self-closing stylesheet link", () => {
-    expect([...`<link rel="stylesheet" href="${CSS_URL}" />`.matchAll(STYLESHEET_TAG_PATTERN)].map((m) => m[1])).toMatchInlineSnapshot();
+    expect([...`<link rel="stylesheet" href="${CSS_URL}" />`.matchAll(STYLESHEET_TAG_PATTERN)].map((m) => m[1])).toMatchInlineSnapshot(`
+      [
+        "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css",
+      ]
+    `);
   });
 
   it("matches a CDN script tag", () => {
     const url = "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js";
-    expect([...`<script src="${url}"></script>`.matchAll(SCRIPT_TAG_PATTERN)].map((m) => m[1])).toMatchInlineSnapshot();
+    expect([...`<script src="${url}"></script>`.matchAll(SCRIPT_TAG_PATTERN)].map((m) => m[1])).toMatchInlineSnapshot(`
+      [
+        "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js",
+      ]
+    `);
   });
 });

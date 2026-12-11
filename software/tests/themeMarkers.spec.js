@@ -23,8 +23,8 @@ describe("theme marker replacement", () => {
     expect(first.content).toContain("// {{template:");
     const second = buildInclude.processInlineMarkers(first.content, { dark: { ...palette.dark, foreground: "#ffffff" } }, "test.jsonc");
     expect(second.content).toContain("color: #ffffff; background: #0a0a0a;");
-    expect(second.changed).toMatchInlineSnapshot();
-    expect(buildInclude.processInlineMarkers(first.content, palette, "test.jsonc").changed).toMatchInlineSnapshot();
+    expect(second.changed).toMatchInlineSnapshot(`true`);
+    expect(buildInclude.processInlineMarkers(first.content, palette, "test.jsonc").changed).toMatchInlineSnapshot(`false`);
   });
   it("keeps names and string recipes restorable through clean mode", () => {
     const source = ['"name": "Old", // {{dark.themeName}}', '"css": "", // {{template: "color: {{dark.blue}}"}}'].join("\n");
@@ -37,7 +37,7 @@ describe("theme marker replacement", () => {
     const source = '"css": "kept", // {{template: "color: {{dark.blue}}; border: {{dark.absent}}"}}';
     const result = buildInclude.processInlineMarkers(source, palette, "test.jsonc");
     expect(result.content).toBe(source);
-    expect((result.warnings).length).toMatchInlineSnapshot();
+    expect(result.warnings.length).toMatchInlineSnapshot(`1`);
     expect(result.warnings[0]).toContain("dark.absent");
   });
   it("reports malformed recipe string escapes without swallowing the diagnostic", () => {
@@ -49,8 +49,8 @@ describe("theme marker replacement", () => {
   it("does not resolve inherited marker keys", () => {
     const inherited = { dark: Object.create({ blue: "#ffffff" }) };
     const result = buildInclude.processInlineMarkers('"color": "#000000", // {{dark.blue}}', inherited, "test.jsonc");
-    expect(result.content).toMatchInlineSnapshot();
-    expect((result.warnings).length).toMatchInlineSnapshot();
+    expect(result.content).toMatchInlineSnapshot(`""color": "#000000", // {{dark.blue}}"`);
+    expect(result.warnings.length).toMatchInlineSnapshot(`1`);
   });
   it("preserves color-looking documentation comments and non-color style siblings", () => {
     const source = '// "{{dark.foreground}}"\n{"foreground":"#000000", "fontStyle":"bold"}, // {{dark.blue}}';

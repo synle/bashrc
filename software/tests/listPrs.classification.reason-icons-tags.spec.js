@@ -262,14 +262,14 @@ describe("list_prs — reason icons and auto-merge", () => {
       [pullRequest({ ...AWAITING_REVIEW, autoMergeRequest: { enabledAt: "2026-01-02T00:00:00Z", mergeMethod: "SQUASH" } })],
     );
     const lines = stdout.split("\n").filter(Boolean);
-    expect(lines[0]).toMatchInlineSnapshot();
+    expect(lines[0]).toMatchInlineSnapshot(`"⏳ [auto-merge] syle/retry-token-refresh · Retry token refresh on 401"`);
   });
 
   it("leaves the auto-merge tag off a disarmed PR", () => {
     const lines = runCli(["--me=1"], [pullRequest(AWAITING_REVIEW)])
       .stdout.split("\n")
       .filter(Boolean);
-    expect(lines[0]).toMatchInlineSnapshot();
+    expect(lines[0]).toMatchInlineSnapshot(`"⏳ syle/retry-token-refresh · Retry token refresh on 401"`);
     expect(lines[0]).not.toContain("auto-merge");
   });
 

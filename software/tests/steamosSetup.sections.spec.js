@@ -8,7 +8,11 @@ const setupSource = fs.readFileSync("software/scripts/steamos/setup.bash", "utf8
 
 describe("SteamOS fixture extraction", () => {
   it("excludes adjacent installer code after the ending marker", () => {
-    expect(extractSetupSection("before\nstart\nprintf safe\nend\ncurl installer", "start", "end")).toMatchInlineSnapshot();
+    expect(extractSetupSection("before\nstart\nprintf safe\nend\ncurl installer", "start", "end")).toMatchInlineSnapshot(`
+      "start
+      printf safe
+      "
+    `);
   });
 
   it.each([

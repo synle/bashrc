@@ -218,7 +218,7 @@ describe("bash-fzf.profile.bash (direct)", () => {
         rm -f "\$BOOKMARK_SYLE_PATH"
       `);
       const cdTmpCount = results.filter((l) => l === "cd /tmp").length;
-      expect(cdTmpCount).toMatchInlineSnapshot();
+      expect(cdTmpCount).toMatchInlineSnapshot(`1`);
       expect(results).toContain("cd /var");
     });
 
@@ -277,7 +277,15 @@ describe("bash-fzf.profile.bash (direct)", () => {
         function type() { printf '%*s' 600 '' | tr ' ' x; }
         fuzzy_favorite_command
       `);
-      expect(results).toMatchInlineSnapshot();
+      expect(results).toMatchInlineSnapshot(`
+        [
+          "H1:favorite_test_command",
+          "HR",
+          "################################################################################",
+          "H1:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "HR",
+        ]
+      `);
     });
   });
 

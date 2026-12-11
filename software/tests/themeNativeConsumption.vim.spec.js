@@ -208,16 +208,22 @@ describe("full Vim startup evidence", () => {
         "version": 9011752,
       }
     `);
-    expect(vimEvidence.signifyLoaded).toMatchInlineSnapshot();
-    expect(vimEvidence.lightlineLoaded).toMatchInlineSnapshot();
-    expect(vimEvidence.appearances.map((record) => record.scheme)).toMatchInlineSnapshot();
+    expect(vimEvidence.signifyLoaded).toMatchInlineSnapshot(`true`);
+    expect(vimEvidence.lightlineLoaded).toMatchInlineSnapshot(`true`);
+    expect(vimEvidence.appearances.map((record) => record.scheme)).toMatchInlineSnapshot(`
+      [
+        "sy-dark",
+        "sy-light",
+        "sy-dark",
+      ]
+    `);
     for (const record of vimEvidence.appearances) {
       expect(record.sourceSha256).toBe(digestNativeEvidence(`theme/sy/vim_${record.mode}.jsonc`));
-      expect(record.lightlineScheme).toMatchInlineSnapshot();
-      expect(record.groups.SignifySignAdd.target).toMatchInlineSnapshot();
-      expect(record.groups.SignifySignChange.target).toMatchInlineSnapshot();
-      expect(record.groups.SignifySignDelete.target).toMatchInlineSnapshot();
+      expect(record.lightlineScheme).toMatchInlineSnapshot(`"sy"`);
+      expect(record.groups.SignifySignAdd.target).toMatchInlineSnapshot(`"DiffAdd"`);
+      expect(record.groups.SignifySignChange.target).toMatchInlineSnapshot(`"DiffChange"`);
+      expect(record.groups.SignifySignDelete.target).toMatchInlineSnapshot(`"DiffDelete"`);
     }
-    expect(vimEvidence.cursorLineConceal).toMatchInlineSnapshot();
+    expect(vimEvidence.cursorLineConceal).toMatchInlineSnapshot(`"reference_only_no_consumer_found_in_installed_plugins_or_vim_runtime"`);
   });
 });

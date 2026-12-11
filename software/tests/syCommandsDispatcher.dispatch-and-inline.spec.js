@@ -55,61 +55,61 @@ function runBash(script) {
 describe("sy-commands dispatch modes", () => {
   it("uses OpenCode's interactive native skill route by default", () => {
     writeCommand("foo", "the body");
-    expect(runBash("opencode_skill_foo alpha beta 2>/dev/null")).toMatchInlineSnapshot();
+    expect(runBash("opencode_skill_foo alpha beta 2>/dev/null")).toMatchInlineSnapshot(`"opencode [--prompt] [/sy-foo alpha beta]"`);
   });
 
   it("uses Copilot's native skill route by default", () => {
     writeCommand("list-prs", "the full list-prs body");
-    expect(runBash("copilot_skill_list_prs table pwd 2>/dev/null")).toMatchInlineSnapshot();
+    expect(runBash("copilot_skill_list_prs table pwd 2>/dev/null")).toMatchInlineSnapshot(`"copilot [-i] [/sy-list-prs table pwd]"`);
   });
 
   it("honors an explicit inline override for OpenCode", () => {
     writeCommand("foo", "the body");
     const out = runBash("SY_SKILL_INLINE=1 opencode_skill_foo 2>/dev/null");
-    expect(out).toMatchInlineSnapshot();
+    expect(out).toMatchInlineSnapshot(`"opencode [--prompt] [the body]"`);
   });
 
   it("keeps a literal & in $ARGUMENTS under bash 5.2+ patsub_replacement", () => {
     writeCommand("foo", "Open $ARGUMENTS now");
     const out = runBash('SY_SKILL_INLINE=1 opencode_skill_foo "https://x.test/?a=1&b=2" 2>/dev/null');
-    expect(out).toMatchInlineSnapshot();
+    expect(out).toMatchInlineSnapshot(`"opencode [--prompt] [Open https://x.test/?a=1&b=2 now]"`);
   });
 
   it("forwards OpenCode args inside the interactive slash prompt", () => {
     writeCommand("foo", "the body");
     const out = runBash("opencode_skill_foo alpha beta 2>/dev/null");
-    expect(out).toMatchInlineSnapshot();
+    expect(out).toMatchInlineSnapshot(`"opencode [--prompt] [/sy-foo alpha beta]"`);
   });
 
   it("sends `/<skill>` through each interactive native route", () => {
     writeCommand("foo", "the body");
-    expect(runBash("copilot_skill_foo 2>/dev/null")).toMatchInlineSnapshot();
-    expect(runBash("claude_skill_foo 2>/dev/null")).toMatchInlineSnapshot();
-    expect(runBash("gemini_skill_foo 2>/dev/null")).toMatchInlineSnapshot();
-    expect(runBash("pi_skill_foo 2>/dev/null")).toMatchInlineSnapshot();
+    expect(runBash("copilot_skill_foo 2>/dev/null")).toMatchInlineSnapshot(`"copilot [-i] [/sy-foo]"`);
+    expect(runBash("claude_skill_foo 2>/dev/null")).toMatchInlineSnapshot(`"claude [/sy-foo]"`);
+    expect(runBash("gemini_skill_foo 2>/dev/null")).toMatchInlineSnapshot(`"gemini [-i] [/sy-foo]"`);
+    expect(runBash("pi_skill_foo 2>/dev/null")).toMatchInlineSnapshot(`"pi [/skill:sy-foo]"`);
   });
 
   it("appends args to the slash line rather than as a separate argv entry", () => {
     writeCommand("foo", "the body");
     const out = runBash("claude_skill_foo alpha beta 2>/dev/null");
-    expect(out).toMatchInlineSnapshot();
+    expect(out).toMatchInlineSnapshot(`"claude [/sy-foo alpha beta]"`);
   });
 
   it("falls back to inline when the non-interactive surface has no verified native route", () => {
     writeCommand("foo", "the body");
-    expect(runBash("gemini_skill_run_foo 2>/dev/null")).toMatchInlineSnapshot();
-    expect(runBash("pi_skill_run_foo 2>/dev/null")).toMatchInlineSnapshot();
+    expect(runBash("gemini_skill_run_foo 2>/dev/null")).toMatchInlineSnapshot(`"gemini [-p] [the body]"`);
+    expect(runBash("pi_skill_run_foo 2>/dev/null")).toMatchInlineSnapshot(`"pi [-p] [the body]"`);
   });
 
   it("honors both boolean controls on the call-time sy-<name> family", () => {
     writeCommand("foo", "the body");
-    expect(runBash("SY_SKILL_INLINE=1 sy-foo opencode 2>/dev/null")).toMatchInlineSnapshot();
-    expect(runBash("SY_LLM_NON_INTERACTIVE=1 sy-foo opencode 2>/dev/null")).toMatchInlineSnapshot();
+    expect(runBash("SY_SKILL_INLINE=1 sy-foo opencode 2>/dev/null")).toMatchInlineSnapshot(`"opencode [--prompt] [the body]"`);
+    expect(runBash("SY_LLM_NON_INTERACTIVE=1 sy-foo opencode 2>/dev/null")).toMatchInlineSnapshot(`"opencode [run] [--command] [sy-foo]"`);
   });
 
   it("uses native interactive routing when both booleans are unset", () => {
     writeCommand("foo", "the body");
-    expect(runBash("opencode_skill_foo 2>/dev/null")).toMatchInlineSnapshot();
+    expect(runBash("opencode_skill_foo 2>/dev/null")).toMatchInlineSnapshot(`"opencode [--prompt] [/sy-foo]"`);
   });
 
   it("still errors on a missing skill in native mode, before invoking any CLI", () => {
@@ -150,33 +150,33 @@ describe("sy-commands raw-prompt inline wrappers", () => {
 
   it("registers the inline family even when no skill is deployed", () => {
     // No writeCommand() at all — the glob expands to nothing.
-    expect(runBash('opencode_skill_inline "free text" 2>/dev/null')).toMatchInlineSnapshot();
+    expect(runBash('opencode_skill_inline "free text" 2>/dev/null')).toMatchInlineSnapshot(`"opencode [--prompt] [free text]"`);
   });
 
   it("sends the arguments verbatim as the prompt, joined with spaces", () => {
-    expect(runBash("claude_skill_inline do the thing 2>/dev/null")).toMatchInlineSnapshot();
-    expect(runBash('gemini_skill_inline "one arg" 2>/dev/null')).toMatchInlineSnapshot();
+    expect(runBash("claude_skill_inline do the thing 2>/dev/null")).toMatchInlineSnapshot(`"claude [do the thing]"`);
+    expect(runBash('gemini_skill_inline "one arg" 2>/dev/null')).toMatchInlineSnapshot(`"gemini [-i] [one arg]"`);
   });
 
   it("honors the inline boolean for pinned skill wrappers", () => {
     writeCommand("foo", "the body");
-    expect(runBash("SY_SKILL_INLINE=yes opencode_skill_foo 2>/dev/null")).toMatchInlineSnapshot();
+    expect(runBash("SY_SKILL_INLINE=yes opencode_skill_foo 2>/dev/null")).toMatchInlineSnapshot(`"opencode [--prompt] [the body]"`);
   });
 
   it("forces print mode through the run wrapper family", () => {
     writeCommand("foo", "the body");
-    expect(runBash("claude_skill_run_foo 2>/dev/null")).toMatchInlineSnapshot();
-    expect(runBash("copilot_skill_run_foo 2>/dev/null")).toMatchInlineSnapshot();
-    expect(runBash("opencode_skill_run_foo arg 2>/dev/null")).toMatchInlineSnapshot();
+    expect(runBash("claude_skill_run_foo 2>/dev/null")).toMatchInlineSnapshot(`"claude [-p] [/sy-foo]"`);
+    expect(runBash("copilot_skill_run_foo 2>/dev/null")).toMatchInlineSnapshot(`"copilot [-p] [/sy-foo]"`);
+    expect(runBash("opencode_skill_run_foo arg 2>/dev/null")).toMatchInlineSnapshot(`"opencode [run] [--command] [sy-foo] [arg]"`);
     expect(runBash("opencode_skill_run_foo arg 2>&1 >/dev/null")).toContain("Command: opencode run --command sy-foo arg");
     expect(runBash("claude_skill_run_foo arg 2>&1 >/dev/null")).toContain("Command: claude -p /sy-foo arg");
   });
 
   it("picks the CLI at call time on sy-inline, stripping the override token", () => {
-    expect(runBash("sy-inline opencode hello world 2>/dev/null")).toMatchInlineSnapshot();
-    expect(runBash("LLM=gemini sy-inline hello 2>/dev/null")).toMatchInlineSnapshot();
-    expect(runBash("sy-inline hello 2>/dev/null")).toMatchInlineSnapshot();
-    expect(runBash("sy-run-inline gemini hello 2>/dev/null")).toMatchInlineSnapshot();
+    expect(runBash("sy-inline opencode hello world 2>/dev/null")).toMatchInlineSnapshot(`"opencode [--prompt] [hello world]"`);
+    expect(runBash("LLM=gemini sy-inline hello 2>/dev/null")).toMatchInlineSnapshot(`"gemini [-i] [hello]"`);
+    expect(runBash("sy-inline hello 2>/dev/null")).toMatchInlineSnapshot(`"claude [hello]"`);
+    expect(runBash("sy-run-inline gemini hello 2>/dev/null")).toMatchInlineSnapshot(`"gemini [-p] [hello]"`);
   });
 
   it("errors instead of launching a CLI with an empty prompt", () => {
@@ -198,6 +198,6 @@ describe("sy-commands raw-prompt inline wrappers", () => {
   it("skips a deployed skill that would shadow the reserved inline name", () => {
     writeCommand("inline", "a body that must never be reachable");
     const out = runBash('opencode_skill_inline "free text" 2>/dev/null');
-    expect(out).toMatchInlineSnapshot();
+    expect(out).toMatchInlineSnapshot(`"opencode [--prompt] [free text]"`);
   });
 });

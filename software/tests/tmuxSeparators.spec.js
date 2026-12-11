@@ -53,8 +53,8 @@ function openFixture() {
       encoding: "utf8",
       timeout: 10000,
     });
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     return result.stdout.trimEnd();
   }
 
@@ -98,7 +98,7 @@ describe.skipIf(!hasTmux)("tmux separators (native integration; requires tmux)",
 
   it("separates session and window names in the outer terminal title", () => {
     const { run, titleFormat } = openFixture();
-    expect(run(["display-message", "-p", "-t", "fixture:logs", "-F", titleFormat])).toMatchInlineSnapshot();
+    expect(run(["display-message", "-p", "-t", "fixture:logs", "-F", titleFormat])).toMatchInlineSnapshot(`"fixture  logs"`);
   });
 
   it("keeps separators in the native pane and tab menu headings", () => {

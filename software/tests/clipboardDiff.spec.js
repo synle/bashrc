@@ -114,17 +114,17 @@ function runClipboardDiff(
 describe("clipboard diff subprocess", () => {
   it("compares clipboard on the left and file on the right through real Git", () => {
     const result = runClipboardDiff(["right file.txt"], { realGit: true });
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`1`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(result.stdout).toContain("-clipboard line\n+file line");
-    expect(result.captured).toMatchInlineSnapshot();
+    expect(result.captured).toMatchInlineSnapshot(`true`);
   });
 
   it("reports equal bytes through real Git", () => {
     const result = runClipboardDiff(["right file.txt"], { realGit: true, clipboard: "file line\n" });
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it.each([
@@ -139,18 +139,21 @@ describe("clipboard diff subprocess", () => {
     ["pdiff_sublime_merge", "smerge", ["mergetool"]],
   ])("dispatches twice-loaded %s with clipboard first", (name, binary, flags) => {
     const result = runClipboardDiff(["right file.txt"], { invocation: `eval '${name} "$@"'` });
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(result.stdout.split("\0")).toEqual([binary, ...flags, result.snapshots[0].path, "right file.txt", ""]);
-    expect(result.snapshots[0].content).toMatchInlineSnapshot();
+    expect(result.snapshots[0].content).toMatchInlineSnapshot(`
+      "clipboard line
+      "
+    `);
   });
 
   it.each(["", "no trailing newline", "two trailing newlines\n\n", "quote'\"\\\n\u2603\u0000\u202e\n"])(
     "preserves exact clipboard bytes %j in a private retained snapshot",
     (clipboard) => {
       const result = runClipboardDiff(["right file.txt"], { clipboard });
-      expect(result.status, result.stderr).toMatchInlineSnapshot();
-      expect((result.snapshots).length).toMatchInlineSnapshot();
+      expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+      expect(result.snapshots.length).toMatchInlineSnapshot(`1`);
       expect(result.snapshots[0].content).toBe(clipboard);
       expect(result.snapshots[0].mode).toBe(0o600);
     },
@@ -158,7 +161,7 @@ describe("clipboard diff subprocess", () => {
 
   it.each(["-dash.txt", "quote'\"\\\n\u2603.txt"])("protects file operand %j", (file) => {
     const result = runClipboardDiff(["--", file]);
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout.split("\0")).toEqual([
       "git",
       "-c",
@@ -174,26 +177,26 @@ describe("clipboard diff subprocess", () => {
 
   it("forwards native diff flags and preserves comparison output", () => {
     const result = runClipboardDiff(["-u", "right file.txt"]);
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`1`);
     expect(result.stdout).toContain("-clipboard line\n+file line");
     expect(result.stdout).toContain("@@ -1 +1 @@");
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it("forwards explicit Delta Git flags", () => {
     const result = runClipboardDiff(["-delta2", "--no-index", "--stat", "--", "right file.txt"], { realGit: true });
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`1`);
     expect(result.stdout).toContain("1 insertion(+), 1 deletion(-)");
-    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
 
   it.each([["help"], ["--help"], ["-code", "--help"], ["-delta2", "help"]])("shows help for %j without capture", (...args) => {
     const result = runClipboardDiff(args);
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("pdiff: compare clipboard contents with a file");
-    expect(result.stderr).toMatchInlineSnapshot();
-    expect(result.captured).toMatchInlineSnapshot();
-    expect(result.snapshots).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot(`""`);
+    expect(result.captured).toMatchInlineSnapshot(`false`);
+    expect(result.snapshots).toMatchInlineSnapshot(`[]`);
   });
 
   it.each([
@@ -203,34 +206,34 @@ describe("clipboard diff subprocess", () => {
     const result = runClipboardDiff(args);
     expect(result.status).toBe(status);
     expect(result.stderr).toBe(error);
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.captured).toMatchInlineSnapshot();
-    expect(result.snapshots).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.captured).toMatchInlineSnapshot(`false`);
+    expect(result.snapshots).toMatchInlineSnapshot(`[]`);
   });
 
   it("rejects missing files before capture", () => {
     const result = runClipboardDiff(["missing.txt"]);
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain("File not found: missing.txt");
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.captured).toMatchInlineSnapshot();
-    expect(result.snapshots).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.captured).toMatchInlineSnapshot(`false`);
+    expect(result.snapshots).toMatchInlineSnapshot(`[]`);
   });
 
   it("cleans partial capture and preserves paste failure without dispatch", () => {
     const result = runClipboardDiff(["right file.txt"], { pasteStatus: 23 });
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.captured).toMatchInlineSnapshot();
-    expect(result.snapshots).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`23`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.captured).toMatchInlineSnapshot(`true`);
+    expect(result.snapshots).toMatchInlineSnapshot(`[]`);
   });
 
   it("does not capture or dispatch when mktemp fails", () => {
     const result = runClipboardDiff(["right file.txt"], { setup: "function mktemp() { return 17; }" });
-    expect(result.status).toMatchInlineSnapshot();
-    expect(result.stdout).toMatchInlineSnapshot();
-    expect(result.captured).toMatchInlineSnapshot();
-    expect(result.snapshots).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`17`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.captured).toMatchInlineSnapshot(`false`);
+    expect(result.snapshots).toMatchInlineSnapshot(`[]`);
   });
 
   it.each([1, 42])("preserves backend status %s", (backendStatus) => {

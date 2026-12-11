@@ -66,13 +66,15 @@ describe("Steam icon archives", () => {
   it("backs up Desktop grid without an input archive and preserves hidden files and source", () => {
     const home = homeFolder();
     const result = runIcons(home);
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("Skipping restore");
     const backup = result.stdout.match(/Steam icons backup saved: (.+)/)[1];
     expect(path.basename(backup)).toMatch(/^grid-\d{4}-\d{2}-\d{2}\.tar\.gz$/);
-    expect(execFileSync("tar", ["-xOzf", backup, "grid/icon with spaces.png"], { encoding: "utf8" })).toMatchInlineSnapshot();
-    expect(execFileSync("tar", ["-xOzf", backup, "grid/.hidden"], { encoding: "utf8" })).toMatchInlineSnapshot();
-    expect(fs.readFileSync(path.join(home, "Desktop/grid/icon with spaces.png"), "utf8")).toMatchInlineSnapshot();
+    expect(execFileSync("tar", ["-xOzf", backup, "grid/icon with spaces.png"], { encoding: "utf8" })).toMatchInlineSnapshot(
+      `"current icons"`,
+    );
+    expect(execFileSync("tar", ["-xOzf", backup, "grid/.hidden"], { encoding: "utf8" })).toMatchInlineSnapshot(`"hidden icon"`);
+    expect(fs.readFileSync(path.join(home, "Desktop/grid/icon with spaces.png"), "utf8")).toMatchInlineSnapshot(`"current icons"`);
   });
 
   it.each([
@@ -85,23 +87,25 @@ describe("Steam icon archives", () => {
     fs.writeFileSync(path.join(home, "Desktop/grid/icon with spaces.png"), "unrestored");
     fs.mkdirSync(path.join(home, "Desktop/grid-not-an-archive.tar.gz"));
     const result = runIcons(home);
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain(`Steam icons archive found: ${selected}. Extracting...`);
     expect(fs.readFileSync(path.join(home, ".local/share/Steam/userdata/123/config/grid/icon with spaces.png"), "utf8")).toBe(
       "newest icons",
     );
     const backup = result.stdout.match(/Steam icons backup saved: (.+)/)[1];
-    expect(execFileSync("tar", ["-xOzf", backup, "grid/icon with spaces.png"], { encoding: "utf8" })).toMatchInlineSnapshot();
+    expect(execFileSync("tar", ["-xOzf", backup, "grid/icon with spaces.png"], { encoding: "utf8" })).toMatchInlineSnapshot(
+      `"newest icons"`,
+    );
   });
 
   it("preserves existing dated backups on rerun", () => {
     const home = homeFolder();
     const first = runIcons(home);
-    expect(first.status, first.stderr).toMatchInlineSnapshot();
+    expect(first.status, first.stderr).toMatchInlineSnapshot(`0`);
     const original = first.stdout.match(/Steam icons backup saved: (.+)/)[1];
     const bytes = fs.readFileSync(original);
     const second = runIcons(home);
-    expect(second.status, second.stderr).toMatchInlineSnapshot();
+    expect(second.status, second.stderr).toMatchInlineSnapshot(`0`);
     expect(second.stdout).toContain(`Steam icons backup saved: ${original.replace(/\.tar\.gz$/, "-1.tar.gz")}`);
     expect(fs.readFileSync(original)).toEqual(bytes);
   });
@@ -110,27 +114,32 @@ describe("Steam icon archives", () => {
     const home = homeFolder();
     fs.rmSync(path.join(home, "Desktop/grid"), { recursive: true });
     const result = runIcons(home);
-    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("Skipping backup");
-    expect(fs.readdirSync(path.join(home, "Desktop"))).toMatchInlineSnapshot();
+    expect(fs.readdirSync(path.join(home, "Desktop"))).toMatchInlineSnapshot(`[]`);
   });
 
   it("reports archive creation failure and retains source icons", () => {
     const home = homeFolder();
     const result = runIcons(home, "function tar() { return 7; }");
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain("Steam icons backup failed");
     expect(result.stdout).not.toContain("backup saved");
-    expect(fs.readFileSync(path.join(home, "Desktop/grid/icon with spaces.png"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(home, "Desktop/grid/icon with spaces.png"), "utf8")).toMatchInlineSnapshot(`"current icons"`);
   });
 
   it("stops after corrupt archive extraction instead of backing up stale content", () => {
     const home = homeFolder();
     fs.writeFileSync(path.join(home, "Desktop/grid.tar.gz"), "invalid archive");
     const result = runIcons(home);
-    expect(result.status).toMatchInlineSnapshot();
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stdout).not.toContain("backup saved");
-    expect(fs.readdirSync(path.join(home, "Desktop"))).toMatchInlineSnapshot();
-    expect(fs.readFileSync(path.join(home, "Desktop/grid/icon with spaces.png"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readdirSync(path.join(home, "Desktop"))).toMatchInlineSnapshot(`
+      [
+        "grid",
+        "grid.tar.gz",
+      ]
+    `);
+    expect(fs.readFileSync(path.join(home, "Desktop/grid/icon with spaces.png"), "utf8")).toMatchInlineSnapshot(`"current icons"`);
   });
 });

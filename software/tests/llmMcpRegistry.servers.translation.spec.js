@@ -81,7 +81,7 @@ describe("translateMcpServersForOpencode", () => {
   });
 
   it("returns an empty object when given an empty / undefined input", async () => {
-    expect(getIndexFunction("translateMcpServersForOpencode")({})).toMatchInlineSnapshot();
-    expect(getIndexFunction("translateMcpServersForOpencode")(undefined)).toMatchInlineSnapshot();
+    expect(getIndexFunction("translateMcpServersForOpencode")({})).toMatchInlineSnapshot(`{}`);
+    expect(getIndexFunction("translateMcpServersForOpencode")(undefined)).toMatchInlineSnapshot(`{}`);
   });
 });
