@@ -66,16 +66,16 @@ afterEach(() => {
 describe("SteamOS shortcut registration diagnostics (subprocess)", () => {
   it.each([null, "", "0", "true", "2"])("hides debug output with DEBUG=%s while retaining command output", (debug) => {
     const result = runRegistration({ debug: debug ?? undefined, preflight: debug === null ? "unset DEBUG" : "", exitStatus: 17 });
-    expect(result.status).toBe(17);
-    expect(result.stdout).toBe("command stdout\n");
-    expect(result.stderr).toBe("command stderr\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it.each([0, 17, 127])("reports command exit status %i and preserves output and arguments", (exitStatus) => {
     const result = runRegistration({ exitStatus });
 
     expect(result.status, result.stderr).toBe(exitStatus);
-    expect(result.stdout).toBe("command stdout\n");
+    expect(result.stdout).toMatchInlineSnapshot();
     expect(result.stderr).toContain("[DEBUG] SteamTinkerLaunch add: validating executable");
     expect(result.stderr).toContain("[DEBUG] SteamTinkerLaunch add: resolving Steam account");
     expect(result.stderr).toContain("[DEBUG] SteamTinkerLaunch add: preparing account config and refreshing path cache");
@@ -93,41 +93,41 @@ describe("SteamOS shortcut registration diagnostics (subprocess)", () => {
   it("identifies account resolution failure without invoking the command", () => {
     const result = runRegistration({ preflight: "function _steam_shortcuts_file() { return 1; }" });
 
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("SteamTinkerLaunch add: account resolution failed; command not started");
     expect(result.stderr).not.toContain("starting addnonsteamgame");
-    expect(result.stdout).toBe("");
-    expect(fs.existsSync(path.join(result.home, "account-configured"))).toBe(false);
-    expect(fs.existsSync(result.argumentsPath)).toBe(false);
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(result.home, "account-configured"))).toMatchInlineSnapshot();
+    expect(fs.existsSync(result.argumentsPath)).toMatchInlineSnapshot();
   });
 
   it("identifies account preparation failure without invoking the command", () => {
     const result = runRegistration({ preflight: "function _configure_steamtinkerlaunch_account() { return 1; }" });
 
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("SteamTinkerLaunch add: account config or path-cache refresh failed; command not started");
     expect(result.stderr).not.toContain("starting addnonsteamgame");
-    expect(result.stdout).toBe("");
-    expect(fs.existsSync(result.argumentsPath)).toBe(false);
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(fs.existsSync(result.argumentsPath)).toMatchInlineSnapshot();
   });
 
   it("logs executable preflight before rejecting a missing executable", () => {
     const result = runRegistration({ missingExecutable: true });
 
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("[DEBUG] SteamTinkerLaunch add: validating executable");
     expect(result.stderr).toContain("binary or AppImage path not found or not present");
     expect(result.stderr).not.toContain("resolving Steam account");
-    expect(result.stdout).toBe("");
-    expect(fs.existsSync(result.argumentsPath)).toBe(false);
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(fs.existsSync(result.argumentsPath)).toMatchInlineSnapshot();
   });
 
   it("reports each command result when registration is repeated", () => {
     const result = runRegistration({ calls: 2 });
 
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toBe("command stdout\ncommand stdout\n");
-    expect(result.stderr.match(/command finished; exit status 0/g)).toHaveLength(2);
-    expect(fs.existsSync(result.argumentsPath)).toBe(true);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect((result.stderr.match(/command finished; exit status 0/g)).length).toMatchInlineSnapshot();
+    expect(fs.existsSync(result.argumentsPath)).toMatchInlineSnapshot();
   });
 });

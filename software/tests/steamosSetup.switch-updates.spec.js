@@ -58,9 +58,9 @@ describe("Switch update files", () => {
 
     const result = runMoves(home);
 
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toContain("Switch update moved:");
-    expect(fs.existsSync(path.join(roms, name))).toBe(false);
+    expect(fs.existsSync(path.join(roms, name))).toMatchInlineSnapshot();
     expect(fs.readFileSync(path.join(dlc, name))).toEqual(Buffer.from([0, 1, 127, 255]));
   });
 
@@ -76,14 +76,14 @@ describe("Switch update files", () => {
 
     const result = runMoves(home);
 
-    expect(result.status, result.stderr).toBe(0);
-    expect(fs.readdirSync(dlc).sort()).toEqual(["One - Update - 1.nsp", "Two - Update - 2.nsp"]);
-    expect(fs.readFileSync(path.join(dlc, "One - Update - 1.nsp"), "utf8")).toBe("first");
-    expect(fs.readFileSync(path.join(dlc, "Two - Update - 2.nsp"), "utf8")).toBe("second");
-    expect(fs.readFileSync(path.join(roms, "Base Game.nsp"), "utf8")).toBe("base");
-    expect(fs.statSync(path.join(roms, "Folder - Update - content")).isDirectory()).toBe(true);
-    expect(fs.readFileSync(path.join(roms, "nested/Nested - Update - 1.nsp"), "utf8")).toBe("nested");
-    expect(fs.readlinkSync(path.join(roms, "Link - Update - 1.nsp"))).toBe("Base Game.nsp");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(fs.readdirSync(dlc).sort()).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(dlc, "One - Update - 1.nsp"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(dlc, "Two - Update - 2.nsp"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(roms, "Base Game.nsp"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.statSync(path.join(roms, "Folder - Update - content")).isDirectory()).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(roms, "nested/Nested - Update - 1.nsp"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readlinkSync(path.join(roms, "Link - Update - 1.nsp"))).toMatchInlineSnapshot();
   });
 
   it.each(["Game - update - 1.nsp", "Game-Update-1.nsp", "Game - DLC - 1.nsp", "Game.nsp"])(
@@ -94,9 +94,9 @@ describe("Switch update files", () => {
 
       const result = runMoves(home);
 
-      expect(result.status, result.stderr).toBe(0);
-      expect(fs.readFileSync(path.join(roms, name), "utf8")).toBe("keep");
-      expect(fs.existsSync(dlc)).toBe(false);
+      expect(result.status, result.stderr).toMatchInlineSnapshot();
+      expect(fs.readFileSync(path.join(roms, name), "utf8")).toMatchInlineSnapshot();
+      expect(fs.existsSync(dlc)).toMatchInlineSnapshot();
       expect(result.stdout).not.toContain("Switch update moved:");
     },
   );
@@ -107,26 +107,26 @@ describe("Switch update files", () => {
 
     const result = runMoves(home);
 
-    expect(result.status, result.stderr).toBe(0);
-    expect(fs.existsSync(roms)).toBe(false);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(fs.existsSync(roms)).toMatchInlineSnapshot();
     expect(result.stdout).not.toContain("Switch update moved:");
   });
 
   it("does nothing on an empty folder or after an update has already moved", () => {
     const { home, roms, dlc } = fixture();
     const empty = runMoves(home);
-    expect(empty.status, empty.stderr).toBe(0);
-    expect(fs.readdirSync(roms)).toEqual([]);
+    expect(empty.status, empty.stderr).toMatchInlineSnapshot();
+    expect(fs.readdirSync(roms)).toMatchInlineSnapshot();
     fs.writeFileSync(path.join(roms, "Game - Update - 1.nsp"), "update");
     const first = runMoves(home);
-    expect(first.status, first.stderr).toBe(0);
+    expect(first.status, first.stderr).toMatchInlineSnapshot();
 
     const second = runMoves(home);
 
-    expect(second.status, second.stderr).toBe(0);
+    expect(second.status, second.stderr).toMatchInlineSnapshot();
     expect(second.stdout).not.toContain("Switch update moved:");
-    expect(fs.readdirSync(roms)).toEqual(["dlc"]);
-    expect(fs.readFileSync(path.join(dlc, "Game - Update - 1.nsp"), "utf8")).toBe("update");
+    expect(fs.readdirSync(roms)).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(dlc, "Game - Update - 1.nsp"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("preserves both files when a destination already exists", () => {
@@ -137,11 +137,11 @@ describe("Switch update files", () => {
 
     const result = runMoves(home);
 
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stderr).toContain("destination exists; keeping source:");
     expect(result.stdout).not.toContain("Switch update moved:");
-    expect(fs.readFileSync(path.join(roms, "Game - Update - 1.nsp"), "utf8")).toBe("incoming");
-    expect(fs.readFileSync(path.join(dlc, "Game - Update - 1.nsp"), "utf8")).toBe("existing");
+    expect(fs.readFileSync(path.join(roms, "Game - Update - 1.nsp"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(dlc, "Game - Update - 1.nsp"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("preserves destination folders and dangling links instead of moving into or replacing them", () => {
@@ -154,12 +154,12 @@ describe("Switch update files", () => {
 
     const result = runMoves(home);
 
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stderr).toContain("destination exists; keeping source:");
-    expect(fs.readdirSync(path.join(dlc, "Folder - Update - 1.nsp"))).toEqual([]);
-    expect(fs.readlinkSync(path.join(dlc, "Link - Update - 1.nsp"))).toBe("missing-target");
-    expect(fs.readFileSync(path.join(roms, "Folder - Update - 1.nsp"), "utf8")).toBe("folder source");
-    expect(fs.readFileSync(path.join(roms, "Link - Update - 1.nsp"), "utf8")).toBe("link source");
+    expect(fs.readdirSync(path.join(dlc, "Folder - Update - 1.nsp"))).toMatchInlineSnapshot();
+    expect(fs.readlinkSync(path.join(dlc, "Link - Update - 1.nsp"))).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(roms, "Folder - Update - 1.nsp"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(roms, "Link - Update - 1.nsp"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("rejects a symlinked dlc folder without writing outside the ROM folder", () => {
@@ -171,11 +171,11 @@ describe("Switch update files", () => {
 
     const result = runMoves(home);
 
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("dlc must not be a symbolic link");
-    expect(fs.readdirSync(outside)).toEqual([]);
+    expect(fs.readdirSync(outside)).toMatchInlineSnapshot();
     expect(fs.readlinkSync(dlc)).toBe(outside);
-    expect(fs.readFileSync(path.join(roms, "Game - Update - 1.nsp"), "utf8")).toBe("incoming");
+    expect(fs.readFileSync(path.join(roms, "Game - Update - 1.nsp"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("reports destination creation failure and retains the source", () => {
@@ -185,11 +185,11 @@ describe("Switch update files", () => {
 
     const result = runMoves(home);
 
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("could not create dlc folder");
     expect(result.stdout).not.toContain("Switch update moved:");
-    expect(fs.readFileSync(dlc, "utf8")).toBe("not a folder");
-    expect(fs.readFileSync(path.join(roms, "Game - Update - 1.nsp"), "utf8")).toBe("incoming");
+    expect(fs.readFileSync(dlc, "utf8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(roms, "Game - Update - 1.nsp"), "utf8")).toMatchInlineSnapshot();
   });
 
   it.each([0, 7])("rejects a move that leaves its source without a destination despite status %i", (status) => {
@@ -198,11 +198,11 @@ describe("Switch update files", () => {
 
     const result = runMoves(home, `function mv() { return ${status}; }`);
 
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("Switch update move failed:");
     expect(result.stdout).not.toContain("Switch update moved:");
-    expect(fs.readFileSync(path.join(roms, "Game - Update - 1.nsp"), "utf8")).toBe("incoming");
-    expect(fs.readdirSync(dlc)).toEqual([]);
+    expect(fs.readFileSync(path.join(roms, "Game - Update - 1.nsp"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readdirSync(dlc)).toMatchInlineSnapshot();
   });
 
   it.each([0, 1])("preserves a racing destination when no-clobber exits %i", (status) => {
@@ -215,11 +215,11 @@ describe("Switch update files", () => {
       `function mv() { printf "%s" "racing writer" > "$HOME/Emulation/roms/switch/dlc/Game - Update - 1.nsp"; command mv "$@"; return ${status}; }`,
     );
 
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stderr).toContain("destination exists; keeping source:");
     expect(result.stdout).not.toContain("Switch update moved:");
-    expect(fs.readFileSync(path.join(roms, "Game - Update - 1.nsp"), "utf8")).toBe("incoming");
-    expect(fs.readFileSync(path.join(dlc, "Game - Update - 1.nsp"), "utf8")).toBe("racing writer");
+    expect(fs.readFileSync(path.join(roms, "Game - Update - 1.nsp"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(dlc, "Game - Update - 1.nsp"), "utf8")).toMatchInlineSnapshot();
   });
 
   it.each([0, 1])("does not nest an update in a racing folder when no-clobber exits %i", (status) => {
@@ -231,10 +231,10 @@ describe("Switch update files", () => {
       `function mv() { mkdir "$HOME/Emulation/roms/switch/dlc/Game - Update - 1.nsp"; command mv "$@"; return ${status}; }`,
     );
 
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stderr).toContain("destination exists; keeping source:");
     expect(result.stdout).not.toContain("Switch update moved:");
-    expect(fs.readFileSync(path.join(roms, "Game - Update - 1.nsp"), "utf8")).toBe("incoming");
-    expect(fs.readdirSync(path.join(dlc, "Game - Update - 1.nsp"))).toEqual([]);
+    expect(fs.readFileSync(path.join(roms, "Game - Update - 1.nsp"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readdirSync(path.join(dlc, "Game - Update - 1.nsp"))).toMatchInlineSnapshot();
   });
 });

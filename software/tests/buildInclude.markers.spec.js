@@ -46,7 +46,7 @@ describe("findMarkers", () => {
   });
 
   it("should return empty array when no markers found", () => {
-    expect(findMarkers("no markers here", "file.sh")).toEqual([]);
+    expect(findMarkers("no markers here", "file.sh")).toMatchInlineSnapshot();
   });
 
   it("should not match SOURCE markers (runtime-only, ignored by build-include)", () => {

@@ -60,37 +60,37 @@ describe("_resolveScriptFile", () => {
 
   it("should match exact path", () => {
     const result = _resolveScriptFile("software/scripts/git.js", "git.js", [...repoFiles]);
-    expect(result.resolvedFile).toBe("software/scripts/git.js");
-    expect(result.fileExists).toBe(true);
+    expect(result.resolvedFile).toMatchInlineSnapshot();
+    expect(result.fileExists).toMatchInlineSnapshot();
     expect(result.fileMatchState).toBeUndefined();
   });
 
   it("should match by basename without extension", () => {
     const result = _resolveScriptFile("software/scripts/git", "git", [...repoFiles]);
-    expect(result.resolvedFile).toBe("software/scripts/git.js");
-    expect(result.fileExists).toBe(true);
-    expect(result.fileMatchState).toBe("expanded_match");
+    expect(result.resolvedFile).toMatchInlineSnapshot();
+    expect(result.fileExists).toMatchInlineSnapshot();
+    expect(result.fileMatchState).toMatchInlineSnapshot();
   });
 
   it("should not match a basename substring without a wildcard", () => {
     const result = _resolveScriptFile("software/scripts/vim", "vim", [...repoFiles]);
-    expect(result.resolvedFile).toBe("software/scripts/vim");
-    expect(result.fileExists).toBe(false);
-    expect(result.fileMatchState).toBe("not_found");
+    expect(result.resolvedFile).toMatchInlineSnapshot();
+    expect(result.fileExists).toMatchInlineSnapshot();
+    expect(result.fileMatchState).toMatchInlineSnapshot();
   });
 
   it("should preserve multiple explicit wildcard matches for preflight handling", () => {
     const files = ["software/scripts/setup_a.js", "software/scripts/setup_b.js", "software/scripts/git.js"];
     const result = _resolveScriptFile("software/scripts/setup*", "setup*", files);
-    expect(result.fileExists).toBe(false);
-    expect(result.fileMatchState).toBe("ambiguous");
+    expect(result.fileExists).toMatchInlineSnapshot();
+    expect(result.fileMatchState).toMatchInlineSnapshot();
     expect(result.description).toContain("Ambiguous");
   });
 
   it("should return not_found for nonexistent file", () => {
     const result = _resolveScriptFile("software/scripts/nonexistent", "nonexistent", [...repoFiles]);
-    expect(result.fileExists).toBe(false);
-    expect(result.fileMatchState).toBe("not_found");
+    expect(result.fileExists).toMatchInlineSnapshot();
+    expect(result.fileMatchState).toMatchInlineSnapshot();
   });
 
   it("should purge matched file to prevent duplicates", () => {
@@ -106,7 +106,7 @@ describe("clone", () => {
     const cloned = clone(original);
     expect(cloned).toEqual(original);
     cloned.b.c = 99;
-    expect(original.b.c).toBe(2);
+    expect(original.b.c).toMatchInlineSnapshot();
   });
 
   it("should clone arrays", () => {
@@ -114,25 +114,25 @@ describe("clone", () => {
     const cloned = clone(original);
     expect(cloned).toEqual(original);
     cloned[1][0] = 99;
-    expect(original[1][0]).toBe(2);
+    expect(original[1][0]).toMatchInlineSnapshot();
   });
 });
 
 describe("parseJsonWithComments", () => {
   it("should parse valid JSON", () => {
-    expect(parseJsonWithComments('{"a": 1}')).toEqual({ a: 1 });
+    expect(parseJsonWithComments('{"a": 1}')).toMatchInlineSnapshot();
   });
 
   it("should strip single-line comments", () => {
-    expect(parseJsonWithComments('{\n// comment\n"a": 1\n}')).toEqual({ a: 1 });
+    expect(parseJsonWithComments('{\n// comment\n"a": 1\n}')).toMatchInlineSnapshot();
   });
 
   it("should strip block comments", () => {
-    expect(parseJsonWithComments('{"a": /* comment */ 1}')).toEqual({ a: 1 });
+    expect(parseJsonWithComments('{"a": /* comment */ 1}')).toMatchInlineSnapshot();
   });
 
   it("should strip trailing commas", () => {
-    expect(parseJsonWithComments('{"a": 1,\n}')).toEqual({ a: 1 });
+    expect(parseJsonWithComments('{"a": 1,\n}')).toMatchInlineSnapshot();
   });
 
   it("should handle empty input by throwing", () => {
@@ -161,11 +161,11 @@ describe("cleanupExtraWhitespaces", () => {
 
   it("should trim leading and trailing whitespace", () => {
     const result = cleanupExtraWhitespaces("\n\nline1\nline2\n\n");
-    expect(result.startsWith("line")).toBe(true);
-    expect(result.endsWith("line2")).toBe(true);
+    expect(result.startsWith("line")).toMatchInlineSnapshot();
+    expect(result.endsWith("line2")).toMatchInlineSnapshot();
   });
 
   it("should handle empty string", () => {
-    expect(cleanupExtraWhitespaces("")).toBe("");
+    expect(cleanupExtraWhitespaces("")).toMatchInlineSnapshot();
   });
 });

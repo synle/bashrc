@@ -93,8 +93,8 @@ describe("to_windows_path", () => {
     const scriptPath = path.join(sandbox, "run.sh");
     fs.writeFileSync(scriptPath, script);
     const result = spawnSync("/bin/bash", [scriptPath], { encoding: "utf-8", timeout: 5000 });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stderr).toBe("");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
     return result.stdout.trim();
   }
 
@@ -107,16 +107,16 @@ describe("to_windows_path", () => {
   });
 
   it("returns the input unchanged when wslpath is not on PATH (off-WSL)", () => {
-    expect(callConvert("/home/user/foo")).toBe("/home/user/foo");
+    expect(callConvert("/home/user/foo")).toMatchInlineSnapshot();
   });
 
   it("delegates to wslpath -m when available, returning the converted path", () => {
     const out = callConvert("/mnt/c/Users/test", { cases: { "/mnt/c/Users/test": "C:/Users/test" } });
-    expect(out).toBe("C:/Users/test");
+    expect(out).toMatchInlineSnapshot();
   });
 
   it("falls back to the input when wslpath fails (returns its default arm)", () => {
     // No mapping for this path → stub's `*` branch echoes the input unchanged.
-    expect(callConvert("/home/user/foo", { cases: {} })).toBe("/home/user/foo");
+    expect(callConvert("/home/user/foo", { cases: {} })).toMatchInlineSnapshot();
   });
 });

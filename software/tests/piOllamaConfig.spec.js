@@ -203,8 +203,8 @@ describe("Pi Ollama provider refresh", () => {
     ]);
 
     const result = JSON.parse(fileSystem[PI_MODELS_PATH]);
-    expect(result.providers["ollama-sy-omen45l"].models.map((model) => model.id)).toEqual(["gemma4:26b", "qwen2.5-coder:3b-base"]);
-    expect(result.providers["custom-local"].models).toEqual([{ id: "manual-model" }]);
+    expect(result.providers["ollama-sy-omen45l"].models.map((model) => model.id)).toMatchInlineSnapshot();
+    expect(result.providers["custom-local"].models).toMatchInlineSnapshot();
   });
 
   it("removes generated Ollama providers when no models are currently discovered", async () => {

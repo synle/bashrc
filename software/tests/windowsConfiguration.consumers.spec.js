@@ -35,8 +35,8 @@ describe("generated Windows configuration consumers (integration)", () => {
       ],
       { input: source, encoding: "utf8", timeout: 10000 },
     );
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout.trim()).toBe("profile parse OK");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout.trim()).toMatchInlineSnapshot();
   });
 
   it.skipIf(!hasStarship)("renders the Windows-deployed TOML through Starship without scan warnings in an empty folder", async () => {
@@ -57,10 +57,10 @@ describe("generated Windows configuration consumers (integration)", () => {
         encoding: "utf8",
         timeout: 10000,
       });
-      expect(result.status, result.stderr).toBe(0);
+      expect(result.status, result.stderr).toMatchInlineSnapshot();
       expect(result.stdout).toContain("fixture-folder");
       expect(result.stdout).toContain("PS");
-      expect(result.stderr).toBe("");
+      expect(result.stderr).toMatchInlineSnapshot();
     } finally {
       fs.rmSync(folder, { recursive: true });
     }

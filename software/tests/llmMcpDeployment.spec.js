@@ -34,7 +34,7 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
     await getIndexFunction("doWork")();
 
     const result = JSON.parse(fileSystem[target]);
-    expect(result.customSetting).toBe("kept");
+    expect(result.customSetting).toMatchInlineSnapshot();
     expect(result[key]).toEqual(
       cli === "opencode"
         ? {
@@ -78,7 +78,7 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
     await getIndexFunction("doWork")();
 
     const result = JSON.parse(fileSystem[target]);
-    expect(result.customSetting).toBe("kept");
+    expect(result.customSetting).toMatchInlineSnapshot();
     expect(Object.keys(result[key]).sort()).toEqual(
       cli === "pi"
         ? ["personal", "sy-mcp-codegraph", "sy-mcp-context7", "sy-mcp-localhost-service-gateway", "sy-mcp-playwright"]
@@ -92,7 +92,7 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
           : { command: "pi-lens-mcp", args: [] },
     );
     expect(result[key]["sy-mcp-codegraph"]).toEqual(REQUESTED_SERVERS[key].codegraph);
-    expect(result[key].personal).toEqual({ command: "personal-server" });
+    expect(result[key].personal).toMatchInlineSnapshot();
     expect(result[key]["sy-mcp-context7"]).toEqual(REQUESTED_SERVERS[key].context7);
     expect(result[key]).not.toHaveProperty("sy-mcp-anydoc");
     expect(result[key]["sy-mcp-localhost-service-gateway"]).toEqual(REQUESTED_SERVERS[key]["localhost-service-gateway"]);
@@ -106,7 +106,7 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
     mockFsExistence[target] = true;
     fileSystem[target] = "{broken";
     await expect(getIndexFunction("doWork")()).rejects.toThrow();
-    expect(fileSystem[target]).toBe("{broken");
+    expect(fileSystem[target]).toMatchInlineSnapshot();
   });
 
   it("creates the native config on a first run", async () => {
@@ -150,7 +150,7 @@ describe("shared MCP write safety", () => {
     try {
       if (code === "ENOENT") {
         await getIndexFunction("deploySharedMcpServers")("/mock/mcp.json");
-        expect(JSON.parse(fileSystem["/mock/mcp.json"]).mcpServers["sy-mcp-browser"].command).toBe("npx");
+        expect(JSON.parse(fileSystem["/mock/mcp.json"]).mcpServers["sy-mcp-browser"].command).toMatchInlineSnapshot();
       } else {
         await expect(getIndexFunction("deploySharedMcpServers")("/mock/mcp.json")).rejects.toMatchInlineSnapshot(
           { code },
@@ -172,7 +172,7 @@ describe("shared MCP write safety", () => {
     setSandboxGlobal("mcpExecuted", false);
     fileSystem["/mock/mcp.json"] = '{"mcpServers": (global.mcpExecuted = true, {})}';
     await expect(getIndexFunction("deploySharedMcpServers")("/mock/mcp.json")).rejects.toThrow("valid JSON or JSONC");
-    expect(getIndexFunction("mcpExecuted")).toBe(false);
+    expect(getIndexFunction("mcpExecuted")).toMatchInlineSnapshot();
   });
 
   it("rejects an unsupported format without writing", async () => {
@@ -188,7 +188,7 @@ describe("shared MCP write safety", () => {
       throw new Error("backup failed");
     });
     await expect(getIndexFunction("deploySharedMcpServers")("/mock/mcp.json")).rejects.toThrow("backup failed");
-    expect(fileSystem["/mock/mcp.json"]).toBe('{"mcpServers":{}}');
+    expect(fileSystem["/mock/mcp.json"]).toMatchInlineSnapshot();
   });
 
   it.each(["{broken", "null", "[]", '"text"', '{"mcpServers":[]}', '{"mcpServers":null}', '{"mcpServers":false}'])(

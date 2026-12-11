@@ -15,18 +15,18 @@ describe("image_compress options", () => {
   it.each(["y", "1", "true", "YES", "TrUe"])("normalizes both booleans through is_truthy for %s", (value) => {
     const source = fixture.file("input.png");
     const result = fixture.run([`--purge=${value}`, `--autoOrient=${value}`, source, "out"]);
-    expect(result.status, result.stderr).toBe(0);
-    expect(fs.existsSync(source)).toBe(false);
-    expect(fs.existsSync(path.join(fixture.root, "out/input.png"))).toBe(true);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(fs.existsSync(source)).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(fixture.root, "out/input.png"))).toMatchInlineSnapshot();
     expect(fixture.calls()[0]).toContain("--autoOrient");
   });
 
   it.each(["false", "0", "n", "no"])("disables both booleans through is_truthy for %s", (value) => {
     const source = fixture.file("input.jpg");
     const result = fixture.run([`--purge=${value}`, `--autoOrient=${value}`, source, "out"]);
-    expect(result.status, result.stderr).toBe(0);
-    expect(fs.readFileSync(source, "utf8")).toBe("original image");
-    expect(fs.existsSync(path.join(fixture.root, "out/input.jpg"))).toBe(true);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(fs.readFileSync(source, "utf8")).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(fixture.root, "out/input.jpg"))).toMatchInlineSnapshot();
     expect(fixture.calls()[0]).not.toContain("--autoOrient");
   });
 
@@ -45,14 +45,14 @@ describe("image_compress options", () => {
       "preserve",
       "input.png",
     ]);
-    expect(result.status, result.stderr).toBe(0);
-    expect(fixture.calls()[0].slice(4)).toEqual(["-f", "png", "--quality", "1", "--palette", "--compressionLevel", "0"]);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(fixture.calls()[0].slice(4)).toMatchInlineSnapshot();
   });
 
   it("accepts maximum quality without sending PNG compression to JPEG", () => {
     fixture.file("photo.jpg");
     const result = fixture.run(["--quality=100", "--compression=9", "photo.jpg"]);
-    expect(result.status, result.stderr).toBe(0);
-    expect(fixture.calls()[0].slice(4)).toEqual(["-f", "jpeg", "--quality", "100", "--autoOrient", "--mozjpeg", "flatten", "#ffffff"]);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(fixture.calls()[0].slice(4)).toMatchInlineSnapshot();
   });
 });

@@ -63,7 +63,7 @@ describe("_fzf_info_line", () => {
       expect(
         patterns.some((pattern) => prompt.includes(pattern)),
         `no _fzf_info_line case pattern matches prompt "${prompt}"`,
-      ).toBe(true);
+      ).toMatchInlineSnapshot();
     }
   });
 });

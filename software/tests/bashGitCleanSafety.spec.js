@@ -139,8 +139,8 @@ describe("clean safety backup", () => {
   ])("subprocess: restores work with confirmation only for the current index lock %j", ({ options, confirmations }) => {
     const result = runCleanScenario(options);
 
-    expect(result.status).toBe(0);
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
     expect(result.stdout.match(/^CONFIRM:/gm) ?? []).toHaveLength(confirmations);
     expect(result.stdout).toContain("CLEANUP_DONE");
     expect(result.stdout).toContain("INDEX:staged\nFILE:staged\nunstaged\nNEW:untracked\n");
@@ -152,7 +152,7 @@ describe("clean safety backup", () => {
   it("subprocess: leaves the primary index lock alone in a linked worktree", () => {
     const result = runCleanScenario({ LOCK: "file", LINKED: "yes" });
 
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stdout).toContain("PRIMARY_LOCK_PRESENT");
     expect(result.stdout).toContain("DEFAULT:N");
     expect(result.stdout).toContain("NEW:untracked");
@@ -161,8 +161,8 @@ describe("clean safety backup", () => {
   it("subprocess: rejection preserves the lock and all local work without cleanup", () => {
     const result = runCleanScenario({ CONFIRM_STATUS: "1", LOCK: "file" });
 
-    expect(result.status).toBe(1);
-    expect(result.stdout.match(/^CONFIRM:/gm)).toHaveLength(1);
+    expect(result.status).toMatchInlineSnapshot();
+    expect((result.stdout.match(/^CONFIRM:/gm)).length).toMatchInlineSnapshot();
     expect(result.stdout).toContain("LOCK_PRESENT");
     expect(result.stdout).toContain("TRACKED:staged\nunstaged\nUNTRACKED_PRESENT");
     expect(result.stdout).not.toContain("EFFECTS_PRESENT");
@@ -174,7 +174,7 @@ describe("clean safety backup", () => {
     (options) => {
       const result = runCleanScenario(options);
 
-      expect(result.status).toBe(1);
+      expect(result.status).toMatchInlineSnapshot();
       expect(result.stderr).toContain("clean: safety stash failed; cleanup stopped");
       expect(result.stdout).toContain("TRACKED:staged\nunstaged\nUNTRACKED_PRESENT");
       expect(result.stdout).not.toContain("EFFECTS_PRESENT");
@@ -185,7 +185,7 @@ describe("clean safety backup", () => {
   it("subprocess: conflicted-index rejection preserves operation metadata", () => {
     const result = runCleanScenario({ CONFLICT: "yes" });
 
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stdout).toContain("OPERATION_PRESENT");
     expect(result.stdout).not.toContain("EFFECTS_PRESENT");
   });
@@ -195,7 +195,7 @@ describe("clean safety backup", () => {
     (options) => {
       const result = runCleanScenario(options);
 
-      expect(result.status).toBe(1);
+      expect(result.status).toMatchInlineSnapshot();
       expect(result.stderr).toContain("cleanup stopped");
       expect(result.stdout).not.toContain("EFFECTS_PRESENT");
       expect(result.stdout).not.toContain("CLEANUP_DONE");

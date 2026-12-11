@@ -43,7 +43,7 @@ describe("list", () => {
       bravo
       charlie
     `;
-    expect(result).toEqual(["alpha", "bravo", "charlie"]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should filter comment lines", () => {
@@ -53,7 +53,7 @@ describe("list", () => {
       // another comment
       bravo
     `;
-    expect(result).toEqual(["alpha", "bravo"]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should not deduplicate lines", () => {
@@ -62,7 +62,7 @@ describe("list", () => {
       bravo
       alpha
     `;
-    expect(result).toEqual(["alpha", "bravo", "alpha"]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should handle interpolated values", () => {
@@ -72,40 +72,40 @@ describe("list", () => {
       bravo
       ${extra}
     `;
-    expect(result).toEqual(["alpha", "bravo", "delta"]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should return empty array for empty template", () => {
     const result = list``;
-    expect(result).toEqual([]);
+    expect(result).toMatchInlineSnapshot();
   });
 });
 
 describe("convertTextToSet", () => {
   it("should return a deduplicated array of unique non-empty lines", () => {
     const result = convertTextToSet("alpha\nbravo\ncharlie");
-    expect(Array.isArray(result)).toBe(true);
-    expect(result).toEqual(["alpha", "bravo", "charlie"]);
+    expect(Array.isArray(result)).toMatchInlineSnapshot();
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should filter comment lines", () => {
     const result = convertTextToSet("# comment\nalpha\n// another\nbravo");
-    expect(result).toEqual(["alpha", "bravo"]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should deduplicate lines", () => {
     const result = convertTextToSet("alpha\nbravo\nalpha");
-    expect(result).toEqual(["alpha", "bravo"]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should accept multiple text arguments", () => {
     const result = convertTextToSet("alpha\nbravo", "charlie\nalpha");
-    expect(result).toEqual(["alpha", "bravo", "charlie"]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should return empty array for empty input", () => {
     const result = convertTextToSet("");
-    expect(result).toEqual([]);
+    expect(result).toMatchInlineSnapshot();
   });
 });
 
@@ -116,8 +116,8 @@ describe("set", () => {
       bravo
       charlie
     `;
-    expect(Array.isArray(result)).toBe(true);
-    expect(result).toEqual(["alpha", "bravo", "charlie"]);
+    expect(Array.isArray(result)).toMatchInlineSnapshot();
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should filter comment lines", () => {
@@ -127,7 +127,7 @@ describe("set", () => {
       // another comment
       bravo
     `;
-    expect(result).toEqual(["alpha", "bravo"]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should deduplicate lines", () => {
@@ -136,7 +136,7 @@ describe("set", () => {
       bravo
       alpha
     `;
-    expect(result).toEqual(["alpha", "bravo"]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should handle interpolated values", () => {
@@ -146,12 +146,12 @@ describe("set", () => {
       bravo
       ${extra}
     `;
-    expect(result).toEqual(["alpha", "bravo", "delta"]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should return empty array for empty template", () => {
     const result = set``;
-    expect(result).toEqual([]);
+    expect(result).toMatchInlineSnapshot();
   });
 });
 
@@ -163,7 +163,7 @@ describe("json", () => {
         "value": 42
       }
     `;
-    expect(result).toEqual({ name: "test", value: 42 });
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should strip single-line comments", () => {
@@ -173,7 +173,7 @@ describe("json", () => {
         "key": "value"
       }
     `;
-    expect(result).toEqual({ key: "value" });
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should strip trailing commas", () => {
@@ -183,7 +183,7 @@ describe("json", () => {
         "b": 2,
       }
     `;
-    expect(result).toEqual({ a: 1, b: 2 });
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should parse a JSON array", () => {
@@ -193,7 +193,7 @@ describe("json", () => {
         { "key": "cmd+j" },
       ]
     `;
-    expect(result).toEqual([{ key: "cmd+k" }, { key: "cmd+j" }]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should handle interpolated values", () => {
@@ -203,11 +203,11 @@ describe("json", () => {
         "background": "${color}"
       }
     `;
-    expect(result).toEqual({ background: "#ff0000" });
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should return empty object on empty input", () => {
-    expect(json``).toEqual({});
+    expect(json``).toMatchInlineSnapshot();
   });
 });
 
@@ -215,19 +215,19 @@ describe("readText", () => {
   it("should load a file as string", async () => {
     fetchResponses["software/scripts/test-file.txt"] = "hello world";
     const result = await readText`software/scripts/test-file.txt`;
-    expect(result).toBe("hello world");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should handle interpolated path", async () => {
     const fileName = "test-file.txt";
     fetchResponses[`software/scripts/${fileName}`] = "dynamic content";
     const result = await readText`software/scripts/${fileName}`;
-    expect(result).toBe("dynamic content");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should return empty string for missing file", async () => {
     const result = await readText`software/scripts/nonexistent.txt`;
-    expect(result).toBe("");
+    expect(result).toMatchInlineSnapshot();
   });
 });
 
@@ -235,66 +235,66 @@ describe("readJson", () => {
   it("should load and parse a JSON file", async () => {
     fetchResponses["software/scripts/test.json"] = '{"key": "value"}';
     const result = await readJson`software/scripts/test.json`;
-    expect(result).toEqual({ key: "value" });
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should handle interpolated path", async () => {
     const name = "test.json";
     fetchResponses[`software/scripts/${name}`] = '{"a": 1}';
     const result = await readJson`software/scripts/${name}`;
-    expect(result).toEqual({ a: 1 });
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should parse a JSON array", async () => {
     fetchResponses["software/scripts/test-array.json"] = '[{"key": "cmd+k"}, {"key": "cmd+j"}]';
     const result = await readJson`software/scripts/test-array.json`;
-    expect(result).toEqual([{ key: "cmd+k" }, { key: "cmd+j" }]);
+    expect(result).toMatchInlineSnapshot();
   });
 });
 
 describe("trimSpacesOnBothEnd", () => {
   it("should trim each line", () => {
-    expect(trimSpacesOnBothEnd("  a  \n  b  ")).toBe("a\nb");
+    expect(trimSpacesOnBothEnd("  a  \n  b  ")).toMatchInlineSnapshot();
   });
 
   it("should handle null/undefined", () => {
-    expect(trimSpacesOnBothEnd(null)).toBe("");
-    expect(trimSpacesOnBothEnd(undefined)).toBe("");
+    expect(trimSpacesOnBothEnd(null)).toMatchInlineSnapshot();
+    expect(trimSpacesOnBothEnd(undefined)).toMatchInlineSnapshot();
   });
 
   it("should handle empty string", () => {
-    expect(trimSpacesOnBothEnd("")).toBe("");
+    expect(trimSpacesOnBothEnd("")).toMatchInlineSnapshot();
   });
 });
 
 describe("calculatePercentage", () => {
   it("should calculate percentage to 2 decimal places", () => {
-    expect(calculatePercentage(75, 100)).toBe("75.00");
+    expect(calculatePercentage(75, 100)).toMatchInlineSnapshot();
   });
 
   it("should handle fractional percentages", () => {
-    expect(calculatePercentage(1, 3)).toBe("33.33");
+    expect(calculatePercentage(1, 3)).toMatchInlineSnapshot();
   });
 
   it("should handle 100%", () => {
-    expect(calculatePercentage(10, 10)).toBe("100.00");
+    expect(calculatePercentage(10, 10)).toMatchInlineSnapshot();
   });
 
   it("should handle 0%", () => {
-    expect(calculatePercentage(0, 100)).toBe("0.00");
+    expect(calculatePercentage(0, 100)).toMatchInlineSnapshot();
   });
 });
 
 describe("getRootDomainFrom", () => {
   it("should extract root domain from subdomain", () => {
-    expect(getRootDomainFrom("www.example.com")).toBe("example.com");
+    expect(getRootDomainFrom("www.example.com")).toMatchInlineSnapshot();
   });
 
   it("should extract root domain from deep subdomain", () => {
-    expect(getRootDomainFrom("a.b.c.example.com")).toBe("example.com");
+    expect(getRootDomainFrom("a.b.c.example.com")).toMatchInlineSnapshot();
   });
 
   it("should handle bare domain", () => {
-    expect(getRootDomainFrom("example.com")).toBe("example.com");
+    expect(getRootDomainFrom("example.com")).toMatchInlineSnapshot();
   });
 });

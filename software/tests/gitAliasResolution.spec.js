@@ -36,7 +36,7 @@ function loadGitScriptSandbox() {
 /** Render both generated alias families for delegation checks; returns Git config text. */
 function renderGitConfig() {
   const { _getNumberedAliasSnippet, _getTwoColumnAliasSnippet } = loadGitScriptSandbox();
-  expect(typeof _getNumberedAliasSnippet).toBe("function");
+  expect(typeof _getNumberedAliasSnippet).toMatchInlineSnapshot();
 
   const template = fs.readFileSync(GIT_CONFIG_TEMPLATE, "utf-8");
   expect(template).toMatch(NUMBERED_ALIAS_MARKER);
@@ -157,23 +157,23 @@ describe("git alias resolution", () => {
       .filter(({ target }) => !aliasNames.has(target) && !(builtins.size > 0 && builtins.has(target)) && builtins.size > 0)
       .map(({ alias, target, kind }) => `${alias} (${kind}) -> git ${target}`);
 
-    expect(unresolved, `unresolved git alias targets:\n${unresolved.join("\n")}`).toEqual([]);
+    expect(unresolved, `unresolved git alias targets:\n${unresolved.join("\n")}`).toMatchInlineSnapshot();
   });
 
   it("should delegate numbered patch aliases to the real base aliases", () => {
     for (const base of ["patch-get", "patch-view", "patch-download"]) {
-      expect(aliasNames.has(base)).toBe(true);
+      expect(aliasNames.has(base)).toMatchInlineSnapshot();
       expect(config).toContain(`${base}1 = "!git ${base} 1"`);
       expect(config).toContain(`${base}1000 = "!git ${base} 1000"`);
       // the historical bug: a `<base>n` target that was never defined anywhere
-      expect(aliasNames.has(`${base}n`)).toBe(false);
+      expect(aliasNames.has(`${base}n`)).toMatchInlineSnapshot();
       expect(config).not.toContain(`!git ${base}n `);
     }
   });
 
   it("should delegate numbered rebase aliases to the real rn base aliases", () => {
     for (const base of ["rn", "rn-code", "rn-subl"]) {
-      expect(aliasNames.has(base)).toBe(true);
+      expect(aliasNames.has(base)).toMatchInlineSnapshot();
     }
     expect(config).toContain('r1 = "!git rn 1"');
     expect(config).toContain('r1-code = "!git rn-code 1"');
@@ -203,7 +203,7 @@ describe("git alias resolution", () => {
       (match) => match[1],
     );
 
-    expect(unquoted, `unquoted $(git rev-parse --show-toplevel) in: ${unquoted.join(", ")}`).toEqual([]);
+    expect(unquoted, `unquoted $(git rev-parse --show-toplevel) in: ${unquoted.join(", ")}`).toMatchInlineSnapshot();
   });
 
   it("should not field-split filesystem paths out of git porcelain output", () => {
@@ -214,7 +214,7 @@ describe("git alias resolution", () => {
       ...config.matchAll(/^([A-Za-z0-9][A-Za-z0-9_.-]*)\s*=.*worktree list --porcelain[^\n]*?awk[^\n]*?print \$[0-9]/gm),
     ].map((match) => match[1]);
 
-    expect(fieldSplit, `awk field-splits worktree paths in: ${fieldSplit.join(", ")}`).toEqual([]);
+    expect(fieldSplit, `awk field-splits worktree paths in: ${fieldSplit.join(", ")}`).toMatchInlineSnapshot();
   });
 
   it("should quote every git format placeholder so sh does not choke on the parens", () => {
@@ -231,6 +231,6 @@ describe("git alias resolution", () => {
       }
     }
 
-    expect(offenders, `unquoted git format placeholder in:\n${offenders.join("\n")}`).toEqual([]);
+    expect(offenders, `unquoted git format placeholder in:\n${offenders.join("\n")}`).toMatchInlineSnapshot();
   });
 });

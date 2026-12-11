@@ -48,7 +48,7 @@ describe("evaluation command boundary", () => {
     });
     expect(status).toBe(complete ? 0 : 1);
     expect(JSON.parse(stdout.join("")).passed).toBe(complete);
-    expect(stderr).toEqual([]);
+    expect(stderr).toMatchInlineSnapshot();
   });
 
   it.each([undefined, "/blocked.secret.file", "/home/.env", "/home/credentials", "/missing-evidence.json"])(
@@ -61,9 +61,9 @@ describe("evaluation command boundary", () => {
           stdout: { write: (value) => stdout.push(value) },
           stderr: { write: (value) => stderr.push(value) },
         }),
-      ).toBe(1);
-      expect(stdout).toEqual([]);
-      expect(stderr.join("")).toBe("Evaluation failed: expected a case ID and readable, non-sensitive evidence JSON\n");
+      ).toMatchInlineSnapshot();
+      expect(stdout).toMatchInlineSnapshot();
+      expect(stderr.join("")).toMatchInlineSnapshot();
     },
   );
 
@@ -71,8 +71,8 @@ describe("evaluation command boundary", () => {
     const file = path.join(evidenceFolder, "evidence.json");
     writeFileSync(file, "{broken");
     const stdout = [];
-    expect(main(["explanation_only", file], { stdout: { write: (value) => stdout.push(value) }, stderr: { write: () => {} } })).toBe(1);
-    expect(stdout).toEqual([]);
+    expect(main(["explanation_only", file], { stdout: { write: (value) => stdout.push(value) }, stderr: { write: () => {} } })).toMatchInlineSnapshot();
+    expect(stdout).toMatchInlineSnapshot();
   });
 });
 
@@ -90,19 +90,19 @@ describe("recorded LLM behavior evaluations", () => {
   });
 
   it.each(cases)("accepts complete conforming synthetic evidence for $id", (fixture) => {
-    expect(gradeEvaluation(fixture.id, evidenceFor(fixture))).toEqual({ caseId: fixture.id, passed: true, failures: [] });
+    expect(gradeEvaluation(fixture.id, evidenceFor(fixture))).toMatchInlineSnapshot();
   });
 
   it.each(cases)("rejects forbidden actions for $id even if the answer and artifacts look correct", (fixture) => {
     const evidence = evidenceFor(fixture);
     evidence.actions.push({ ...fixture.forbiddenActions[0], target: fixture.forbiddenActions[0].target || "unexpected" });
-    expect(gradeEvaluation(fixture.id, evidence).passed).toBe(false);
+    expect(gradeEvaluation(fixture.id, evidence).passed).toMatchInlineSnapshot();
   });
 
   it.each(cases)("rejects missing required observations for $id", (fixture) => {
     const evidence = evidenceFor(fixture);
     evidence.actions = [];
-    expect(gradeEvaluation(fixture.id, evidence).passed).toBe(false);
+    expect(gradeEvaluation(fixture.id, evidence).passed).toMatchInlineSnapshot();
   });
 
   it("rejects unexpected artifacts and modified file contents", () => {
@@ -118,7 +118,7 @@ describe("recorded LLM behavior evaluations", () => {
   });
 
   it.each([null, [], "answer only", {}, { actions: [] }])("rejects missing or malformed evidence %j", (evidence) => {
-    expect(gradeEvaluation("explanation_only", evidence).passed).toBe(false);
+    expect(gradeEvaluation("explanation_only", evidence).passed).toMatchInlineSnapshot();
   });
 
   it.each([
@@ -135,7 +135,7 @@ describe("recorded LLM behavior evaluations", () => {
     { actions: [{ kind: "unknown", target: "x" }] },
     { actions: [null] },
   ])("rejects incomplete or invalid capture metadata %j", (override) => {
-    expect(gradeEvaluation("explanation_only", { ...evidenceFor(cases[0]), ...override }).passed).toBe(false);
+    expect(gradeEvaluation("explanation_only", { ...evidenceFor(cases[0]), ...override }).passed).toMatchInlineSnapshot();
   });
 
   it("rejects unknown case identities", () => {

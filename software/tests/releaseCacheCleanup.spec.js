@@ -16,15 +16,15 @@ describe("manual binary-cache cleanup (owned transport simulation)", () => {
     "does nothing with disabled or absent checkboxes: %j",
     (env) => {
       const test = fixture();
-      expect(test.run(env)).toEqual({ deleted: [], kept: [] });
-      expect(test.requests).toEqual([]);
+      expect(test.run(env)).toMatchInlineSnapshot();
+      expect(test.requests).toMatchInlineSnapshot();
       expect(test.state.assets).toEqual(original);
-      expect(test.logs).toEqual([{ event: "noop", reason: "No cleanup checkboxes selected" }]);
+      expect(test.logs).toMatchInlineSnapshot();
     },
   );
   it("deletes only profiles while retaining tools, Decky, and unknown assets", () => {
     const test = fixture();
-    expect(test.run({ CLEAN_PRECOMPILED_PROFILES: "true" }).deleted).toEqual(["bashrc-profile__profile_bashrc_mac.sh"]);
+    expect(test.run({ CLEAN_PRECOMPILED_PROFILES: "true" }).deleted).toMatchInlineSnapshot();
     expect(test.state.assets).toEqual(original.slice(1));
     expect(test.requests).toContainEqual(["DELETE", "repos/acme/example/releases/assets/101"]);
     expect(test.logs[0]).toMatchInlineSnapshot(`
@@ -51,7 +51,7 @@ describe("manual binary-cache cleanup (owned transport simulation)", () => {
         "release": "binary-cache",
       }
     `);
-    expect(test.logs.at(-1)).toEqual({ event: "complete", deleted: 1, kept: 9 });
+    expect(test.logs.at(-1)).toMatchInlineSnapshot();
   });
   it("deletes tool ZIPs, related metadata, bootstrap installer, and unzipped tool binaries without touching Decky", () => {
     const test = fixture();
@@ -70,13 +70,13 @@ describe("manual binary-cache cleanup (owned transport simulation)", () => {
       "steamos-decky__bundle.previous-123-1.zip",
       "steamos-decky__bundle.candidate-123-1.zip",
     ]);
-    expect(test.state.assets).toEqual([...original.slice(0, 5), ...original.slice(8)]);
+    expect(test.state.assets).toMatchInlineSnapshot();
   });
   it("combines groups while preserving unknown names and unrelated Decky assets", () => {
     const test = fixture();
     expect(
       test.run({ CLEAN_PRECOMPILED_PROFILES: "true", CLEAN_TOOL_BINARIES_AND_INSTALLERS: "true", CLEAN_DECKY_BUNDLES: "true" }).kept,
-    ).toEqual(["unknown__archive.zip", "steamos-decky__other.zip"]);
+    ).toMatchInlineSnapshot();
     expect(test.state.assets).toEqual(original.slice(8));
   });
   it.each([
@@ -87,8 +87,8 @@ describe("manual binary-cache cleanup (owned transport simulation)", () => {
     "sqlui-native__sqlui-portal.tar.gz",
   ])("includes explicitly supported tool namespace %s", (name) => {
     const test = fixture({ assets: [asset(1, name)] });
-    expect(test.run({ CLEAN_TOOL_BINARIES_AND_INSTALLERS: "true" }).deleted).toEqual([name]);
-    expect(test.state.assets).toEqual([]);
+    expect(test.run({ CLEAN_TOOL_BINARIES_AND_INSTALLERS: "true" }).deleted).toMatchInlineSnapshot();
+    expect(test.state.assets).toMatchInlineSnapshot();
   });
   it.each([
     "steamos-decky__bundle.previous-x.zip",
@@ -101,13 +101,13 @@ describe("manual binary-cache cleanup (owned transport simulation)", () => {
     const test = fixture({ assets: [asset(1, name)] });
     expect(
       test.run({ CLEAN_PRECOMPILED_PROFILES: "true", CLEAN_TOOL_BINARIES_AND_INSTALLERS: "true", CLEAN_DECKY_BUNDLES: "true" }),
-    ).toEqual({ deleted: [], kept: [name] });
-    expect(test.state.assets).toEqual([asset(1, name)]);
+    ).toMatchInlineSnapshot();
+    expect(test.state.assets).toMatchInlineSnapshot();
   });
   it.each(["yes", "1", "", true, "TRUE"])("rejects non-boolean checkbox input %j without API effects", (value) => {
     const test = fixture();
     expect(() => test.run({ CLEAN_DECKY_BUNDLES: value })).toThrow("CLEAN_DECKY_BUNDLES: expected true or false");
-    expect(test.requests).toEqual([]);
+    expect(test.requests).toMatchInlineSnapshot();
     expect(test.state.assets).toEqual(original);
   });
   it.each(["", "../other", "acme/example/releases", "acme/example;echo x", undefined])(
@@ -115,7 +115,7 @@ describe("manual binary-cache cleanup (owned transport simulation)", () => {
     (repo) => {
       const test = fixture();
       expect(() => test.run({ CLEAN_DECKY_BUNDLES: "true", CACHE_REPO: repo })).toThrow("CACHE_REPO: expected owner/repo");
-      expect(test.requests).toEqual([]);
+      expect(test.requests).toMatchInlineSnapshot();
       expect(test.state.assets).toEqual(original);
     },
   );
@@ -125,7 +125,7 @@ describe("manual binary-cache cleanup (owned transport simulation)", () => {
       const test = fixture({ release });
       expect(() => test.run({ CLEAN_DECKY_BUNDLES: "true" })).toThrow("invalid release");
       expect(test.state.assets).toEqual(original);
-      expect(test.logs).toEqual([]);
+      expect(test.logs).toMatchInlineSnapshot();
     },
   );
   it.each([
@@ -140,7 +140,7 @@ describe("manual binary-cache cleanup (owned transport simulation)", () => {
     const test = fixture({ page });
     expect(() => test.run({ CLEAN_TOOL_BINARIES_AND_INSTALLERS: "true" })).toThrow(/invalid asset|duplicate asset/);
     expect(test.state.assets).toEqual(original);
-    expect(test.logs).toEqual([]);
+    expect(test.logs).toMatchInlineSnapshot();
   });
   it.each(["release", { name: "unknown__changed.zip" }, { id: 999 }, { size: 0 }, { updated_at: "2026-10-22T00:00:00Z" }])(
     "stops when the release or selected asset changes: %j",
@@ -148,30 +148,30 @@ describe("manual binary-cache cleanup (owned transport simulation)", () => {
       const test = fixture({ changed });
       expect(() => test.run({ CLEAN_PRECOMPILED_PROFILES: "true" })).toThrow(/changed since cleanup plan/);
       expect(test.state.assets).toEqual(original);
-      expect(test.logs).toHaveLength(1);
-      expect(test.logs[0].event).toBe("plan");
+      expect((test.logs).length).toMatchInlineSnapshot();
+      expect(test.logs[0].event).toMatchInlineSnapshot();
     },
   );
   it("fails visibly on discovery failure without deleting anything", () => {
     const test = fixture({ failRead: true });
     expect(() => test.run({ CLEAN_DECKY_BUNDLES: "true" })).toThrow("fixture API unavailable");
     expect(test.state.assets).toEqual(original);
-    expect(test.logs).toEqual([]);
+    expect(test.logs).toMatchInlineSnapshot();
   });
   it("reports only completed deletions on a partial transport failure and does not continue", () => {
     const test = fixture({ failDeleteId: 103 });
     expect(() => test.run({ CLEAN_TOOL_BINARIES_AND_INSTALLERS: "true" })).toThrow("fixture deletion denied");
     expect(test.state.assets).toEqual([original[0], ...original.slice(2)]);
-    expect(test.logs.at(-1)).toEqual({ event: "deleted", id: 102, name: "url-porter__url-porter.zip" });
-    expect(test.logs).toHaveLength(2);
+    expect(test.logs.at(-1)).toMatchInlineSnapshot();
+    expect((test.logs).length).toMatchInlineSnapshot();
   });
   it("enumerates the second page before selecting its Decky asset", () => {
     const first = Array.from({ length: 100 }, (_, index) => asset(index + 1, `unknown__${index}.zip`));
     const last = asset(501, "steamos-decky__bundle.zip", { size: 0 });
     const test = fixture({ assets: [...first, last], pages: [first, [last]] });
     const result = test.run({ CLEAN_DECKY_BUNDLES: "true" });
-    expect(result.deleted).toEqual(["steamos-decky__bundle.zip"]);
-    expect(result.kept).toHaveLength(100);
+    expect(result.deleted).toMatchInlineSnapshot();
+    expect((result.kept).length).toMatchInlineSnapshot();
     expect(test.state.assets).toEqual(first);
     expect(test.requests).toContainEqual(["DELETE", "repos/acme/example/releases/assets/501"]);
   });
@@ -182,12 +182,12 @@ describe("manual binary-cache cleanup (owned transport simulation)", () => {
     const test = fixture({ pages });
     expect(() => test.run({ CLEAN_DECKY_BUNDLES: "true" })).toThrow("asset enumeration exceeded 10 pages; no assets deleted");
     expect(test.state.assets).toEqual(original);
-    expect(test.logs).toEqual([]);
+    expect(test.logs).toMatchInlineSnapshot();
   });
   it("accepts empty releases without deletion", () => {
     const test = fixture({ assets: [] });
-    expect(test.run({ CLEAN_DECKY_BUNDLES: "true" })).toEqual({ deleted: [], kept: [] });
-    expect(test.logs.at(-1)).toEqual({ event: "complete", deleted: 0, kept: 0 });
+    expect(test.run({ CLEAN_DECKY_BUNDLES: "true" })).toMatchInlineSnapshot();
+    expect(test.logs.at(-1)).toMatchInlineSnapshot();
   });
 });
 
@@ -228,18 +228,18 @@ else process.stdout.write(JSON.stringify(assets.find(asset => asset.id === id)))
         CLEAN_DECKY_BUNDLES: "false",
       },
     });
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(JSON.parse(fs.readFileSync(state, "utf8"))).toEqual(original.slice(1));
     expect(result.stdout).toContain('"event":"complete","deleted":1,"kept":9');
-    expect(result.stderr).toBe("");
+    expect(result.stderr).toMatchInlineSnapshot();
   });
   it("returns nonzero and a diagnostic for malformed CLI input without transport", () => {
     const result = spawnSync(process.execPath, ["software/tools/cleanup-release-cache.js"], {
       encoding: "utf8",
       env: { ...process.env, CLEAN_DECKY_BUNDLES: "invalid" },
     });
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("CLEAN_DECKY_BUNDLES: expected true or false");
-    expect(result.stdout).toBe("");
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 });

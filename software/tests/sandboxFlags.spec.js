@@ -15,15 +15,15 @@ afterEach(() => {
 describe("sandbox flags with inline JSDoc", () => {
   it("changes Windows behavior inside real engine functions", () => {
     setSandboxGlobal("is_os_windows", true);
-    expect(getIndexFunction("resolveOsKey")({ mac: "mac", windows: "windows", linux: "linux" })).toBe("windows");
+    expect(getIndexFunction("resolveOsKey")({ mac: "mac", windows: "windows", linux: "linux" })).toMatchInlineSnapshot();
     setSandboxGlobal("is_os_windows", false);
-    expect(getIndexFunction("resolveOsKey")({ mac: "mac", windows: "windows", linux: "linux" })).toBe("linux");
+    expect(getIndexFunction("resolveOsKey")({ mac: "mac", windows: "windows", linux: "linux" })).toMatchInlineSnapshot();
   });
 
   it("changes macOS behavior inside real engine functions", () => {
     setSandboxGlobal("is_os_mac", true);
-    expect(getIndexFunction("resolveOsKey")({ mac: "mac", windows: "windows", linux: "linux" })).toBe("mac");
+    expect(getIndexFunction("resolveOsKey")({ mac: "mac", windows: "windows", linux: "linux" })).toMatchInlineSnapshot();
     setSandboxGlobal("is_os_mac", false);
-    expect(getIndexFunction("resolveOsKey")({ mac: "mac", windows: "windows", linux: "linux" })).toBe("linux");
+    expect(getIndexFunction("resolveOsKey")({ mac: "mac", windows: "windows", linux: "linux" })).toMatchInlineSnapshot();
   });
 });

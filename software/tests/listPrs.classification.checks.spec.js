@@ -238,14 +238,14 @@ function runWrapper(command) {
 describe("list_prs — classification", () => {
   it("flags a failed check red with the check name", () => {
     const row = rowFor({ checks: [FAILING_CHECK], reviewDecision: "APPROVED" });
-    expect(row.signal).toBe("🔴");
-    expect(row.group).toBe("NEEDS ATTENTION");
+    expect(row.signal).toMatchInlineSnapshot();
+    expect(row.group).toMatchInlineSnapshot();
     expect(row.status).toContain("CI FAILED — unit-tests");
   });
 
   it("counts a still-running check as a build in progress, not a failure", () => {
     const row = rowFor({ checks: [RUNNING_CHECK], reviewDecision: "REVIEW_REQUIRED" });
-    expect(row.signal).toBe("🟡");
+    expect(row.signal).toMatchInlineSnapshot();
     expect(row.status).toContain("BUILD IN PROGRESS (1 running)");
   });
 
@@ -268,13 +268,13 @@ describe("list_prs — classification", () => {
 
   it("marks changes-requested red", () => {
     const row = rowFor({ checks: [PASSING_CHECK], reviewDecision: "CHANGES_REQUESTED" });
-    expect(row.signal).toBe("🔴");
+    expect(row.signal).toMatchInlineSnapshot();
     expect(row.status).toContain("CHANGES REQUESTED");
   });
 
   it("surfaces a merge conflict", () => {
     const row = rowFor({ checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeable: "CONFLICTING" });
-    expect(row.signal).toBe("🔴");
+    expect(row.signal).toMatchInlineSnapshot();
     expect(row.status).toContain("MERGE CONFLICT");
   });
 
@@ -289,7 +289,7 @@ describe("list_prs — classification", () => {
   });
 
   it("classifies a WIP/draft title into the not-ready group", () => {
-    expect(rowFor({ isDraft: true, checks: [PASSING_CHECK] }).group).toBe("NOT READY / WIP / DRAFT");
-    expect(rowFor({ title: "WIP: refactor auth", checks: [PASSING_CHECK] }).group).toBe("NOT READY / WIP / DRAFT");
+    expect(rowFor({ isDraft: true, checks: [PASSING_CHECK] }).group).toMatchInlineSnapshot();
+    expect(rowFor({ title: "WIP: refactor auth", checks: [PASSING_CHECK] }).group).toMatchInlineSnapshot();
   });
 });

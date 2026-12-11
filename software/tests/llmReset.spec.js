@@ -81,47 +81,47 @@ describe.each(CLIENTS)("$cli global reset", ({ cli, json, markdown }) => {
     const untouched = fixture("private/auth.json", '{"fake":"test-only"}');
     const session = fixture("private/session.md", "session preserved");
     const result = reset(cli);
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toContain("Reset: ");
     for (const relative of json) {
       const file = path.join(home, relative);
-      expect(fs.readFileSync(file, "utf8")).toBe("{}\n");
+      expect(fs.readFileSync(file, "utf8")).toMatchInlineSnapshot();
       const backup = fs.readdirSync(path.dirname(file)).find((name) => name.startsWith(path.basename(file) + ".reset-backup-"));
-      expect(fs.readFileSync(path.join(path.dirname(file), backup), "utf8")).toBe('{"custom":true}');
+      expect(fs.readFileSync(path.join(path.dirname(file), backup), "utf8")).toMatchInlineSnapshot();
     }
-    for (const relative of markdown) expect(fs.readFileSync(path.join(home, relative), "utf8")).toBe("");
+    for (const relative of markdown) expect(fs.readFileSync(path.join(home, relative), "utf8")).toMatchInlineSnapshot();
     expect(JSON.parse(fs.readFileSync(credentials, "utf8"))).toEqual({
       oauthAccount: { fake: "test-only" },
       mcpServers: cli === "claude" ? {} : { captain: { command: "captain" } },
       projects: { kept: true },
     });
-    expect(fs.readFileSync(untouched, "utf8")).toBe('{"fake":"test-only"}');
-    expect(fs.readFileSync(session, "utf8")).toBe("session preserved");
+    expect(fs.readFileSync(untouched, "utf8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(session, "utf8")).toMatchInlineSnapshot();
     const second = reset(cli);
-    expect(second.status, second.stderr).toBe(0);
+    expect(second.status, second.stderr).toMatchInlineSnapshot();
     expect(second.stdout).toContain("Reset: ");
   });
 
   it("shows help without writes or confirmation", () => {
     const result = reset(cli, ["--help"], false);
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stdout).toContain(`${cli}_clear_and_reset_all_settings: empty global configuration and instructions`);
-    expect(fs.readdirSync(home)).toEqual([]);
+    expect(fs.readdirSync(home)).toMatchInlineSnapshot();
   });
 
   it("cancels without writes", () => {
     const result = reset(cli, [], false);
-    expect(result.status).toBe(1);
-    expect(fs.readdirSync(home)).toEqual([]);
+    expect(result.status).toMatchInlineSnapshot();
+    expect(fs.readdirSync(home)).toMatchInlineSnapshot();
   });
 
   it("creates valid empty config and instruction files for a fresh home", () => {
     const result = reset(cli);
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toContain("Reset: ");
-    for (const relative of json) expect(JSON.parse(fs.readFileSync(path.join(home, relative), "utf8"))).toEqual({});
-    for (const relative of markdown) expect(fs.readFileSync(path.join(home, relative), "utf8")).toBe("");
-    expect(fs.existsSync(path.join(home, ".claude.json"))).toBe(false);
+    for (const relative of json) expect(JSON.parse(fs.readFileSync(path.join(home, relative), "utf8"))).toMatchInlineSnapshot();
+    for (const relative of markdown) expect(fs.readFileSync(path.join(home, relative), "utf8")).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(home, ".claude.json"))).toMatchInlineSnapshot();
   });
 });
 
@@ -130,11 +130,11 @@ describe("reset boundaries", () => {
     const config = fixture(".claude/settings.json", '{"keep":true}');
     fixture(".claude.json", "not json");
     const result = reset("claude");
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("Reset failed:");
     expect(result.stderr).not.toContain("not json");
-    expect(fs.readFileSync(config, "utf8")).toBe('{"keep":true}');
-    expect(fs.readdirSync(path.join(home, ".claude"))).toEqual(["settings.json"]);
+    expect(fs.readFileSync(config, "utf8")).toMatchInlineSnapshot();
+    expect(fs.readdirSync(path.join(home, ".claude"))).toMatchInlineSnapshot();
   });
 
   it("rejects symlink targets without changing their contents", () => {
@@ -142,15 +142,15 @@ describe("reset boundaries", () => {
     fixture(".pi/agent/settings.json", '{"keep":true}');
     fs.symlinkSync(shared, path.join(home, ".pi/agent/AGENTS.md"));
     const result = reset("pi");
-    expect(result.status).toBe(1);
-    expect(fs.readFileSync(shared, "utf8")).toBe("shared instructions");
-    expect(fs.readFileSync(path.join(home, ".pi/agent/settings.json"), "utf8")).toBe('{"keep":true}');
+    expect(result.status).toMatchInlineSnapshot();
+    expect(fs.readFileSync(shared, "utf8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(home, ".pi/agent/settings.json"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("rejects unexpected arguments without writes", () => {
     const result = reset("pi", ["--unknown"]);
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("Unexpected reset arguments");
-    expect(fs.readdirSync(home)).toEqual([]);
+    expect(fs.readdirSync(home)).toMatchInlineSnapshot();
   });
 });

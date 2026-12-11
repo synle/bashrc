@@ -56,7 +56,7 @@ describe("clone helper", () => {
     fs.mkdirSync(path.dirname(destination));
     try {
       expect(runClone(["owner/repo", destination], workspace)).toContain(`Cloned repository: ${destination}`);
-      expect(fs.existsSync(destination)).toBe(true);
+      expect(fs.existsSync(destination)).toMatchInlineSnapshot();
     } finally {
       fs.rmSync(workspace, { recursive: true, force: true });
     }

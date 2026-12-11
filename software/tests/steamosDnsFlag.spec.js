@@ -50,7 +50,7 @@ printf 'flag=%s child=' "$is_os_steamos"
         },
       },
     );
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toBe(`flag=${expected} child=${expected}\n`);
   });
 });

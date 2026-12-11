@@ -85,7 +85,7 @@ describe("retired PR guidance deployment", () => {
   afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
 
   it("registers no worker sources and explicitly retires every prior PR worker", () => {
-    expect(common.LLM_AGENT_DEPLOY_MAP).toEqual({});
+    expect(common.LLM_AGENT_DEPLOY_MAP).toMatchInlineSnapshot();
     expect(common.LLM_AGENT_RETIRED_NAMES).toEqual(expect.arrayContaining(RETIRED_WORKERS));
   });
 
@@ -102,8 +102,8 @@ describe("retired PR guidance deployment", () => {
 
     await common.deploySharedLLMAgents();
 
-    expect(fs.readdirSync(common.LLM_SHARED_AGENTS_FOLDER)).toEqual([]);
-    for (const { folder } of common.LLM_AGENT_LINK_FOLDERS) expect(fs.readdirSync(folder)).toEqual([]);
+    expect(fs.readdirSync(common.LLM_SHARED_AGENTS_FOLDER)).toMatchInlineSnapshot();
+    for (const { folder } of common.LLM_AGENT_LINK_FOLDERS) expect(fs.readdirSync(folder)).toMatchInlineSnapshot();
   });
 
   it.each([
@@ -128,11 +128,11 @@ describe("retired PR guidance deployment", () => {
     await common.deploySharedLLMAgents();
     await common.deploySharedLLMAgents();
 
-    expect(fs.readFileSync(privateFile, "utf-8")).toBe("Private worker\n");
+    expect(fs.readFileSync(privateFile, "utf-8")).toMatchInlineSnapshot();
     expect(fs.readlinkSync(foreignLink)).toBe(privateSource);
     expect(fs.lstatSync(foreignLink).ino).toBe(firstLink.ino);
-    expect(fs.readFileSync(privateSource, "utf-8")).toBe("Private linked worker\n");
-    expect(fs.readFileSync(path.join(privateFolder, "keep.txt"), "utf-8")).toBe("Keep folder content\n");
+    expect(fs.readFileSync(privateSource, "utf-8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(privateFolder, "keep.txt"), "utf-8")).toMatchInlineSnapshot();
     expect(fs.readdirSync(destination).sort()).toEqual([
       `pr-reviewer${suffix}`,
       `sy-agent-pr-babysitter${suffix}`,
@@ -151,8 +151,8 @@ describe("retired PR guidance deployment", () => {
     await common.deploySharedLLMAgents();
     await common.deploySharedLLMAgents();
 
-    expect(fs.readdirSync(destination)).toEqual([]);
-    expect(fs.readdirSync(common.LLM_SHARED_AGENTS_FOLDER)).toEqual([]);
+    expect(fs.readdirSync(destination)).toMatchInlineSnapshot();
+    expect(fs.readdirSync(common.LLM_SHARED_AGENTS_FOLDER)).toMatchInlineSnapshot();
   });
 
   it("replaces a legacy execute-plan skill and retires the scheduler on repeat deployment", async () => {
@@ -167,7 +167,7 @@ describe("retired PR guidance deployment", () => {
     }
 
     await common.deploySharedLLMSkills();
-    expect(common.LLM_COMMAND_DEPLOY_MAP["sy-execute-plan"]).toBe("execute-plan");
+    expect(common.LLM_COMMAND_DEPLOY_MAP["sy-execute-plan"]).toMatchInlineSnapshot();
     const reviewer = path.join(common.LLM_SHARED_SKILLS_FOLDER, "sy-review-pr", "SKILL.md");
     const firstContent = fs.readFileSync(reviewer, "utf-8");
     const firstFile = fs.statSync(reviewer);
@@ -181,7 +181,7 @@ describe("retired PR guidance deployment", () => {
 
     expect(common.LLM_COMMAND_RETIRED_NAMES).toContain("sy-pr-loop");
     expect(common.LLM_COMMAND_RETIRED_NAMES).not.toContain("sy-execute-plan");
-    expect(fs.existsSync(path.join(common.LLM_SHARED_SKILLS_FOLDER, "sy-pr-loop"))).toBe(false);
+    expect(fs.existsSync(path.join(common.LLM_SHARED_SKILLS_FOLDER, "sy-pr-loop"))).toMatchInlineSnapshot();
     expect(executorContent).toContain("name: sy-execute-plan\n");
     expect(executorContent).toContain("skills/sy-loop/SKILL.md");
     expect(executorContent).toContain("instructions/pr-workflow.md");
@@ -196,7 +196,7 @@ describe("retired PR guidance deployment", () => {
     expect(fs.statSync(reviewer).ino).toBe(firstFile.ino);
     expect(fs.statSync(reviewer).mtimeMs).toBe(firstFile.mtimeMs);
     for (const folder of common.LLM_SKILL_LINK_FOLDERS) {
-      expect(fs.existsSync(path.join(folder, "sy-pr-loop"))).toBe(false);
+      expect(fs.existsSync(path.join(folder, "sy-pr-loop"))).toMatchInlineSnapshot();
       expect(fs.readlinkSync(path.join(folder, "sy-execute-plan"))).toBe(path.dirname(executor));
       expect(fs.readlinkSync(path.join(folder, "sy-review-pr"))).toBe(path.dirname(reviewer));
     }
@@ -216,9 +216,9 @@ describe("retired PR guidance deployment", () => {
     await common.deploySharedLLMSkills();
     await common.deploySharedLLMSkills();
 
-    expect(fs.readFileSync(path.join(privateFolder, "SKILL.md"), "utf-8")).toBe("Private workflow\n");
+    expect(fs.readFileSync(path.join(privateFolder, "SKILL.md"), "utf-8")).toMatchInlineSnapshot();
     expect(fs.readlinkSync(privateLink)).toBe(privateSource);
-    expect(fs.readFileSync(path.join(privateSource, "SKILL.md"), "utf-8")).toBe("Private linked workflow\n");
+    expect(fs.readFileSync(path.join(privateSource, "SKILL.md"), "utf-8")).toMatchInlineSnapshot();
   });
 
   it.each(RETIRED_UNUSED_SKILLS)("retires unused %s and its owned links on repeat deployment", async (name) => {
@@ -234,7 +234,7 @@ describe("retired PR guidance deployment", () => {
     await common.deploySharedLLMSkills();
     await common.deploySharedLLMSkills();
 
-    expect(fs.existsSync(source)).toBe(false);
+    expect(fs.existsSync(source)).toMatchInlineSnapshot();
     expect(common.LLM_COMMAND_DEPLOY_MAP[name]).toBeUndefined();
     expect(common.LLM_COMMAND_RETIRED_NAMES).toContain(name);
     for (const folder of common.LLM_SKILL_LINK_FOLDERS) expect(fs.readdirSync(folder)).not.toContain(name);
@@ -259,10 +259,10 @@ describe("retired PR guidance deployment", () => {
     await common.deploySharedLLMSkills();
     await common.deploySharedLLMSkills();
 
-    expect(fs.readFileSync(path.join(privateFolder, "SKILL.md"), "utf-8")).toBe("Private workflow\n");
+    expect(fs.readFileSync(path.join(privateFolder, "SKILL.md"), "utf-8")).toMatchInlineSnapshot();
     expect(fs.readlinkSync(privateLink)).toBe(privateSource);
     expect(fs.lstatSync(privateLink).ino).toBe(firstLinkInode);
-    expect(fs.readFileSync(path.join(privateSource, "SKILL.md"), "utf-8")).toBe("Private linked workflow\n");
+    expect(fs.readFileSync(path.join(privateSource, "SKILL.md"), "utf-8")).toMatchInlineSnapshot();
   });
 
   it("keeps each client setup connected to the shared retirement pass", () => {

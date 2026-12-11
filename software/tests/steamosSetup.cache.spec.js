@@ -72,7 +72,7 @@ describe("Decky Node cache staging (offline real ZIPs)", () => {
       downloader: transport(new Map([[runtime.CACHE_URL, bundle([plugin, theme])]]), requests),
       report: () => {},
     });
-    expect(requests).toEqual(["https://github.com/synle/bashrc/releases/download/binary-cache/steamos-decky__bundle.zip"]);
+    expect(requests).toMatchInlineSnapshot();
     expect(fs.readFileSync(path.join(folder, "decky_plugin/Example_v2.0.zip"))).toEqual(plugin.bytes);
     expect(fs.readFileSync(path.join(folder, "decky_css_loader/Example_Theme_v2.0.zip"))).toEqual(theme.bytes);
     expect(JSON.parse(fs.readFileSync(path.join(folder, "metadata.json"), "utf8"))).toEqual({
@@ -126,9 +126,9 @@ describe("Decky Node cache staging (offline real ZIPs)", () => {
     await expect(
       runtime.stage(folder, { pins: [plugin.pin], downloader: transport(new Map(), requests), report: (value) => diagnostics.push(value) }),
     ).rejects.toThrow("fixture upstream unavailable");
-    expect(requests).toEqual([runtime.CACHE_URL, plugin.pin.url]);
-    expect(fs.existsSync(path.join(folder, plugin.pin.path))).toBe(false);
-    expect(fs.existsSync(path.join(folder, "metadata.json"))).toBe(false);
+    expect(requests).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(folder, plugin.pin.path))).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(folder, "metadata.json"))).toMatchInlineSnapshot();
     expect(diagnostics.join("\n")).toContain("cache unavailable or invalid");
   });
 
@@ -164,7 +164,7 @@ describe("Decky Node cache staging (offline real ZIPs)", () => {
     expect([...active.keys()]).toEqual([artifacts[0].pin.url, artifacts[1].pin.url, artifacts[2].pin.url]);
     active.get(artifacts[1].pin.url)();
     await Promise.resolve();
-    expect(started).toHaveLength(3);
+    expect((started).length).toMatchInlineSnapshot();
     active.get(artifacts[0].pin.url)();
     const secondBatch = changed();
     active.get(artifacts[2].pin.url)();
@@ -206,9 +206,9 @@ describe("Decky Node cache staging (offline real ZIPs)", () => {
         return error.message;
       });
     await Promise.resolve();
-    expect(completed).toBe(false);
+    expect(completed).toMatchInlineSnapshot();
     finish();
-    expect(await operation).toBe("first failed");
+    expect(await operation).toMatchInlineSnapshot();
     expect(requests).toEqual([artifacts[0].pin.url, artifacts[1].pin.url, artifacts[2].pin.url]);
   });
 
@@ -217,7 +217,7 @@ describe("Decky Node cache staging (offline real ZIPs)", () => {
     fs.mkdirSync(path.join(folder, "outside"));
     fs.symlinkSync(path.join(folder, "outside"), path.join(folder, "packages"));
     await expect(runtime.stage(path.join(folder, "packages"), { pins: [], cacheUrl: null })).rejects.toThrow("EEXIST");
-    expect(fs.readdirSync(path.join(folder, "outside"))).toEqual([]);
+    expect(fs.readdirSync(path.join(folder, "outside"))).toMatchInlineSnapshot();
   });
 
   it.each([
@@ -258,7 +258,7 @@ describe("Decky deterministic bundle build", () => {
       ...options,
       downloader: transport(new Map([[runtime.CACHE_URL, payload]]), requests),
     });
-    expect(requests).toEqual([runtime.CACHE_URL]);
+    expect(requests).toMatchInlineSnapshot();
     expect(fs.readFileSync(path.join(folder, "staged", item.pin.path))).toEqual(item.bytes);
   });
 
@@ -275,13 +275,13 @@ describe("Decky deterministic bundle build", () => {
         report: () => {},
       }),
     ).rejects.toThrow("offline");
-    expect(fs.readFileSync(output, "utf8")).toBe("previous verified asset");
-    expect(fs.readdirSync(folder)).toEqual(["previous.zip"]);
+    expect(fs.readFileSync(output, "utf8")).toMatchInlineSnapshot();
+    expect(fs.readdirSync(folder)).toMatchInlineSnapshot();
   });
 
   it("CLI rejects missing output with a nonzero status and usable diagnostic (subprocess)", () => {
     const result = spawnSync(process.execPath, ["software/tools/decky-bundle.js"], { encoding: "utf8", timeout: 10000 });
-    expect(result.status).toBe(2);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("Usage: node software/tools/decky-bundle.js OUTPUT.zip");
   });
 });

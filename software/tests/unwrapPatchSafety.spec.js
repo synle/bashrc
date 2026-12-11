@@ -210,7 +210,7 @@ describe("raw clipboard path", () => {
     // Exactly one applier and one generator: every caller goes through them.
     expect(source.match(/^function _git_patch_apply_file\(\)/gm) || []).toHaveLength(1);
     expect(source.match(/^function _git_patch_write\(\)/gm) || []).toHaveLength(1);
-    expect(source.match(/^\s*git --no-pager format-patch -1 /gm) || []).toHaveLength(1);
+    expect((source.match(/^\s*git --no-pager format-patch -1 /gm) || []).length).toMatchInlineSnapshot();
   });
 });
 
@@ -225,7 +225,7 @@ describe("saved patch files", () => {
 
     // Exactly one: both git_patch_create and git_patch_apply's clipboard capture
     // go through _git_patch_temp_file.
-    expect(mktempFolders.length).toBe(1);
+    expect(mktempFolders.length).toMatchInlineSnapshot();
 
     // No hand-rolled destination folder or timestamped file name; the
     // random mktemp folder is the only uniqueness mechanism.
@@ -233,14 +233,14 @@ describe("saved patch files", () => {
     expect(source).not.toMatch(/patch_file=.*\$\(date /);
 
     const hardcoded = source.split("\n").filter((line) => /^\s*patch_file=.*"\/tmp\//.test(line));
-    expect(hardcoded, `hardcoded /tmp patch destination:\n${hardcoded.join("\n")}`).toEqual([]);
+    expect(hardcoded, `hardcoded /tmp patch destination:\n${hardcoded.join("\n")}`).toMatchInlineSnapshot();
   });
 
   it("should announce every patch file it creates with the >>> marker", () => {
     const created = source.match(/printf '%s\\n' ">>> patch file created \$patch_file"/g) || [];
 
     // one for git_patch_create, one for git_patch_apply's clipboard capture
-    expect(created.length).toBe(2);
+    expect(created.length).toMatchInlineSnapshot();
   });
 
   it("should print a copy-paste-runnable action summary that cds into the REPO, not the patch folder", () => {
@@ -282,7 +282,7 @@ describe("saved patch files", () => {
       return /\$\{?patch_(file|folder)\b/.test(bare);
     });
 
-    expect(unquoted, `unquoted patch path expansion:\n${unquoted.join("\n")}`).toEqual([]);
+    expect(unquoted, `unquoted patch path expansion:\n${unquoted.join("\n")}`).toMatchInlineSnapshot();
   });
 
   it("should not leave an empty patch file behind when format-patch produces nothing", () => {

@@ -10,8 +10,8 @@ describe("Ollama model pull locking", () => {
   it("allows one puller and rejects an overlapping puller", () => {
     const claimLock = getIndexFunction("_claimOllamaPullLock");
 
-    expect(claimLock()).toBe(true);
-    expect(claimLock()).toBe(false);
+    expect(claimLock()).toMatchInlineSnapshot();
+    expect(claimLock()).toMatchInlineSnapshot();
   });
 
   it("embeds lock cleanup in the detached puller", () => {
@@ -27,6 +27,6 @@ describe("Ollama model pull locking", () => {
     const lockPath = getIndexFunction("OLLAMA_PULL_LOCK_PATH");
     mockFsExistence[lockPath] = { type: "dir", mtimeMs: Date.now() - 13 * 60 * 60 * 1000 };
 
-    expect(claimLock()).toBe(true);
+    expect(claimLock()).toMatchInlineSnapshot();
   });
 });

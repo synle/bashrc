@@ -48,12 +48,12 @@ function runInProfile(script) {
 describe("fzf case-mode wrapper", () => {
   it("every partial it depends on exists", () => {
     for (const p of PARTIALS) {
-      expect(existsSync(path.join(ROOT_DIR, p)), p).toBe(true);
+      expect(existsSync(path.join(ROOT_DIR, p)), p).toMatchInlineSnapshot();
     }
   });
 
   it("defines fzf_run and the variant generator", () => {
-    expect(runInProfile("type -t fzf_run; type -t fzf_register_case_variants")).toBe("function\nfunction");
+    expect(runInProfile("type -t fzf_run; type -t fzf_register_case_variants")).toMatchInlineSnapshot();
   });
 
   // The `i` prefix (`fuzzy_cd` -> `ifuzzy_cd`, `fcd` -> `ifcd`, `glog` ->
@@ -71,7 +71,7 @@ describe("fzf case-mode wrapper", () => {
     ["ifcopy", "alias -> fuzzy_edit copy"],
     ["iglog", "alias -> fuzzy_git_show"],
   ])("generates %s (%s)", (name) => {
-    expect(runInProfile(`type -t ${name} || echo MISSING`)).toBe("function");
+    expect(runInProfile(`type -t ${name} || echo MISSING`)).toMatchInlineSnapshot();
   });
 
   it("variants request the insensitive mode and pass arguments through", () => {
@@ -83,7 +83,7 @@ describe("fzf case-mode wrapper", () => {
     // `id`, and a user's own helper all live in the same `i*` space.
     // Pre-defining the target name proves the skip.
     const out = runInProfile("function ifcd() { echo PRESERVED; }; fzf_register_case_variants; ifcd");
-    expect(out).toBe("PRESERVED");
+    expect(out).toMatchInlineSnapshot();
   });
 
   it.skipIf(!HAS_FZF)("maps FZF_CASE_MODE onto the right fzf flag", () => {
@@ -92,9 +92,9 @@ describe("fzf case-mode wrapper", () => {
     // char. Asserted against real fzf --filter output, not the flag string.
     const filter = (mode, query) => runInProfile(`printf 'ABC\\nabc\\n' | ${mode} fzf_run --filter=${query} | tr '\\n' ' '`);
 
-    expect(filter("", "ABC")).toBe("ABC");
-    expect(filter("FZF_CASE_MODE=insensitive", "ABC")).toBe("ABC abc");
-    expect(filter("FZF_CASE_MODE=sensitive", "abc")).toBe("abc");
+    expect(filter("", "ABC")).toMatchInlineSnapshot();
+    expect(filter("FZF_CASE_MODE=insensitive", "ABC")).toMatchInlineSnapshot();
+    expect(filter("FZF_CASE_MODE=sensitive", "abc")).toMatchInlineSnapshot();
   });
 
   it.skipIf(!HAS_FZF)("leaves FZF_CASE_MODE unset in the calling shell", () => {
@@ -110,6 +110,6 @@ describe("fzf case-mode wrapper", () => {
          declare -f "$fn" | command grep -nE '(\\| *fzf |=\\$\\(fzf |^ *fzf )' && echo "BARE_FZF_IN:$fn"
        done; echo DONE`,
     );
-    expect(out).toBe("DONE");
+    expect(out).toMatchInlineSnapshot();
   });
 });

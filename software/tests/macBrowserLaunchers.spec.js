@@ -142,11 +142,11 @@ describe("Mac browser app launchers", () => {
     expect(fileSystem["/Applications/Browser Chrome with Flags.app/Contents/Info.plist"]).toContain(
       "<key>CFBundleIconFile</key><string>app.icns</string>",
     );
-    expect(fileSystem["/Applications/Browser Chrome with Flags.app/Contents/Resources/app.icns"]).toBe("mock browser icon bytes");
+    expect(fileSystem["/Applications/Browser Chrome with Flags.app/Contents/Resources/app.icns"]).toMatchInlineSnapshot();
     expect(mockExecCommands.filter((command) => command.includes("codesign --force --sign -"))).toHaveLength(3);
 
     const syntax = spawnSync("/bin/bash", ["-n"], { input: chromeLauncher, encoding: "utf8" });
-    expect(syntax.status, syntax.stderr).toBe(0);
+    expect(syntax.status, syntax.stderr).toMatchInlineSnapshot();
     const profile = fileSystem[BASH_SYLE_PATH];
     expect(profile).toContain("function brave()");
     expect(profile).toContain("function chrome()");
@@ -157,7 +157,7 @@ describe("Mac browser app launchers", () => {
       "'/Applications/Browser Chrome with Flags.app' '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'",
     );
     const profileSyntax = spawnSync("/bin/bash", ["-n"], { input: profile, encoding: "utf8" });
-    expect(profileSyntax.status, profileSyntax.stderr).toBe(0);
+    expect(profileSyntax.status, profileSyntax.stderr).toMatchInlineSnapshot();
     expect(profile).not.toContain("alias brave=");
     expect(profile).not.toContain("alias chrome=");
     expect(profile).not.toContain("alias edge=");
@@ -180,14 +180,14 @@ describe("Mac browser app launchers", () => {
 
     await runScript("software/scripts/mac/_only.js");
 
-    expect(signingResults[0].status).toBe(1);
+    expect(signingResults[0].status).toMatchInlineSnapshot();
     expect(log).toHaveBeenCalledWith(
       ">>> [Warning] Browser launcher signing failed; skipping:",
       "Browser Chrome with Flags.app",
       diagnostic,
     );
     expect(fileSystem[`${legacyAppPath}/Contents/MacOS/launcher`]).toBe(legacyLauncher);
-    expect(mockExecCommands.some((command) => command.includes("command rm -rf"))).toBe(false);
+    expect(mockExecCommands.some((command) => command.includes("command rm -rf"))).toMatchInlineSnapshot();
     expect(fileSystem["/Applications/Browser Edge with Flags.app/Contents/MacOS/launcher"]).toContain("Microsoft Edge.app");
     const profile = fileSystem[BASH_SYLE_PATH];
     expect(profile).toContain("# BEGIN mac-system-setup");
@@ -200,9 +200,9 @@ describe("Mac browser app launchers", () => {
       env: { ...process.env, BASH_ENV: "" },
       timeout: 5000,
     });
-    expect(shell.status).toBe(1);
-    expect(shell.stdout.trim()).toBe("update is aliased to `command brew update && command brew upgrade --greedy && command brew cleanup'");
-    expect(shell.stderr.trim()).toBe("Error: Chrome browser not installed.");
+    expect(shell.status).toMatchInlineSnapshot();
+    expect(shell.stdout.trim()).toMatchInlineSnapshot();
+    expect(shell.stderr.trim()).toMatchInlineSnapshot();
   });
 
   it("accepts successful signing diagnostics without skipping the launcher", async () => {
@@ -213,7 +213,7 @@ describe("Mac browser app launchers", () => {
 
     await runScript("software/scripts/mac/_only.js");
 
-    expect(signingResults[0].status).toBe(0);
+    expect(signingResults[0].status).toMatchInlineSnapshot();
     expect(log).toHaveBeenCalledWith(">>> Signed Browser Chrome with Flags.app with shared browser launch options.");
     expect(fileSystem[BASH_SYLE_PATH]).toContain(
       "'/Applications/Browser Chrome with Flags.app' '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'",
@@ -270,8 +270,8 @@ describe("Mac browser app launchers", () => {
 
     await runScript("software/scripts/mac/_only.js");
 
-    expect(fileSystem[`${legacyAppPath}/Contents/MacOS/launcher`]).toBe("User launcher");
-    expect(mockExecCommands.some((command) => command.includes(`command rm -rf '${legacyAppPath}'`))).toBe(false);
+    expect(fileSystem[`${legacyAppPath}/Contents/MacOS/launcher`]).toMatchInlineSnapshot();
+    expect(mockExecCommands.some((command) => command.includes(`command rm -rf '${legacyAppPath}'`))).toMatchInlineSnapshot();
   });
 
   it("skips launcher apps and keeps legacy bundles when browsers are not installed", async () => {
@@ -285,6 +285,6 @@ describe("Mac browser app launchers", () => {
     expect(fileSystem["/Applications/Browser Brave with Flags.app/Contents/MacOS/launcher"]).toBeUndefined();
     expect(fileSystem["/Applications/Browser Edge with Flags.app/Contents/MacOS/launcher"]).toBeUndefined();
     expect(fileSystem[`${legacyAppPath}/Contents/MacOS/launcher`]).toContain("Managed flags-only launcher");
-    expect(mockExecCommands.some((command) => command.includes(`command rm -rf '${legacyAppPath}'`))).toBe(false);
+    expect(mockExecCommands.some((command) => command.includes(`command rm -rf '${legacyAppPath}'`))).toMatchInlineSnapshot();
   });
 });

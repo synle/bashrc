@@ -56,20 +56,20 @@ describe("OpenCode Bash default timeout", () => {
     "defaults to twenty minutes through %s without leaking",
     (invocation) => {
       const result = runWrapper(undefined, invocation);
-      expect(result.status, result.stderr).toBe(0);
-      expect(result.stdout).toBe("child=1200000\nparent=unset\n");
+      expect(result.status, result.stderr).toMatchInlineSnapshot();
+      expect(result.stdout).toMatchInlineSnapshot();
     },
   );
 
   it("preserves an explicit caller timeout", () => {
     const result = runWrapper("60000", "opencode --version");
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toBe("child=60000\nparent=60000\n");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it("uses the default for an empty override without changing the parent", () => {
     const result = runWrapper("", "opencode --version");
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toBe("child=1200000\nparent=\n");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 });

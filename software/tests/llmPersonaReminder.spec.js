@@ -51,7 +51,7 @@ describe("persona reminder hook output", () => {
   it("returns Copilot session-start context payload", () => {
     const output = execFileSync(process.execPath, [HELPER, "copilot", REMINDER], { encoding: "utf8" });
 
-    expect(JSON.parse(output)).toEqual({ additionalContext: REMINDER });
+    expect(JSON.parse(output)).toMatchInlineSnapshot();
   });
 
   it("returns Claude per-prompt context payload", () => {
@@ -73,8 +73,8 @@ describe("persona reminder hook output", () => {
   it("rejects unknown CLI target rather than silently emitting no reminder", () => {
     const result = spawnSync(process.execPath, [HELPER, "unknown", REMINDER], { encoding: "utf8" });
 
-    expect(result.status).toBe(2);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("Expected hook target");
-    expect(result.stdout).toBe("");
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 });

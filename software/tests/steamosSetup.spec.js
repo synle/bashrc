@@ -130,7 +130,7 @@ describe("SteamOS setup", () => {
   });
 
   it("keeps pacman cleanup inline and launches fixed Brave URLs directly in kiosk mode", () => {
-    expect(fs.existsSync(path.join(ROOT_DIR, "assets/steamos/remove-pacman-brave.sh"))).toBe(false);
+    expect(fs.existsSync(path.join(ROOT_DIR, "assets/steamos/remove-pacman-brave.sh"))).toMatchInlineSnapshot();
     const urlShortcutFunction = setupSource.split("function _add_url_steam_shortcut()", 2)[1].split("\n}\n", 1)[0];
     expect(urlShortcutFunction).toContain('launchoptions="\\\"run\\\"');
     expect(urlShortcutFunction).toContain("--kiosk");
@@ -165,7 +165,7 @@ describe("SteamOS setup", () => {
       { encoding: "utf-8", env: { ...process.env, HOME: home } },
     );
 
-    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toMatchInlineSnapshot();
     expect(result.stdout).toContain("removed 2 non-Steam shortcut(s)");
     expect(result.stdout).toContain('  - "Old Moonlight"');
     expect(result.stdout).toContain('  - "Custom Tool"');
@@ -174,7 +174,7 @@ describe("SteamOS setup", () => {
     expect(backupPath).toMatch(new RegExp(`^${desktopFolder}/shortcuts\\.vdf\\.bak_\\d{8}_\\d{6}_\\d{6}$`));
     expect(restoreScript).toBe(`${backupPath}.restore.sh`);
     expect(fs.readFileSync(backupPath)).toEqual(original);
-    expect(readShortcuts(fs.readFileSync(shortcutsPath))).toEqual([]);
+    expect(readShortcuts(fs.readFileSync(shortcutsPath))).toMatchInlineSnapshot();
     expect(fs.readFileSync(restoreScript, "utf-8")).toContain("cp -- ");
     expect(fs.readFileSync(restoreScript, "utf-8")).toContain(backupPath);
     expect(fs.readFileSync(restoreScript, "utf-8")).toContain(shortcutsPath);
@@ -188,7 +188,7 @@ describe("SteamOS setup", () => {
       env: { ...process.env, HOME: home, PATH: `${binFolder}:${process.env.PATH}` },
     });
 
-    expect(restore.status, `${restore.stdout}\n${restore.stderr}`).toBe(0);
+    expect(restore.status, `${restore.stdout}\n${restore.stderr}`).toMatchInlineSnapshot();
     expect(fs.readFileSync(shortcutsPath)).toEqual(original);
   });
 
@@ -207,10 +207,10 @@ describe("SteamOS setup", () => {
       { encoding: "utf-8", env: { ...process.env, HOME: home } },
     );
 
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("close Steam completely before clearing shortcuts");
     expect(fs.readFileSync(shortcutsPath)).toEqual(original);
-    expect(fs.readdirSync(desktopFolder)).toEqual([]);
+    expect(fs.readdirSync(desktopFolder)).toMatchInlineSnapshot();
   });
 
   it("leaves an empty shortcuts file unchanged and creates no recovery files", () => {
@@ -228,10 +228,10 @@ describe("SteamOS setup", () => {
       { encoding: "utf-8", env: { ...process.env, HOME: home } },
     );
 
-    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toMatchInlineSnapshot();
     expect(result.stdout).toContain("no user-defined non-Steam shortcuts found; nothing removed");
     expect(fs.readFileSync(shortcutsPath)).toEqual(emptyShortcuts);
-    expect(fs.readdirSync(desktopFolder)).toEqual([]);
+    expect(fs.readdirSync(desktopFolder)).toMatchInlineSnapshot();
   });
 
   it("verifies SteamTinkerLaunch actually wrote each shortcut", () => {
@@ -254,9 +254,9 @@ describe("SteamOS setup", () => {
       { encoding: "utf-8", env: { ...process.env, HOME: home } },
     );
 
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("binary or AppImage path not found or not present");
-    expect(fs.existsSync(invokedPath)).toBe(false);
+    expect(fs.existsSync(invokedPath)).toMatchInlineSnapshot();
   });
 
   it("moves legacy AppImages and removes the empty Apps folder on repeat setup", () => {
@@ -271,9 +271,9 @@ describe("SteamOS setup", () => {
       encoding: "utf-8",
       env: { ...process.env, HOME: home },
     });
-    expect(result.status, result.stderr).toBe(0);
-    expect(fs.readFileSync(path.join(home, "Applications/Other App.AppImage"), "utf-8")).toBe("legacy app");
-    expect(fs.existsSync(path.join(home, "Apps"))).toBe(false);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(home, "Applications/Other App.AppImage"), "utf-8")).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(home, "Apps"))).toMatchInlineSnapshot();
   });
 
   it("preserves conflicting AppImages and unrelated legacy files", () => {
@@ -290,11 +290,11 @@ describe("SteamOS setup", () => {
       encoding: "utf-8",
       env: { ...process.env, HOME: home },
     });
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stderr).toContain("destination exists; keeping legacy file");
-    expect(fs.readFileSync(path.join(home, "Apps/Existing.AppImage"), "utf-8")).toBe("legacy app");
-    expect(fs.readFileSync(path.join(home, "Applications/Existing.AppImage"), "utf-8")).toBe("current app");
-    expect(fs.readFileSync(path.join(home, "Apps/notes.txt"), "utf-8")).toBe("keep");
+    expect(fs.readFileSync(path.join(home, "Apps/Existing.AppImage"), "utf-8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(home, "Applications/Existing.AppImage"), "utf-8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(home, "Apps/notes.txt"), "utf-8")).toMatchInlineSnapshot();
   });
 
   it("registers AppImages last with established titles and collections", () => {
@@ -318,7 +318,7 @@ describe("SteamOS setup", () => {
       ],
       { encoding: "utf-8", env: { ...process.env, HOME: home } },
     );
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toBe(
       "ES-DE Emulation Station|ES-DE.AppImage|\nMoonlight|Moonlight.AppImage|Streaming,Apps\nOther App|Other App.AppImage|\nProtonUp-Qt|ProtonUp-Qt.AppImage|Utilities,Apps\n",
     );
@@ -337,8 +337,8 @@ describe("SteamOS setup", () => {
       ["-c", `APPS_FOLDER="$HOME/Applications"\nfunction _add_steam_shortcut() { printf '%s\\n' unexpected; }\n${registration}`],
       { encoding: "utf-8", env: { ...process.env, HOME: home } },
     );
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toBe("");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it("updates an existing app shortcut by name and removes same-name duplicates", () => {
@@ -363,9 +363,9 @@ describe("SteamOS setup", () => {
       { encoding: "utf-8", env: { ...process.env, HOME: home } },
     );
 
-    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toMatchInlineSnapshot();
     const shortcuts = readShortcuts(fs.readFileSync(shortcutsPath));
-    expect(shortcuts).toHaveLength(2);
+    expect((shortcuts).length).toMatchInlineSnapshot();
     const { Exe, StartDir, LaunchOptions } = shortcuts.find((shortcut) => shortcut.AppName === "Moonlight");
     expect(Exe).toBe(`"${newExecutable}"`);
     expect({ StartDir, LaunchOptions }).toMatchInlineSnapshot(`

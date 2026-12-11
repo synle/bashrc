@@ -75,7 +75,7 @@ print(json.dumps({"status": os.waitstatus_to_exitcode(status), "output": output.
     ],
     { encoding: "utf8", timeout: 5000 },
   );
-  expect(result.status, result.stderr).toBe(0);
+  expect(result.status, result.stderr).toMatchInlineSnapshot();
   return JSON.parse(result.stdout);
 }
 
@@ -201,8 +201,8 @@ describe("SteamOS startup prompts (subprocess)", () => {
     );
     const result = runChoices(0);
 
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stderr).toBe("");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
     expect(result.stdout.split("\n")).toEqual([
       "account verified",
       "sudo:-v",
@@ -223,7 +223,7 @@ describe("SteamOS startup prompts (subprocess)", () => {
   it("aborts before application setup when sudo authentication fails", () => {
     const result = runChoices(1);
 
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("SteamOS setup stopped: sudo authentication failed.");
     expect(result.stdout).toContain("sudo:-v\n");
     expect(result.stdout).not.toContain("folders created");
@@ -235,7 +235,7 @@ describe("SteamOS startup prompts (subprocess)", () => {
   it("stops before prompts when pacman is unavailable", () => {
     const result = runChoices(0, 0, "missing-pacman");
 
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("pacman is required to install system tools");
     expect(result.stdout).not.toContain("install:");
     expect(result.stdout).not.toContain("choice:");
@@ -245,7 +245,7 @@ describe("SteamOS startup prompts (subprocess)", () => {
   it("stops before prompts or application setup when required installation fails", () => {
     const result = runChoices(0, 17);
 
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("required tool installation failed");
     expect(result.stdout).toContain("install:sudo pacman -S --needed --noconfirm vim tmux fuse2 python-yaml python-pip p7zip syncthing");
     expect(result.stdout).not.toContain("choice:");

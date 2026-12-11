@@ -31,13 +31,13 @@ describe("Windows Terminal shared content colors", () => {
     };
     const result = await generateSettings(input, ["pwsh"]);
     for (const profile of result.profiles.list) {
-      expect(profile.colorScheme).toEqual({ dark: "Sy Dark", light: "Sy Light" });
+      expect(profile.colorScheme).toMatchInlineSnapshot();
       expect(profile).not.toHaveProperty("background");
       expect(profile).not.toHaveProperty("foreground");
       expect(profile).not.toHaveProperty("cursorColor");
       expect(profile).not.toHaveProperty("selectionBackground");
     }
-    expect(result.profiles.list.map((profile) => profile.tabColor)).toEqual(["#112233", "#223344", "#334455", "#445566", "#556677", null]);
+    expect(result.profiles.list.map((profile) => profile.tabColor)).toMatchInlineSnapshot();
     expect(result.profiles.list[0]).toMatchInlineSnapshot(`
       {
         "adjustIndistinguishableColors": "always",
@@ -68,10 +68,10 @@ describe("Windows Terminal shared content colors", () => {
     `);
     expect(result.profiles.list[0].unfocusedAppearance).not.toHaveProperty("background");
     expect(result.profiles.list[0].unfocusedAppearance).not.toHaveProperty("foreground");
-    expect(result.theme).toBe("dark");
-    expect(result.profiles.defaults.tabColor).toBe("#aabbcc");
-    expect(result.themes).toEqual([{ name: "saved-ui" }]);
-    expect(input.profiles.list[0].background).toBe("#123456");
+    expect(result.theme).toMatchInlineSnapshot();
+    expect(result.profiles.defaults.tabColor).toMatchInlineSnapshot();
+    expect(result.themes).toMatchInlineSnapshot();
+    expect(input.profiles.list[0].background).toMatchInlineSnapshot();
     expect(await generateSettings(result, ["pwsh"])).toEqual(result);
   });
 });

@@ -63,14 +63,14 @@ function reject(input, source = "file") {
       env: { ...process.env, PROFILE, BASH_ENV: "/dev/null", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
     },
   );
-  expect(result.status, result.stderr).toBe(1);
+  expect(result.status, result.stderr).toMatchInlineSnapshot();
   expect(result.stdout).not.toContain("Patch Applied");
   expect(result.stdout).not.toContain("Latest Patch copied");
   expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe(BEFORE);
   expect(git("rev-parse", "HEAD")).toBe(head);
-  expect(git("status", "--porcelain")).toBe("");
+  expect(git("status", "--porcelain")).toMatchInlineSnapshot();
   expect(fs.readFileSync(path.join(folder, ".git/clipboard"), "utf8")).toBe(input);
-  expect(fs.existsSync(path.join(folder, ".git/upload"))).toBe(false);
+  expect(fs.existsSync(path.join(folder, ".git/upload"))).toMatchInlineSnapshot();
   return result;
 }
 

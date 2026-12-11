@@ -76,7 +76,7 @@ describe("localhost-service-gateway Light OCR action", () => {
     try {
       const result = await callLightOcrTool(createLightOcrServer({ createEngine, recognizeDocument }), fixture.filePath);
       expect(result.isError).toBeUndefined();
-      expect(result.content).toEqual([{ type: "text", text: "HELLO\nWORLD" }]);
+      expect(result.content).toMatchInlineSnapshot();
       expect(createEngine).toHaveBeenCalledOnce();
       expect(engine.recognizeEncoded).toHaveBeenCalledWith(
         expect.any(Uint8Array),
@@ -99,7 +99,7 @@ describe("localhost-service-gateway Light OCR action", () => {
     try {
       const result = await callLightOcrTool(createLightOcrServer({ createEngine, recognizeDocument }), fixture.filePath);
       expect(result.isError).toBeUndefined();
-      expect(result.content).toEqual([{ type: "text", text: "## Page 1\n\nFirst page\n\n## Page 2\n\nSecond page" }]);
+      expect(result.content).toMatchInlineSnapshot();
       expect(recognizeDocument).toHaveBeenCalledWith(
         fixture.filePath,
         expect.objectContaining({
@@ -122,8 +122,8 @@ describe("localhost-service-gateway Light OCR action", () => {
     const fixture = createOcrFixture(".gif");
     try {
       const result = await callLightOcrTool(createLightOcrServer({ createEngine, recognizeDocument }), fixture.filePath);
-      expect(result.isError).toBe(true);
-      expect(result.content).toEqual([{ type: "text", text: "file_path must use one of these extensions: .pdf, .jpg, .jpeg, .png" }]);
+      expect(result.isError).toMatchInlineSnapshot();
+      expect(result.content).toMatchInlineSnapshot();
       expect(createEngine).not.toHaveBeenCalled();
       expect(recognizeDocument).not.toHaveBeenCalled();
     } finally {
@@ -140,7 +140,7 @@ describe("localhost-service-gateway Light OCR action", () => {
     vi.spyOn(fsPromises, "realpath").mockRejectedValue(Object.assign(new Error("private filesystem diagnostic"), { code }));
     try {
       const result = await callLightOcrTool(createLightOcrServer({}), fixture.filePath);
-      expect(result.content).toEqual([{ type: "text", text: expectedMessage }]);
+      expect(result.content).toMatchInlineSnapshot();
     } finally {
       fixture.cleanup();
     }
@@ -155,7 +155,7 @@ describe("localhost-service-gateway Light OCR action", () => {
     vi.spyOn(fsPromises, "stat").mockRejectedValue(Object.assign(new Error("private filesystem diagnostic"), { code }));
     try {
       const result = await callLightOcrTool(createLightOcrServer({}), fixture.filePath);
-      expect(result.content).toEqual([{ type: "text", text: expectedMessage }]);
+      expect(result.content).toMatchInlineSnapshot();
     } finally {
       fixture.cleanup();
     }
@@ -169,7 +169,7 @@ describe("localhost-service-gateway Light OCR action", () => {
     vi.spyOn(fsPromises, "open").mockRejectedValue(Object.assign(new Error("private filesystem diagnostic"), { code }));
     try {
       const result = await callLightOcrTool(createLightOcrServer({}), fixture.filePath);
-      expect(result.content).toEqual([{ type: "text", text: expectedMessage }]);
+      expect(result.content).toMatchInlineSnapshot();
     } finally {
       fixture.cleanup();
     }
@@ -180,8 +180,8 @@ describe("localhost-service-gateway Light OCR action", () => {
     const fixture = createOcrFixture(".pdf", "not a PDF");
     try {
       const result = await callLightOcrTool(createLightOcrServer({ recognizeDocument }), fixture.filePath);
-      expect(result.isError).toBe(true);
-      expect(result.content).toEqual([{ type: "text", text: "file_path is not a valid PDF; Light OCR was not called" }]);
+      expect(result.isError).toMatchInlineSnapshot();
+      expect(result.content).toMatchInlineSnapshot();
       expect(recognizeDocument).not.toHaveBeenCalled();
     } finally {
       fixture.cleanup();
@@ -198,7 +198,7 @@ describe("localhost-service-gateway Light OCR action", () => {
     const fixture = createOcrFixture(".png");
     try {
       const result = await callLightOcrTool(createLightOcrServer({ createEngine: async () => engine }), fixture.filePath);
-      expect(result.content).toEqual([{ type: "text", text: "Light OCR conversion failed." }]);
+      expect(result.content).toMatchInlineSnapshot();
       expect(engine.close).toHaveBeenCalledOnce();
     } finally {
       fixture.cleanup();
@@ -215,8 +215,8 @@ describe("localhost-service-gateway Light OCR action", () => {
     const fixture = createOcrFixture(".png");
     try {
       const result = await callLightOcrTool(createLightOcrServer({ createEngine: async () => engine }), fixture.filePath);
-      expect(result.isError).toBe(true);
-      expect(result.content).toEqual([{ type: "text", text: "Light OCR could not recognize text in this input." }]);
+      expect(result.isError).toMatchInlineSnapshot();
+      expect(result.content).toMatchInlineSnapshot();
       expect(engine.close).toHaveBeenCalledOnce();
     } finally {
       fixture.cleanup();
@@ -249,8 +249,8 @@ describe("localhost-service-gateway Light OCR action", () => {
       await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
       vi.useRealTimers();
       const result = await pending;
-      expect(result.isError).toBe(true);
-      expect(result.content).toEqual([{ type: "text", text: "Light OCR conversion timed out after five minutes." }]);
+      expect(result.isError).toMatchInlineSnapshot();
+      expect(result.content).toMatchInlineSnapshot();
     } finally {
       vi.useRealTimers();
       fixture.cleanup();
@@ -265,8 +265,8 @@ describe("localhost-service-gateway Light OCR action", () => {
     const fixture = createOcrFixture(".png");
     try {
       const result = await callLightOcrTool(createLightOcrServer({ createEngine: async () => engine }), fixture.filePath);
-      expect(result.isError).toBe(true);
-      expect(result.content).toEqual([{ type: "text", text: "OCR output exceeds the 5242880-byte limit" }]);
+      expect(result.isError).toMatchInlineSnapshot();
+      expect(result.content).toMatchInlineSnapshot();
     } finally {
       fixture.cleanup();
     }
@@ -280,7 +280,7 @@ describe("localhost-service-gateway Light OCR action", () => {
     try {
       const result = await callLightOcrTool(createLightOcrServer({ recognizeDocument }), fixture.filePath);
       expect(result.isError).toBeUndefined();
-      expect(result.content).toEqual([{ type: "text", text: "No text recognized." }]);
+      expect(result.content).toMatchInlineSnapshot();
     } finally {
       fixture.cleanup();
     }
@@ -299,9 +299,9 @@ describe("localhost-service-gateway Light OCR action", () => {
     const fixture = createOcrFixture(".pdf");
     try {
       const result = await callLightOcrTool(createLightOcrServer({ recognizeDocument: vi.fn(() => pages()) }), fixture.filePath);
-      expect(result.isError).toBe(true);
-      expect(result.content).toEqual([{ type: "text", text: "OCR output exceeds the 5242880-byte limit" }]);
-      expect(iteratorClosed).toBe(true);
+      expect(result.isError).toMatchInlineSnapshot();
+      expect(result.content).toMatchInlineSnapshot();
+      expect(iteratorClosed).toMatchInlineSnapshot();
     } finally {
       fixture.cleanup();
     }

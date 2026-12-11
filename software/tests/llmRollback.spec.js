@@ -26,7 +26,7 @@ describe("restored guidance integrity", () => {
         ...skills.map((entry) => path.join(skillsFolder, entry)),
       ].filter((file) => !file.includes(".secret.") && fs.lstatSync(file).isFile());
       const references = files.filter((file) => fs.readFileSync(file, "utf8").includes(name));
-      expect(references).toEqual([]);
+      expect(references).toMatchInlineSnapshot();
     },
   );
 

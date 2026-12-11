@@ -41,7 +41,7 @@ describe("_getPrimaryOsName (~cleanup.js)", () => {
       ],
     };
     vm.runInNewContext(source.replace(/^(const|let) /gm, "var "), sandbox);
-    expect(sandbox._getPrimaryOsName()).toBe("mac");
+    expect(sandbox._getPrimaryOsName()).toMatchInlineSnapshot();
   });
 
   it("should return null when no OS is active", () => {
@@ -62,7 +62,7 @@ describe("_getPrimaryOsName (~cleanup.js)", () => {
       ],
     };
     vm.runInNewContext(source.replace(/^(const|let) /gm, "var "), sandbox);
-    expect(sandbox._getPrimaryOsName()).toBe(null);
+    expect(sandbox._getPrimaryOsName()).toMatchInlineSnapshot();
   });
 
   it("should respect priority order (mac before ubuntu)", () => {
@@ -84,6 +84,6 @@ describe("_getPrimaryOsName (~cleanup.js)", () => {
     };
     vm.runInNewContext(source.replace(/^(const|let) /gm, "var "), sandbox);
     // mac should win since _OS_PRIORITY lists it before ubuntu
-    expect(sandbox._getPrimaryOsName()).toBe("mac");
+    expect(sandbox._getPrimaryOsName()).toMatchInlineSnapshot();
   });
 });

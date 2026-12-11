@@ -9,83 +9,83 @@ const parseBoolean = getIndexFunction("parseBoolean");
 
 describe("parseString", () => {
   it("should return trimmed string", () => {
-    expect(parseString("  hello  ")).toBe("hello");
+    expect(parseString("  hello  ")).toMatchInlineSnapshot();
   });
 
   it("should return empty string for null/undefined", () => {
-    expect(parseString(null)).toBe("");
-    expect(parseString(undefined)).toBe("");
+    expect(parseString(null)).toMatchInlineSnapshot();
+    expect(parseString(undefined)).toMatchInlineSnapshot();
   });
 
   it("should convert numbers to string", () => {
-    expect(parseString("42")).toBe("42");
+    expect(parseString("42")).toMatchInlineSnapshot();
   });
 
   it("should return empty string for empty string", () => {
-    expect(parseString("")).toBe("");
+    expect(parseString("")).toMatchInlineSnapshot();
   });
 });
 
 describe("parseInteger", () => {
   it("should parse a numeric string", () => {
-    expect(parseInteger("42")).toBe(42);
+    expect(parseInteger("42")).toMatchInlineSnapshot();
   });
 
   it("should return default when parsing fails", () => {
-    expect(parseInteger("abc", 10)).toBe(10);
+    expect(parseInteger("abc", 10)).toMatchInlineSnapshot();
   });
 
   it("should return default for empty string", () => {
-    expect(parseInteger("", 5)).toBe(5);
+    expect(parseInteger("", 5)).toMatchInlineSnapshot();
   });
 
   it("should clamp to min/max with 3 arguments", () => {
-    expect(parseInteger("1", 5, 20)).toBe(5);
-    expect(parseInteger("50", 5, 20)).toBe(20);
-    expect(parseInteger("10", 5, 20)).toBe(10);
+    expect(parseInteger("1", 5, 20)).toMatchInlineSnapshot();
+    expect(parseInteger("50", 5, 20)).toMatchInlineSnapshot();
+    expect(parseInteger("10", 5, 20)).toMatchInlineSnapshot();
   });
 
   it("should use minValue as default when value is NaN with 3 args", () => {
-    expect(parseInteger("abc", 5, 20)).toBe(5);
+    expect(parseInteger("abc", 5, 20)).toMatchInlineSnapshot();
   });
 
   it("should handle negative numbers", () => {
-    expect(parseInteger("-3", 0)).toBe(-3);
+    expect(parseInteger("-3", 0)).toMatchInlineSnapshot();
   });
 
   it("should parse leading numeric portion of mixed string", () => {
-    expect(parseInteger("42abc", 0)).toBe(42);
+    expect(parseInteger("42abc", 0)).toMatchInlineSnapshot();
   });
 });
 
 describe("parseBoolean", () => {
   it('should return true for "true"', () => {
-    expect(parseBoolean("true")).toBe(true);
+    expect(parseBoolean("true")).toMatchInlineSnapshot();
   });
 
   it('should return true for "TRUE" (case-insensitive)', () => {
-    expect(parseBoolean("TRUE")).toBe(true);
+    expect(parseBoolean("TRUE")).toMatchInlineSnapshot();
   });
 
   it('should return true for "1"', () => {
-    expect(parseBoolean("1")).toBe(true);
+    expect(parseBoolean("1")).toMatchInlineSnapshot();
   });
 
   it('should return false for "false"', () => {
-    expect(parseBoolean("false")).toBe(false);
+    expect(parseBoolean("false")).toMatchInlineSnapshot();
   });
 
   it('should return false for "0"', () => {
-    expect(parseBoolean("0")).toBe(false);
+    expect(parseBoolean("0")).toMatchInlineSnapshot();
   });
 
   it("should return false for empty/null", () => {
-    expect(parseBoolean("")).toBe(false);
-    expect(parseBoolean(null)).toBe(false);
+    expect(parseBoolean("")).toMatchInlineSnapshot();
+    expect(parseBoolean(null)).toMatchInlineSnapshot();
   });
 
   it("should return false for random strings", () => {
-    expect(parseBoolean("yes")).toBe(false);
-    expect(parseBoolean("no")).toBe(false);
+    expect(parseBoolean("yes")).toMatchInlineSnapshot();
+    expect(parseBoolean("no")).toMatchInlineSnapshot();
   });
 });

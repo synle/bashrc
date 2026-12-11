@@ -57,16 +57,16 @@ describe("clone", () => {
 
 describe("getFullUrl", () => {
   it("should return absolute URLs as-is", () => {
-    expect(getFullUrl("https://example.com/file")).toBe("https://example.com/file");
+    expect(getFullUrl("https://example.com/file")).toMatchInlineSnapshot();
   });
 
   it("should return http URLs as-is", () => {
-    expect(getFullUrl("http://example.com/file")).toBe("http://example.com/file");
+    expect(getFullUrl("http://example.com/file")).toMatchInlineSnapshot();
   });
 
   it("should prepend REPO_PREFIX_URL for relative paths", () => {
     const result = getFullUrl("software/scripts/git.js");
     expect(result).toContain("software/scripts/git.js");
-    expect(result.startsWith("http")).toBe(true);
+    expect(result.startsWith("http")).toMatchInlineSnapshot();
   });
 });

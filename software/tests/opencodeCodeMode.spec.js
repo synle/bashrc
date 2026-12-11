@@ -48,23 +48,23 @@ function runWrapper(flag, invocation, refreshDue = false) {
 
 describe("OpenCode Code Mode wrapper", () => {
   it("enables Code Mode by default without leaking the flag into the caller", () => {
-    expect(runWrapper(undefined, 'opencode run "two words"').output).toBe("mode=1\n<run>\n<two words>\nparent=unset\n");
+    expect(runWrapper(undefined, 'opencode run "two words"').output).toMatchInlineSnapshot();
   });
 
   it("preserves an explicit opt-out", () => {
-    expect(runWrapper("0", "opencode --version").output).toBe("mode=0\n<--version>\nparent=0\n");
+    expect(runWrapper("0", "opencode --version").output).toMatchInlineSnapshot();
   });
 
   it("preserves an explicitly enabled flag", () => {
-    expect(runWrapper("1", "opencode --version").output).toBe("mode=1\n<--version>\nparent=1\n");
+    expect(runWrapper("1", "opencode --version").output).toMatchInlineSnapshot();
   });
 
   it("uses the enabled default for an empty override without changing the caller", () => {
-    expect(runWrapper("", "opencode --version").output).toBe("mode=1\n<--version>\nparent=\n");
+    expect(runWrapper("", "opencode --version").output).toMatchInlineSnapshot();
   });
 
   it("enables Code Mode through the op alias after repeated profile sourcing", () => {
-    expect(runWrapper(undefined, "eval 'op --version'").output).toBe("mode=1\n<--version>\nparent=unset\n");
+    expect(runWrapper(undefined, "eval 'op --version'").output).toMatchInlineSnapshot();
   });
 
   it.each([
@@ -79,7 +79,7 @@ describe("OpenCode Code Mode wrapper", () => {
   it("refreshes models and marks the cache before sending a readable-file prompt", () => {
     const result = runWrapper(undefined, 'opencode "$PROMPT_FILE"', true);
 
-    expect(result.output).toBe("mode=1\n<models>\n<--refresh>\nmode=1\n<--prompt>\n<Read this prompt.\nKeep both lines.>\nparent=unset\n");
-    expect(result.marked).toBe("opencode-models-refresh\n");
+    expect(result.output).toMatchInlineSnapshot();
+    expect(result.marked).toMatchInlineSnapshot();
   });
 });

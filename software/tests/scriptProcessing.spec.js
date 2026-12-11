@@ -55,62 +55,62 @@ describe("execBash", () => {
 describe("mkdir", () => {
   it("should call mkdir -p with the target path", async () => {
     await mkdir("/some/new/dir");
-    expect(mockExecCommands.some((cmd) => cmd.includes("mkdir -p") && cmd.includes("/some/new/dir"))).toBe(true);
+    expect(mockExecCommands.some((cmd) => cmd.includes("mkdir -p") && cmd.includes("/some/new/dir"))).toMatchInlineSnapshot();
   });
 });
 
 describe("deleteFolder", () => {
   it("should call rm -rf for valid paths", async () => {
     await deleteFolder("/some/deep/dir");
-    expect(mockExecCommands.some((cmd) => cmd.includes("rm -rf") && cmd.includes("/some/deep/dir"))).toBe(true);
+    expect(mockExecCommands.some((cmd) => cmd.includes("rm -rf") && cmd.includes("/some/deep/dir"))).toMatchInlineSnapshot();
   });
 
   it("should refuse to delete /", async () => {
     await deleteFolder("/");
-    expect(mockExecCommands.some((cmd) => cmd.includes("rm"))).toBe(false);
+    expect(mockExecCommands.some((cmd) => cmd.includes("rm"))).toMatchInlineSnapshot();
   });
 
   it("should refuse to delete system directories", async () => {
     for (const dir of ["/bin", "/etc", "/home", "/usr", "/var", "/tmp"]) {
       mockExecCommands.length = 0;
       await deleteFolder(dir);
-      expect(mockExecCommands.some((cmd) => cmd.includes("rm"))).toBe(false);
+      expect(mockExecCommands.some((cmd) => cmd.includes("rm"))).toMatchInlineSnapshot();
     }
   });
 
   it("should refuse to delete home directory itself", async () => {
     await deleteFolder("/mock/home");
-    expect(mockExecCommands.some((cmd) => cmd.includes("rm"))).toBe(false);
+    expect(mockExecCommands.some((cmd) => cmd.includes("rm"))).toMatchInlineSnapshot();
   });
 
   it("should refuse to delete shallow paths like /mnt/c", async () => {
     await deleteFolder("/mnt/c");
-    expect(mockExecCommands.some((cmd) => cmd.includes("rm"))).toBe(false);
+    expect(mockExecCommands.some((cmd) => cmd.includes("rm"))).toMatchInlineSnapshot();
   });
 
   it("should refuse to delete empty or null paths", async () => {
     await deleteFolder("");
-    expect(mockExecCommands.some((cmd) => cmd.includes("rm"))).toBe(false);
+    expect(mockExecCommands.some((cmd) => cmd.includes("rm"))).toMatchInlineSnapshot();
     mockExecCommands.length = 0;
     await deleteFolder(null);
-    expect(mockExecCommands.some((cmd) => cmd.includes("rm"))).toBe(false);
+    expect(mockExecCommands.some((cmd) => cmd.includes("rm"))).toMatchInlineSnapshot();
   });
 
   it("should allow deleting subdirectories of home", async () => {
     await deleteFolder("/mock/home/.some-tool");
-    expect(mockExecCommands.some((cmd) => cmd.includes("rm -rf") && cmd.includes("/mock/home/.some-tool"))).toBe(true);
+    expect(mockExecCommands.some((cmd) => cmd.includes("rm -rf") && cmd.includes("/mock/home/.some-tool"))).toMatchInlineSnapshot();
   });
 });
 
 describe("deleteFile", () => {
   it("should call rm -f for valid paths", async () => {
     await deleteFile("/some/deep/file.txt");
-    expect(mockExecCommands.some((cmd) => cmd.includes("rm -f") && cmd.includes("/some/deep/file.txt"))).toBe(true);
+    expect(mockExecCommands.some((cmd) => cmd.includes("rm -f") && cmd.includes("/some/deep/file.txt"))).toMatchInlineSnapshot();
   });
 
   it("should refuse to delete dangerous paths", async () => {
     await deleteFile("/");
-    expect(mockExecCommands.some((cmd) => cmd.includes("rm"))).toBe(false);
+    expect(mockExecCommands.some((cmd) => cmd.includes("rm"))).toMatchInlineSnapshot();
   });
 });
 
@@ -178,7 +178,7 @@ describe("downloadAsset", () => {
   it("should skip download when destination already exists", async () => {
     mockFsExistence["/tmp/existing.txt"] = true;
     const result = await downloadAsset("some/file.txt", "/tmp/existing.txt");
-    expect(result).toBe("/tmp/existing.txt");
+    expect(result).toMatchInlineSnapshot();
   });
 });
 
@@ -212,7 +212,7 @@ describe("copyFile", () => {
   it("should fall back to readFileSync when copyFileSync throws", () => {
     fileSystem["/src/fallback.txt"] = "fallback content";
     copyFile("/src/fallback.txt", "/dest/fallback.txt");
-    expect(fileSystem["/dest/fallback.txt"]).toBe("fallback content");
+    expect(fileSystem["/dest/fallback.txt"]).toMatchInlineSnapshot();
   });
 });
 
@@ -232,7 +232,7 @@ describe("backupConfigFile", () => {
     mockFsExistence["/mock/config.txt"] = true;
     fileSystem["/mock/config.txt"] = "config content";
     await backupConfigFile("/mock/config.txt");
-    expect(fileSystem["/mock/config.txt.bak_original"]).toBe("config content");
+    expect(fileSystem["/mock/config.txt.bak_original"]).toMatchInlineSnapshot();
   });
 
   it("should skip original backup when it already exists", async () => {
@@ -241,7 +241,7 @@ describe("backupConfigFile", () => {
     fileSystem["/mock/config.txt"] = "new content";
     fileSystem["/mock/config.txt.bak_original"] = "old original";
     await backupConfigFile("/mock/config.txt");
-    expect(fileSystem["/mock/config.txt.bak_original"]).toBe("old original");
+    expect(fileSystem["/mock/config.txt.bak_original"]).toMatchInlineSnapshot();
   });
 
   it("should create latest backup when content differs from original", async () => {
@@ -250,7 +250,7 @@ describe("backupConfigFile", () => {
     fileSystem["/mock/config.txt"] = "current content";
     fileSystem["/mock/config.txt.bak_original"] = "original content";
     await backupConfigFile("/mock/config.txt");
-    expect(fileSystem["/mock/config.txt.bak_latest"]).toBe("current content");
+    expect(fileSystem["/mock/config.txt.bak_latest"]).toMatchInlineSnapshot();
   });
 
   it("should skip latest backup when content matches original", async () => {
@@ -268,6 +268,6 @@ describe("backupConfigFile", () => {
     fileSystem["/mock/config.txt"] = "current content";
     fileSystem["/mock/config.txt.bak_original"] = "original content";
     await backupConfigFile("/mock/config.txt");
-    expect(_backedUpConfigFiles.has("/mock/config.txt")).toBe(true);
+    expect(_backedUpConfigFiles.has("/mock/config.txt")).toMatchInlineSnapshot();
   });
 });

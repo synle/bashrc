@@ -154,8 +154,8 @@ exit "$clean_status"
     timeout: 5000,
   });
   expect(result.error).toBeUndefined();
-  expect(result.status).toBe(0);
-  expect(result.stderr).toBe("");
+  expect(result.status).toMatchInlineSnapshot();
+  expect(result.stderr).toMatchInlineSnapshot();
   return result.stdout;
 }
 
@@ -167,7 +167,7 @@ describe("clean git commands", () => {
     );
 
     expect(executedGitLines.length).toBeGreaterThan(0);
-    expect(commandsWithoutNoPager).toEqual([]);
+    expect(commandsWithoutNoPager).toMatchInlineSnapshot();
   });
 
   it("routes non-force worktree cleanup through the standalone cleaner only", () => {

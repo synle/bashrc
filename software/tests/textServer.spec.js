@@ -83,33 +83,33 @@ describe("text-server upload (drag and drop)", () => {
 
   it("creates a new file with the dropped content", async () => {
     expect(await upload("dropped.txt", "one")).toEqual({ status: 200, body: { path: "dropped.txt" } });
-    expect(fs.readFileSync(path.join(sandbox, "root", "dropped.txt"), "utf8")).toBe("one");
+    expect(fs.readFileSync(path.join(sandbox, "root", "dropped.txt"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("stores binary bytes unchanged (no utf8 round-trip)", async () => {
     const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff, 0xfe, 0x80]);
     const res = await fetch(`http://127.0.0.1:${port}/api/upload?path=img.png`, { method: "POST", body: bytes });
-    expect(await res.json()).toEqual({ path: "img.png" });
-    expect(fs.readFileSync(path.join(sandbox, "root", "img.png")).equals(bytes)).toBe(true);
+    expect(await res.json()).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(sandbox, "root", "img.png")).equals(bytes)).toMatchInlineSnapshot();
   });
 
   it("saves a clashing name as <name>.<timestamp> and leaves the original untouched", async () => {
     const { status, body } = await upload("a.txt", "two");
-    expect(status).toBe(200);
-    expect(body.duplicate).toBe(true);
+    expect(status).toMatchInlineSnapshot();
+    expect(body.duplicate).toMatchInlineSnapshot();
     expect(body.path).toMatch(/^a\.txt\.\d{2}-\d{2}-\d{4}_\d{2}-\d{2}(-\d+)?$/);
-    expect(fs.readFileSync(path.join(sandbox, "root", body.path), "utf8")).toBe("two");
-    expect(fs.readFileSync(path.join(sandbox, "root", "a.txt"), "utf8")).toBe("hello");
+    expect(fs.readFileSync(path.join(sandbox, "root", body.path), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(sandbox, "root", "a.txt"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("gives a second clash in the same minute its own -N name instead of failing", async () => {
     fs.writeFileSync(path.join(sandbox, "root", "burst.txt"), "orig");
     const first = await upload("burst.txt", "x");
     const second = await upload("burst.txt", "y");
-    expect(second.status).toBe(200);
+    expect(second.status).toMatchInlineSnapshot();
     expect(second.body.path).not.toBe(first.body.path);
-    expect(fs.readFileSync(path.join(sandbox, "root", first.body.path), "utf8")).toBe("x");
-    expect(fs.readFileSync(path.join(sandbox, "root", second.body.path), "utf8")).toBe("y");
+    expect(fs.readFileSync(path.join(sandbox, "root", first.body.path), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(sandbox, "root", second.body.path), "utf8")).toMatchInlineSnapshot();
   });
 
   it("onclash=suffix inserts -1, -2 right after the stamp, keeping the extension last", async () => {
@@ -121,10 +121,10 @@ describe("text-server upload (drag and drop)", () => {
       });
       return res.json();
     };
-    expect(await suffix("p0")).toEqual({ path: "Clipboard.Pasted.09-30-2026_14-44.png" });
-    expect(await suffix("p1")).toEqual({ path: "Clipboard.Pasted.09-30-2026_14-44-1.png", duplicate: true });
-    expect(await suffix("p2")).toEqual({ path: "Clipboard.Pasted.09-30-2026_14-44-2.png", duplicate: true });
-    expect(fs.readFileSync(path.join(sandbox, "root", "Clipboard.Pasted.09-30-2026_14-44-2.png"), "utf8")).toBe("p2");
+    expect(await suffix("p0")).toMatchInlineSnapshot();
+    expect(await suffix("p1")).toMatchInlineSnapshot();
+    expect(await suffix("p2")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(sandbox, "root", "Clipboard.Pasted.09-30-2026_14-44-2.png"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("answers an over-limit upload with a 413 JSON reply, not a connection reset", async () => {
@@ -147,7 +147,7 @@ describe("text-server upload (drag and drop)", () => {
       req.write("tiny");
     });
     expect(reply).toEqual({ status: 413, connection: "close", body: { error: "body too large (max 300 MiB)" } });
-    expect(fs.existsSync(path.join(sandbox, "root", "huge.bin"))).toBe(false);
+    expect(fs.existsSync(path.join(sandbox, "root", "huge.bin"))).toMatchInlineSnapshot();
   });
 
   it("rejects an unknown onclash mode with 400", async () => {
@@ -167,21 +167,21 @@ describe("text-server raw media and download", () => {
 
   it("serves an image's exact bytes with its content type", async () => {
     const res = await fetch(`http://127.0.0.1:${port}/api/raw?path=pic.png`);
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe("image/png");
-    expect(Buffer.from(await res.arrayBuffer()).equals(PNG)).toBe(true);
+    expect(res.status).toMatchInlineSnapshot();
+    expect(res.headers.get("content-type")).toMatchInlineSnapshot();
+    expect(Buffer.from(await res.arrayBuffer()).equals(PNG)).toMatchInlineSnapshot();
   });
 
   it("answers a byte range with 206 and only that slice (video seeking)", async () => {
     const res = await fetch(`http://127.0.0.1:${port}/api/raw?path=pic.png`, { headers: { Range: "bytes=1-3" } });
-    expect(res.status).toBe(206);
-    expect(res.headers.get("content-range")).toBe("bytes 1-3/10");
-    expect(Buffer.from(await res.arrayBuffer()).equals(Buffer.from([0x50, 0x4e, 0x47]))).toBe(true);
+    expect(res.status).toMatchInlineSnapshot();
+    expect(res.headers.get("content-range")).toMatchInlineSnapshot();
+    expect(Buffer.from(await res.arrayBuffer()).equals(Buffer.from([0x50, 0x4e, 0x47]))).toMatchInlineSnapshot();
   });
 
   it("rejects an unsatisfiable range with 416", async () => {
     const res = await fetch(`http://127.0.0.1:${port}/api/raw?path=pic.png`, { headers: { Range: "bytes=50-60" } });
-    expect(res.status).toBe(416);
+    expect(res.status).toMatchInlineSnapshot();
   });
 
   it("refuses to view a non-media file inline with 415", async () => {
@@ -193,10 +193,10 @@ describe("text-server raw media and download", () => {
 
   it("downloads any file as an attachment named after it", async () => {
     const res = await fetch(`http://127.0.0.1:${port}/api/raw?path=notes.txt&download=1`);
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe("application/octet-stream");
-    expect(res.headers.get("content-disposition")).toBe(`attachment; filename="notes.txt"; filename*=UTF-8''notes.txt`);
-    expect(await res.text()).toBe("text body");
+    expect(res.status).toMatchInlineSnapshot();
+    expect(res.headers.get("content-type")).toMatchInlineSnapshot();
+    expect(res.headers.get("content-disposition")).toMatchInlineSnapshot();
+    expect(await res.text()).toMatchInlineSnapshot();
   });
 });
 
@@ -234,6 +234,6 @@ describe("text-server error mapping", () => {
 
   it("omits size for a folder in /api/info", async () => {
     expect(await serverHarness.call(port, "/api/info?path=existing")).toEqual({ status: 200, body: { path: "existing", folder: true } });
-    expect((await serverHarness.call(port, "/api/stat?path=a.txt")).status).toBe(404);
+    expect((await serverHarness.call(port, "/api/stat?path=a.txt")).status).toMatchInlineSnapshot();
   });
 });

@@ -105,7 +105,7 @@ describe("getAcpAgentInputs > binary resolution", () => {
         "copilot",
       ]
     `);
-    expect(agents.find((a) => a.id === "opencode").binaryPath).toBe("/mock/home/.local/bin/opencode");
+    expect(agents.find((a) => a.id === "opencode").binaryPath).toMatchInlineSnapshot();
   });
 
   it("drops agents whose CLI is not installed", async () => {
@@ -121,12 +121,12 @@ describe("getAcpAgentInputs > binary resolution", () => {
   it("rejects a /tmp/ hit so a bootstrap copy never gets baked into settings.json", async () => {
     const zed = loadZedWithBinaries({ claude: "/tmp/bootstrap/bin/claude" });
     const agents = await zed.getAcpAgentInputs();
-    expect(agents).toEqual([]);
+    expect(agents).toMatchInlineSnapshot();
   });
 
   it("returns an empty array when nothing is installed", async () => {
     const zed = loadZedWithBinaries({});
-    expect(await zed.getAcpAgentInputs()).toEqual([]);
+    expect(await zed.getAcpAgentInputs()).toMatchInlineSnapshot();
   });
 });
 

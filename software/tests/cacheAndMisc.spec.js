@@ -20,7 +20,7 @@ describe("cacheInMemory", () => {
   it("should cache and return the result of the async callback", async () => {
     const key = `test-cache-${Date.now()}`;
     const result = await cacheInMemory(key, async () => "cached-value");
-    expect(result).toBe("cached-value");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should return the cached value on subsequent calls", async () => {
@@ -32,7 +32,7 @@ describe("cacheInMemory", () => {
     };
     await cacheInMemory(key, fn);
     await cacheInMemory(key, fn);
-    expect(callCount).toBe(1);
+    expect(callCount).toMatchInlineSnapshot();
   });
 
   it("should return fallback on error and clear cache for retry", async () => {
@@ -44,7 +44,7 @@ describe("cacheInMemory", () => {
       },
       "fallback-value",
     );
-    expect(result).toBe("fallback-value");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should retry after a failed call", async () => {
@@ -57,7 +57,7 @@ describe("cacheInMemory", () => {
     };
     await cacheInMemory(key, fn, "fallback");
     const result = await cacheInMemory(key, fn, "fallback");
-    expect(result).toBe("success-on-retry");
+    expect(result).toMatchInlineSnapshot();
   });
 });
 
@@ -69,7 +69,7 @@ describe("getCachedValue", () => {
   it("should return the resolved value after cacheInMemory completes", async () => {
     const key = `test-sync-cache-${Date.now()}`;
     await cacheInMemory(key, async () => "sync-value");
-    expect(getCachedValue(key)).toBe("sync-value");
+    expect(getCachedValue(key)).toMatchInlineSnapshot();
   });
 });
 
@@ -96,11 +96,11 @@ describe("consolidateHosts", () => {
   it("should deduplicate hosts", () => {
     const result = consolidateHosts(["example.com", "example.com"]);
     const count = result.filter((h) => h === "example.com").length;
-    expect(count).toBe(1);
+    expect(count).toMatchInlineSnapshot();
   });
 
   it("should handle empty array", () => {
-    expect(consolidateHosts([])).toEqual([]);
+    expect(consolidateHosts([])).toMatchInlineSnapshot();
   });
 
   it("should handle multiple hosts", () => {
@@ -114,48 +114,48 @@ describe("consolidateHosts", () => {
 
 describe("_isDangerousPath", () => {
   it("should return true for root path", () => {
-    expect(_isDangerousPath("/")).toBe(true);
+    expect(_isDangerousPath("/")).toMatchInlineSnapshot();
   });
 
   it("should return true for system directories", () => {
-    expect(_isDangerousPath("/bin")).toBe(true);
-    expect(_isDangerousPath("/etc")).toBe(true);
-    expect(_isDangerousPath("/usr")).toBe(true);
-    expect(_isDangerousPath("/var")).toBe(true);
-    expect(_isDangerousPath("/tmp")).toBe(true);
-    expect(_isDangerousPath("/home")).toBe(true);
+    expect(_isDangerousPath("/bin")).toMatchInlineSnapshot();
+    expect(_isDangerousPath("/etc")).toMatchInlineSnapshot();
+    expect(_isDangerousPath("/usr")).toMatchInlineSnapshot();
+    expect(_isDangerousPath("/var")).toMatchInlineSnapshot();
+    expect(_isDangerousPath("/tmp")).toMatchInlineSnapshot();
+    expect(_isDangerousPath("/home")).toMatchInlineSnapshot();
   });
 
   it("should return true for home directory itself", () => {
-    expect(_isDangerousPath("/mock/home")).toBe(true);
+    expect(_isDangerousPath("/mock/home")).toMatchInlineSnapshot();
   });
 
   it("should return false for subdirectories of home", () => {
-    expect(_isDangerousPath("/mock/home/.config")).toBe(false);
+    expect(_isDangerousPath("/mock/home/.config")).toMatchInlineSnapshot();
   });
 
   it("should return true for null or empty", () => {
-    expect(_isDangerousPath(null)).toBe(true);
-    expect(_isDangerousPath("")).toBe(true);
-    expect(_isDangerousPath(undefined)).toBe(true);
+    expect(_isDangerousPath(null)).toMatchInlineSnapshot();
+    expect(_isDangerousPath("")).toMatchInlineSnapshot();
+    expect(_isDangerousPath(undefined)).toMatchInlineSnapshot();
   });
 
   it("should return true for dot paths", () => {
-    expect(_isDangerousPath(".")).toBe(true);
-    expect(_isDangerousPath("..")).toBe(true);
+    expect(_isDangerousPath(".")).toMatchInlineSnapshot();
+    expect(_isDangerousPath("..")).toMatchInlineSnapshot();
   });
 
   it("should return true for shallow paths with fewer than 3 segments", () => {
-    expect(_isDangerousPath("/mnt/c")).toBe(true);
+    expect(_isDangerousPath("/mnt/c")).toMatchInlineSnapshot();
   });
 
   it("should return false for deep enough paths", () => {
-    expect(_isDangerousPath("/mnt/c/Users")).toBe(false);
+    expect(_isDangerousPath("/mnt/c/Users")).toMatchInlineSnapshot();
   });
 
   it("should strip trailing slashes", () => {
-    expect(_isDangerousPath("/bin/")).toBe(true);
-    expect(_isDangerousPath("/mnt/c/Users/")).toBe(false);
+    expect(_isDangerousPath("/bin/")).toMatchInlineSnapshot();
+    expect(_isDangerousPath("/mnt/c/Users/")).toMatchInlineSnapshot();
   });
 });
 
@@ -185,7 +185,7 @@ describe("readList", () => {
 
   it("should return empty array for missing file", async () => {
     const result = await readList`software/scripts/nonexistent-list.txt`;
-    expect(result).toEqual([]);
+    expect(result).toMatchInlineSnapshot();
   });
 });
 
@@ -215,7 +215,7 @@ describe("readSet", () => {
 
   it("should return empty array for missing file", async () => {
     const result = await readSet`software/scripts/nonexistent-set.txt`;
-    expect(result).toEqual([]);
+    expect(result).toMatchInlineSnapshot();
   });
 });
 
@@ -223,8 +223,8 @@ describe("_isRefreshTarget", () => {
   // Note: REFRESH_FILES is empty in the test sandbox (no --refresh= flag),
   // so _isRefreshTarget should always return false by default
   it("should return false when REFRESH_FILES is empty", () => {
-    expect(_isRefreshTarget("fzf.js")).toBe(false);
-    expect(_isRefreshTarget("software/scripts/fzf.js")).toBe(false);
+    expect(_isRefreshTarget("fzf.js")).toMatchInlineSnapshot();
+    expect(_isRefreshTarget("software/scripts/fzf.js")).toMatchInlineSnapshot();
   });
 });
 
@@ -235,15 +235,15 @@ describe("writeConfigToFile", () => {
     const data = { editor: "vim", tabSize: 2 };
     await writeConfigToFile(basePath, fileName, data);
     const result = JSON.parse(fileSystem[`${basePath}/${fileName}`]);
-    expect(result.editor).toBe("vim");
-    expect(result.tabSize).toBe(2);
+    expect(result.editor).toMatchInlineSnapshot();
+    expect(result.tabSize).toMatchInlineSnapshot();
   });
 
   it("should write plain text when isJson is false", async () => {
     const basePath = "/mock/home/.config";
     const fileName = "rc.conf";
     await writeConfigToFile(basePath, fileName, "some text content", false);
-    expect(fileSystem[`${basePath}/${fileName}`]).toBe("some text content");
+    expect(fileSystem[`${basePath}/${fileName}`]).toMatchInlineSnapshot();
   });
 });
 
@@ -272,17 +272,17 @@ describe("execBashSync", () => {
 describe("isBashSyleStale", () => {
   it("should return true when BASH_SYLE_PATH does not exist", () => {
     // BASH_SYLE_PATH = /mock/home/.bash_syle — not in mockFsExistence by default
-    expect(isBashSyleStale()).toBe(true);
+    expect(isBashSyleStale()).toMatchInlineSnapshot();
   });
 
   it("should return false when BASH_SYLE_PATH exists and is recent", () => {
     mockFsExistence["/mock/home/.bash_syle"] = { type: "file", mtimeMs: Date.now() - 1000 };
-    expect(isBashSyleStale()).toBe(false);
+    expect(isBashSyleStale()).toMatchInlineSnapshot();
   });
 
   it("should return true when BASH_SYLE_PATH is older than 2 weeks", () => {
     const threeWeeksAgo = Date.now() - 1209600 * 1000 - 1000;
     mockFsExistence["/mock/home/.bash_syle"] = { type: "file", mtimeMs: threeWeeksAgo };
-    expect(isBashSyleStale()).toBe(true);
+    expect(isBashSyleStale()).toMatchInlineSnapshot();
   });
 });

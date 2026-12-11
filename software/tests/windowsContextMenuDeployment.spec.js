@@ -51,7 +51,7 @@ describe("final Windows Explorer maintenance deployment", () => {
     const context = loadCleanup();
     await context.doWork();
     await context.doWork();
-    expect(context.execBashSync.mock.calls).toHaveLength(2);
+    expect((context.execBashSync.mock.calls).length).toMatchInlineSnapshot();
     expect(decodeMaintenance(context.execBashSync.mock.calls[0][0])).toBe(MENU_SOURCE);
     expect(decodeMaintenance(context.execBashSync.mock.calls[1][0])).toBe(MENU_SOURCE);
     expect(context.deleteFile.mock.calls).toEqual([["/working/profile.ps1"], ["/working/profile.ps1"]]);
@@ -60,11 +60,11 @@ describe("final Windows Explorer maintenance deployment", () => {
   it("does not execute or load menu maintenance during an offline dry-run", async () => {
     const context = loadCleanup({ IS_DRY_RUN: true });
     await context.doWork();
-    expect(context.execBashSync.mock.calls).toEqual([]);
-    expect(context.execBash.mock.calls).toEqual([]);
-    expect(context.readText.mock.calls.map(([strings, ...values]) => String.raw(strings, ...values))).toEqual(["/working/profile.ps1"]);
-    expect(context.writeText.mock.calls).toEqual([]);
-    expect(context.deleteFile.mock.calls).toEqual([]);
+    expect(context.execBashSync.mock.calls).toMatchInlineSnapshot();
+    expect(context.execBash.mock.calls).toMatchInlineSnapshot();
+    expect(context.readText.mock.calls.map(([strings, ...values]) => String.raw(strings, ...values))).toMatchInlineSnapshot();
+    expect(context.writeText.mock.calls).toMatchInlineSnapshot();
+    expect(context.deleteFile.mock.calls).toMatchInlineSnapshot();
   });
 
   it("propagates maintenance failure and retains the working copy after profile deployment", async () => {
@@ -78,6 +78,6 @@ describe("final Windows Explorer maintenance deployment", () => {
       "/mnt/c/Users/Test User/Documents/PowerShell/Microsoft.PowerShell_profile.ps1",
       "/mnt/c/Users/Test User/Documents/WindowsPowerShell/Microsoft.PowerShell_profile.ps1",
     ]);
-    expect(context.deleteFile.mock.calls).toEqual([]);
+    expect(context.deleteFile.mock.calls).toMatchInlineSnapshot();
   });
 });

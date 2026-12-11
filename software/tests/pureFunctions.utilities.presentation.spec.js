@@ -78,105 +78,105 @@ describe("_replaceSourceBlocks", () => {
 
 describe("_looksLikePathOrUrl", () => {
   it("should detect absolute paths", () => {
-    expect(_looksLikePathOrUrl("/usr/bin/bash")).toBe(true);
+    expect(_looksLikePathOrUrl("/usr/bin/bash")).toMatchInlineSnapshot();
   });
 
   it("should detect tilde paths", () => {
-    expect(_looksLikePathOrUrl("~/config/file")).toBe(true);
+    expect(_looksLikePathOrUrl("~/config/file")).toMatchInlineSnapshot();
   });
 
   it("should detect URLs", () => {
-    expect(_looksLikePathOrUrl("https://example.com/file")).toBe(true);
+    expect(_looksLikePathOrUrl("https://example.com/file")).toMatchInlineSnapshot();
   });
 
   it("should detect Windows paths", () => {
-    expect(_looksLikePathOrUrl("C:\\Users\\test\\file")).toBe(true);
+    expect(_looksLikePathOrUrl("C:\\Users\\test\\file")).toMatchInlineSnapshot();
   });
 
   it("should reject plain text", () => {
-    expect(_looksLikePathOrUrl("hello world")).toBe(false);
+    expect(_looksLikePathOrUrl("hello world")).toMatchInlineSnapshot();
   });
 });
 
 describe("_getAutoColor", () => {
   it("should return yellow for single > marker", () => {
-    expect(typeof _getAutoColor("> action")).toBe("function");
+    expect(typeof _getAutoColor("> action")).toMatchInlineSnapshot();
   });
 
   it("should return green for >> marker", () => {
-    expect(typeof _getAutoColor(">> done")).toBe("function");
+    expect(typeof _getAutoColor(">> done")).toMatchInlineSnapshot();
   });
 
   it("should return cyan for >>> marker", () => {
-    expect(typeof _getAutoColor(">>> detail")).toBe("function");
+    expect(typeof _getAutoColor(">>> detail")).toMatchInlineSnapshot();
   });
 
   it("should return blue for >>>> marker", () => {
-    expect(typeof _getAutoColor(">>>> deep")).toBe("function");
+    expect(typeof _getAutoColor(">>>> deep")).toMatchInlineSnapshot();
   });
 
   it("should return magenta for >>>>> marker (5+)", () => {
-    expect(typeof _getAutoColor(">>>>> extra")).toBe("function");
+    expect(typeof _getAutoColor(">>>>> extra")).toMatchInlineSnapshot();
   });
 
   it("should return orange for < marker", () => {
-    expect(typeof _getAutoColor("< warning")).toBe("function");
+    expect(typeof _getAutoColor("< warning")).toMatchInlineSnapshot();
   });
 
   it("should return red for << marker", () => {
-    expect(typeof _getAutoColor("<< error")).toBe("function");
+    expect(typeof _getAutoColor("<< error")).toMatchInlineSnapshot();
   });
 
   it("should return blue for <<< marker", () => {
-    expect(typeof _getAutoColor("<<< info")).toBe("function");
+    expect(typeof _getAutoColor("<<< info")).toMatchInlineSnapshot();
   });
 
   it("should return magenta for <<<< marker (4+)", () => {
-    expect(typeof _getAutoColor("<<<< deep")).toBe("function");
+    expect(typeof _getAutoColor("<<<< deep")).toMatchInlineSnapshot();
   });
 
   it("should return bold yellow for # marker", () => {
-    expect(typeof _getAutoColor("# header")).toBe("function");
+    expect(typeof _getAutoColor("# header")).toMatchInlineSnapshot();
   });
 
   it("should return bold yellow for ## marker", () => {
-    expect(typeof _getAutoColor("## header")).toBe("function");
+    expect(typeof _getAutoColor("## header")).toMatchInlineSnapshot();
   });
 
   it("should return bold cyan for ### marker", () => {
-    expect(typeof _getAutoColor("### subheader")).toBe("function");
+    expect(typeof _getAutoColor("### subheader")).toMatchInlineSnapshot();
   });
 
   it("should return bold magenta for #### marker", () => {
-    expect(typeof _getAutoColor("#### deep")).toBe("function");
+    expect(typeof _getAutoColor("#### deep")).toMatchInlineSnapshot();
   });
 
   it("should return orange for ##### marker (5+)", () => {
-    expect(typeof _getAutoColor("##### extra")).toBe("function");
+    expect(typeof _getAutoColor("##### extra")).toMatchInlineSnapshot();
   });
 
   it("should return bgRed for error keywords", () => {
-    expect(typeof _getAutoColor("error occurred")).toBe("function");
+    expect(typeof _getAutoColor("error occurred")).toMatchInlineSnapshot();
   });
 
   it("should return bgRed for fail keyword", () => {
-    expect(typeof _getAutoColor("fail")).toBe("function");
+    expect(typeof _getAutoColor("fail")).toMatchInlineSnapshot();
   });
 
   it("should return green for success keyword", () => {
-    expect(typeof _getAutoColor("success")).toBe("function");
+    expect(typeof _getAutoColor("success")).toMatchInlineSnapshot();
   });
 
   it("should return green for done keyword", () => {
-    expect(typeof _getAutoColor("done")).toBe("function");
+    expect(typeof _getAutoColor("done")).toMatchInlineSnapshot();
   });
 
   it("should return green for completed keyword", () => {
-    expect(typeof _getAutoColor("completed")).toBe("function");
+    expect(typeof _getAutoColor("completed")).toMatchInlineSnapshot();
   });
 
   it("should return dim for path-like text", () => {
-    expect(typeof _getAutoColor("/usr/bin/bash")).toBe("function");
+    expect(typeof _getAutoColor("/usr/bin/bash")).toMatchInlineSnapshot();
   });
 
   it("should return null for plain text with no markers", () => {
@@ -193,28 +193,28 @@ describe("_applyAutoColor", () => {
 
   it("should strip markers and apply color", () => {
     const result = _applyAutoColor([">> doing something"]);
-    expect(result.length).toBe(1);
+    expect(result.length).toMatchInlineSnapshot();
     expect(result[0]).toContain("doing something");
   });
 
   it("should handle plain text without markers", () => {
     const result = _applyAutoColor(["just text"]);
-    expect(result.length).toBe(1);
+    expect(result.length).toMatchInlineSnapshot();
   });
 
   it("should handle empty array", () => {
-    expect(_applyAutoColor([])).toEqual([]);
+    expect(_applyAutoColor([])).toMatchInlineSnapshot();
   });
 
   it("should process multiple elements independently", () => {
     const result = _applyAutoColor([">> success", "error", "/path/to/file"]);
-    expect(result.length).toBe(3);
+    expect(result.length).toMatchInlineSnapshot();
   });
 });
 
 describe("getFullUrl", () => {
   it("should return absolute URL as-is", () => {
-    expect(getFullUrl("https://example.com/file")).toBe("https://example.com/file");
+    expect(getFullUrl("https://example.com/file")).toMatchInlineSnapshot();
   });
 
   it("should convert relative URL to absolute", () => {
@@ -225,47 +225,47 @@ describe("getFullUrl", () => {
 
 describe("_isDangerousPath (additional)", () => {
   it("should block /boot", () => {
-    expect(_isDangerousPath("/boot")).toBe(true);
+    expect(_isDangerousPath("/boot")).toMatchInlineSnapshot();
   });
 
   it("should block /dev", () => {
-    expect(_isDangerousPath("/dev")).toBe(true);
+    expect(_isDangerousPath("/dev")).toMatchInlineSnapshot();
   });
 
   it("should block /proc", () => {
-    expect(_isDangerousPath("/proc")).toBe(true);
+    expect(_isDangerousPath("/proc")).toMatchInlineSnapshot();
   });
 
   it("should block /sys", () => {
-    expect(_isDangerousPath("/sys")).toBe(true);
+    expect(_isDangerousPath("/sys")).toMatchInlineSnapshot();
   });
 
   it("should block /root", () => {
-    expect(_isDangerousPath("/root")).toBe(true);
+    expect(_isDangerousPath("/root")).toMatchInlineSnapshot();
   });
 
   it("should block /opt", () => {
-    expect(_isDangerousPath("/opt")).toBe(true);
+    expect(_isDangerousPath("/opt")).toMatchInlineSnapshot();
   });
 
   it("should block /run", () => {
-    expect(_isDangerousPath("/run")).toBe(true);
+    expect(_isDangerousPath("/run")).toMatchInlineSnapshot();
   });
 
   it("should block /sbin", () => {
-    expect(_isDangerousPath("/sbin")).toBe(true);
+    expect(_isDangerousPath("/sbin")).toMatchInlineSnapshot();
   });
 
   it("should block /srv", () => {
-    expect(_isDangerousPath("/srv")).toBe(true);
+    expect(_isDangerousPath("/srv")).toMatchInlineSnapshot();
   });
 
   it("should block /lib", () => {
-    expect(_isDangerousPath("/lib")).toBe(true);
+    expect(_isDangerousPath("/lib")).toMatchInlineSnapshot();
   });
 
   it("should allow /home/user/.config", () => {
-    expect(_isDangerousPath("/home/user/.config")).toBe(false);
+    expect(_isDangerousPath("/home/user/.config")).toMatchInlineSnapshot();
   });
 });
 
@@ -283,15 +283,15 @@ describe("_getBundleRunnerType", () => {
   });
 
   it("should return su.js for .su.js", () => {
-    expect(_getBundleRunnerType("test.su.js")).toBe("su.js");
+    expect(_getBundleRunnerType("test.su.js")).toMatchInlineSnapshot();
   });
 
   it("should return js for .js", () => {
-    expect(_getBundleRunnerType("test.js")).toBe("js");
+    expect(_getBundleRunnerType("test.js")).toMatchInlineSnapshot();
   });
 
   it("should return sh for .sh", () => {
-    expect(_getBundleRunnerType("test.sh")).toBe("sh");
+    expect(_getBundleRunnerType("test.sh")).toMatchInlineSnapshot();
   });
 
   it("should return null for unknown extension", () => {

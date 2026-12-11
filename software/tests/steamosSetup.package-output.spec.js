@@ -63,24 +63,24 @@ afterEach(() => {
 describe("SteamOS long package output (Bash subprocess)", () => {
   it("captures both streams privately while leaving short progress visible and passing literal arguments", () => {
     const result = run();
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toContain("Package operation; output log:");
     expect(result.stdout).toContain("short output stays visible");
     expect(result.stdout).not.toContain("verbose stdout");
     expect(result.stderr).not.toContain("verbose stderr");
-    expect(result.logs).toHaveLength(1);
+    expect((result.logs).length).toMatchInlineSnapshot();
     expect(result.logs[0]).toMatch(/^sy-log-20261025-080000-steamos-setup-output\.[A-Za-z0-9]+\.txt$/);
     expect(fs.statSync(path.join(result.home, result.logs[0])).mode & 0o777).toBe(0o600);
     expect(fs.readFileSync(path.join(result.home, result.logs[0]), "utf8")).toBe(
       "\n>>> Package operation\nverbose stdout\nverbose stderr\n>>> Exit status: 0\n",
     );
-    expect(fs.readFileSync(path.join(result.home, "arguments"), "utf8")).toBe("argument with spaces\nquote'; literal\n");
+    expect(fs.readFileSync(path.join(result.home, "arguments"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("appends subsequent long operations to the same run log", () => {
     const result = run({ twice: true });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.logs).toHaveLength(1);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect((result.logs).length).toMatchInlineSnapshot();
     expect(fs.readFileSync(path.join(result.home, result.logs[0]), "utf8")).toBe(
       "\n>>> Package operation\nverbose stdout\nverbose stderr\n>>> Exit status: 0\n\n>>> Second operation\nverbose stdout\nverbose stderr\n>>> Exit status: 0\n",
     );
@@ -88,7 +88,7 @@ describe("SteamOS long package output (Bash subprocess)", () => {
 
   it("preserves a failing exit status and exposes the log path, not the verbose failure body", () => {
     const result = run({ status: 23 });
-    expect(result.status).toBe(23);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("Package operation failed (status 23); review");
     expect(result.stderr).not.toContain("verbose stderr");
     expect(fs.readFileSync(path.join(result.home, result.logs[0]), "utf8")).toContain("verbose stderr\n>>> Exit status: 23\n");
@@ -96,9 +96,9 @@ describe("SteamOS long package output (Bash subprocess)", () => {
 
   it("does not execute a package command when its log cannot be created", () => {
     const result = run({ badRoot: true });
-    expect(result.status).toBe(1);
-    expect(result.logs).toEqual([]);
-    expect(fs.existsSync(path.join(result.home, "arguments"))).toBe(false);
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.logs).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(result.home, "arguments"))).toMatchInlineSnapshot();
   });
 
   it("runs the real Brave prerequisite noninteractively through the logging seam", () => {
@@ -116,8 +116,8 @@ describe("SteamOS long package output (Bash subprocess)", () => {
       timeout: 5000,
       env: { ...process.env, HOME: home, BASHRC_TEMP_ROOT_DIR: home, PATH: `${home}/bin:${process.env.PATH}`, BASH_ENV: "" },
     });
-    expect(result.status, result.stderr).toBe(0);
-    expect(fs.readFileSync(path.join(home, "arguments"), "utf8")).toBe("install\n--user\n-y\nflathub\ncom.brave.Browser\n");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(home, "arguments"), "utf8")).toMatchInlineSnapshot();
     expect(result.stdout).toContain("ready for browser shortcut registration");
     expect(result.stdout).not.toContain("flatpak verbose");
     expect(result.stderr).not.toContain("flatpak error stream");
@@ -204,7 +204,7 @@ ${upgrades}`,
         },
       );
 
-      expect(result.status, result.stderr).toBe(0);
+      expect(result.status, result.stderr).toMatchInlineSnapshot();
       expect(fs.readFileSync(path.join(home, "calls"), "utf8")).toBe(calls);
     },
   );

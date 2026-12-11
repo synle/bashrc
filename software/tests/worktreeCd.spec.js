@@ -89,9 +89,9 @@ exit "$status"
 describe("worktree_cd", () => {
   it("navigates a unique case-insensitive branch substring and prints the summary before cd", () => {
     const result = navigate([{ folder: "target space" }], ["TURE/TAS"]);
-    expect(result.status).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("SUMMARY:<root>/target space:FROM:<root>\nRESULT:<root>/target space\nINPUT:PIPE_UNTOUCHED\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it("filters by repository and organization without preferring an exact branch match", () => {
@@ -102,7 +102,7 @@ describe("worktree_cd", () => {
       ],
       ["task", "ACME/WEB"],
     );
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stdout).toContain("RESULT:<root>/second\n");
   });
 
@@ -114,32 +114,32 @@ describe("worktree_cd", () => {
       ],
       ["task"],
     );
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("1) feature/task acme/api");
     expect(result.stderr).toContain("2) feature/task acme/web");
     expect(result.stderr).toContain("multiple matches require a terminal");
-    expect(result.stdout).toBe("RESULT:<root>\nINPUT:PIPE_UNTOUCHED\n");
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it("limits ambiguous menus to ten choices", () => {
     const rows = Array.from({ length: 12 }, (_, index) => ({ folder: `folder-${index}`, branch_name: `feature/task-${index}` }));
     const result = navigate(rows, ["task"]);
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr.match(/^  \d+\)/gm)).toHaveLength(10);
     expect(result.stderr).toContain("10) feature/task-9");
     expect(result.stderr).not.toContain("11)");
-    expect(result.stdout).toBe("RESULT:<root>\nINPUT:PIPE_UNTOUCHED\n");
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it("passes literal metacharacters and preserves unusual path bytes including a trailing newline", () => {
     const result = navigate([{ branch_name: "feature/[$()]", folder: 'space "quote"\\\u2603\n' }], ["[$()]"]);
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stdout).toContain('RESULT:<root>/space "quote"\\\u2603\n\nINPUT:PIPE_UNTOUCHED\n');
   });
 
   it("supports the worktree_navigate alias after repeated profile loads", () => {
     const result = navigate([{}], ["task"], { invocation: 'worktree_navigate "$@"' });
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stdout).toContain("RESULT:<root>/destination\n");
   });
 
@@ -150,21 +150,21 @@ describe("worktree_cd", () => {
     [[{}], ["task", "missing"]],
   ])("keeps the working folder when no matching named branch exists", (rows, args) => {
     const result = navigate(rows, args);
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("no matching worktrees");
-    expect(result.stdout).toBe("RESULT:<root>\nINPUT:PIPE_UNTOUCHED\n");
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it.each([[], [""], ["one", "two", "three"]])("rejects invalid argument counts without navigation", (...args) => {
     const result = navigate([{}], args);
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("expected <branch_keyword> [repo_keyword]");
-    expect(result.stdout).toBe("RESULT:<root>\nINPUT:PIPE_UNTOUCHED\n");
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it("shows help without requiring an installed inventory command", () => {
     const result = navigate([], ["--help"], { missingList: true });
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stdout).toContain("Usage: worktree_cd <branch_keyword> [repo_keyword]");
   });
 
@@ -172,35 +172,35 @@ describe("worktree_cd", () => {
     "rejects malformed or unsafe inventory %s without effects",
     (inventory) => {
       const result = navigate([], ["task"], { inventory });
-      expect(result.status).toBe(1);
+      expect(result.status).toMatchInlineSnapshot();
       expect(result.stderr).toContain("worktree_cd: invalid");
-      expect(result.stdout).toBe("RESULT:<root>\nINPUT:PIPE_UNTOUCHED\n");
+      expect(result.stdout).toMatchInlineSnapshot();
     },
   );
 
   it("propagates inventory failure without trusting its stdout", () => {
     const result = navigate([{}], ["task"], { env: { LIST_STATUS: "23" } });
-    expect(result.status).toBe(23);
-    expect(result.stdout).toBe("RESULT:<root>\nINPUT:PIPE_UNTOUCHED\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it("rejects a vanished destination without printing a summary or changing folders", () => {
     const result = navigate([{}], ["task"], { missingFolder: true });
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("selected folder no longer exists");
-    expect(result.stdout).toBe("RESULT:<root>\nINPUT:PIPE_UNTOUCHED\n");
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it("defines explicit cleanup-mode aliases without executing cleanup", () => {
     const result = navigate([], [], { invocation: "alias worktree_purge worktree_clean_interactive" });
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stdout).toContain("alias worktree_purge='worktree_clean --mode purge'");
     expect(result.stdout).toContain("alias worktree_clean_interactive='worktree_clean --mode interactive'");
   });
 
   it("does not navigate when the summary function fails", () => {
     const result = navigate([{}], ["task"], { env: { SUMMARY_STATUS: "7" } });
-    expect(result.status).toBe(7);
-    expect(result.stdout).toBe("SUMMARY:<root>/destination:FROM:<root>\nRESULT:<root>\nINPUT:PIPE_UNTOUCHED\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 });

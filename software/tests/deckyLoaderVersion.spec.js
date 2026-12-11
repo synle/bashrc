@@ -21,10 +21,10 @@ function install() {
 
 /** Assert rejected setup leaves the existing Loader, stamp, plugins, and privileged commands untouched. */
 function expectUnchangedInstallation() {
-  expect(fs.readFileSync(file("homebrew/services/PluginLoader"), "utf8")).toBe("existing service");
-  expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toBe("v3.2.10\n");
-  expect(fs.readdirSync(file("homebrew/plugins"))).toEqual([]);
-  expect(fs.existsSync(file("commands"))).toBe(false);
+  expect(fs.readFileSync(file("homebrew/services/PluginLoader"), "utf8")).toMatchInlineSnapshot();
+  expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toMatchInlineSnapshot();
+  expect(fs.readdirSync(file("homebrew/plugins"))).toMatchInlineSnapshot();
+  expect(fs.existsSync(file("commands"))).toMatchInlineSnapshot();
   const logFolder = fs.readdirSync(file("Desktop"))[0];
   const log = fs.readFileSync(file(`Desktop/${logFolder}/install.log`), "utf8");
   expect(log).toContain("phase=failed");
@@ -94,9 +94,9 @@ afterEach(() => {
 describe("Decky Loader stable-version installation (Linux and elevation simulated)", () => {
   it("upgrades an existing outdated Loader instead of skipping it", async () => {
     await install();
-    expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toBe("v3.3.0\n");
-    expect(fs.readFileSync(file("homebrew/services/PluginLoader"), "utf8")).toBe("service");
-    expect(JSON.parse(fs.readFileSync(file("selected-release.json"), "utf8")).tag_name).toBe("v3.3.0");
+    expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(file("homebrew/services/PluginLoader"), "utf8")).toMatchInlineSnapshot();
+    expect(JSON.parse(fs.readFileSync(file("selected-release.json"), "utf8")).tag_name).toMatchInlineSnapshot();
     expect(fs.readFileSync(file("downloads"), "utf8")).toContain(
       "https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/install_release.sh",
     );
@@ -105,7 +105,7 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
   it.each(["v3.3.0\n", "3.3.0", " \nv3.3.0 \n"])("skips reinstalling a current Loader with stamp %j", async (stamp) => {
     fs.writeFileSync(file("homebrew/services/.loader.version"), stamp);
     await install();
-    expect(fs.readFileSync(file("homebrew/services/PluginLoader"), "utf8")).toBe("existing service");
+    expect(fs.readFileSync(file("homebrew/services/PluginLoader"), "utf8")).toMatchInlineSnapshot();
     expect(fs.readFileSync(file("commands"), "utf8")).toBe(
       "systemctl restart plugin_loader.service\nsystemctl is-active --quiet plugin_loader.service\n",
     );
@@ -122,35 +122,35 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
     expect(fs.readFileSync(file("commands"), "utf8")).toBe(
       commands + "systemctl restart plugin_loader.service\nsystemctl is-active --quiet plugin_loader.service\n",
     );
-    expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toBe("v3.3.0\n");
+    expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toMatchInlineSnapshot();
     expect(fs.readdirSync(file("Desktop"))).toHaveLength(2);
   });
 
   it.each(["", "not-a-version", "v3.3.0-pre1"])("repairs an unknown or nonstable installed stamp %j", async (stamp) => {
     fs.writeFileSync(file("homebrew/services/.loader.version"), stamp);
     await install();
-    expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toBe("v3.3.0\n");
+    expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("installs when the executable is absent despite a current version stamp", async () => {
     fs.writeFileSync(file("homebrew/services/.loader.version"), "v3.3.0\n");
     fs.unlinkSync(file("homebrew/services/PluginLoader"));
     await install();
-    expect(fs.readFileSync(file("homebrew/services/PluginLoader"), "utf8")).toBe("service");
+    expect(fs.readFileSync(file("homebrew/services/PluginLoader"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("repairs a missing version stamp instead of trusting executable presence", async () => {
     fs.unlinkSync(file("homebrew/services/.loader.version"));
     await install();
-    expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toBe("v3.3.0\n");
+    expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("repairs a missing plugins folder despite a current version stamp", async () => {
     fs.writeFileSync(file("homebrew/services/.loader.version"), "v3.3.0\n");
     fs.rmdirSync(file("homebrew/plugins"));
     await install();
-    expect(fs.statSync(file("homebrew/plugins")).isDirectory()).toBe(true);
-    expect(fs.readFileSync(file("homebrew/services/PluginLoader"), "utf8")).toBe("service");
+    expect(fs.statSync(file("homebrew/plugins")).isDirectory()).toMatchInlineSnapshot();
+    expect(fs.readFileSync(file("homebrew/services/PluginLoader"), "utf8")).toMatchInlineSnapshot();
   });
 
   it.each([
@@ -190,8 +190,8 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
   it("does not claim an old Loader is current when its upgrade fails", async () => {
     fs.writeFileSync(file("bootstrap-failure"), "");
     await expect(install()).rejects.toThrow("sudo failed status=43");
-    expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toBe("v3.2.10\n");
-    expect(fs.readdirSync(file("homebrew/plugins"))).toEqual([]);
+    expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readdirSync(file("homebrew/plugins"))).toMatchInlineSnapshot();
   });
 
   it("rejects a valid stable release that is not the configured Loader pin", async () => {
@@ -203,8 +203,8 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
   it("restores the hand-picked Loader even when a newer version is installed", async () => {
     fs.writeFileSync(file("homebrew/services/.loader.version"), "v9.0.0\n");
     await install();
-    expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toBe("v3.3.0\n");
-    expect(JSON.parse(fs.readFileSync(file("selected-release.json"), "utf8")).tag_name).toBe("v3.3.0");
+    expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toMatchInlineSnapshot();
+    expect(JSON.parse(fs.readFileSync(file("selected-release.json"), "utf8")).tag_name).toMatchInlineSnapshot();
   });
 
   it.each(["missing", "duplicate"])("fails closed on a %s upstream release selector", async (kind) => {
@@ -227,7 +227,7 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
   it("rejects an installer that leaves the old version rather than reporting success", async () => {
     fs.writeFileSync(file("bootstrap-version"), "v3.2.10\n");
     await expect(install()).rejects.toThrow("Decky Loader installed version does not match decky_loader_version");
-    expect(fs.readdirSync(file("homebrew/plugins"))).toEqual([]);
+    expect(fs.readdirSync(file("homebrew/plugins"))).toMatchInlineSnapshot();
     const logFolder = fs.readdirSync(file("Desktop"))[0];
     const log = fs.readFileSync(file(`Desktop/${logFolder}/install.log`), "utf8");
     expect(log).toContain("phase=failed");

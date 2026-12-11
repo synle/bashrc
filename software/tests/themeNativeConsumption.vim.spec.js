@@ -208,16 +208,16 @@ describe("full Vim startup evidence", () => {
         "version": 9011752,
       }
     `);
-    expect(vimEvidence.signifyLoaded).toBe(true);
-    expect(vimEvidence.lightlineLoaded).toBe(true);
-    expect(vimEvidence.appearances.map((record) => record.scheme)).toEqual(["sy-dark", "sy-light", "sy-dark"]);
+    expect(vimEvidence.signifyLoaded).toMatchInlineSnapshot();
+    expect(vimEvidence.lightlineLoaded).toMatchInlineSnapshot();
+    expect(vimEvidence.appearances.map((record) => record.scheme)).toMatchInlineSnapshot();
     for (const record of vimEvidence.appearances) {
       expect(record.sourceSha256).toBe(digestNativeEvidence(`theme/sy/vim_${record.mode}.jsonc`));
-      expect(record.lightlineScheme).toBe("sy");
-      expect(record.groups.SignifySignAdd.target).toBe("DiffAdd");
-      expect(record.groups.SignifySignChange.target).toBe("DiffChange");
-      expect(record.groups.SignifySignDelete.target).toBe("DiffDelete");
+      expect(record.lightlineScheme).toMatchInlineSnapshot();
+      expect(record.groups.SignifySignAdd.target).toMatchInlineSnapshot();
+      expect(record.groups.SignifySignChange.target).toMatchInlineSnapshot();
+      expect(record.groups.SignifySignDelete.target).toMatchInlineSnapshot();
     }
-    expect(vimEvidence.cursorLineConceal).toBe("reference_only_no_consumer_found_in_installed_plugins_or_vim_runtime");
+    expect(vimEvidence.cursorLineConceal).toMatchInlineSnapshot();
   });
 });

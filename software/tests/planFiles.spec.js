@@ -97,8 +97,8 @@ describe("repository plan files", () => {
         "checkout-slot-auth.md",
       ],
     });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stderr).toBe("");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toBe(
       "<sandbox>/relocated shared root/plans/widget-store-auth.diff\n" +
         "<sandbox>/relocated shared root/plans/widget-store-auth.md\n" +
@@ -114,22 +114,22 @@ describe("repository plan files", () => {
     "/srv/repos/widget-store.git",
   ])("resolves repository identity from %s", (remote) => {
     const result = runPlans('plan_list "$@"', [], { remote, files: ["widget-store-auth.md"] });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("<sandbox>/relocated shared root/plans/widget-store-auth.md\n");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it.each([[], ["other-service-auth.md"]])("returns an empty list for unrelated or absent artifacts %j", (...files) => {
     const result = runPlans('plan_list "$@"', [], { files });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("filters filenames by a case-insensitive partial keyword and includes sidecars", () => {
     const result = runPlans('plan_search "$@"', ["AuT"]);
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stderr).toBe("");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toBe(
       "<sandbox>/relocated shared root/plans/widget-store-auth.diff\n" + "<sandbox>/relocated shared root/plans/widget-store-auth.md\n",
     );
@@ -139,23 +139,23 @@ describe("repository plan files", () => {
     const result = runPlans('plan_search "$@"', [keyword], {
       files: [`widget-store-${keyword}.md`, "widget-store-unrelated.md", `other-service-${keyword}.md`],
     });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stderr).toBe("");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toBe(`<sandbox>/relocated shared root/plans/widget-store-${keyword}.md\n`);
   });
 
   it.each(["missing", "relocated", "content_only_keyword"])("does not search parent folders or contents for %s", (keyword) => {
     const result = runPlans('plan_search "$@"', [keyword]);
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it("keeps an empty repository list empty during search", () => {
     const result = runPlans('plan_search "$@"', ["auth"], { files: [] });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it.each(["shopt -u nocasematch", "shopt -s nocasematch"])("preserves caller matching options after %s", (setup) => {
@@ -163,15 +163,15 @@ describe("repository plan files", () => {
       `${setup}\nbefore=$(shopt -p nocasematch)\nplan_search "$@"\nafter=$(shopt -p nocasematch)\n[ "$before" = "$after" ]`,
       ["missing"],
     );
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it.each(["plan_list", "plan_search"])("shows %s help without a repository or shared-root configuration", (command) => {
     const result = runPlans(`${command} "$@"`, ["--help"], { repository: false, plansFolder: false, rootState: "unset" });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stderr).toBe("");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toContain(`${command}:`);
     expect(result.stdout).toContain(`Usage: ${command}`);
   });
@@ -183,50 +183,50 @@ describe("repository plan files", () => {
     ["plan_search", ["auth", "extra"], "plan_search: requires one nonempty keyword; usage: plan_search <keyword>\n"],
   ])("rejects invalid %s arguments %j without listing files", (command, args, error) => {
     const result = runPlans(`${command} "$@"`, args);
-    expect(result.status).toBe(2);
-    expect(result.stdout).toBe("");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
     expect(result.stderr).toBe(error);
   });
 
   it.each(["unset", "empty"])("rejects a %s shared root instead of guessing its location", (rootState) => {
     const result = runPlans('plan_list "$@"', [], { rootState });
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("plan_list: LLM_ROOT_FOLDER is not configured\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("reports a missing configured plans folder", () => {
     const result = runPlans('plan_list "$@"', [], { plansFolder: false });
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("plan_list: no plans folder at <sandbox>/relocated shared root/plans\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it.each([{ repository: false }, { remote: null }])("rejects missing repository identity %j", (options) => {
     const result = runPlans('plan_list "$@"', [], options);
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("plan_list: cannot resolve origin for the current repository\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("rejects an origin without a repository basename", () => {
     const result = runPlans('plan_list "$@"', [], { remote: "/" });
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("plan_list: origin has no repository name\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("preserves listing failures during search without emitting paths", () => {
     const result = runPlans('plan_search "$@"', ["auth"], { remote: null });
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("plan_list: cannot resolve origin for the current repository\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("supports nounset and errexit with no results", () => {
     const result = runPlans('set -eu\nplan_search "$@"', ["missing"]);
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 });

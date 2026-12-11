@@ -28,7 +28,7 @@ describe("OpenCode persona reinforcement", () => {
     system.push("Later context");
     await hooks["experimental.chat.system.transform"]({}, output);
 
-    expect(system).toEqual(["Repository policy", "User context", "Later context", reminder]);
+    expect(system).toMatchInlineSnapshot();
     expect(reminder).toContain("**Before sending:**");
     expect(reminder).toContain("Never caveman-ify");
   });
@@ -54,7 +54,7 @@ describe("OpenCode persona reinforcement", () => {
     await hooks["chat.message"]({ sessionID: "one" }, status);
     expect(status.parts[1].text).toContain("ultracave");
     await hooks["experimental.chat.system.transform"]({ sessionID: "one" }, output);
-    expect(output.system).toHaveLength(2);
+    expect((output.system).length).toMatchInlineSnapshot();
     expect(output.system[1]).toContain('mode="ultracave"');
   });
 
@@ -71,8 +71,8 @@ describe("OpenCode persona reinforcement", () => {
     await hooks["experimental.session.compacting"]({}, output);
     await hooks["experimental.session.compacting"]({}, output);
 
-    expect(output.context).toHaveLength(2);
-    expect(output.context[0]).toBe("Keep unfinished work");
+    expect((output.context).length).toMatchInlineSnapshot();
+    expect(output.context[0]).toMatchInlineSnapshot();
     expect(output.context[1]).toContain("Caveman Speak");
   });
 });

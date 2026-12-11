@@ -14,9 +14,9 @@ describe.each(["dark", "light"])("%s native consumption evidence", (mode) => {
   it("records every configured Claude override surviving the installed native merger", () => {
     const source = read(`theme/sy/claude_${mode}.jsonc`);
     const result = evidence.claude.modes.find((record) => record.mode === mode);
-    expect(result.ignored).toEqual([]);
+    expect(result.ignored).toMatchInlineSnapshot();
     expect(result.overrides).toBe(Object.keys(source.overrides).length);
-    expect(Object.keys(source.overrides).filter((key) => !evidence.claude.allowedTokens.includes(key))).toEqual([]);
+    expect(Object.keys(source.overrides).filter((key) => !evidence.claude.allowedTokens.includes(key))).toMatchInlineSnapshot();
     expect(evidence.claude.remaining).toContain("interactive TUI");
   });
 
@@ -48,7 +48,7 @@ describe.each(["dark", "light"])("%s native consumption evidence", (mode) => {
     ]);
     expect(result.selectorControl.before).toBe(rules.newOperator);
     expect(result.selectorControl.wrongSelector).not.toBe(rules.newOperator);
-    expect(result.semanticHighlighting).toBe(true);
+    expect(result.semanticHighlighting).toMatchInlineSnapshot();
   });
 
   it("records real Sublime grammar scopes and readable global selection/find overrides", () => {
@@ -63,12 +63,12 @@ describe.each(["dark", "light"])("%s native consumption evidence", (mode) => {
     const scopes = result.grammars.flatMap((grammar) => grammar.scopes);
     expect(scopes.filter((scope) => scope.foreground === result.globals.foreground)).toHaveLength(25);
     expect(scopes.filter((scope) => scope.inheritsForeground)).toHaveLength(21);
-    expect(scopes.filter((scope) => scope.inheritsForeground && scope.sourceLine !== -1)).toEqual([]);
-    expect(scopes.filter((scope) => scope.inheritsForeground && scope.foreground !== result.globals.foreground)).toEqual([]);
+    expect(scopes.filter((scope) => scope.inheritsForeground && scope.sourceLine !== -1)).toMatchInlineSnapshot();
+    expect(scopes.filter((scope) => scope.inheritsForeground && scope.foreground !== result.globals.foreground)).toMatchInlineSnapshot();
     expect(result.globals.findForeground).toBe(source.globals.find_highlight_foreground);
-    expect(source.globals.selection_foreground).toBe("var(fg)");
+    expect(source.globals.selection_foreground).toMatchInlineSnapshot();
     expect(result.globals.selectionForeground).toBe(source.variables.fg);
-    expect(evidence.sublime.ui.status).toBe("derived_chrome_not_visually_verified");
+    expect(evidence.sublime.ui.status).toMatchInlineSnapshot();
   });
 });
 

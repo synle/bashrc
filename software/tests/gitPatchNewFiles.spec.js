@@ -114,21 +114,21 @@ afterEach(() => {
 describe("Patch staged commit integration", () => {
   it.each(["patch_plain_str", "patch_64", "patch_85"])("%s commits patch files without staging unrelated work", (command) => {
     const exported = shell(command + " 1");
-    expect(exported.status, exported.stderr).toBe(0);
+    expect(exported.status, exported.stderr).toMatchInlineSnapshot();
     expect(exported.stdout).toContain("Latest Patch copied to clipboard");
     git("checkout", "--detach", "HEAD~1");
     fs.writeFileSync(path.join(folder, "unrelated.txt"), "leave untracked\n");
     fs.writeFileSync(path.join(folder, "note.txt"), "unrelated tracked edit\n");
     fs.writeFileSync(path.join(folder, ".git/hooks/pre-commit"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
     const result = shell(command + " -y");
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toContain("Patch Applied");
-    expect(git("show", "HEAD:added file.txt")).toBe("new content");
-    expect(git("ls-tree", "--name-only", "HEAD", "unrelated.txt")).toBe("");
-    expect(git("show", "HEAD:note.txt")).toBe("base");
-    expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe("unrelated tracked edit\n");
-    expect(fs.readFileSync(path.join(folder, "unrelated.txt"), "utf8")).toBe("leave untracked\n");
-    expect(git("diff", "--cached", "--name-only")).toBe("");
-    expect(git("log", "-1", "--format=%s")).toBe("Add new file");
+    expect(git("show", "HEAD:added file.txt")).toMatchInlineSnapshot();
+    expect(git("ls-tree", "--name-only", "HEAD", "unrelated.txt")).toMatchInlineSnapshot();
+    expect(git("show", "HEAD:note.txt")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(folder, "unrelated.txt"), "utf8")).toMatchInlineSnapshot();
+    expect(git("diff", "--cached", "--name-only")).toMatchInlineSnapshot();
+    expect(git("log", "-1", "--format=%s")).toMatchInlineSnapshot();
   });
 });

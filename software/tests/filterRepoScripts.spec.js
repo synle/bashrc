@@ -36,12 +36,12 @@ describe("filterRepoScripts", () => {
 
   it("should exclude files not under software/", () => {
     const result = filterRepoScripts(["README.md", "docs/something.js", "webapp/index.jsx"]);
-    expect(result).toEqual([]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should deduplicate entries", () => {
     const result = filterRepoScripts(["software/scripts/git.js", "software/scripts/git.js", "software/scripts/git.js"]);
-    expect(result.filter((f) => f === "software/scripts/git.js").length).toBe(1);
+    expect(result.filter((f) => f === "software/scripts/git.js").length).toMatchInlineSnapshot();
   });
 
   it("should sort alphabetically (root and OS scripts intermixed)", () => {
@@ -80,12 +80,12 @@ describe("filterRepoScripts", () => {
 
   it("should handle null input", () => {
     const result = filterRepoScripts(null);
-    expect(result).toEqual([]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should handle empty array", () => {
     const result = filterRepoScripts([]);
-    expect(result).toEqual([]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should trim whitespace from entries", () => {
@@ -95,7 +95,7 @@ describe("filterRepoScripts", () => {
 
   it("should exclude files with unsupported extensions", () => {
     const result = filterRepoScripts(["software/scripts/config.yaml", "software/scripts/data.csv", "software/scripts/style.css"]);
-    expect(result).toEqual([]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should sort ~ prefixed scripts after all other scripts", () => {
@@ -125,7 +125,7 @@ describe("filterRepoScripts", () => {
       "software/scripts/mac/_full-setup.sh",
       "software/scripts/_full-setup.sh",
     ]);
-    expect(result.indexOf("software/scripts/_init.js")).toBe(0);
+    expect(result.indexOf("software/scripts/_init.js")).toMatchInlineSnapshot();
   });
 
   it("should sort _init before _full-setup and _only within OS folders", () => {

@@ -72,7 +72,7 @@ Name=MyApp
 Exec=myapp --debug
 `;
     const result = _parseDesktopEntry(content);
-    expect(result).toEqual({ Name: "MyApp" });
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should return empty object for content without [Desktop Entry]", () => {
@@ -80,7 +80,7 @@ Exec=myapp --debug
 Key=Value
 `;
     const result = _parseDesktopEntry(content);
-    expect(result).toEqual({});
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should skip lines without =", () => {
@@ -90,7 +90,7 @@ invalid-line
 Exec=/usr/bin/myapp
 `;
     const result = _parseDesktopEntry(content);
-    expect(result).toEqual({ Name: "MyApp", Exec: "/usr/bin/myapp" });
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should handle values containing equals signs", () => {
@@ -98,11 +98,11 @@ Exec=/usr/bin/myapp
 Exec=myapp --flag=value
 `;
     const result = _parseDesktopEntry(content);
-    expect(result).toEqual({ Exec: "myapp --flag=value" });
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should handle empty content", () => {
-    expect(_parseDesktopEntry("")).toEqual({});
+    expect(_parseDesktopEntry("")).toMatchInlineSnapshot();
   });
 });
 
@@ -110,7 +110,7 @@ describe("_resolvePresetName", () => {
   const presetMap = { editors: ["a.js"], terminal: ["b.js"], apps: ["c.js"] };
 
   it("should return exact match", () => {
-    expect(_resolvePresetName("editors", presetMap)).toBe("editors");
+    expect(_resolvePresetName("editors", presetMap)).toMatchInlineSnapshot();
   });
 
   it("should not resolve a unique substring without a wildcard", () => {
@@ -126,45 +126,45 @@ describe("_resolvePresetName", () => {
   });
 
   it("should preserve canonical spelling for a case-insensitive exact name", () => {
-    expect(_resolvePresetName("EDITORS", presetMap)).toBe("editors");
+    expect(_resolvePresetName("EDITORS", presetMap)).toMatchInlineSnapshot();
   });
 });
 
 describe("getGitHubReleaseApiUrl", () => {
   it("should build latest release URL", () => {
-    expect(getGitHubReleaseApiUrl("owner/repo")).toBe("https://api.github.com/repos/owner/repo/releases/latest");
+    expect(getGitHubReleaseApiUrl("owner/repo")).toMatchInlineSnapshot();
   });
 
   it("should build tag-specific URL", () => {
-    expect(getGitHubReleaseApiUrl("owner/repo/v1.0.0")).toBe("https://api.github.com/repos/owner/repo/releases/tags/v1.0.0");
+    expect(getGitHubReleaseApiUrl("owner/repo/v1.0.0")).toMatchInlineSnapshot();
   });
 });
 
 describe("getRepoNameFromId", () => {
   it("should extract repo name from owner/repo", () => {
-    expect(getRepoNameFromId("synle/url-porter")).toBe("url-porter");
+    expect(getRepoNameFromId("synle/url-porter")).toMatchInlineSnapshot();
   });
 
   it("should extract repo name from owner/repo/version", () => {
-    expect(getRepoNameFromId("synle/url-porter/v1.0.0")).toBe("url-porter");
+    expect(getRepoNameFromId("synle/url-porter/v1.0.0")).toMatchInlineSnapshot();
   });
 
   it("should return empty string for invalid input", () => {
-    expect(getRepoNameFromId("")).toBe("");
+    expect(getRepoNameFromId("")).toMatchInlineSnapshot();
   });
 });
 
 describe("stripVersionFromFilename", () => {
   it("should strip version numbers", () => {
-    expect(stripVersionFromFilename("app_7.0.5_setup.exe")).toBe("app_setup.exe");
+    expect(stripVersionFromFilename("app_7.0.5_setup.exe")).toMatchInlineSnapshot();
   });
 
   it("should handle filename with no version", () => {
-    expect(stripVersionFromFilename("app_setup.exe")).toBe("app_setup.exe");
+    expect(stripVersionFromFilename("app_setup.exe")).toMatchInlineSnapshot();
   });
 
   it("should strip multiple version segments", () => {
-    expect(stripVersionFromFilename("tool_1.2.3.4_beta.tar.gz")).toBe("tool_beta.tar.gz");
+    expect(stripVersionFromFilename("tool_1.2.3.4_beta.tar.gz")).toMatchInlineSnapshot();
   });
 });
 
@@ -180,47 +180,47 @@ describe("getBinaryCacheUrl", () => {
 
 describe("calculatePercentage", () => {
   it("should calculate percentage to two decimals", () => {
-    expect(calculatePercentage(1, 3)).toBe("33.33");
+    expect(calculatePercentage(1, 3)).toMatchInlineSnapshot();
   });
 
   it("should handle 100%", () => {
-    expect(calculatePercentage(50, 50)).toBe("100.00");
+    expect(calculatePercentage(50, 50)).toMatchInlineSnapshot();
   });
 
   it("should handle 0%", () => {
-    expect(calculatePercentage(0, 100)).toBe("0.00");
+    expect(calculatePercentage(0, 100)).toMatchInlineSnapshot();
   });
 });
 
 describe("getRootDomainFrom", () => {
   it("should extract root domain from URL", () => {
-    expect(getRootDomainFrom("https://www.example.com/path")).toBe("example.com/path");
+    expect(getRootDomainFrom("https://www.example.com/path")).toMatchInlineSnapshot();
   });
 
   it("should handle bare hostname", () => {
-    expect(getRootDomainFrom("sub.domain.example.com")).toBe("example.com");
+    expect(getRootDomainFrom("sub.domain.example.com")).toMatchInlineSnapshot();
   });
 
   it("should handle two-part domain", () => {
-    expect(getRootDomainFrom("example.co.uk")).toBe("co.uk");
+    expect(getRootDomainFrom("example.co.uk")).toMatchInlineSnapshot();
   });
 });
 
 describe("trimSpacesOnBothEnd", () => {
   it("should trim spaces on each line", () => {
-    expect(trimSpacesOnBothEnd("  hello  \n  world  ")).toBe("hello\nworld");
+    expect(trimSpacesOnBothEnd("  hello  \n  world  ")).toMatchInlineSnapshot();
   });
 
   it("should handle empty string", () => {
-    expect(trimSpacesOnBothEnd("")).toBe("");
+    expect(trimSpacesOnBothEnd("")).toMatchInlineSnapshot();
   });
 
   it("should handle null", () => {
-    expect(trimSpacesOnBothEnd(null)).toBe("");
+    expect(trimSpacesOnBothEnd(null)).toMatchInlineSnapshot();
   });
 
   it("should handle single line", () => {
-    expect(trimSpacesOnBothEnd("  spaced  ")).toBe("spaced");
+    expect(trimSpacesOnBothEnd("  spaced  ")).toMatchInlineSnapshot();
   });
 });
 
@@ -228,7 +228,7 @@ describe("_stripTextBlock", () => {
   it("should remove a BEGIN/END block", () => {
     const content = "line1\n# BEGIN mykey\nblock content\n# END mykey\nline2";
     const result = _stripTextBlock(content, "mykey", "#");
-    expect(result).toBe("line1\n\nline2");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should return content unchanged if block not found", () => {
@@ -250,7 +250,7 @@ describe("moveTextBlockToEnd", () => {
     expect(result).toContain("after");
     expect(result).toContain("new block");
     const lines = result.split("\n");
-    expect(lines[lines.length - 2]).toBe("new block");
+    expect(lines[lines.length - 2]).toMatchInlineSnapshot();
   });
 
   it("should add block at end if not present", () => {

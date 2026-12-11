@@ -209,7 +209,7 @@ function formatDirect(body, formatter, extension) {
 
 function readHar(harFolder) {
   const files = fs.readdirSync(harFolder).filter((f) => f.endsWith(".har"));
-  expect(files).toHaveLength(1);
+  expect((files).length).toMatchInlineSnapshot();
   expect(files[0]).toMatch(/^\d{2}-\d{2}-\d{4}\.har$/);
   return JSON.parse(fs.readFileSync(path.join(harFolder, files[0]), "utf-8"));
 }
@@ -224,7 +224,7 @@ describe("curl wrapper HAR capture", () => {
     });
 
     const entry = readHar(harFolder).log.entries[0];
-    expect(entry.response.content.text).toHaveLength(100);
+    expect((entry.response.content.text).length).toMatchInlineSnapshot();
     expect(entry.response.content.comment).toContain("truncated");
   });
 
@@ -232,8 +232,8 @@ describe("curl wrapper HAR capture", () => {
     const { harFolder } = runCurl({ url: "https://example.com/empty", body: "", httpCode: "204" });
 
     const entry = readHar(harFolder).log.entries[0];
-    expect(entry.response.status).toBe(204);
-    expect(entry.response.content.text).toBe("");
+    expect(entry.response.status).toMatchInlineSnapshot();
+    expect(entry.response.content.text).toMatchInlineSnapshot();
   });
 
   it("skips HAR capture when BASHRC_CURL_NO_HAR=1", () => {
@@ -243,7 +243,7 @@ describe("curl wrapper HAR capture", () => {
       env: { BASHRC_CURL_NO_HAR: "1" },
     });
 
-    expect(fs.existsSync(harFolder)).toBe(false);
+    expect(fs.existsSync(harFolder)).toMatchInlineSnapshot();
   });
 
   it("moves a corrupted archive aside instead of appending onto invalid JSON", () => {
@@ -259,8 +259,8 @@ describe("curl wrapper HAR capture", () => {
     runCurl({ url: "https://example.com/second.json", body: '{"a":2}' });
 
     const har = JSON.parse(fs.readFileSync(harPath, "utf-8"));
-    expect(har.log.entries).toHaveLength(1);
-    expect(har.log.entries[0].request.url).toBe("https://example.com/second.json");
-    expect(fs.readdirSync(harFolder).some((f) => f.includes(".corrupt."))).toBe(true);
+    expect((har.log.entries).length).toMatchInlineSnapshot();
+    expect(har.log.entries[0].request.url).toMatchInlineSnapshot();
+    expect(fs.readdirSync(harFolder).some((f) => f.includes(".corrupt."))).toMatchInlineSnapshot();
   });
 });

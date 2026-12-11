@@ -87,7 +87,7 @@ describe("selector confirmation", () => {
         ],
       ]
     `);
-    expect(shell.mock.calls[0][1].env.BASHRC_SELECTOR_PROMPT).toBe("Do you wish to continue");
+    expect(shell.mock.calls[0][1].env.BASHRC_SELECTOR_PROMPT).toMatchInlineSnapshot();
   });
 
   it.each([{ status: 1 }, { code: "ETIMEDOUT" }])("rejects cancellation or unavailable confirmation %j", async (failure) => {

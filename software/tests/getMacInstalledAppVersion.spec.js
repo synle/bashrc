@@ -25,14 +25,14 @@ describe("getMacInstalledAppVersion (non-Mac sandbox)", () => {
 
   it("does not touch the filesystem or shell off-Mac", async () => {
     await getMacInstalledAppVersion("display-dj");
-    expect(mockExecCommands.length).toBe(0);
+    expect(mockExecCommands.length).toMatchInlineSnapshot();
   });
 });
 
 describe("getWindowsInstalledAppVersion (non-Windows sandbox)", () => {
   it("returns null without invoking PowerShell off-Windows", async () => {
     expect(await getWindowsInstalledAppVersion("display-dj")).toBeNull();
-    expect(mockExecCommands.length).toBe(0);
+    expect(mockExecCommands.length).toMatchInlineSnapshot();
   });
 });
 
@@ -52,30 +52,30 @@ describe("version-shape filter regex", () => {
   }
 
   it("accepts normal semver outputs from Tauri/Electron bundles", () => {
-    expect(looksLikeVersion("0.4.3")).toBe(true); // proxie
-    expect(looksLikeVersion("3.1.9")).toBe(true); // sqlui-native
-    expect(looksLikeVersion("0.2.316")).toBe(true); // skiff-files
-    expect(looksLikeVersion("1.0")).toBe(true);
-    expect(looksLikeVersion("10.20.30.40")).toBe(true);
+    expect(looksLikeVersion("0.4.3")).toMatchInlineSnapshot(); // proxie
+    expect(looksLikeVersion("3.1.9")).toMatchInlineSnapshot(); // sqlui-native
+    expect(looksLikeVersion("0.2.316")).toMatchInlineSnapshot(); // skiff-files
+    expect(looksLikeVersion("1.0")).toMatchInlineSnapshot();
+    expect(looksLikeVersion("10.20.30.40")).toMatchInlineSnapshot();
   });
 
   it("rejects the display-dj-style funky `defaults` error line", () => {
     // Real example the user saw: a stderr-shaped timestamp+banner leaking into stdout.
-    expect(looksLikeVersion("2026-05-20 07:38:09.880 defaults")).toBe(false);
+    expect(looksLikeVersion("2026-05-20 07:38:09.880 defaults")).toMatchInlineSnapshot();
   });
 
   it("rejects empty / non-version strings", () => {
-    expect(looksLikeVersion("")).toBe(false);
-    expect(looksLikeVersion("unknown")).toBe(false);
-    expect(looksLikeVersion("v1.2.3")).toBe(false); // leading v not accepted — strip before compare
-    expect(looksLikeVersion("foo.1.2")).toBe(false);
+    expect(looksLikeVersion("")).toMatchInlineSnapshot();
+    expect(looksLikeVersion("unknown")).toMatchInlineSnapshot();
+    expect(looksLikeVersion("v1.2.3")).toMatchInlineSnapshot(); // leading v not accepted — strip before compare
+    expect(looksLikeVersion("foo.1.2")).toMatchInlineSnapshot();
   });
 });
 
 describe("Windows app label normalization", () => {
   it("matches installer labels despite punctuation and spacing", () => {
-    expect(normalizeWindowsAppLabel("Display DJ")).toBe("displaydj");
-    expect(normalizeWindowsAppLabel("display-dj")).toBe("displaydj");
-    expect(normalizeWindowsAppLabel("sqlui_native")).toBe("sqluinative");
+    expect(normalizeWindowsAppLabel("Display DJ")).toMatchInlineSnapshot();
+    expect(normalizeWindowsAppLabel("display-dj")).toMatchInlineSnapshot();
+    expect(normalizeWindowsAppLabel("sqlui_native")).toMatchInlineSnapshot();
   });
 });

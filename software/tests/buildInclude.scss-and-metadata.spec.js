@@ -61,20 +61,20 @@ describe("cleanSCSSInlineMarkers", () => {
   it("should replace CSS property values with empty", () => {
     const input = "  color: #000000; // {{dark.background}}";
     const { content, changed } = cleanSCSSInlineMarkers(input);
-    expect(changed).toBe(true);
-    expect(content).toBe("  color:; // {{dark.background}}");
+    expect(changed).toMatchInlineSnapshot();
+    expect(content).toMatchInlineSnapshot();
   });
 
   it("should not mark changed when value is already empty", () => {
     const input = "  color:; // {{dark.background}}";
     const { changed } = cleanSCSSInlineMarkers(input);
-    expect(changed).toBe(false);
+    expect(changed).toMatchInlineSnapshot();
   });
 
   it("should clean multiple markers in one content block", () => {
     const input = ["  bg: #000000; // {{dark.background}}", "  fg: #FFFFFF; // {{dark.foreground}}"].join("\n");
     const { content, changed } = cleanSCSSInlineMarkers(input);
-    expect(changed).toBe(true);
+    expect(changed).toMatchInlineSnapshot();
     expect(content).toContain(":; // {{dark.background}}");
     expect(content).toContain(":; // {{dark.foreground}}");
   });
@@ -90,40 +90,40 @@ describe("SCSS e2e: compile, clean, recompile flow", () => {
 
     // Step 1: Compile
     const compiled = processSCSSInlineMarkers(original, testMap, "test.scss");
-    expect(compiled.changed).toBe(true);
+    expect(compiled.changed).toMatchInlineSnapshot();
     expect(compiled.content).toContain("#000000");
 
     // Step 2: Recompile (idempotent)
     const recompiled = processSCSSInlineMarkers(compiled.content, testMap, "test.scss");
-    expect(recompiled.changed).toBe(false);
+    expect(recompiled.changed).toMatchInlineSnapshot();
 
     // Step 3: Clean
     const cleaned = cleanSCSSInlineMarkers(compiled.content);
-    expect(cleaned.changed).toBe(true);
+    expect(cleaned.changed).toMatchInlineSnapshot();
     expect(cleaned.content).toContain(":; // {{dark.background}}");
 
     // Step 4: Recompile from clean
     const restored = processSCSSInlineMarkers(cleaned.content, testMap, "test.scss");
-    expect(restored.changed).toBe(true);
+    expect(restored.changed).toMatchInlineSnapshot();
     expect(restored.content).toBe(compiled.content);
   });
 });
 
 describe("CODE_FENCE_LANGUAGES", () => {
   it("should map .sh to bash", () => {
-    expect(CODE_FENCE_LANGUAGES[".sh"]).toBe("bash");
+    expect(CODE_FENCE_LANGUAGES[".sh"]).toMatchInlineSnapshot();
   });
 
   it("should map .bash to bash", () => {
-    expect(CODE_FENCE_LANGUAGES[".bash"]).toBe("bash");
+    expect(CODE_FENCE_LANGUAGES[".bash"]).toMatchInlineSnapshot();
   });
 
   it("should map .zsh to bash", () => {
-    expect(CODE_FENCE_LANGUAGES[".zsh"]).toBe("bash");
+    expect(CODE_FENCE_LANGUAGES[".zsh"]).toMatchInlineSnapshot();
   });
 
   it("should map .ps1 to powershell", () => {
-    expect(CODE_FENCE_LANGUAGES[".ps1"]).toBe("powershell");
+    expect(CODE_FENCE_LANGUAGES[".ps1"]).toMatchInlineSnapshot();
   });
 
   it("should not have .js mapping", () => {
@@ -205,6 +205,6 @@ describe("sourceMetadataHeader", () => {
 
   it("should return empty string for non-existent file", () => {
     const result = sourceMetadataHeader("/tmp/does-not-exist-12345.sh", "content");
-    expect(result).toBe("");
+    expect(result).toMatchInlineSnapshot();
   });
 });

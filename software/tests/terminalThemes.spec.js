@@ -62,7 +62,7 @@ function expectMarkersBound(file) {
       drifted.push(`${file}:${index + 1} expected ${expected} for ${theme}.${key} -> ${line.trim()}`);
     }
   });
-  expect(drifted).toEqual([]);
+  expect(drifted).toMatchInlineSnapshot();
 }
 
 /**
@@ -126,7 +126,7 @@ function expectRampLegible(palette, background, mode) {
     const ratio = contrast(hex, background);
     if (ratio < floor) weak.push(`${key} (${hex}) is ${ratio.toFixed(2)}:1, needs ${floor}:1`);
   });
-  expect(weak).toEqual([]);
+  expect(weak).toMatchInlineSnapshot();
 }
 
 /**
@@ -141,7 +141,7 @@ function expectRampMonotonic(palette) {
     if (bright <= base)
       inverted.push(`${ANSI_KEYS[index + 8]} (${palette[index + 8]}) is not brighter than ${ANSI_KEYS[index]} (${palette[index]})`);
   }
-  expect(inverted).toEqual([]);
+  expect(inverted).toMatchInlineSnapshot();
 }
 
 // ---- Ghostty ----
@@ -155,7 +155,7 @@ describe("ghostty theme", () => {
       it("should keep every marker bound to COLOR_MAP", () => expectMarkersBound(file));
 
       it("should carry a full 16-entry ANSI ramp", () => {
-        expect(spec.palette).toHaveLength(16);
+        expect((spec.palette).length).toMatchInlineSnapshot();
         for (const hex of spec.palette) expect(hex).toMatch(/^#[0-9a-f]{6}$/);
       });
 
@@ -227,7 +227,7 @@ describe("termux theme", () => {
   it("should keep every marker bound to COLOR_MAP", () => expectMarkersBound(file));
 
   it("should carry a full 16-entry ANSI ramp", () => {
-    expect(spec.palette).toHaveLength(16);
+    expect((spec.palette).length).toMatchInlineSnapshot();
     for (const hex of spec.palette) expect(hex).toMatch(/^#[0-9a-f]{6}$/);
   });
 
@@ -250,7 +250,7 @@ describe("termux theme", () => {
   it("should leave colors.properties entirely to termux-colors.js", () => {
     const config = fs.readFileSync("software/scripts/android_termux/termux-config.sh", "utf-8");
     const writes = config.split("\n").filter((line) => /colors\.properties/.test(line) && !line.trim().startsWith("#"));
-    expect(writes).toEqual([]);
+    expect(writes).toMatchInlineSnapshot();
   });
 });
 

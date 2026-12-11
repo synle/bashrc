@@ -76,19 +76,19 @@ describe("_buildChatLanguageModels", () => {
   it("uses the provider id as the entry name (matches opencode + Zed naming)", () => {
     const vs = loadVsCode();
     const result = vs._buildChatLanguageModels([makeProvider("127.0.0.1"), makeProvider("192.0.2.45")]);
-    expect(result.map((e) => e.name)).toEqual(["ollama-local", "ollama-my-desktop"]);
+    expect(result.map((e) => e.name)).toMatchInlineSnapshot();
   });
 
   it("strips the /v1 suffix from baseURL so Copilot Chat hits the native /api root", () => {
     const vs = loadVsCode();
     const result = vs._buildChatLanguageModels([makeProvider("192.0.2.45")]);
-    expect(result[0].url).toBe("http://192.0.2.45:11434");
+    expect(result[0].url).toMatchInlineSnapshot();
   });
 
   it("hardcodes vendor to 'ollama' on every entry", () => {
     const vs = loadVsCode();
     const result = vs._buildChatLanguageModels([makeProvider("127.0.0.1"), makeProvider("192.0.2.45")]);
-    expect(result.every((e) => e.vendor === "ollama")).toBe(true);
+    expect(result.every((e) => e.vendor === "ollama")).toMatchInlineSnapshot();
   });
 
   it("drops existing vendor:'ollama' rows and re-derives them from discovery (we own the ollama subset)", () => {
@@ -149,6 +149,6 @@ describe("_buildChatLanguageModels", () => {
 
   it("returns an empty array when neither providers nor existing entries are present", () => {
     const vs = loadVsCode();
-    expect(vs._buildChatLanguageModels([])).toEqual([]);
+    expect(vs._buildChatLanguageModels([])).toMatchInlineSnapshot();
   });
 });

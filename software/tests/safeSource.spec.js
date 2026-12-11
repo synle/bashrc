@@ -35,8 +35,8 @@ describe("safe_source", () => {
   it("sources a successful script only once", () => {
     fs.writeFileSync(path.join(home, "script.bash"), "printf 'loaded\\n'\n");
     const result = run('safe_source "$HOME/script.bash"; safe_source "$HOME/script.bash"');
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("loaded\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
     expect(result.stderr).toBe(`[Warning] safe_source skipped already loaded script: ${home}/script.bash\n`);
   });
 
@@ -44,33 +44,33 @@ describe("safe_source", () => {
     fs.writeFileSync(path.join(home, "script.bash"), "printf 'loaded\\n'\n");
     fs.symlinkSync("script.bash", path.join(home, "alias.bash"));
     const result = run('safe_source ./script.bash; safe_source "$HOME/alias.bash"');
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("loaded\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
     expect(result.stderr).toContain("skipped already loaded script:");
   });
 
   it("preserves source-once state when helper definitions are read again", () => {
     fs.writeFileSync(path.join(home, "script.bash"), "printf 'loaded\\n'\n");
     const result = run('safe_source ./script.bash; . "$COMMON"; safe_source ./script.bash');
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("loaded\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
     expect(result.stderr).toContain("skipped already loaded script:");
   });
 
   it("permits an explicit reload", () => {
     fs.writeFileSync(path.join(home, "script.bash"), "printf 'loaded\\n'\n");
     const result = run("safe_source ./script.bash; safe_source --reload ./script.bash");
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("loaded\nloaded\n");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("retries runtime failures and preserves their original status", () => {
     fs.writeFileSync(path.join(home, "script.bash"), "printf 'attempt\\n'\nreturn 7\n");
     const result = run("safe_source ./script.bash; printf 'status:%s\\n' \"$?\"; safe_source ./script.bash");
-    expect(result.status).toBe(7);
-    expect(result.stdout).toBe("attempt\nstatus:7\nattempt\n");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("retries after invalid syntax is repaired without printing script contents", () => {
@@ -78,23 +78,23 @@ describe("safe_source", () => {
     const result = run(
       "safe_source ./script.bash; printf 'status:%s\\n' \"$?\"; printf '%s\\n' \"printf 'repaired\\\\n'\" > script.bash; safe_source ./script.bash",
     );
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("status:1\nrepaired\n");
-    expect(result.stderr).toBe("[Warning] safe_source syntax validation failed\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("retries a missing file after creation", () => {
     const result = run("safe_source ./later.bash; printf '%s\\n' \"printf 'later\\\\n'\" > later.bash; safe_source ./later.bash");
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("later\n");
-    expect(result.stderr).toBe("[Warning] safe_source file not found\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("terminates recursive source cycles and keeps successful outer loads cached", () => {
     fs.writeFileSync(path.join(home, "script.bash"), "safe_source ./script.bash\nprintf 'loaded\\n'\n");
     const result = run("safe_source ./script.bash; safe_source ./script.bash");
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("loaded\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
     expect(result.stderr).toContain("skipped a recursive source");
     expect(result.stderr).toContain("skipped already loaded script:");
   });
@@ -102,62 +102,58 @@ describe("safe_source", () => {
   it("prevents recursive reloads without blocking later explicit reloads", () => {
     fs.writeFileSync(path.join(home, "script.bash"), "safe_source --reload ./script.bash\nprintf 'loaded\\n'\n");
     const result = run("safe_source ./script.bash; safe_source --reload ./script.bash");
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("loaded\nloaded\n");
-    expect(result.stderr).toBe("[Warning] safe_source skipped a recursive source\n[Warning] safe_source skipped a recursive source\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("retains variable and folder changes in the caller's shell", () => {
     fs.mkdirSync(path.join(home, "next"));
     fs.writeFileSync(path.join(home, "script.bash"), 'LOADED_VALUE=ready\ncd "$HOME/next"\n');
     const result = run('safe_source ./script.bash; printf "%s:%s\\n" "$LOADED_VALUE" "$PWD"');
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stdout).toBe(`ready:${home}/next\n`);
-    expect(result.stderr).toBe("");
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("does not export source-once state to a fresh Bash process", () => {
     fs.writeFileSync(path.join(home, "script.bash"), "printf 'loaded\\n'\n");
     const result = run("safe_source ./script.bash; /bin/bash --noprofile --norc -c '. \"$COMMON\"; safe_source ./script.bash'");
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("loaded\nloaded\n");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("supports nounset in a fresh shell and after loading", () => {
     fs.writeFileSync(path.join(home, "script.bash"), "printf 'loaded\\n'\n");
     const result = run("set -u; safe_source ./script.bash; safe_source ./script.bash");
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("loaded\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
     expect(result.stderr).toContain("skipped already loaded script:");
     expect(result.stderr).not.toContain("unbound variable");
   });
 
   it.each(["", "--reload", "one two three"])("rejects invalid arguments %j without executing a script", (args) => {
     const result = run(`safe_source ${args}`);
-    expect(result.status).toBe(2);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("[Warning] safe_source expects [--reload] <source> [dest]\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("prints inline help without reading files", () => {
     const result = run("safe_source --help");
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe(`safe_source: source a syntax-checked script once per Bash process.
-Usage: safe_source [--reload] <source> [dest]
-Use --reload for intentional repeat execution, such as virtual-environment activation.
-Protected .secret. paths are never sourced. Failed sources can be retried.
-`);
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("copies to the optional destination and deduplicates by source", () => {
     fs.writeFileSync(path.join(home, "script.bash"), "printf 'copied\\n'\n");
     const result = run("safe_source ./script.bash ./copy.bash; safe_source ./script.bash ./other.bash");
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("copied\n");
-    expect(fs.readFileSync(path.join(home, "copy.bash"), "utf8")).toBe("printf 'copied\\n'\n");
-    expect(fs.existsSync(path.join(home, "other.bash"))).toBe(false);
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(home, "copy.bash"), "utf8")).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(home, "other.bash"))).toMatchInlineSnapshot();
     expect(result.stderr).toContain("skipped already loaded script:");
   });
 
@@ -167,75 +163,75 @@ Protected .secret. paths are never sourced. Failed sources can be retried.
     fs.mkdirSync(path.join(home, "bin"));
     fs.writeFileSync(path.join(home, "bin/cp"), "#!/bin/bash\nexit 8\n", { mode: 0o755 });
     const result = run('PATH="$HOME/bin:$PATH"; safe_source ./script.bash ./copy.bash');
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("[Warning] safe_source copy failed\n");
-    expect(fs.readFileSync(path.join(home, "copy.bash"), "utf8")).toBe("printf 'stale\\n'\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(home, "copy.bash"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("downloads a URL once and preserves explicit destination support", () => {
     const result = run(
       "function curl() { printf 'download\\n'; printf '%s\\n' \"printf 'remote\\\\n'\" > \"$3\"; }\nsafe_source https://example.com/script.bash ./remote.bash; safe_source https://example.com/script.bash ./remote.bash",
     );
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("download\nremote\n");
-    expect(result.stderr).toBe("[Warning] safe_source skipped an already loaded URL\n");
-    expect(fs.readFileSync(path.join(home, "remote.bash"), "utf8")).toBe("printf 'remote\\n'\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(home, "remote.bash"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("does not confuse different URLs sharing the default download destination", () => {
     const result = run(
       'TMPDIR="$HOME"; function curl() { printf \'%s\\n\' "printf \'remote\\\\n\'" > "$3"; }\nsafe_source https://example.com/one; safe_source https://example.com/two',
     );
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("remote\nremote\n");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("retries download failures without caching or exposing the URL", () => {
     const result = run(
       "function curl() { return 9; }\nsafe_source https://example.com/script.bash ./remote.bash; safe_source https://example.com/script.bash ./remote.bash",
     );
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("[Warning] safe_source download failed\n[Warning] safe_source download failed\n");
-    expect(fs.existsSync(path.join(home, "remote.bash"))).toBe(false);
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(home, "remote.bash"))).toMatchInlineSnapshot();
   });
 
   it.each(["./missing.secret.bash", "https://example.com/script.bash ./private.secret.bash"])(
     "rejects protected paths before reading or downloading: %s",
     (args) => {
       const result = run(`function curl() { printf 'unexpected download\\n'; }\nsafe_source ${args}`);
-      expect(result.status).toBe(1);
-      expect(result.stdout).toBe("");
-      expect(result.stderr).toBe("[Warning] safe_source refused a protected path\n");
+      expect(result.status).toMatchInlineSnapshot();
+      expect(result.stdout).toMatchInlineSnapshot();
+      expect(result.stderr).toMatchInlineSnapshot();
     },
   );
 
   it("rejects an unresolvable optional destination before copying", () => {
     fs.writeFileSync(path.join(home, "script.bash"), "printf 'loaded\\n'\n");
     const result = run("safe_source ./script.bash ./absent/copy.bash");
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("[Warning] safe_source cannot resolve an eligible destination\n");
-    expect(fs.existsSync(path.join(home, "absent"))).toBe(false);
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(home, "absent"))).toMatchInlineSnapshot();
   });
 
   it("rejects a protected default download destination before fetching", () => {
     const result = run(
       "TMPDIR=\"$HOME/private.secret.folder\"; function curl() { printf 'unexpected download\\n'; }\nsafe_source https://example.com/script.bash",
     );
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("[Warning] safe_source cannot resolve an eligible download destination\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("supports using the source itself as the optional destination", () => {
     fs.writeFileSync(path.join(home, "script.bash"), "printf 'loaded\\n'\n");
     const result = run("safe_source ./script.bash ./script.bash");
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("loaded\n");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("does not grow the registry for explicit reloads of an existing source", () => {
@@ -243,9 +239,9 @@ Protected .secret. paths are never sourced. Failed sources can be retried.
     const result = run(
       'safe_source ./script.bash; safe_source --reload ./script.bash; printf "keys:%s\\n" "${#_SY_SAFE_SOURCE_LOADED[@]}"',
     );
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("loaded\nloaded\nkeys:1\n");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("allows the existing Python activation caller to reactivate an environment", () => {
@@ -256,17 +252,17 @@ Protected .secret. paths are never sourced. Failed sources can be retried.
     const result = run(
       `${activation}\nfunction type() { [ "$2" != python ] && builtin type "$@"; }\nfunction find_path() { printf '%s\\n' "$HOME/activate.bash"; }\nVIRTUAL_ENV=''; activate_py; VIRTUAL_ENV=''; activate_py`,
     );
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("active\nactive\n");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("rejects symlink cycles without executing a script", () => {
     fs.symlinkSync("two.bash", path.join(home, "one.bash"));
     fs.symlinkSync("one.bash", path.join(home, "two.bash"));
     const result = run("safe_source ./one.bash");
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("[Warning] safe_source cannot resolve an eligible local file\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 });

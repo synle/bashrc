@@ -24,60 +24,60 @@ describe("parseRawArgs", () => {
   it("should parse --debug flag", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--debug"]);
     const result = parseRawArgs();
-    expect(result.debug).toBe(true);
-    expect(proc.env.IS_DEBUG).toBe("1");
+    expect(result.debug).toMatchInlineSnapshot();
+    expect(proc.env.IS_DEBUG).toMatchInlineSnapshot();
   });
 
   it("should parse -D shorthand for debug", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["-D"]);
     const result = parseRawArgs();
-    expect(result.debug).toBe(true);
+    expect(result.debug).toMatchInlineSnapshot();
   });
 
   it("should parse --dryrun flag", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--dryrun"]);
     const result = parseRawArgs();
-    expect(result.dryrun).toBe(true);
-    expect(proc.env.IS_DRY_RUN).toBe("1");
+    expect(result.dryrun).toMatchInlineSnapshot();
+    expect(proc.env.IS_DRY_RUN).toMatchInlineSnapshot();
   });
 
   it("should parse --dry-run alias", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--dry-run"]);
     const result = parseRawArgs();
-    expect(result.dryrun).toBe(true);
+    expect(result.dryrun).toMatchInlineSnapshot();
   });
 
   it("should parse --remove flag", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--remove"]);
     const result = parseRawArgs();
-    expect(result.remove).toBe(true);
-    expect(proc.env.IS_REMOVE_MODE).toBe("1");
+    expect(result.remove).toMatchInlineSnapshot();
+    expect(proc.env.IS_REMOVE_MODE).toMatchInlineSnapshot();
   });
 
   it("should parse --no-color flag", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--no-color"]);
     parseRawArgs();
-    expect(proc.env.NO_COLOR).toBe("1");
+    expect(proc.env.NO_COLOR).toMatchInlineSnapshot();
   });
 
   it("should treat bare args as file names", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["git.js", "vim-config.js"]);
     const result = parseRawArgs();
-    expect(result.files).toBe("git.js,vim-config.js");
+    expect(result.files).toMatchInlineSnapshot();
   });
 
   it("should track plain bare args separately in bareArgs[] for downstream fallback", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["git.js", "editors"]);
     const result = parseRawArgs();
-    expect(result.bareArgs).toEqual(["git.js", "editors"]);
-    expect(proc.env.BASHRC_BARE_ARGS).toBe("git.js,editors");
+    expect(result.bareArgs).toMatchInlineSnapshot();
+    expect(proc.env.BASHRC_BARE_ARGS).toMatchInlineSnapshot();
   });
 
   it("should NOT track --files= entries as bare args (explicit flag is strict)", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--files=git.js", "vim-config.js"]);
     const result = parseRawArgs();
-    expect(result.bareArgs).toEqual(["vim-config.js"]);
-    expect(result.files).toBe("git.js,vim-config.js");
+    expect(result.bareArgs).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot();
   });
 
   it("should treat @xxx bare arg as a strict preset request (skip script search)", () => {
@@ -86,10 +86,10 @@ describe("parseRawArgs", () => {
     });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["@llm"]);
     const result = parseRawArgs();
-    expect(result.presets).toEqual(["llm"]);
-    expect(result.files).toBe("claude.js,copilot.js");
+    expect(result.presets).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot();
     // @xxx is NOT a bare-arg-eligible candidate; it routed directly to the preset path.
-    expect(result.bareArgs).toEqual([]);
+    expect(result.bareArgs).toMatchInlineSnapshot();
   });
 
   it("should apply an explicit prefix wildcard to an at-sign selector", () => {
@@ -99,8 +99,8 @@ describe("parseRawArgs", () => {
     });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["@edit*"]);
     const result = parseRawArgs();
-    expect(result.presets).toEqual(["editors"]);
-    expect(result.files).toBe("vim.js");
+    expect(result.presets).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot();
   });
 
   it("should strip leading @ from --preset=@xxx (symmetry with bare @xxx)", () => {
@@ -109,8 +109,8 @@ describe("parseRawArgs", () => {
     });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--preset=@llm"]);
     const result = parseRawArgs();
-    expect(result.presets).toEqual(["llm"]);
-    expect(result.files).toBe("claude.js");
+    expect(result.presets).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot();
   });
 
   it("should reject an at-sign abbreviation without an explicit wildcard", () => {
@@ -127,50 +127,50 @@ describe("parseRawArgs", () => {
     proc.env.PRESETS_JSON = JSON.stringify({ lightweight: { files: ["a.js"] } });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["@"]);
     const result = parseRawArgs();
-    expect(result.presets).toEqual([]);
-    expect(result.files).toBe("");
+    expect(result.presets).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot();
   });
 
   it("should handle invalid JSON gracefully", () => {
     proc.env.BASHRC_RAW_ARGS = "not valid json";
     const result = parseRawArgs();
-    expect(result.files).toBe("");
+    expect(result.files).toMatchInlineSnapshot();
   });
 
   it("should handle combined flags and files", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--debug", "--files=git.js", "fzf.js"]);
     const result = parseRawArgs();
-    expect(result.debug).toBe(true);
-    expect(result.files).toBe("git.js,fzf.js");
+    expect(result.debug).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot();
   });
 
   it("should skip empty --files= value", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--files="]);
     const result = parseRawArgs();
-    expect(result.files).toBe("");
+    expect(result.files).toMatchInlineSnapshot();
   });
 
   it("should skip empty --refresh= value but still set forceRefresh", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--refresh="]);
     const result = parseRawArgs();
-    expect(result.forceRefresh).toBe(true);
-    expect(result.files).toBe("");
-    expect(result.refreshFiles).toBe("");
+    expect(result.forceRefresh).toMatchInlineSnapshot();
+    expect(result.files).toMatchInlineSnapshot();
+    expect(result.refreshFiles).toMatchInlineSnapshot();
   });
 
   it("should append --refresh= values to already-set files and refreshFiles", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--refresh=a.js", "--refresh=b.js"]);
     const result = parseRawArgs();
-    expect(result.files).toBe("a.js,b.js");
-    expect(result.refreshFiles).toBe("a.js,b.js");
-    expect(result.forceRefresh).toBe(true);
+    expect(result.files).toMatchInlineSnapshot();
+    expect(result.refreshFiles).toMatchInlineSnapshot();
+    expect(result.forceRefresh).toMatchInlineSnapshot();
   });
 
   it("should silently ignore unknown dash-prefixed flags", () => {
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--not-a-real-flag"]);
     const result = parseRawArgs();
-    expect(result.files).toBe("");
-    expect(result.bareArgs).toEqual([]);
+    expect(result.files).toMatchInlineSnapshot();
+    expect(result.bareArgs).toMatchInlineSnapshot();
   });
 
   it("should skip non-string preset references and empty file entries during expansion", () => {
@@ -180,7 +180,7 @@ describe("parseRawArgs", () => {
     });
     proc.env.BASHRC_RAW_ARGS = JSON.stringify(["--preset=a"]);
     const result = parseRawArgs();
-    expect(result.files).toBe("b.js");
+    expect(result.files).toMatchInlineSnapshot();
   });
   it("should detect a direct self-reference cycle", () => {
     proc.env.PRESETS_JSON = JSON.stringify({

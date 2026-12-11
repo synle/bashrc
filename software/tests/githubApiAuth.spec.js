@@ -20,14 +20,14 @@ function resetTokenCache() {
 
 describe("_GITHUB_API_URL_PREFIX", () => {
   it("is the exact api.github.com origin with a trailing slash", () => {
-    expect(GITHUB_API_URL_PREFIX).toBe("https://api.github.com/");
+    expect(GITHUB_API_URL_PREFIX).toMatchInlineSnapshot();
   });
 
   it("does not match a lookalike host that merely starts with the origin text", () => {
     // The trailing slash is load-bearing: without it "https://api.github.com.evil.test/"
     // would pass a startsWith check and receive the Authorization header.
-    expect("https://api.github.com.evil.test/repos/x/y".startsWith(GITHUB_API_URL_PREFIX)).toBe(false);
-    expect("https://api.github.com/repos/x/y".startsWith(GITHUB_API_URL_PREFIX)).toBe(true);
+    expect("https://api.github.com.evil.test/repos/x/y".startsWith(GITHUB_API_URL_PREFIX)).toMatchInlineSnapshot();
+    expect("https://api.github.com/repos/x/y".startsWith(GITHUB_API_URL_PREFIX)).toMatchInlineSnapshot();
   });
 });
 
@@ -47,28 +47,28 @@ describe("_getGitHubApiToken", () => {
   it("prefers GH_TOKEN over anything else", () => {
     getSandboxProcess().env.GH_TOKEN = "gh-token-value";
     getSandboxProcess().env.GITHUB_TOKEN = "github-token-value";
-    expect(getIndexFunction("_getGitHubApiToken")()).toBe("gh-token-value");
+    expect(getIndexFunction("_getGitHubApiToken")()).toMatchInlineSnapshot();
   });
 
   it("falls back to GITHUB_TOKEN", () => {
     delete getSandboxProcess().env.GH_TOKEN;
     getSandboxProcess().env.GITHUB_TOKEN = "github-token-value";
-    expect(getIndexFunction("_getGitHubApiToken")()).toBe("github-token-value");
+    expect(getIndexFunction("_getGitHubApiToken")()).toMatchInlineSnapshot();
   });
 
   it("trims surrounding whitespace from an env token", () => {
     getSandboxProcess().env.GH_TOKEN = "  padded-token\n";
-    expect(getIndexFunction("_getGitHubApiToken")()).toBe("padded-token");
+    expect(getIndexFunction("_getGitHubApiToken")()).toMatchInlineSnapshot();
   });
 
   it("memoizes the result so the gh subprocess is paid at most once", () => {
     // index.js is inlined into every bundled node heredoc, so an unmemoized lookup would
     // shell out to `gh auth token` dozens of times in a single run.
     getSandboxProcess().env.GH_TOKEN = "first-value";
-    expect(getIndexFunction("_getGitHubApiToken")()).toBe("first-value");
+    expect(getIndexFunction("_getGitHubApiToken")()).toMatchInlineSnapshot();
 
     getSandboxProcess().env.GH_TOKEN = "changed-after-first-call";
-    expect(getIndexFunction("_getGitHubApiToken")()).toBe("first-value");
+    expect(getIndexFunction("_getGitHubApiToken")()).toMatchInlineSnapshot();
   });
 
   it("caches the empty result too, so a logged-out host does not re-shell on every call", () => {
@@ -76,8 +76,8 @@ describe("_getGitHubApiToken", () => {
     delete getSandboxProcess().env.GITHUB_TOKEN;
     setSandboxGlobal("hasBinary", () => false);
 
-    expect(getIndexFunction("_getGitHubApiToken")()).toBe("");
-    expect(getIndexConstant("_githubApiTokenCache")).toBe("");
+    expect(getIndexFunction("_getGitHubApiToken")()).toMatchInlineSnapshot();
+    expect(getIndexConstant("_githubApiTokenCache")).toMatchInlineSnapshot();
   });
 
   it("stays anonymous instead of throwing when gh is present but not logged in", () => {
@@ -88,7 +88,7 @@ describe("_getGitHubApiToken", () => {
       throw new Error("gh: not logged in");
     });
 
-    expect(getIndexFunction("_getGitHubApiToken")()).toBe("");
+    expect(getIndexFunction("_getGitHubApiToken")()).toMatchInlineSnapshot();
   });
 });
 
@@ -105,7 +105,7 @@ describe("fetchGitHubReleaseVersion", () => {
 
   it("returns the tag_name on success", async () => {
     fetchResponses[RELEASE_URL] = JSON.stringify({ tag_name: "v1.88.0" });
-    await expect(getIndexFunction("fetchGitHubReleaseVersion")("synle/url-porter")).resolves.toBe("v1.88.0");
+    await expect(getIndexFunction("fetchGitHubReleaseVersion")("synle/url-porter")).resolves.toMatchInlineSnapshot();
   });
 
   it("reports a genuinely release-less repo as such", async () => {

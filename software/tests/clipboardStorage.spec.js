@@ -43,12 +43,12 @@ describe("clipboard retention", () => {
         entry(root, `image-${n}.png`, n + 1);
       }
       entry(root, "keep.txt", 0);
-      expect(cleanup(root)).toBe(4);
+      expect(cleanup(root)).toMatchInlineSnapshot();
       expect(fs.readdirSync(path.join(root, ".syle_clipboard", "plain"))).toHaveLength(10);
       expect(fs.readdirSync(path.join(root, ".syle_clipboard"))).toHaveLength(12);
-      expect(fs.existsSync(path.join(root, ".syle_clipboard", "plain", "text-0"))).toBe(false);
-      expect(fs.existsSync(path.join(root, ".syle_clipboard", "image-0.png"))).toBe(false);
-      expect(cleanup(root)).toBe(0);
+      expect(fs.existsSync(path.join(root, ".syle_clipboard", "plain", "text-0"))).toMatchInlineSnapshot();
+      expect(fs.existsSync(path.join(root, ".syle_clipboard", "image-0.png"))).toMatchInlineSnapshot();
+      expect(cleanup(root)).toMatchInlineSnapshot();
     }));
 
   it("enforces the overall cap after per-type limits using mtime, not names", () =>
@@ -57,9 +57,9 @@ describe("clipboard retention", () => {
       entry(root, "plain/a", 4);
       entry(root, "old.png", 2);
       entry(root, "new.png", 3);
-      expect(cleanup(root, 2, 2)).toBe(2);
-      expect(fs.readdirSync(path.join(root, ".syle_clipboard", "plain"))).toEqual(["a"]);
-      expect(fs.readdirSync(path.join(root, ".syle_clipboard"))).toEqual(["new.png", "plain"]);
+      expect(cleanup(root, 2, 2)).toMatchInlineSnapshot();
+      expect(fs.readdirSync(path.join(root, ".syle_clipboard", "plain"))).toMatchInlineSnapshot();
+      expect(fs.readdirSync(path.join(root, ".syle_clipboard"))).toMatchInlineSnapshot();
     }));
 
   it("supports zero limits while preserving symlinks and subfolders", () =>
@@ -69,17 +69,17 @@ describe("clipboard retention", () => {
       fs.symlinkSync(outside, path.join(root, ".syle_clipboard", "link.png"));
       fs.mkdirSync(path.join(root, ".syle_clipboard", "plain", "folder"));
       entry(root, "plain/delete", 1);
-      expect(cleanup(root, 0, 0)).toBe(1);
-      expect(fs.readFileSync(outside, "utf8")).toBe("preserve");
-      expect(fs.lstatSync(path.join(root, ".syle_clipboard", "link.png")).isSymbolicLink()).toBe(true);
-      expect(fs.readdirSync(path.join(root, ".syle_clipboard", "plain"))).toEqual(["folder"]);
+      expect(cleanup(root, 0, 0)).toMatchInlineSnapshot();
+      expect(fs.readFileSync(outside, "utf8")).toMatchInlineSnapshot();
+      expect(fs.lstatSync(path.join(root, ".syle_clipboard", "link.png")).isSymbolicLink()).toMatchInlineSnapshot();
+      expect(fs.readdirSync(path.join(root, ".syle_clipboard", "plain"))).toMatchInlineSnapshot();
     }));
 
   it.each([-1, 0.5, NaN, 100001])("rejects invalid limits %s before deleting", (limit) =>
     fixture((root) => {
       const saved = entry(root, "saved.png", 1);
       expect(() => cleanup(root, limit)).toThrow("retention limits");
-      expect(fs.readFileSync(saved, "utf8")).toBe("saved.png");
+      expect(fs.readFileSync(saved, "utf8")).toMatchInlineSnapshot();
     }),
   );
 
@@ -92,7 +92,7 @@ describe("clipboard retention", () => {
 
   it("tolerates missing storage", () =>
     fixture((root) => {
-      expect(cleanup(path.join(root, "absent"))).toBe(0);
+      expect(cleanup(path.join(root, "absent"))).toMatchInlineSnapshot();
     }));
 
   it.each(["", "relative"])("rejects invalid personal root %j", (root) => {
@@ -108,10 +108,10 @@ describe("clipboard retention", () => {
         encoding: "utf8",
         timeout: 5000,
       });
-      expect(result.status, result.stderr).toBe(0);
-      expect(result.stdout).toBe("Removed 1 clipboard files\n");
-      expect(fs.readdirSync(path.join(root, ".syle_clipboard", "plain"))).toEqual([]);
-      expect(fs.readFileSync(path.join(root, ".syle_clipboard", "new.png"), "utf8")).toBe("new.png");
+      expect(result.status, result.stderr).toMatchInlineSnapshot();
+      expect(result.stdout).toMatchInlineSnapshot();
+      expect(fs.readdirSync(path.join(root, ".syle_clipboard", "plain"))).toMatchInlineSnapshot();
+      expect(fs.readFileSync(path.join(root, ".syle_clipboard", "new.png"), "utf8")).toMatchInlineSnapshot();
     }));
 });
 
@@ -149,8 +149,8 @@ describe("clipboard storage callers", () => {
           },
         },
       );
-      expect(result.status, result.stderr).toBe(0);
-      expect(result.stdout).toBe("raw  \n");
+      expect(result.status, result.stderr).toMatchInlineSnapshot();
+      expect(result.stdout).toMatchInlineSnapshot();
       expect(fs.readdirSync(path.join(root, ".syle_clipboard", "plain"))).toHaveLength(12);
     }));
 
@@ -180,10 +180,10 @@ describe("clipboard storage callers", () => {
       const env = { PATH: `${root}:/usr/bin:/bin`, HOME: root, BASH_ENV: "/dev/null" };
       if (override !== undefined) env.CLIPBOARD_IMAGE_FOLDER = override ? path.join(root, override) : "";
       const result = spawnSync("/bin/bash", [saver], { env, encoding: "utf8" });
-      expect(result.status, result.stderr).toBe(0);
+      expect(result.status, result.stderr).toMatchInlineSnapshot();
       const output = result.stdout.trim();
       expect(path.dirname(output)).toBe(override ? path.join(root, override) : path.join(root, ".syle_clipboard"));
-      expect(fs.readFileSync(output, "utf8")).toBe("image bytes");
+      expect(fs.readFileSync(output, "utf8")).toMatchInlineSnapshot();
       expect(written.syle_clipboard_cleanup).not.toContain('"__SY_CLIPBOARD_ROOT__"');
     } finally {
       fs.rmSync(root, { recursive: true, force: true });

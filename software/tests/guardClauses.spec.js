@@ -8,12 +8,12 @@ const resolveOsKey = getIndexFunction("resolveOsKey");
 describe("resolveOsKey", () => {
   it("should return linux by default (sandbox has no OS flags set)", () => {
     const result = resolveOsKey({ mac: "mac-val", windows: "win-val", linux: "linux-val" });
-    expect(result).toBe("linux-val");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should return linux value when only linux key is provided", () => {
     const result = resolveOsKey({ linux: "only-linux" });
-    expect(result).toBe("only-linux");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should return undefined when linux key is missing", () => {

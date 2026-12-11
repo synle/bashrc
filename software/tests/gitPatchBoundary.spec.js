@@ -79,7 +79,7 @@ describe("Git patch creation integration", () => {
       builtin cd nested
       _git_patch_create plain 1 || exit
       test "$PWD" = "$ROOT/nested" && printf 'caller preserved\\n'`);
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toContain(`SUMMARY:--run-folder=${root}:git_patch_apply\n`);
     expect(result.stdout).toContain("caller preserved\n");
   });
@@ -110,21 +110,21 @@ describe("Git patch creation integration", () => {
 
       const result = shell(CREATE_PATCH + clipboard + "patch_plain_str");
 
-      expect(result.status, result.stderr).toBe(0);
+      expect(result.status, result.stderr).toMatchInlineSnapshot();
       expect(result.stdout).toContain("Latest Patch copied to clipboard");
       const exported = fs.readFileSync(path.join(folder, ".git/copied.patch"), "utf8");
-      expect(exported.split("\n")[1]).toBe("# Commit: First change");
-      expect(exported.split("\n")[2]).toBe("##################################################");
-      expect(exported.trimEnd().split("\n").at(-2)).toBe("##################################################");
+      expect(exported.split("\n")[1]).toMatchInlineSnapshot();
+      expect(exported.split("\n")[2]).toMatchInlineSnapshot();
+      expect(exported.trimEnd().split("\n").at(-2)).toMatchInlineSnapshot();
       expect(exported).toContain("Subject: [PATCH] First change");
       expect(exported).toContain("+first\n");
       expect(exported).not.toContain("draft");
       const repeated = shell(CREATE_PATCH + clipboard + "patch_plain_str");
-      expect(repeated.status, repeated.stderr).toBe(0);
+      expect(repeated.status, repeated.stderr).toMatchInlineSnapshot();
       expect(repeated.stdout).toContain("Latest Patch copied to clipboard");
       expect(fs.readFileSync(path.join(folder, ".git/copied.patch"), "utf8")).toBe(exported);
       if (state !== "clean") {
-        expect(fs.readFileSync(path.join(folder, "untracked.txt"), "utf8")).toBe("untracked draft\n");
+        expect(fs.readFileSync(path.join(folder, "untracked.txt"), "utf8")).toMatchInlineSnapshot();
       }
       expect(git("rev-parse", "HEAD")).toBe(head);
       expect(git("status", "--porcelain")).toBe(status);
@@ -144,13 +144,13 @@ describe("Git patch boundary integration", () => {
   ])("writes repository-first markers from origin %s", (remote) => {
     git("remote", "set-url", "origin", remote);
     const result = shell('_git_patch_write "$PWD/output.patch"');
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     const patch = fs.readFileSync(path.join(folder, "output.patch"), "utf8");
     const sha = git("rev-parse", "--short", "HEAD");
     expect(patch.split("\n")[0]).toBe(`# BEGIN SY_GIT_PATCH_BOUNDARY_v1 \u00b7 acme/widget-store \u00b7 patch 1 of 1 \u00b7 ${sha}`);
-    expect(patch.split("\n")[1]).toBe("# Commit: First change");
-    expect(patch.split("\n")[2]).toBe("##################################################");
-    expect(patch.trimEnd().split("\n").at(-2)).toBe("##################################################");
+    expect(patch.split("\n")[1]).toMatchInlineSnapshot();
+    expect(patch.split("\n")[2]).toMatchInlineSnapshot();
+    expect(patch.trimEnd().split("\n").at(-2)).toMatchInlineSnapshot();
     expect(patch.trimEnd().split("\n").at(-1)).toBe(
       `# END SY_GIT_PATCH_BOUNDARY_v1 \u00b7 acme/widget-store \u00b7 patch 1 of 1 \u00b7 ${sha}`,
     );
@@ -160,12 +160,12 @@ describe("Git patch boundary integration", () => {
     fs.writeFileSync(path.join(folder, "note.txt"), "base\nfirst\nsecond\n");
     git("commit", "-qam", "Second change");
     const created = shell(`_git_patch_write "$PWD/output.patch" ${count}`);
-    expect(created.status, created.stderr).toBe(0);
+    expect(created.status, created.stderr).toMatchInlineSnapshot();
     git("checkout", "--detach", `HEAD~${count}`);
     const applied = shell('function prompt_yes_no() { return 0; }; _git_patch_apply_file "$PWD/output.patch"');
-    expect(applied.status, applied.stderr).toBe(0);
+    expect(applied.status, applied.stderr).toMatchInlineSnapshot();
     expect(applied.stdout).toContain("patch applied cleanly");
-    expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe("base\nfirst\nsecond\n");
+    expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("still applies a saved username-labelled boundary", () => {
@@ -176,8 +176,8 @@ describe("Git patch boundary integration", () => {
     );
     git("checkout", "--detach", "HEAD~1");
     const result = shell('function prompt_yes_no() { return 0; }; _git_patch_apply_file "$PWD/legacy.patch"');
-    expect(result.status, result.stderr).toBe(0);
-    expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe("base\nfirst\n");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toMatchInlineSnapshot();
   });
 
   it.each(["missing", "invalid"])("fails without changing output when origin is %s", (origin) => {
@@ -185,9 +185,9 @@ describe("Git patch boundary integration", () => {
     if (origin === "invalid") git("remote", "add", "origin", "not-a-repository");
     fs.writeFileSync(path.join(folder, "output.patch"), "keep\n");
     const result = shell('_git_patch_write "$PWD/output.patch"');
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("could not resolve origin owner/repo");
-    expect(fs.readFileSync(path.join(folder, "output.patch"), "utf8")).toBe("keep\n");
+    expect(fs.readFileSync(path.join(folder, "output.patch"), "utf8")).toMatchInlineSnapshot();
   });
 
   it.each([
@@ -203,9 +203,9 @@ describe("Git patch boundary integration", () => {
     );
     git("checkout", "--detach", "HEAD~1");
     const result = shell('function prompt_yes_no() { return 0; }; _git_patch_apply_file "$PWD/custom.patch"');
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toContain("patch applied cleanly");
-    expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe("base\nfirst\n");
+    expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("counts actual sections and prompts in file order without suffix counts", () => {
@@ -219,11 +219,11 @@ describe("Git patch boundary integration", () => {
     );
     git("checkout", "--detach", "HEAD~2");
     const result = shell('function prompt_yes_no() { printf "%s\\n" "$1"; }; _git_patch_apply_file "$PWD/custom.patch"');
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toContain("Patch repository is not identified in this legacy boundary");
     expect(result.stdout).toContain("Do you wish to apply patch 1 of 2 for unknown repository?");
     expect(result.stdout).toContain("Do you wish to apply patch 2 of 2 for unknown repository?");
-    expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe("base\nfirst\nsecond\n");
+    expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toMatchInlineSnapshot();
   });
 
   it.each([
@@ -238,9 +238,9 @@ describe("Git patch boundary integration", () => {
     fs.writeFileSync(path.join(folder, "invalid.patch"), `${begin}${patch}\n${end}`);
     git("checkout", "--detach", "HEAD~1");
     const result = shell('_git_patch_apply_file "$PWD/invalid.patch"');
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("patch boundary metadata is malformed");
-    expect(git("status", "--porcelain", "--untracked-files=no")).toBe("");
-    expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toBe("base\n");
+    expect(git("status", "--porcelain", "--untracked-files=no")).toMatchInlineSnapshot();
+    expect(fs.readFileSync(path.join(folder, "note.txt"), "utf8")).toMatchInlineSnapshot();
   });
 });

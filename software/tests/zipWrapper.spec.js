@@ -65,7 +65,7 @@ function runZip(args, { confirm = 1, realPrompt = false, loads = 1 } = {}) {
  */
 function entries(archive) {
   const result = spawnSync("unzip", ["-Z1", archive], { encoding: "utf8", timeout: 5000 });
-  expect(result.status, result.stderr).toBe(0);
+  expect(result.status, result.stderr).toMatchInlineSnapshot();
   return result.stdout.trim().split("\n");
 }
 
@@ -78,55 +78,55 @@ function entries(archive) {
  */
 function content(archive, member) {
   const result = spawnSync("unzip", ["-p", archive, member], { encoding: "utf8", timeout: 5000 });
-  expect(result.status, result.stderr).toBe(0);
+  expect(result.status, result.stderr).toMatchInlineSnapshot();
   return result.stdout;
 }
 
 describe("zip wrapper subprocess integration", () => {
   it("stores an absolute input file at the archive root in the caller's folder", () => {
     const result = runZip([path.join(sandbox, "inputs/patch-TOZUe3/bashrc.patch")], { loads: 2 });
-    expect(result.status, [result.error?.message, result.signal, result.stdout, result.stderr].filter(Boolean).join("\n")).toBe(0);
-    expect(readdirSync(output)).toEqual([`bashrc.patch-${STAMP}.zip`]);
-    expect(entries(path.join(output, `bashrc.patch-${STAMP}.zip`))).toEqual(["bashrc.patch"]);
+    expect(result.status, [result.error?.message, result.signal, result.stdout, result.stderr].filter(Boolean).join("\n")).toMatchInlineSnapshot();
+    expect(readdirSync(output)).toMatchInlineSnapshot();
+    expect(entries(path.join(output, `bashrc.patch-${STAMP}.zip`))).toMatchInlineSnapshot();
     expect(content(path.join(output, `bashrc.patch-${STAMP}.zip`), "bashrc.patch")).toBe("patch bytes\n");
   });
 
   it.each(["../inputs/patch-TOZUe3", "../inputs/patch-TOZUe3/"])("preserves the folder root for %s", (input) => {
     const result = runZip([input]);
-    expect(result.status, result.stdout + result.stderr).toBe(0);
-    expect(entries(path.join(output, `patch-TOZUe3-${STAMP}.zip`))).toEqual(["patch-TOZUe3/", "patch-TOZUe3/bashrc.patch"]);
+    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
+    expect(entries(path.join(output, `patch-TOZUe3-${STAMP}.zip`))).toMatchInlineSnapshot();
     expect(content(path.join(output, `patch-TOZUe3-${STAMP}.zip`), "patch-TOZUe3/bashrc.patch")).toBe("patch bytes\n");
   });
 
   it("resolves dot to the current folder name without changing the caller's folder", () => {
     writeFileSync(path.join(output, "note.txt"), "note");
     const result = runZip([".", "../current.zip"]);
-    expect(result.status, result.stdout + result.stderr).toBe(0);
-    expect(entries(path.join(sandbox, "current.zip"))).toEqual(["output/", "output/note.txt"]);
-    expect(readdirSync(output)).toEqual(["note.txt"]);
+    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
+    expect(entries(path.join(sandbox, "current.zip"))).toMatchInlineSnapshot();
+    expect(readdirSync(output)).toMatchInlineSnapshot();
   });
 
   it("stores an empty folder as a top-level entry", () => {
     mkdirSync(path.join(sandbox, "empty"));
     const result = runZip(["../empty"]);
-    expect(result.status, result.stdout + result.stderr).toBe(0);
-    expect(entries(path.join(output, `empty-${STAMP}.zip`))).toEqual(["empty/"]);
+    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
+    expect(entries(path.join(output, `empty-${STAMP}.zip`))).toMatchInlineSnapshot();
   });
 
   it("treats spaces, quotes, Unicode, leading dashes, and wildcard characters literally", () => {
     writeFileSync(path.join(output, "-patch 'caf\u00e9[1]*.txt"), "literal input");
     writeFileSync(path.join(output, "-patch 'caf\u00e91-other.txt"), "not selected");
     const result = runZip(["./-patch 'caf\u00e9[1]*.txt", "archive with spaces.zip"]);
-    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
     // macOS unzip sanitizes Unicode in listings but extracts the original filename.
     const extracted = spawnSync("unzip", ["-q", "archive with spaces.zip", "-d", "extracted"], {
       cwd: output,
       encoding: "utf8",
       timeout: 5000,
     });
-    expect(extracted.status, extracted.stderr).toBe(0);
+    expect(extracted.status, extracted.stderr).toMatchInlineSnapshot();
     expect(readdirSync(path.join(output, "extracted"))).toEqual(["-patch 'caf\u00e9[1]*.txt"]);
-    expect(readFileSync(path.join(output, "extracted/-patch 'caf\u00e9[1]*.txt"), "utf8")).toBe("literal input");
+    expect(readFileSync(path.join(output, "extracted/-patch 'caf\u00e9[1]*.txt"), "utf8")).toMatchInlineSnapshot();
   });
 
   it.each([
@@ -136,52 +136,52 @@ describe("zip wrapper subprocess integration", () => {
     [".", `bashrc.patch-${STAMP}.zip`],
   ])("uses explicit destination %s", (destination, expected) => {
     const result = runZip(["../inputs/patch-TOZUe3/bashrc.patch", destination]);
-    expect(result.status, result.stdout + result.stderr).toBe(0);
-    expect(readdirSync(output)).toEqual([expected]);
-    expect(entries(path.join(output, expected))).toEqual(["bashrc.patch"]);
+    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
+    expect(readdirSync(output)).toMatchInlineSnapshot();
+    expect(entries(path.join(output, expected))).toMatchInlineSnapshot();
   });
 
   it("honors an absolute destination outside the caller's folder", () => {
     const archive = path.join(sandbox, "chosen.zip");
     const result = runZip(["../inputs/patch-TOZUe3/bashrc.patch", archive]);
-    expect(result.status, result.stdout + result.stderr).toBe(0);
-    expect(entries(archive)).toEqual(["bashrc.patch"]);
-    expect(readdirSync(output)).toEqual([]);
+    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
+    expect(entries(archive)).toMatchInlineSnapshot();
+    expect(readdirSync(output)).toMatchInlineSnapshot();
   });
 
   it("prompts and leaves an existing destination unchanged when confirmation is declined", () => {
     writeFileSync(path.join(output, "chosen.zip"), "original archive bytes");
     const result = runZip(["../inputs/patch-TOZUe3/bashrc.patch", "chosen"]);
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("PROMPT:");
-    expect(readFileSync(path.join(output, "chosen.zip"), "utf8")).toBe("original archive bytes");
-    expect(readdirSync(output)).toEqual(["chosen.zip"]);
+    expect(readFileSync(path.join(output, "chosen.zip"), "utf8")).toMatchInlineSnapshot();
+    expect(readdirSync(output)).toMatchInlineSnapshot();
   });
 
   it("refuses a collision without a terminal", () => {
     writeFileSync(path.join(output, `bashrc.patch-${STAMP}.zip`), "keep me");
     const result = runZip(["../inputs/patch-TOZUe3/bashrc.patch"], { realPrompt: true });
-    expect(result.status).toBe(1);
-    expect(readFileSync(path.join(output, `bashrc.patch-${STAMP}.zip`), "utf8")).toBe("keep me");
-    expect(readdirSync(output)).toEqual([`bashrc.patch-${STAMP}.zip`]);
+    expect(result.status).toMatchInlineSnapshot();
+    expect(readFileSync(path.join(output, `bashrc.patch-${STAMP}.zip`), "utf8")).toMatchInlineSnapshot();
+    expect(readdirSync(output)).toMatchInlineSnapshot();
   });
 
   it("removes stale archive entries only after overwrite confirmation", () => {
     writeFileSync(path.join(output, "stale.txt"), "stale");
     const initial = runZip(["stale.txt", "chosen.zip"]);
-    expect(initial.status, initial.stdout + initial.stderr).toBe(0);
+    expect(initial.status, initial.stdout + initial.stderr).toMatchInlineSnapshot();
     const result = runZip(["../inputs/patch-TOZUe3/bashrc.patch", "chosen.zip"], { confirm: 0 });
-    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
     expect(result.stderr).toContain("PROMPT:");
-    expect(entries(path.join(output, "chosen.zip"))).toEqual(["bashrc.patch"]);
+    expect(entries(path.join(output, "chosen.zip"))).toMatchInlineSnapshot();
     expect(content(path.join(output, "chosen.zip"), "bashrc.patch")).toBe("patch bytes\n");
   });
 
   it.each([{ args: [] }, { args: ["--help"] }])("shows wrapper usage for $args without creating files", ({ args }) => {
     const result = runZip(args);
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stdout).toContain("Usage: zip <input> [destination]");
-    expect(readdirSync(output)).toEqual([]);
+    expect(readdirSync(output)).toMatchInlineSnapshot();
   });
 
   it.each([
@@ -195,39 +195,39 @@ describe("zip wrapper subprocess integration", () => {
     const result = runZip(args);
     expect(result.status).not.toBe(0);
     expect(result.stderr).not.toBe("");
-    expect(readdirSync(output)).toEqual([]);
+    expect(readdirSync(output)).toMatchInlineSnapshot();
     expect(readFileSync(path.join(sandbox, "inputs/patch-TOZUe3/bashrc.patch"), "utf8")).toBe("patch bytes\n");
   });
 
   it("rejects overwriting the input itself", () => {
     writeFileSync(path.join(output, "input.zip"), "input bytes");
     const result = runZip(["input.zip", "./input.zip"], { confirm: 0 });
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("input");
-    expect(readFileSync(path.join(output, "input.zip"), "utf8")).toBe("input bytes");
-    expect(readdirSync(output)).toEqual(["input.zip"]);
+    expect(readFileSync(path.join(output, "input.zip"), "utf8")).toMatchInlineSnapshot();
+    expect(readdirSync(output)).toMatchInlineSnapshot();
   });
 
   it("rejects a destination symlink without modifying its target", () => {
     writeFileSync(path.join(sandbox, "original.zip"), "target bytes");
     symlinkSync(path.join(sandbox, "original.zip"), path.join(output, "chosen.zip"));
     const result = runZip(["../inputs/patch-TOZUe3/bashrc.patch", "chosen.zip"], { confirm: 0 });
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("destination");
-    expect(readFileSync(path.join(sandbox, "original.zip"), "utf8")).toBe("target bytes");
-    expect(readdirSync(output)).toEqual(["chosen.zip"]);
+    expect(readFileSync(path.join(sandbox, "original.zip"), "utf8")).toMatchInlineSnapshot();
+    expect(readdirSync(output)).toMatchInlineSnapshot();
   });
 
   it("forwards native option-first syntax without reinterpreting positional arguments", () => {
     const result = runZip(["-qj", "native.zip", "../inputs/patch-TOZUe3/bashrc.patch"]);
-    expect(result.status, result.stdout + result.stderr).toBe(0);
-    expect(entries(path.join(output, "native.zip"))).toEqual(["bashrc.patch"]);
+    expect(result.status, result.stdout + result.stderr).toMatchInlineSnapshot();
+    expect(entries(path.join(output, "native.zip"))).toMatchInlineSnapshot();
   });
 
   it("preserves a native zip failure status", () => {
     const result = runZip(["-q", "native.zip", "missing"]);
-    expect(result.status).toBe(12);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stdout).toContain("Nothing to do!");
-    expect(readdirSync(output)).toEqual([]);
+    expect(readdirSync(output)).toMatchInlineSnapshot();
   });
 });

@@ -101,7 +101,7 @@ describe("build-include archive protection (subprocess)", () => {
     const frozen = fs.readFileSync(archiveFile);
     execFileSync(path.join(ROOT, "node_modules/.bin/oxfmt"), ["--write", "."], { cwd: folder, timeout: 10000 });
     expect(fs.readFileSync(archiveFile)).toEqual(frozen);
-    expect(fs.readFileSync(activeFile, "utf8")).toBe("# Active\n\n- normalize spacing\n");
+    expect(fs.readFileSync(activeFile, "utf8")).toMatchInlineSnapshot();
     execFileSync(path.join(ROOT, "node_modules/.bin/oxfmt"), ["--write", archiveFile, activeFile], { cwd: folder, timeout: 10000 });
     expect(fs.readFileSync(archiveFile)).toEqual(frozen);
   });

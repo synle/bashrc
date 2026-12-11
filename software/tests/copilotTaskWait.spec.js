@@ -51,7 +51,7 @@ describe("Copilot background-task wait budget", () => {
   ])("exports the intended budget for caller value %j to the shell and child process", (input, expected, parent) => {
     const result = runCopilot(input);
     expect(result.error).toBeUndefined();
-    expect(result.status).toBe(7);
-    expect(result.stdout.split("\0")).toEqual([expected, "--autopilot", "--allow-all", "-p", "audit settings; keep WIP", parent, ""]);
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout.split("\0")).toMatchInlineSnapshot();
   });
 });

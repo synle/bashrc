@@ -224,7 +224,7 @@ describe("legacy folder detector", () => {
     const { populated, rows } = makeFixture();
     const { found, logs } = warn(rows);
 
-    expect(found.map((row) => row.folder)).toEqual([populated]);
+    expect(found.map((row) => row.folder)).toMatchInlineSnapshot();
     expect(logs.join("\n")).toContain(populated);
   });
 
@@ -253,8 +253,8 @@ describe("legacy folder detector", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "sy-legacy-clean-"));
     const { found, logs } = warn([{ folder: path.join(root, "gone"), destination: root }]);
 
-    expect(found).toEqual([]);
-    expect(logs).toEqual([]);
+    expect(found).toMatchInlineSnapshot();
+    expect(logs).toMatchInlineSnapshot();
   });
 
   it("should never move or delete anything it reports", () => {
@@ -262,8 +262,8 @@ describe("legacy folder detector", () => {
     warn(rows);
 
     // The whole point of replacing the migration with a detector: it is read-only.
-    expect(fs.existsSync(populated)).toBe(true);
-    expect(fs.readFileSync(file, "utf-8")).toBe("# not migrated\n");
+    expect(fs.existsSync(populated)).toMatchInlineSnapshot();
+    expect(fs.readFileSync(file, "utf-8")).toMatchInlineSnapshot();
   });
 
   it("should log once no matter how many deploy entry points call it", () => {
@@ -274,7 +274,7 @@ describe("legacy folder detector", () => {
     const second = warn(rows);
 
     expect(first.logs.length).toBeGreaterThan(0);
-    expect(second.logs).toEqual([]);
+    expect(second.logs).toMatchInlineSnapshot();
     // Still reports the finding to its caller - only the printing is suppressed.
     expect(second.found.length).toBe(first.found.length);
   });

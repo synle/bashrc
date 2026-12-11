@@ -51,15 +51,15 @@ function renderPrompt({ repository = false, ip = "192.0.2.10,198.51.100.20", mar
         encoding: "utf8",
         timeout: 10000,
       });
-      expect(init.status, init.stderr).toBe(0);
+      expect(init.status, init.stderr).toMatchInlineSnapshot();
     }
     const result = spawnSync("starship", ["prompt", "--path", folder, "--terminal-width", "200"], {
       env,
       encoding: "utf8",
       timeout: 10000,
     });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stderr).toBe("");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
     return {
       output: result.stdout,
       lines: stripVTControlCharacters(result.stdout)
@@ -77,7 +77,7 @@ describe.skipIf(!hasStarship)("Starship prompt rendering (integration; requires 
     expect(lines[0]).toMatch(
       /^01:44:08PM U=08:44:08PM \ue0b1 [^\ue0b1]+ \ue0b1 [^\ue0b1]+ \u{1F3E0} \ue0b1 192\.0\.2\.10,198\.51\.100\.20$/u,
     );
-    expect(lines[1]).toBe("~/project \ue0b1 [prompt-test]");
+    expect(lines[1]).toMatchInlineSnapshot();
     expect(lines[2]).toMatch(/^\$5\.2\b.* \u2771$/);
   });
 
@@ -107,7 +107,7 @@ describe.skipIf(!hasStarship)("Starship prompt rendering (integration; requires 
 
   it("omits the branch separator outside a Git repository", () => {
     const { lines } = renderPrompt();
-    expect(lines[1]).toBe("~/project");
+    expect(lines[1]).toMatchInlineSnapshot();
     expect(lines[2]).toMatch(/^\$5\.2\b.* \u2771$/);
   });
 

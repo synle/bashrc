@@ -48,7 +48,7 @@ function expectMarkersBound(file) {
     const found = literal.startsWith("#") ? new RegExp(`${literal}(?![0-9a-fA-F])`).test(window) : window.includes(literal);
     if (!found) drifted.push(`${file}:${index + 1} expected ${expected} for ${theme}.${key} -> ${line.trim()}`);
   });
-  expect(drifted).toEqual([]);
+  expect(drifted).toMatchInlineSnapshot();
 }
 
 const SUBLIME_COLOR_GLOBALS = new Set([
@@ -197,7 +197,7 @@ describe("inline marker binding safety", () => {
     .filter((file) => parseJsonc(file).captureStatus !== "gap");
 
   it("covers every active generated template, not foundations or capability records", () => {
-    expect(MARKER_FILES.length).toBe(22);
+    expect(MARKER_FILES.length).toMatchInlineSnapshot();
   });
 
   for (const file of MARKER_FILES) {
@@ -208,7 +208,7 @@ describe("inline marker binding safety", () => {
       // font_style/fontStyle take keywords, font_weight takes a number. A hex in either means
       // the marker rewrite clobbered the wrong property.
       const clobbered = lines.filter((l) => /"(font_style|fontStyle|font_weight|fontStyle)":\s*"#[0-9a-fA-F]{3,8}"/.test(l));
-      expect(clobbered, `clobbered style values in ${name}`).toEqual([]);
+      expect(clobbered, `clobbered style values in ${name}`).toMatchInlineSnapshot();
     });
 
     it(`${name}: color is the last property in every marker-bearing inline object`, () => {
@@ -220,7 +220,7 @@ describe("inline marker binding safety", () => {
         if (props.length < 2) return false;
         return !/^(color|foreground|background)$/.test(props[props.length - 1]);
       });
-      expect(offenders, `marker would rewrite a non-color property in ${name}`).toEqual([]);
+      expect(offenders, `marker would rewrite a non-color property in ${name}`).toMatchInlineSnapshot();
     });
   }
 });

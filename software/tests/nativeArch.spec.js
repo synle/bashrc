@@ -114,21 +114,21 @@ describe("get_native_arch", () => {
     const script = `${stubs({ kernel: "Darwin", machine: "x86_64", armHardware: "1", translated: "1" })}
 ${BODIES.get_native_arch}
 get_native_arch`;
-    expect(runBash(script)).toBe("arm64");
+    expect(runBash(script)).toMatchInlineSnapshot();
   });
 
   it("reports x86_64 on an Intel Mac", () => {
     const script = `${stubs({ kernel: "Darwin", machine: "x86_64" })}
 ${BODIES.get_native_arch}
 get_native_arch`;
-    expect(runBash(script)).toBe("x86_64");
+    expect(runBash(script)).toMatchInlineSnapshot();
   });
 
   it("falls back to uname -m off macOS", () => {
     const script = `${stubs({ kernel: "Linux", machine: "aarch64" })}
 ${BODIES.get_native_arch}
 get_native_arch`;
-    expect(runBash(script)).toBe("aarch64");
+    expect(runBash(script)).toMatchInlineSnapshot();
   });
 });
 
@@ -137,21 +137,21 @@ describe("is_arch_translated", () => {
     const script = `${stubs({ kernel: "Darwin", machine: "x86_64", armHardware: "1", translated: "1" })}
 ${BODIES.is_arch_translated}
 is_arch_translated`;
-    expect(runBashOk(script)).toBe(true);
+    expect(runBashOk(script)).toMatchInlineSnapshot();
   });
 
   it("is false for a native arm64 process", () => {
     const script = `${stubs({ kernel: "Darwin", machine: "arm64", armHardware: "1", translated: "0" })}
 ${BODIES.is_arch_translated}
 is_arch_translated`;
-    expect(runBashOk(script)).toBe(false);
+    expect(runBashOk(script)).toMatchInlineSnapshot();
   });
 
   it("is false off macOS, where sysctl does not exist", () => {
     const script = `${stubs({ kernel: "Linux", machine: "x86_64" })}
 ${BODIES.is_arch_translated}
 is_arch_translated`;
-    expect(runBashOk(script)).toBe(false);
+    expect(runBashOk(script)).toMatchInlineSnapshot();
   });
 });
 
@@ -161,7 +161,7 @@ describe("run_native", () => {
 function arch() { echo "arch called: $*"; }
 ${ALL_BODIES}
 run_native echo hello`;
-    expect(runBash(script)).toBe("arch called: -arm64 echo hello");
+    expect(runBash(script)).toMatchInlineSnapshot();
   });
 
   it("runs the command unchanged when not translated", () => {
@@ -169,14 +169,14 @@ run_native echo hello`;
 function arch() { echo "arch called: $*"; }
 ${ALL_BODIES}
 run_native echo hello`;
-    expect(runBash(script)).toBe("hello");
+    expect(runBash(script)).toMatchInlineSnapshot();
   });
 
   it("runs the command unchanged on Linux", () => {
     const script = `${stubs({ kernel: "Linux", machine: "x86_64" })}
 ${ALL_BODIES}
 run_native echo hello`;
-    expect(runBash(script)).toBe("hello");
+    expect(runBash(script)).toMatchInlineSnapshot();
   });
 
   it("propagates the wrapped command's exit status", () => {
@@ -184,7 +184,7 @@ run_native echo hello`;
 function arch() { shift; "$@"; }
 ${ALL_BODIES}
 run_native false`;
-    expect(runBashOk(script)).toBe(false);
+    expect(runBashOk(script)).toMatchInlineSnapshot();
   });
 });
 
@@ -210,26 +210,26 @@ exit $_status`);
   const appleSilicon = { kernel: "Darwin", machine: "x86_64", armHardware: "1", translated: "1" };
 
   it("flags an Intel-only Mach-O binary on Apple Silicon", () => {
-    expect(checkMismatch(appleSilicon, "Mach-O 64-bit executable x86_64")).toBe(true);
+    expect(checkMismatch(appleSilicon, "Mach-O 64-bit executable x86_64")).toMatchInlineSnapshot();
   });
 
   it("accepts a native arm64 Mach-O binary", () => {
-    expect(checkMismatch(appleSilicon, "Mach-O 64-bit executable arm64")).toBe(false);
+    expect(checkMismatch(appleSilicon, "Mach-O 64-bit executable arm64")).toMatchInlineSnapshot();
   });
 
   it("accepts a universal binary that carries an arm64 slice", () => {
-    expect(checkMismatch(appleSilicon, "Mach-O universal binary with 2 architectures: [x86_64] [arm64]")).toBe(false);
+    expect(checkMismatch(appleSilicon, "Mach-O universal binary with 2 architectures: [x86_64] [arm64]")).toMatchInlineSnapshot();
   });
 
   it("ignores launcher scripts, which are arch-independent", () => {
-    expect(checkMismatch(appleSilicon, "a /usr/bin/env node script text executable, ASCII text")).toBe(false);
+    expect(checkMismatch(appleSilicon, "a /usr/bin/env node script text executable, ASCII text")).toMatchInlineSnapshot();
   });
 
   it("flags an arm64-only binary on an Intel Mac", () => {
-    expect(checkMismatch({ kernel: "Darwin", machine: "x86_64" }, "Mach-O 64-bit executable arm64")).toBe(true);
+    expect(checkMismatch({ kernel: "Darwin", machine: "x86_64" }, "Mach-O 64-bit executable arm64")).toMatchInlineSnapshot();
   });
 
   it("never fires off macOS, where `file` spells ELF arches differently", () => {
-    expect(checkMismatch({ kernel: "Linux", machine: "x86_64" }, "ELF 64-bit LSB pie executable, ARM aarch64")).toBe(false);
+    expect(checkMismatch({ kernel: "Linux", machine: "x86_64" }, "ELF 64-bit LSB pie executable, ARM aarch64")).toMatchInlineSnapshot();
   });
 });

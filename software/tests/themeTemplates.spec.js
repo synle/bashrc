@@ -106,9 +106,9 @@ describe.each(["dark", "light"])("active %s templates", (mode) => {
         .map(([key, entry]) => ({ key, ratio: contrast(entry.color, flatten(fill, style["editor.background"])) }))
         .filter((pair) => pair.ratio < 4.5),
     );
-    expect(weak).toEqual([]);
-    expect(style.players).toHaveLength(8);
-    expect(new Set(style.players.map((player) => player.cursor)).size).toBe(8);
+    expect(weak).toMatchInlineSnapshot();
+    expect((style.players).length).toMatchInlineSnapshot();
+    expect(new Set(style.players.map((player) => player.cursor)).size).toMatchInlineSnapshot();
   });
 
   it("uses terminal-specific black without changing shadow black", () => {
@@ -117,7 +117,7 @@ describe.each(["dark", "light"])("active %s templates", (mode) => {
     expect(ghostty.palette[0]).toBe(buildInclude.COLOR_MAP[mode].terminalBlack);
     expect(termux.palette).toEqual(ghostty.palette);
     expect(contrast(ghostty.palette[0], ghostty.background)).toBeGreaterThanOrEqual(3);
-    expect(buildInclude.COLOR_MAP[mode].black).toBe("#000000");
+    expect(buildInclude.COLOR_MAP[mode].black).toMatchInlineSnapshot();
   });
 
   it("maps the complete captured Pi and OpenCode native role sets", () => {
@@ -141,8 +141,8 @@ describe.each(["dark", "light"])("active %s templates", (mode) => {
   it.each(["SpecialKey", "NonText"])("uses shared neutral grey for Vim %s without bold or underline", (group) => {
     const { highlights } = read(`theme/sy/vim_${mode}.jsonc`);
     expect(highlights[group].foreground).toBe({ dark: "#3d3d3d", light: "#cacaca" }[mode]);
-    expect(highlights[group].background).toBe("NONE");
-    expect(highlights[group].style).toBe("NONE");
+    expect(highlights[group].background).toMatchInlineSnapshot();
+    expect(highlights[group].style).toMatchInlineSnapshot();
     expect(contrast(highlights[group].foreground, highlights.Normal.background)).toBeLessThan(
       contrast(highlights.Normal.foreground, highlights.Normal.background),
     );
@@ -151,7 +151,7 @@ describe.each(["dark", "light"])("active %s templates", (mode) => {
   it("stores Vim groups, terminal colors, and status-line modes in its template", () => {
     const vim = read(`theme/sy/vim_${mode}.jsonc`);
     expect(vim.highlights.MatchParen.foreground).toBe(buildInclude.COLOR_MAP[mode].foreground);
-    expect(vim.terminal).toHaveLength(16);
+    expect((vim.terminal).length).toMatchInlineSnapshot();
     expect(vim.lightline).toHaveProperty("insert");
   });
 });

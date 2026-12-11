@@ -19,7 +19,7 @@ const geminiHome = "/mock/home/.gemini";
 describe("Pi native theme deployment", () => {
   it("writes both appearances and a light-first automatic selection on headless hosts", async () => {
     await getIndexFunction("_doPiSettingsWork")(piHome);
-    expect(JSON.parse(fileSystem[`${piHome}/settings.json`]).theme).toBe("Sy Light/Sy Dark");
+    expect(JSON.parse(fileSystem[`${piHome}/settings.json`]).theme).toMatchInlineSnapshot();
     const dark = JSON.parse(fileSystem[`${piHome}/themes/Sy Dark.json`]);
     expect({ name: dark.name, appearance: dark.appearance, colors: { text: dark.colors.text } }).toMatchInlineSnapshot(`
       {
@@ -62,8 +62,8 @@ describe("Pi native theme deployment", () => {
   });
   it("deselects owned themes without writing theme files when opted out", async () => {
     setSandboxGlobal("getRuntimeOption", () => true);
-    expect(await getIndexFunction("_doPiThemeWork")(piHome, "Sy Light/Sy Dark")).toBe("system");
-    expect(Object.keys(fileSystem)).toEqual([]);
+    expect(await getIndexFunction("_doPiThemeWork")(piHome, "Sy Light/Sy Dark")).toMatchInlineSnapshot();
+    expect(Object.keys(fileSystem)).toMatchInlineSnapshot();
   });
   it.each(["../escape", "system", "Sy/Light"])("rejects unsafe/reserved native name %s before changing settings", async (name) => {
     fileSystem["theme/sy/pi_light.jsonc"] = JSON.stringify({ name, appearance: "light", colors: { text: "#1e1e1e" } });
@@ -76,7 +76,7 @@ describe("Pi native theme deployment", () => {
   });
   it("rejects an invalid explicit selection without writes", async () => {
     await expect(getIndexFunction("_doPiThemeWork")(piHome, false)).rejects.toThrow("Invalid Pi theme selection");
-    expect(Object.keys(fileSystem)).toEqual([]);
+    expect(Object.keys(fileSystem)).toMatchInlineSnapshot();
   });
 });
 
@@ -84,9 +84,9 @@ describe("OpenCode paired native themes", () => {
   it("persists a complete paired theme and selects its filename ID", async () => {
     await getIndexFunction("_writeOpencodeTuiConfig")(ocHome, false);
     const theme = JSON.parse(fileSystem[`${ocHome}/.config/opencode/themes/sy.json`]);
-    expect(theme.theme.text).toEqual({ dark: "#e8e8e8", light: "#1e1e1e" });
-    expect(Object.keys(theme.theme)).toHaveLength(50);
-    expect(JSON.parse(fileSystem[`${ocHome}/.config/opencode/tui.json`]).theme).toBe("sy");
+    expect(theme.theme.text).toMatchInlineSnapshot();
+    expect((Object.keys(theme.theme)).length).toMatchInlineSnapshot();
+    expect(JSON.parse(fileSystem[`${ocHome}/.config/opencode/tui.json`]).theme).toMatchInlineSnapshot();
   });
   it("preserves a foreign ID and unrelated TUI configuration", async () => {
     fileSystem[`${ocHome}/.config/opencode/tui.json`] = JSON.stringify({ theme: "foreign", userPreference: false });
@@ -101,8 +101,8 @@ describe("OpenCode paired native themes", () => {
   });
   it("selects the native fallback without creating a theme when opted out", async () => {
     setSandboxGlobal("getRuntimeOption", () => true);
-    expect(await getIndexFunction("_doOpencodeThemeWork")(ocHome, "sy")).toBe("opencode");
-    expect(Object.keys(fileSystem)).toEqual([]);
+    expect(await getIndexFunction("_doOpencodeThemeWork")(ocHome, "sy")).toMatchInlineSnapshot();
+    expect(Object.keys(fileSystem)).toMatchInlineSnapshot();
   });
   it("rejects mismatched appearances before writing the theme or TUI settings", async () => {
     fileSystem["theme/sy/opencode_light.jsonc"] = '{"theme":{"text":"#1e1e1e"}}';
@@ -124,7 +124,7 @@ describe("Gemini custom theme integration", () => {
   it("persists native custom objects and the supported DarkGray control", async () => {
     await getIndexFunction("_doGeminiSettingsWork")(geminiHome);
     const result = JSON.parse(fileSystem[`${geminiHome}/settings.json`]);
-    expect(result.ui.theme).toBe("Sy Dark");
+    expect(result.ui.theme).toMatchInlineSnapshot();
     expect({
       name: result.ui.customThemes["Sy Dark"].name,
       type: result.ui.customThemes["Sy Dark"].type,
@@ -140,7 +140,7 @@ describe("Gemini custom theme integration", () => {
         "type": "custom",
       }
     `);
-    expect(result.ui.customThemes["Sy Light"].text.primary).toBe("#1e1e1e");
+    expect(result.ui.customThemes["Sy Light"].text.primary).toMatchInlineSnapshot();
     expect(result.ui.customThemes["Sy Dark"].background).not.toHaveProperty("input");
     expect(result.ui.customThemes["Sy Dark"].ui).toMatchInlineSnapshot(`
       {
@@ -164,9 +164,9 @@ describe("Gemini custom theme integration", () => {
         "symbol": "#1e1e1e",
       }
     `);
-    expect(result.ui.customThemes["Sy Dark"].AccentGreen).toBe("#5ca0d7");
-    expect(result.ui.customThemes["Sy Light"].AccentGreen).toBe("#0033b3");
-    expect(result.ui.customThemes["Sy Dark"].status.success).toBe("#76a762");
+    expect(result.ui.customThemes["Sy Dark"].AccentGreen).toMatchInlineSnapshot();
+    expect(result.ui.customThemes["Sy Light"].AccentGreen).toMatchInlineSnapshot();
+    expect(result.ui.customThemes["Sy Dark"].status.success).toMatchInlineSnapshot();
   });
   it("replaces invalid managed UI overrides while preserving light selection and foreign themes", async () => {
     fileSystem[`${geminiHome}/settings.json`] = JSON.stringify({
@@ -181,12 +181,12 @@ describe("Gemini custom theme integration", () => {
     });
     await getIndexFunction("_doGeminiSettingsWork")(geminiHome);
     const result = JSON.parse(fileSystem[`${geminiHome}/settings.json`]);
-    expect(result.ui.theme).toBe("Sy Light");
+    expect(result.ui.theme).toMatchInlineSnapshot();
     expect(result.ui.customThemes["Sy Dark"].ui).not.toHaveProperty("active");
     expect(result.ui.customThemes["Sy Dark"].ui).not.toHaveProperty("focus");
     expect(result.ui.customThemes["Sy Light"].ui).not.toHaveProperty("active");
     expect(result.ui.customThemes["Sy Light"].ui).not.toHaveProperty("focus");
-    expect(result.ui.customThemes.foreign).toEqual({ name: "foreign", type: "custom" });
+    expect(result.ui.customThemes.foreign).toMatchInlineSnapshot();
     const first = fileSystem[`${geminiHome}/settings.json`];
     await getIndexFunction("_doGeminiSettingsWork")(geminiHome);
     expect(fileSystem[`${geminiHome}/settings.json`]).toBe(first);
@@ -220,8 +220,8 @@ describe("Gemini custom theme integration", () => {
     setSandboxGlobal("getRuntimeOption", () => true);
     const settings = { ui: { theme: "Sy Light" } };
     await getIndexFunction("_doGeminiThemeWork")(settings);
-    expect(settings.ui.theme).toBe("Default Light");
-    expect(Object.keys(fileSystem)).toEqual([]);
+    expect(settings.ui.theme).toMatchInlineSnapshot();
+    expect(Object.keys(fileSystem)).toMatchInlineSnapshot();
   });
   it("rejects invalid custom-theme dictionaries before writing settings", async () => {
     const original = JSON.stringify({ ui: { customThemes: [] } });

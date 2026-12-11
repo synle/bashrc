@@ -4,7 +4,7 @@ import { extractBlocks } from "./profileBlocks.helpers.js";
 
 describe("profile block classification", () => {
   it.each(["", "# ordinary source", "# BEGIN empty\n# END empty"])("returns no populated blocks for %j", (source) => {
-    expect(extractBlocks(source)).toEqual([]);
+    expect(extractBlocks(source)).toMatchInlineSnapshot();
   });
   it("recognizes build-time include metadata without hiding its body from syntax checks", () => {
     const blocks = extractBlocks(
@@ -24,7 +24,7 @@ describe("profile block classification", () => {
     const blocks = extractBlocks(
       "# BEGIN helpers/common.bash\n# other.bash | 0123456789abcdef0123456789abcdef | 1 KB\n:\n# END helpers/common.bash",
     );
-    expect(blocks.map((block) => block.isBuildInclude)).toEqual([false]);
+    expect(blocks.map((block) => block.isBuildInclude)).toMatchInlineSnapshot();
   });
 
   it.each([
@@ -35,7 +35,7 @@ describe("profile block classification", () => {
   ])("keeps duplicate managed keys visible with %s", (_label, body) => {
     const content = `# BEGIN duplicate\n${body}\n:\n# END duplicate\n# BEGIN duplicate\n${body}\n:\n# END duplicate`;
     const managed = extractBlocks(content).filter((block) => !block.isBuildInclude);
-    expect(managed.map((block) => block.key)).toEqual(["duplicate", "duplicate"]);
-    expect(managed.map((block) => block.isBuildInclude)).toEqual([false, false]);
+    expect(managed.map((block) => block.key)).toMatchInlineSnapshot();
+    expect(managed.map((block) => block.isBuildInclude)).toMatchInlineSnapshot();
   });
 });

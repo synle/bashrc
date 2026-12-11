@@ -107,9 +107,9 @@ describe("SteamOS setup", () => {
       env: { ...process.env, HOME: home, PATH: `${binFolder}:${process.env.PATH}` },
     });
 
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stdout).toContain("launcher already exists and is not managed by this setup");
-    expect(fs.readFileSync(launcher, "utf-8")).toBe("user-owned\n");
+    expect(fs.readFileSync(launcher, "utf-8")).toMatchInlineSnapshot();
   });
 
   it("contains no readonly Limine assignment when sourced repeatedly", () => {

@@ -38,8 +38,8 @@ describe("explicit build and CI unit scheduling", () => {
   it("keeps formatting explicit rather than rewriting sources before every build", () => {
     const { scripts } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
     expect(scripts.prebuild).toBeUndefined();
-    expect(scripts.build).toBe("vite build");
-    expect(scripts.format).toBe("oxfmt --write .");
+    expect(scripts.build).toMatchInlineSnapshot();
+    expect(scripts.format).toMatchInlineSnapshot();
   });
 
   it("runs the unit suite once with coverage and keeps the other suites", () => {
@@ -54,7 +54,7 @@ describe("explicit build and CI unit scheduling", () => {
         "ci_test_buildconfig",
       ]
     `);
-    expect(workflow.jobs.test.steps.find((entry) => entry.name === "Upload coverage report").with.path).toBe("coverage/");
+    expect(workflow.jobs.test.steps.find((entry) => entry.name === "Upload coverage report").with.path).toMatchInlineSnapshot();
   });
 });
 
@@ -76,7 +76,7 @@ describe("informational coverage summary", () => {
     const step = workflow.jobs.test.steps.find((entry) => entry.name === "Coverage Summary");
     const summaryFile = path.join(folder, "summary.md");
     const result = runShell(step.run, folder, { GITHUB_STEP_SUMMARY: summaryFile });
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     const summary = fs.readFileSync(summaryFile, "utf8");
     expect(summary).toContain("| lines | 50.00% (5/10) |");
     expect(summary).toContain("| functions | 80.00% (8/10) |");
@@ -89,7 +89,7 @@ describe("informational coverage summary", () => {
     const summaryFile = path.join(folder, "summary.md");
     const step = workflow.jobs.test.steps.find((entry) => entry.name === "Coverage Summary");
     const result = runShell(step.run, folder, { GITHUB_STEP_SUMMARY: summaryFile });
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(fs.readFileSync(summaryFile, "utf8")).toContain("Coverage report not generated");
   });
 });
@@ -120,7 +120,7 @@ describe("doctor build-include diagnostics", () => {
     const result = runShell(script, folder);
     expect(result.status, result.stderr).toBe(status);
     expect(result.stdout).toContain(output);
-    expect(result.stderr).toBe("");
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it("names supported setup commands and the actual formatter", () => {

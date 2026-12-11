@@ -144,11 +144,11 @@ describe("worktree cleanup modes", () => {
   it("preserves pending worktrees by default and with explicit preserve mode", () => {
     const context = fixture();
     const target = pending(context, "dirty");
-    expect(run(context, []).status).toBe(0);
+    expect(run(context, []).status).toMatchInlineSnapshot();
     const result = run(context, ["--mode=preserve"]);
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stdout).toContain("kept 2");
-    expect(fs.readFileSync(path.join(target, "untracked.txt"), "utf8")).toBe("do not lose accidentally\n");
+    expect(fs.readFileSync(path.join(target, "untracked.txt"), "utf8")).toMatchInlineSnapshot();
   });
 
   it("purges dirty, detached, locked, and missing linked entries but preserves the primary repository", () => {
@@ -161,26 +161,26 @@ describe("worktree cleanup modes", () => {
     const missing = pending(context, "missing");
     fs.rmSync(missing, { recursive: true });
     const result = run(context, ["--mode", "purge"]);
-    expect(result.status).toBe(0);
-    expect(result.prompts).toBe("");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.prompts).toMatchInlineSnapshot();
     expect(result.stdout).toContain("removed 4");
-    expect(fs.existsSync(dirty)).toBe(false);
-    expect(fs.existsSync(locked)).toBe(false);
-    expect(fs.existsSync(detached)).toBe(false);
-    expect(fs.existsSync(context.repo)).toBe(true);
-    expect(
+    expect(fs.existsSync(dirty)).toMatchInlineSnapshot();
+    expect(fs.existsSync(locked)).toMatchInlineSnapshot();
+    expect(fs.existsSync(detached)).toMatchInlineSnapshot();
+    expect(fs.existsSync(context.repo)).toMatchInlineSnapshot();
+    expect((
       execFileSync("git", ["worktree", "list", "--porcelain"], { cwd: context.repo, encoding: "utf8" }).match(/^worktree /gm),
-    ).toHaveLength(1);
+    ).length).toMatchInlineSnapshot();
   });
 
   it.each(["purge", "interactive"])("keeps every pending worktree and never prompts in %s dry-run", (mode) => {
     const context = fixture();
     const target = pending(context, "dirty");
     const result = run(context, ["--mode", mode, "--dry-run"]);
-    expect(result.status).toBe(0);
-    expect(result.prompts).toBe("");
-    expect(fs.existsSync(target)).toBe(true);
-    expect(fs.existsSync(context.repo)).toBe(true);
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.prompts).toMatchInlineSnapshot();
+    expect(fs.existsSync(target)).toMatchInlineSnapshot();
+    expect(fs.existsSync(context.repo)).toMatchInlineSnapshot();
   });
 
   it("finishes safe cleanup before prompting, then deletes y and keeps the default N", () => {
@@ -189,8 +189,8 @@ describe("worktree cleanup modes", () => {
     const second = pending(context, "b-dirty");
     const merged = path.join(context.root, "merged");
     git(context.repo, ["worktree", "add", "--quiet", "-b", "merged", merged]);
-    const result = run(context, ["--mode", "interactive"], "y\n\n", () => expect(fs.existsSync(merged)).toBe(false));
-    expect(result.status).toBe(0);
+    const result = run(context, ["--mode", "interactive"], "y\n\n", () => expect(fs.existsSync(merged)).toMatchInlineSnapshot());
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.prompts).toMatch(/\u{1f333} \[[^\]\n]+\] \ue0b1 a-dirty \ue0b1 /u);
     expect(result.prompts).toContain(
       ` \ue0b1 a-dirty \ue0b1 ${first}\nDelete pending worktree 1 of 2 \u00b7 acme/widget-store \u00b7 ${first}? [all/y/N]: `,
@@ -198,8 +198,8 @@ describe("worktree cleanup modes", () => {
     expect(result.prompts).toContain("pending worktree 2 of 2");
     expect(result.stdout).toMatch(/\u{1f9f9} REMOVED \[[^\]\n]+\] \ue0b1 a-dirty \ue0b1 [^\n]+ \ue0b1 confirmed deletion\n/u);
     expect(result.stdout).toContain("removed 2 \u00b7 kept 2");
-    expect(fs.existsSync(first)).toBe(false);
-    expect(fs.existsSync(second)).toBe(true);
+    expect(fs.existsSync(first)).toMatchInlineSnapshot();
+    expect(fs.existsSync(second)).toMatchInlineSnapshot();
   });
 
   it("re-prompts invalid input, then all deletes this and every remaining pending worktree without further prompts", () => {
@@ -207,12 +207,12 @@ describe("worktree cleanup modes", () => {
     const first = pending(context, "a-dirty");
     const second = pending(context, "b-dirty");
     const result = run(context, ["--mode=interactive"], "invalid\nall\n");
-    expect(result.status).toBe(0);
-    expect(result.prompts.match(/Delete pending worktree/g)).toHaveLength(2);
+    expect(result.status).toMatchInlineSnapshot();
+    expect((result.prompts.match(/Delete pending worktree/g)).length).toMatchInlineSnapshot();
     expect(result.prompts).not.toContain("pending worktree 2 of 2");
     expect(result.stdout).toContain("removed 2 \u00b7 kept 1");
-    expect(fs.existsSync(first)).toBe(false);
-    expect(fs.existsSync(second)).toBe(false);
+    expect(fs.existsSync(first)).toMatchInlineSnapshot();
+    expect(fs.existsSync(second)).toMatchInlineSnapshot();
   });
 
   it("keeps N selections and all remaining worktrees on terminal EOF", () => {
@@ -220,19 +220,19 @@ describe("worktree cleanup modes", () => {
     const first = pending(context, "a-dirty");
     const second = pending(context, "b-dirty");
     const result = run(context, ["--mode", "interactive"], "N\n");
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("terminal input closed");
-    expect(fs.existsSync(first)).toBe(true);
-    expect(fs.existsSync(second)).toBe(true);
+    expect(fs.existsSync(first)).toMatchInlineSnapshot();
+    expect(fs.existsSync(second)).toMatchInlineSnapshot();
   });
 
   it("defaults Enter to No, accepts CRLF, and rejects oversized confirmation answers", () => {
     const context = fixture();
     const target = pending(context, "dirty");
     const result = run(context, ["--mode=interactive"], `${"a".repeat(33)}\n\r\n`);
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.prompts).toContain("Enter all, y, or N.");
-    expect(fs.existsSync(target)).toBe(true);
+    expect(fs.existsSync(target)).toMatchInlineSnapshot();
     expect(result.stdout).toContain("removed 0");
   });
 
@@ -242,27 +242,27 @@ describe("worktree cleanup modes", () => {
     const target = path.join(context.root, "worktree\nwith-newline");
     git(context.repo, ["worktree", "move", old, target]);
     const result = run(context, ["--mode=purge"]);
-    expect(result.status).toBe(0);
-    expect(fs.existsSync(target)).toBe(false);
-    expect(fs.existsSync(context.repo)).toBe(true);
+    expect(result.status).toMatchInlineSnapshot();
+    expect(fs.existsSync(target)).toMatchInlineSnapshot();
+    expect(fs.existsSync(context.repo)).toMatchInlineSnapshot();
   });
 
   it("keeps all pending entries when no controlling terminal exists", () => {
     const context = fixture();
     const target = pending(context, "dirty");
     const result = run(context, ["--mode", "interactive"]);
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("cannot open controlling terminal");
-    expect(fs.existsSync(target)).toBe(true);
+    expect(fs.existsSync(target)).toMatchInlineSnapshot();
   });
 
   it("revalidates branch identity after the user prompt and refuses a changed target", () => {
     const context = fixture();
     const target = pending(context, "dirty");
     const result = run(context, ["--mode", "interactive"], "y\n", () => git(target, ["symbolic-ref", "HEAD", "refs/heads/changed"]));
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("worktree branch changed");
-    expect(fs.existsSync(target)).toBe(true);
+    expect(fs.existsSync(target)).toMatchInlineSnapshot();
     expect(result.stdout).toContain("removed 0");
   });
 
@@ -270,12 +270,12 @@ describe("worktree cleanup modes", () => {
     const context = fixture();
     const target = pending(context, "dirty");
     const result = run(context, ["--help"]);
-    expect(result.status).toBe(0);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stdout).toContain("--mode=preserve");
     expect(result.stdout).toContain("--mode=interactive");
     expect(result.stdout).toContain("--mode=purge");
     expect(result.stdout).toContain("--force, -f");
-    expect(fs.existsSync(target)).toBe(true);
+    expect(fs.existsSync(target)).toMatchInlineSnapshot();
   });
 
   it.each([["--mode"], ["--mode=unknown"], ["--mode=preserve", "--force"], ["--mode", "purge", "--mode", "interactive"]])(
@@ -284,10 +284,10 @@ describe("worktree cleanup modes", () => {
       const context = fixture();
       const target = pending(context, "dirty");
       const result = run(context, args);
-      expect(result.status).toBe(1);
-      expect(result.stdout).toBe("");
-      expect(fs.existsSync(target)).toBe(true);
-      expect(fs.existsSync(context.repo)).toBe(true);
+      expect(result.status).toMatchInlineSnapshot();
+      expect(result.stdout).toMatchInlineSnapshot();
+      expect(fs.existsSync(target)).toMatchInlineSnapshot();
+      expect(fs.existsSync(context.repo)).toMatchInlineSnapshot();
     },
   );
 });

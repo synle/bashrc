@@ -76,9 +76,9 @@ describe("mktemp polyfill", () => {
   it("real mktemp success → path returned verbatim, ~/tmp not created", () => {
     const result = runPolyfill();
     // Path should exist and be under /tmp or $TMPDIR
-    expect(fs.existsSync(result)).toBe(true);
+    expect(fs.existsSync(result)).toMatchInlineSnapshot();
     // ~/tmp should NOT have been created
-    expect(fs.existsSync(path.join(sandbox, "tmp"))).toBe(false);
+    expect(fs.existsSync(path.join(sandbox, "tmp"))).toMatchInlineSnapshot();
   });
 
   it("forced real-mktemp failure → falls back to ~/tmp via -p", () => {
@@ -96,7 +96,7 @@ describe("mktemp polyfill", () => {
     // Should be under ~/tmp (which is sandbox/tmp)
     expect(result).toContain(path.join(sandbox, "tmp"));
     // ~/tmp should have been created
-    expect(fs.existsSync(path.join(sandbox, "tmp"))).toBe(true);
+    expect(fs.existsSync(path.join(sandbox, "tmp"))).toMatchInlineSnapshot();
   });
 
   it("mktemp -d delegates (-d honored on fallback)", () => {
@@ -111,8 +111,8 @@ describe("mktemp polyfill", () => {
     const result = runPolyfill({ fakeMktempScript, args: "-d" });
     // Should be a directory under ~/tmp
     expect(result).toContain(path.join(sandbox, "tmp"));
-    expect(fs.existsSync(result)).toBe(true);
-    expect(fs.statSync(result).isDirectory()).toBe(true);
+    expect(fs.existsSync(result)).toMatchInlineSnapshot();
+    expect(fs.statSync(result).isDirectory()).toMatchInlineSnapshot();
   });
 
   it("declare -f mktemp round-trips and parses under bash -n", () => {

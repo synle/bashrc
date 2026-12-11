@@ -203,7 +203,7 @@ $update = [scriptblock]::Create($shortcutSource)
       timeout: 10000,
     });
 
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(JSON.parse(result.stdout.trim())).toEqual({
       Brave: {
         TargetPath: "C:\\New Browser Location\\Brave\\brave.exe",

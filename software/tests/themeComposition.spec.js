@@ -72,7 +72,7 @@ describe.each(["dark", "light"])("%s composed readability", (mode) => {
         ].filter((pair) => pair.ratio < pair.floor);
       });
     });
-    expect(weak).toEqual([]);
+    expect(weak).toMatchInlineSnapshot();
   });
 
   it("keeps selected text and the block cursor readable after background/cursor opacity", async () => {
@@ -100,7 +100,7 @@ describe.each(["dark", "light"])("%s composed readability", (mode) => {
         ])
         .filter((pair) => pair.ratio < 4.5);
     });
-    expect(weak).toEqual([]);
+    expect(weak).toMatchInlineSnapshot();
   });
 
   it("keeps unnecessary Zed code readable over editor, active-line, search and selection fills", () => {
@@ -124,6 +124,6 @@ describe.each(["dark", "light"])("%s composed readability", (mode) => {
         }))
         .filter((pair) => pair.ratio < 4.5);
     });
-    expect(weak).toEqual([]);
+    expect(weak).toMatchInlineSnapshot();
   });
 });

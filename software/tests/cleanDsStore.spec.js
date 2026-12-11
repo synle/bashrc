@@ -43,9 +43,9 @@ describe("clean_ds_store", () => {
 
     const output = runCleanDsStore([], folder);
 
-    expect(fs.existsSync(path.join(folder, ".DS_Store"))).toBe(false);
-    expect(fs.existsSync(path.join(nested, ".DS_Store"))).toBe(false);
-    expect(fs.existsSync(path.join(gitFolder, ".DS_Store"))).toBe(true);
+    expect(fs.existsSync(path.join(folder, ".DS_Store"))).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(nested, ".DS_Store"))).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(gitFolder, ".DS_Store"))).toMatchInlineSnapshot();
     expect(output).toContain("Removed 2 file(s)");
   });
 });

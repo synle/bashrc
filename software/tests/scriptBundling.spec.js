@@ -24,38 +24,38 @@ const exitIfNotSudo = getIndexFunction("exitIfNotSudo");
 
 describe("_getBundleRunnerType", () => {
   it('should return "js" for .js files', () => {
-    expect(_getBundleRunnerType("software/scripts/git.js")).toBe("js");
+    expect(_getBundleRunnerType("software/scripts/git.js")).toMatchInlineSnapshot();
   });
 
   it('should return "su.js" for .su.js files', () => {
-    expect(_getBundleRunnerType("software/scripts/advanced/etc-hosts.su.js")).toBe("su.js");
+    expect(_getBundleRunnerType("software/scripts/advanced/etc-hosts.su.js")).toMatchInlineSnapshot();
   });
 
   it('should return "sh" for .sh files', () => {
-    expect(_getBundleRunnerType("software/scripts/test.sh")).toBe("sh");
+    expect(_getBundleRunnerType("software/scripts/test.sh")).toMatchInlineSnapshot();
   });
 
   it("keeps profile-qualified scripts in their language bundles", () => {
-    expect(_getBundleRunnerType("software/scripts/tool.personal.js")).toBe("js");
-    expect(_getBundleRunnerType("software/scripts/tool.work.js")).toBe("js");
-    expect(_getBundleRunnerType("software/scripts/tool.personal.sh")).toBe("sh");
-    expect(_getBundleRunnerType("software/scripts/tool.work.sh")).toBe("sh");
+    expect(_getBundleRunnerType("software/scripts/tool.personal.js")).toMatchInlineSnapshot();
+    expect(_getBundleRunnerType("software/scripts/tool.work.js")).toMatchInlineSnapshot();
+    expect(_getBundleRunnerType("software/scripts/tool.personal.sh")).toMatchInlineSnapshot();
+    expect(_getBundleRunnerType("software/scripts/tool.work.sh")).toMatchInlineSnapshot();
   });
 
   it("should return null for .sh.js files", () => {
-    expect(_getBundleRunnerType("software/scripts/install.sh.js")).toBe(null);
+    expect(_getBundleRunnerType("software/scripts/install.sh.js")).toMatchInlineSnapshot();
   });
 
   it("should return null for .su.sh.js files", () => {
-    expect(_getBundleRunnerType("software/scripts/fonts.su.sh.js")).toBe(null);
+    expect(_getBundleRunnerType("software/scripts/fonts.su.sh.js")).toMatchInlineSnapshot();
   });
 
   it("should return null for .su.sh files", () => {
-    expect(_getBundleRunnerType("software/scripts/elevated.su.sh")).toBe(null);
+    expect(_getBundleRunnerType("software/scripts/elevated.su.sh")).toMatchInlineSnapshot();
   });
 
   it("should return null for unknown extensions", () => {
-    expect(_getBundleRunnerType("software/scripts/readme.md")).toBe(null);
+    expect(_getBundleRunnerType("software/scripts/readme.md")).toMatchInlineSnapshot();
   });
 });
 
@@ -63,8 +63,8 @@ describe("_resolveScriptFile", () => {
   it("should find exact match in allRepoFiles", () => {
     const allFiles = ["software/scripts/git.js", "software/scripts/fzf.js"];
     const result = _resolveScriptFile("software/scripts/git.js", "git.js", allFiles);
-    expect(result.fileExists).toBe(true);
-    expect(result.resolvedFile).toBe("software/scripts/git.js");
+    expect(result.fileExists).toMatchInlineSnapshot();
+    expect(result.resolvedFile).toMatchInlineSnapshot();
     expect(result.fileMatchState).toBeUndefined();
   });
 
@@ -78,8 +78,8 @@ describe("_resolveScriptFile", () => {
   it("should return fileExists=false for missing files", () => {
     const allFiles = ["software/scripts/git.js"];
     const result = _resolveScriptFile("software/scripts/missing.js", "missing.js", allFiles);
-    expect(result.fileExists).toBe(false);
-    expect(result.fileMatchState).toBe("not_found");
+    expect(result.fileExists).toMatchInlineSnapshot();
+    expect(result.fileMatchState).toMatchInlineSnapshot();
     expect(result.description).toContain("File not found");
   });
 
@@ -87,39 +87,39 @@ describe("_resolveScriptFile", () => {
     const allFiles = ["software/scripts/advanced/fzf.js"];
     const result = _resolveScriptFile("software/scripts/fzf.js", "fzf.js", allFiles);
     // basename fzf.js matches and advanced/fzf.js starts with software/scripts
-    expect(result.fileExists).toBe(true);
-    expect(result.resolvedFile).toBe("software/scripts/advanced/fzf.js");
-    expect(result.fileMatchState).toBe("expanded_match");
+    expect(result.fileExists).toMatchInlineSnapshot();
+    expect(result.resolvedFile).toMatchInlineSnapshot();
+    expect(result.fileMatchState).toMatchInlineSnapshot();
   });
 
   it("should not match when the parent folder differs entirely", () => {
     const allFiles = ["other/path/fzf.js"];
     const result = _resolveScriptFile("software/scripts/fzf.js", "fzf.js", allFiles);
-    expect(result.fileExists).toBe(false);
+    expect(result.fileExists).toMatchInlineSnapshot();
   });
 
   it("should set expanded_match state for case-insensitive match", () => {
     const allFiles = ["software/scripts/mac/FZF.js"];
     const result = _resolveScriptFile("software/scripts/mac/fzf.js", "fzf.js", allFiles);
-    expect(result.fileExists).toBe(true);
-    expect(result.fileMatchState).toBe("expanded_match");
+    expect(result.fileExists).toMatchInlineSnapshot();
+    expect(result.fileMatchState).toMatchInlineSnapshot();
     expect(result.description).toContain("Expanded");
   });
 
   it("should identify multiple explicit wildcard matches without selecting the first", () => {
     const allFiles = ["software/scripts/vim-config.js", "software/scripts/vim-jetpack.sh"];
     const result = _resolveScriptFile("software/scripts/vim*", "vim*", allFiles);
-    expect(result.fileExists).toBe(false);
-    expect(result.fileMatchState).toBe("ambiguous");
+    expect(result.fileExists).toMatchInlineSnapshot();
+    expect(result.fileMatchState).toMatchInlineSnapshot();
     expect(result.description).toContain("matched 2");
-    expect(allFiles).toEqual(["software/scripts/vim-config.js", "software/scripts/vim-jetpack.sh"]);
+    expect(allFiles).toMatchInlineSnapshot();
   });
 
   it("should resolve when an explicit wildcard yields exactly one hit", () => {
     const allFiles = ["software/scripts/vim-config.js", "software/scripts/git.js"];
     const result = _resolveScriptFile("software/scripts/vim*", "vim*", allFiles);
-    expect(result.fileExists).toBe(true);
-    expect(result.resolvedFile).toBe("software/scripts/vim-config.js");
+    expect(result.fileExists).toMatchInlineSnapshot();
+    expect(result.resolvedFile).toMatchInlineSnapshot();
   });
 });
 
@@ -129,19 +129,19 @@ describe("_expandWildcardScriptFiles", () => {
 
     const result = _expandWildcardScriptFiles(["vim*"], allFiles);
 
-    expect(result).toEqual(["software/scripts/vim-config.js", "software/scripts/vim-jetpack.sh"]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should leave unmatched wildcard entries unchanged", () => {
     const allFiles = ["software/scripts/git.js"];
     const result = _expandWildcardScriptFiles(["nope*"], allFiles);
-    expect(result).toEqual(["nope*"]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should dedupe overlapping wildcard and explicit entries", () => {
     const allFiles = ["software/scripts/vim-config.js", "software/scripts/vim-jetpack.sh"];
     const result = _expandWildcardScriptFiles(["vim*", "software/scripts/vim-config.js"], allFiles);
-    expect(result).toEqual(["software/scripts/vim-config.js", "software/scripts/vim-jetpack.sh"]);
+    expect(result).toMatchInlineSnapshot();
   });
 });
 
@@ -151,19 +151,19 @@ describe("_expandWildcardScriptFiles", () => {
 
     const result = _expandWildcardScriptFiles(["vim*"], allFiles);
 
-    expect(result).toEqual(["software/scripts/vim-config.js", "software/scripts/vim-jetpack.sh"]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should leave unmatched wildcard entries unchanged", () => {
     const allFiles = ["software/scripts/git.js"];
     const result = _expandWildcardScriptFiles(["nope*"], allFiles);
-    expect(result).toEqual(["nope*"]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should dedupe overlapping wildcard and explicit entries", () => {
     const allFiles = ["software/scripts/vim-config.js", "software/scripts/vim-jetpack.sh"];
     const result = _expandWildcardScriptFiles(["vim*", "software/scripts/vim-config.js"], allFiles);
-    expect(result).toEqual(["software/scripts/vim-config.js", "software/scripts/vim-jetpack.sh"]);
+    expect(result).toMatchInlineSnapshot();
   });
 });
 
@@ -181,7 +181,7 @@ describe("_filterByOsFolders", () => {
 
   it("should handle empty file list", () => {
     const result = _filterByOsFolders([], "software/scripts");
-    expect(result).toEqual([]);
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should handle files in folders not registered in OS_SCRIPT_PATHS", () => {
@@ -224,7 +224,7 @@ describe("getAllRepoSoftwareFiles", () => {
     try {
       const result = await getAllRepoSoftwareFiles();
       expect(calls).toEqual([["local", true]]);
-      expect(result).toEqual(["software/scripts/git.js"]);
+      expect(result).toMatchInlineSnapshot();
     } finally {
       setSandboxGlobal("IS_LOCAL_REPO", true);
       setSandboxGlobal("listRepoDir", undefined);

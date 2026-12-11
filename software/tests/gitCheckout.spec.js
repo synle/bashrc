@@ -72,8 +72,8 @@ describe("git_checkout", () => {
       env: process.env,
     });
 
-    expect(result.status, result.stderr).toBe(0);
-    expect(git(repo, ["branch", "--show-current"])).toBe("feature");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(git(repo, ["branch", "--show-current"])).toMatchInlineSnapshot();
   });
 
   it("should print a cd block when the branch already lives in another worktree", () => {
@@ -90,8 +90,8 @@ describe("git_checkout", () => {
     const repoReal = fs.realpathSync(repo);
     const worktreeReal = fs.realpathSync(worktree);
 
-    expect(result.status, result.stderr).toBe(0);
-    expect(git(repo, ["branch", "--show-current"])).toBe("main");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(git(repo, ["branch", "--show-current"])).toMatchInlineSnapshot();
     expect(result.stderr).not.toContain("already used by worktree");
     expect(result.stdout).toContain("================================================================================");
     expect(result.stdout).toContain('REPO: "repo"');

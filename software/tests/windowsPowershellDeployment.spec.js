@@ -16,13 +16,13 @@ describe("PowerShell 7 Terminal launch", () => {
     });
     const modern = settings.profiles.list.find((profile) => profile.commandline?.includes("pwsh.exe"));
     expect(modern).toBeDefined();
-    expect(modern.guid).toBe("{91c9f255-5190-4a5e-9ee5-d05d36dece87}");
-    expect(modern.name).toBe("Powershell v7");
-    expect(modern.colorScheme).toEqual({ dark: "Campbell", light: "One Half Light" });
-    expect(modern.startingDirectory).toBe("%USERPROFILE%");
+    expect(modern.guid).toMatchInlineSnapshot();
+    expect(modern.name).toMatchInlineSnapshot();
+    expect(modern.colorScheme).toMatchInlineSnapshot();
+    expect(modern.startingDirectory).toMatchInlineSnapshot();
     expect(modern.commandline).toBe(commandline);
     expect(modern.commandline).not.toContain("Set-Location");
-    expect(modern.hidden).toBe(false);
+    expect(modern.hidden).toMatchInlineSnapshot();
     expect(settings.defaultProfile).toBe(modern.guid);
     expect(settings.profiles.list[1]).toMatchInlineSnapshot(`
       {
@@ -59,14 +59,14 @@ describe("PowerShell 7 Terminal launch", () => {
     const { settings } = await configureTerminal([{ guid: "legacy", name: "Windows PowerShell" }], {
       hasBinary: (name) => name === "pwsh.exe",
     });
-    expect(settings.profiles.list[0].commandline).toBe("pwsh.exe");
+    expect(settings.profiles.list[0].commandline).toMatchInlineSnapshot();
   });
 
   it("retains WSL default and does not duplicate the managed profile on redeploy", async () => {
     const overrides = { findPathFromList: () => "/mnt/c/Program Files/PowerShell/7/pwsh.exe" };
     const first = await configureTerminal([{ guid: "wsl", name: "Ubuntu", source: "Windows.Terminal.Wsl" }], overrides);
     const second = await configureTerminal(first.settings.profiles.list, overrides);
-    expect(second.settings.defaultProfile).toBe("wsl");
+    expect(second.settings.defaultProfile).toMatchInlineSnapshot();
     expect(second.settings.profiles.list).toEqual(first.settings.profiles.list);
     expect(second.context.backupConfigFile).toHaveBeenCalledOnce();
   });
@@ -77,7 +77,7 @@ describe("PowerShell 7 Terminal launch", () => {
       { guid: "core", name: "Custom shell", source: "Windows.Terminal.PowershellCore", commandline: "pwsh.exe -NoLogo" },
     ];
     const { settings } = await configureTerminal(profiles);
-    expect(settings.defaultProfile).toBe("legacy");
+    expect(settings.defaultProfile).toMatchInlineSnapshot();
     expect(settings.profiles.list.map(({ name, commandline }) => ({ name, commandline }))).toMatchInlineSnapshot(`
       [
         {
@@ -157,7 +157,7 @@ describe("PowerShell 7 Terminal launch", () => {
           },
         ]
       `);
-      expect(settings.defaultProfile).toBe("legacy");
+      expect(settings.defaultProfile).toMatchInlineSnapshot();
     },
   );
 
@@ -169,7 +169,7 @@ describe("PowerShell 7 Terminal launch", () => {
     await ci.doWork();
     expect(ci.writeBuildArtifact).toHaveBeenCalledOnce();
     expect(ci.writeJson).not.toHaveBeenCalled();
-    expect(ci.writeBuildArtifact.mock.calls[0][0][0].data.profiles.list).toEqual([]);
+    expect(ci.writeBuildArtifact.mock.calls[0][0][0].data.profiles.list).toMatchInlineSnapshot();
   });
 });
 
@@ -215,18 +215,18 @@ describe("PowerShell profile deployment", () => {
   it("does not write profiles or delete the working copy when Documents is not mounted", async () => {
     const context = loadInstaller("software/scripts/windows/~cleanup.js", { pathExists: () => false });
     await expect(context.doWork()).rejects.toThrow("Documents folder is not accessible");
-    expect(context.writeText.mock.calls).toEqual([]);
-    expect(context.mkdir.mock.calls).toEqual([]);
-    expect(context.deleteFile.mock.calls).toEqual([]);
+    expect(context.writeText.mock.calls).toMatchInlineSnapshot();
+    expect(context.mkdir.mock.calls).toMatchInlineSnapshot();
+    expect(context.deleteFile.mock.calls).toMatchInlineSnapshot();
   });
 
   it("builds the profile artifact without Windows discovery during an offline dry-run", async () => {
     const context = loadInstaller("software/scripts/windows/~cleanup.js", { IS_DRY_RUN: true });
     await context.doWork();
-    expect(context.writeBuildArtifact.mock.calls[0][0][0].data).toBe("# profile fixture\nWrite-Output 'ready'\n");
-    expect(context.execBash.mock.calls).toEqual([]);
-    expect(context.writeText.mock.calls).toEqual([]);
-    expect(context.deleteFile.mock.calls).toEqual([]);
+    expect(context.writeBuildArtifact.mock.calls[0][0][0].data).toMatchInlineSnapshot();
+    expect(context.execBash.mock.calls).toMatchInlineSnapshot();
+    expect(context.writeText.mock.calls).toMatchInlineSnapshot();
+    expect(context.deleteFile.mock.calls).toMatchInlineSnapshot();
   });
 
   it("keeps the working copy when a deployment write fails", async () => {

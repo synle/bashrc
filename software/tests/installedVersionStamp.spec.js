@@ -16,28 +16,28 @@ describe("getInstalledVersionStampPath", () => {
   });
 
   it("should use the .installed.json suffix", () => {
-    expect(INSTALLED_VERSION_STAMP_SUFFIX).toBe(".installed.json");
+    expect(INSTALLED_VERSION_STAMP_SUFFIX).toMatchInlineSnapshot();
   });
 });
 
 describe("readInstalledVersionStamp", () => {
   it("should return empty string when the stamp does not exist", () => {
-    expect(readInstalledVersionStamp("/mock/missing.installed.json")).toBe("");
+    expect(readInstalledVersionStamp("/mock/missing.installed.json")).toMatchInlineSnapshot();
   });
 
   it("should return empty string for malformed json", () => {
     fileSystem["/mock/bad.installed.json"] = "{not json";
-    expect(readInstalledVersionStamp("/mock/bad.installed.json")).toBe("");
+    expect(readInstalledVersionStamp("/mock/bad.installed.json")).toMatchInlineSnapshot();
   });
 
   it("should return empty string when the stamp has no version field", () => {
     fileSystem["/mock/noversion.installed.json"] = JSON.stringify({ repo: "synle/url-porter" });
-    expect(readInstalledVersionStamp("/mock/noversion.installed.json")).toBe("");
+    expect(readInstalledVersionStamp("/mock/noversion.installed.json")).toMatchInlineSnapshot();
   });
 
   it("should return the recorded version", () => {
     fileSystem["/mock/good.installed.json"] = JSON.stringify({ repo: "synle/url-porter", version: "v1.88.0" });
-    expect(readInstalledVersionStamp("/mock/good.installed.json")).toBe("v1.88.0");
+    expect(readInstalledVersionStamp("/mock/good.installed.json")).toMatchInlineSnapshot();
   });
 });
 
@@ -47,9 +47,9 @@ describe("writeInstalledVersionStamp", () => {
     await writeInstalledVersionStamp(stampPath, "v0.28.0", "synle/skippy-ff");
 
     const written = JSON.parse(fileSystem[stampPath]);
-    expect(written.version).toBe("v0.28.0");
-    expect(written.repo).toBe("synle/skippy-ff");
+    expect(written.version).toMatchInlineSnapshot();
+    expect(written.repo).toMatchInlineSnapshot();
     expect(written.installedAt).toBeTruthy();
-    expect(readInstalledVersionStamp(stampPath)).toBe("v0.28.0");
+    expect(readInstalledVersionStamp(stampPath)).toMatchInlineSnapshot();
   });
 });

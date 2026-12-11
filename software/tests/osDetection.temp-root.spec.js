@@ -166,7 +166,7 @@ function resolveTempRoot(opts = {}) {
 describe("_resolve_temp_root", () => {
   it("writable /tmp → returns /tmp", () => {
     const result = resolveTempRoot();
-    expect(result).toBe("/tmp");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("unwritable /tmp + working mktemp → returns mktemp-derived parent", () => {

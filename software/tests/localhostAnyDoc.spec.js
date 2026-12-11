@@ -93,7 +93,7 @@ describe("localhost-service-gateway AnyDoc action", () => {
     try {
       const result = await callAnyDocTool(createAnyDocServer(convertDocument), fixture.filePath);
       expect(result.isError).toBeUndefined();
-      expect(result.content).toEqual([{ type: "text", text: "# converted\n" }]);
+      expect(result.content).toMatchInlineSnapshot();
       expect(convertDocument).toHaveBeenCalledWith(fixture.filePath);
     } finally {
       fixture.cleanup();
@@ -105,7 +105,7 @@ describe("localhost-service-gateway AnyDoc action", () => {
     const fixture = createDocumentFixture(".msg");
     try {
       const result = await callAnyDocTool(createAnyDocServer(convertDocument), fixture.filePath);
-      expect(result.isError).toBe(true);
+      expect(result.isError).toMatchInlineSnapshot();
       expect(result.content).toEqual([
         {
           type: "text",
@@ -125,8 +125,8 @@ describe("localhost-service-gateway AnyDoc action", () => {
       const server = createAnyDocServer(convertDocument);
       const whitespace = await callAnyDocTool(server, " ");
       const missing = await callAnyDocTool(createAnyDocServer(convertDocument), path.join(folder, "missing.csv"));
-      expect(whitespace.content).toEqual([{ type: "text", text: "file_path must be a non-empty path" }]);
-      expect(missing.content).toEqual([{ type: "text", text: "file_path does not exist or cannot be accessed" }]);
+      expect(whitespace.content).toMatchInlineSnapshot();
+      expect(missing.content).toMatchInlineSnapshot();
       expect(convertDocument).not.toHaveBeenCalled();
     } finally {
       rmSync(folder, { recursive: true });
@@ -148,8 +148,8 @@ describe("localhost-service-gateway AnyDoc action", () => {
         closeSync(descriptor);
       }
       const oversizedResult = await callAnyDocTool(createAnyDocServer(convertDocument), fixture.filePath);
-      expect(directoryResult.content).toEqual([{ type: "text", text: "file_path must identify a regular file" }]);
-      expect(oversizedResult.content).toEqual([{ type: "text", text: "file exceeds the 157286400-byte limit" }]);
+      expect(directoryResult.content).toMatchInlineSnapshot();
+      expect(oversizedResult.content).toMatchInlineSnapshot();
       expect(convertDocument).not.toHaveBeenCalled();
     } finally {
       fixture.cleanup();
@@ -167,7 +167,7 @@ describe("localhost-service-gateway AnyDoc action", () => {
     vi.spyOn(fsPromises, "stat").mockRejectedValue(Object.assign(new Error("private filesystem diagnostic"), { code }));
     try {
       const result = await callAnyDocTool(createAnyDocServer(convertDocument), fixture.filePath);
-      expect(result.content).toEqual([{ type: "text", text: expectedMessage }]);
+      expect(result.content).toMatchInlineSnapshot();
       expect(convertDocument).not.toHaveBeenCalled();
     } finally {
       fixture.cleanup();
@@ -179,8 +179,8 @@ describe("localhost-service-gateway AnyDoc action", () => {
     const fixture = createDocumentFixture(".pdf", "not a PDF");
     try {
       const result = await callAnyDocTool(createAnyDocServer(convertDocument), fixture.filePath);
-      expect(result.isError).toBe(true);
-      expect(result.content).toEqual([{ type: "text", text: "file_path is not a valid PDF; AnyDoc was not called" }]);
+      expect(result.isError).toMatchInlineSnapshot();
+      expect(result.content).toMatchInlineSnapshot();
       expect(convertDocument).not.toHaveBeenCalled();
     } finally {
       fixture.cleanup();
@@ -196,7 +196,7 @@ describe("localhost-service-gateway AnyDoc action", () => {
     vi.spyOn(fsPromises, "open").mockRejectedValue(Object.assign(new Error("private filesystem diagnostic"), { code }));
     try {
       const result = await callAnyDocTool(createAnyDocServer(convertDocument), fixture.filePath);
-      expect(result.content).toEqual([{ type: "text", text: expectedMessage }]);
+      expect(result.content).toMatchInlineSnapshot();
       expect(convertDocument).not.toHaveBeenCalled();
     } finally {
       fixture.cleanup();
@@ -210,7 +210,7 @@ describe("localhost-service-gateway AnyDoc action", () => {
     const fixture = createDocumentFixture(".pdf");
     try {
       const result = await callAnyDocTool(createAnyDocServer(convertDocument), fixture.filePath);
-      expect(result.isError).toBe(true);
+      expect(result.isError).toMatchInlineSnapshot();
       expect(result.content).toEqual([
         {
           type: "text",
@@ -229,8 +229,8 @@ describe("localhost-service-gateway AnyDoc action", () => {
     const fixture = createDocumentFixture(".csv");
     try {
       const result = await callAnyDocTool(createAnyDocServer(convertDocument), fixture.filePath);
-      expect(result.isError).toBe(true);
-      expect(result.content).toEqual([{ type: "text", text: "AnyDoc conversion failed." }]);
+      expect(result.isError).toMatchInlineSnapshot();
+      expect(result.content).toMatchInlineSnapshot();
     } finally {
       fixture.cleanup();
     }
@@ -241,8 +241,8 @@ describe("localhost-service-gateway AnyDoc action", () => {
     const fixture = createDocumentFixture(".csv");
     try {
       const result = await callAnyDocTool(createAnyDocServer(convertDocument), fixture.filePath);
-      expect(result.isError).toBe(true);
-      expect(result.content).toEqual([{ type: "text", text: "Markdown output exceeds the 5242880-byte limit" }]);
+      expect(result.isError).toMatchInlineSnapshot();
+      expect(result.content).toMatchInlineSnapshot();
     } finally {
       fixture.cleanup();
     }

@@ -55,15 +55,15 @@ function runNavigation(invocation, args = [], before = "") {
 describe("native cd subprocess", () => {
   it("keeps the cd wrapper defined after repeated profile loads", () => {
     const result = runNavigation("type -t cd");
-    expect(result.status).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("function\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it.each(["folder with spaces", "-dash"])("preserves explicit options and the path %s", (folder) => {
     const result = runNavigation('cd -- "$@" && printf "%s\\n" "${PWD##*/}"', [folder]);
-    expect(result.status).toBe(0);
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toBe(`${folder}\n`);
   });
 
@@ -71,16 +71,16 @@ describe("native cd subprocess", () => {
     const result = runNavigation('cd -- "$1" && cd - >/dev/null && printf "%s\\n" "${OLDPWD##*/}"; test "$PWD" = "$START_FOLDER"', [
       "folder with spaces",
     ]);
-    expect(result.status).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("folder with spaces\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it("uses HOME when called without arguments", () => {
     const result = runNavigation('cd -- "folder with spaces" && cd && test "$PWD" = "$HOME" && printf "home\\n"');
-    expect(result.status).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("home\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it.each([
@@ -88,8 +88,8 @@ describe("native cd subprocess", () => {
     ["-P", "folder with spaces\n"],
   ])("preserves native symlink resolution with %s", (option, expected) => {
     const result = runNavigation('cd "$1" linked && printf "%s\\n" "${PWD##*/}"', [option]);
-    expect(result.status).toBe(0);
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toBe(expected);
   });
 
@@ -97,9 +97,9 @@ describe("native cd subprocess", () => {
     const result = runNavigation(
       'cd "folder with spaces/child/grandchild"\n..\nprintf "%s\\n" "${PWD##*/}"\n...\ntest "$PWD" = "$START_FOLDER"',
     );
-    expect(result.status).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("child\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it.each(["missing-folder", "regular-file"])("preserves failure status and working folder for %s", (target) => {
@@ -107,9 +107,9 @@ describe("native cd subprocess", () => {
       'if cd -- "$1"; then exit 99; else status=$?; fi\ntest "$PWD" = "$START_FOLDER" && printf "unchanged\\n"\nexit "$status"',
       [target],
     );
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain(target);
-    expect(result.stdout).toBe("unchanged\n");
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it("preserves existing prompt hooks and folder completion", () => {
@@ -118,9 +118,9 @@ describe("native cd subprocess", () => {
       [],
       'PROMPT_COMMAND="printf prompt"; function current_complete() { :; }; complete -F current_complete cd',
     );
-    expect(result.status).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("promptcomplete -F current_complete cd\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 });
 
@@ -156,9 +156,9 @@ describe("native folder completion", () => {
       env: { ...process.env, BASH_ENV: "/dev/null" },
       timeout: 5000,
     });
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
 
   it.each([

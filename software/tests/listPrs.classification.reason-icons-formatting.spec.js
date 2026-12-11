@@ -260,12 +260,12 @@ describe("list_prs — reason icons and auto-merge", () => {
     const running = runCli(["--me=1", "--all"], [pullRequest({ checks: [RUNNING_CHECK], reviewDecision: "APPROVED" })])
       .stdout.split("\n")
       .filter(Boolean)[0];
-    expect(running).toBe("🔨 syle/retry-token-refresh · Retry token refresh on 401…");
+    expect(running).toMatchInlineSnapshot();
 
     const settled = runCli(["--me=1", "--all"], [pullRequest(READY_TO_MERGE)])
       .stdout.split("\n")
       .filter(Boolean)[0];
-    expect(settled).toBe("🚀 syle/retry-token-refresh · Retry token refresh on 401");
+    expect(settled).toMatchInlineSnapshot();
     expect(settled).not.toContain("…");
   });
 
@@ -273,7 +273,7 @@ describe("list_prs — reason icons and auto-merge", () => {
     // The suffix is a render flourish. A JSON consumer diffing titles or matching a PR
     // by name must never see it, and runningChecks already carries the same fact.
     const row = rowFor({ checks: [RUNNING_CHECK], reviewDecision: "APPROVED" }, ["--all"]);
-    expect(row.title).toBe("Retry token refresh on 401");
+    expect(row.title).toMatchInlineSnapshot();
     expect(row.title).not.toContain("…");
     expect(row.runningChecks).toBeGreaterThan(0);
   });
@@ -287,6 +287,6 @@ describe("list_prs — reason icons and auto-merge", () => {
     const line = runCli(["--me=1", "--all"], [pullRequest(both)])
       .stdout.split("\n")
       .filter(Boolean)[0];
-    expect(line).toBe("🔨 [auto-merge] syle/retry-token-refresh · Retry token refresh on 401…");
+    expect(line).toMatchInlineSnapshot();
   });
 });

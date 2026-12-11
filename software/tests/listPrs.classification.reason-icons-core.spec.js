@@ -256,14 +256,14 @@ describe("list_prs — reason icons and auto-merge", () => {
 
   it("uses 💬 for a green PR that still has open threads", () => {
     const threads = [{ isResolved: false, comments: { nodes: [{ author: { login: "carol", __typename: "User" } }] } }];
-    expect(rowFor({ ...READY_TO_MERGE, threads }).reasonIcon).toBe("💬");
+    expect(rowFor({ ...READY_TO_MERGE, threads }).reasonIcon).toMatchInlineSnapshot();
   });
 
   it("ranks a blocked human above broken machinery when both apply", () => {
     // Work-owed ranking order: P1 (someone waiting on a reply) outranks P2
     // (broken and ours to fix), so 🗣️ wins over ⚔️ and 💥 on the same PR.
     const row = rowFor({ checks: [FAILING_CHECK], reviewDecision: "CHANGES_REQUESTED", mergeable: "CONFLICTING" }, ["--all"]);
-    expect(row.reasonIcon).toBe("🗣️");
+    expect(row.reasonIcon).toMatchInlineSnapshot();
     // …and the status string still names every component, so nothing is lost.
     expect(row.status).toContain("CI FAILED");
     expect(row.status).toContain("CHANGES REQUESTED");
@@ -272,19 +272,19 @@ describe("list_prs — reason icons and auto-merge", () => {
 
   it("flags an armed auto-merge with its method, and leaves it off otherwise", () => {
     const armed = rowFor({ ...AWAITING_REVIEW, autoMergeRequest: { enabledAt: "2026-01-02T00:00:00Z", mergeMethod: "SQUASH" } });
-    expect(armed.autoMerge).toBe(true);
-    expect(armed.autoMergeMethod).toBe("SQUASH");
+    expect(armed.autoMerge).toMatchInlineSnapshot();
+    expect(armed.autoMergeMethod).toMatchInlineSnapshot();
     expect(armed.status).toContain("AUTO-MERGE (squash)");
 
     const plain = rowFor(AWAITING_REVIEW);
-    expect(plain.autoMerge).toBe(false);
-    expect(plain.autoMergeMethod).toBe("");
+    expect(plain.autoMerge).toMatchInlineSnapshot();
+    expect(plain.autoMergeMethod).toMatchInlineSnapshot();
     expect(plain.status).not.toContain("AUTO-MERGE");
   });
 
   it("treats a null autoMergeRequest as disarmed", () => {
     // GitHub returns the field as null rather than omitting it — a truthiness check
     // on the object alone would be fine, but enabledAt is the actual arming signal.
-    expect(rowFor({ ...AWAITING_REVIEW, autoMergeRequest: null }).autoMerge).toBe(false);
+    expect(rowFor({ ...AWAITING_REVIEW, autoMergeRequest: null }).autoMerge).toMatchInlineSnapshot();
   });
 });

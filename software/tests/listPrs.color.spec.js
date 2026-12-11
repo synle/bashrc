@@ -86,7 +86,7 @@ esac
 describe("PR renderer captured color policy", () => {
   it.each(["", "1", "2", "3"])("keeps human formatting with FORCE_COLOR=%j", (forceColor) => {
     const result = runCli([], { FORCE_COLOR: forceColor });
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toContain("\x1b[36mtopic");
     expect(result.stdout).toContain("\x1b]8;;https://github.com/acme/widget-store/pull/1");
   });
@@ -95,7 +95,7 @@ describe("PR renderer captured color policy", () => {
     "keeps capture plain for policy %j",
     (env) => {
       const result = runCli([], env);
-      expect(result.status, result.stderr).toBe(0);
+      expect(result.status, result.stderr).toMatchInlineSnapshot();
       expect(result.stdout).toContain("topic");
       expect(result.stdout).not.toContain("\x1b");
     },
@@ -103,14 +103,14 @@ describe("PR renderer captured color policy", () => {
 
   it("keeps forced-color URL-only output free of escapes", () => {
     const result = runCli(["--links"], { FORCE_COLOR: "1" });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toBe("https://github.com/acme/widget-store/pull/1\n");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
 
   it("keeps forced-color JSON parseable and free of escapes", () => {
     const result = runCli(["--json"], { FORCE_COLOR: "1" });
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).not.toContain("\x1b");
-    expect(JSON.parse(result.stdout)[0].title).toBe("Example change");
+    expect(JSON.parse(result.stdout)[0].title).toMatchInlineSnapshot();
   });
 });

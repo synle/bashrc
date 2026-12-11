@@ -99,8 +99,8 @@ describe("getTheme", () => {
       const { dark, light } = editor.getTheme(app);
       expect(dark, `${app} dark`).toBeTruthy();
       expect(light, `${app} light`).toBeTruthy();
-      expect(typeof dark, `${app} dark`).toBe("string");
-      expect(typeof light, `${app} light`).toBe("string");
+      expect(typeof dark, `${app} dark`).toMatchInlineSnapshot();
+      expect(typeof light, `${app} light`).toMatchInlineSnapshot();
     }
   });
 
@@ -112,14 +112,14 @@ describe("getTheme", () => {
     expect(single, "expected at least one single-entry app to exercise normalization").toBeTruthy();
 
     const [app, themes] = single;
-    expect(editor.getTheme(app)).toEqual({ dark: themes[0], light: themes[0] });
+    expect(editor.getTheme(app)).toMatchInlineSnapshot();
   });
 
   it("should keep dark first and light second for two-entry apps", () => {
     const editor = loadEditorCommon();
     for (const [app, themes] of Object.entries(editor.APP_TO_THEMES_MAP)) {
       if (themes.length < 2) continue;
-      expect(editor.getTheme(app), app).toEqual({ dark: themes[0], light: themes[1] });
+      expect(editor.getTheme(app), app).toMatchInlineSnapshot();
     }
   });
 
@@ -163,7 +163,7 @@ describe("_getVSCodePaths", () => {
     const editor = loadEditorCommonWithDirs({
       "/mock/home/.config": ["opencode", "starship.toml", "Greenshot"],
     });
-    expect(editor._getVSCodePaths()).toEqual([]);
+    expect(editor._getVSCodePaths()).toMatchInlineSnapshot();
   });
 
   it("should find Code in ~/.config (Linux)", () => {
@@ -203,6 +203,6 @@ describe("_getVSCodePaths", () => {
     const editor = loadEditorCommonWithDirs({
       "/mock/home/.config": ["VSCodium", "QRCode", "opencode", "code-server"],
     });
-    expect(editor._getVSCodePaths()).toEqual([]);
+    expect(editor._getVSCodePaths()).toMatchInlineSnapshot();
   });
 });

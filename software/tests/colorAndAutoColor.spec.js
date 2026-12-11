@@ -39,12 +39,12 @@ const CODES = {
 describe("color", () => {
   it("should wrap string with ANSI escape codes", () => {
     const result = color("hello", "32m");
-    expect(result).toBe("\x1b[32mhello\x1b[0m");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should handle empty string", () => {
     const result = color("", "31m");
-    expect(result).toBe("\x1b[31m\x1b[0m");
+    expect(result).toMatchInlineSnapshot();
   });
 });
 

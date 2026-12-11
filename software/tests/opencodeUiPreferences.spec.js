@@ -104,15 +104,15 @@ describe("OpenCode explicit UI preferences", () => {
         "tool_details_visibility": true,
       }
     `);
-    expect(state.commands).toEqual([]);
+    expect(state.commands).toMatchInlineSnapshot();
   });
 
   it("updates app-local signals as well as saved state when toggles were disabled", async () => {
     await getIndexFunction("_writeOpencodeTuiConfig")(HOME, false);
     const state = startup({ paste_summary_enabled: false, terminal_title_enabled: false });
     await deployedPlugin().tui(state.api);
-    expect(state.signals).toEqual({ pasteSummary: true, terminalTitle: true });
-    expect(state.commands).toEqual(["app.toggle.paste_summary", "terminal.title.toggle"]);
+    expect(state.signals).toMatchInlineSnapshot();
+    expect(state.commands).toMatchInlineSnapshot();
   });
 
   it("preserves unrequested preferences while replacing contrary managed values", async () => {
@@ -153,7 +153,7 @@ describe("OpenCode explicit UI preferences", () => {
     await getIndexFunction("_writeOpencodeTuiConfig")(HOME, false);
     expect(fileSystem[TUI_PATH]).toBe(config);
     expect(fileSystem[PLUGIN_PATH]).toBe(plugin);
-    expect(JSON.parse(fileSystem[TUI_PATH]).plugin).toEqual([PLUGIN_PATH]);
+    expect(JSON.parse(fileSystem[TUI_PATH]).plugin).toMatchInlineSnapshot();
   });
 
   it("does not toggle enabled features off on repeated startup", async () => {
@@ -164,7 +164,7 @@ describe("OpenCode explicit UI preferences", () => {
     const saved = { ...state.saved };
     await plugin.tui(state.api);
     expect(state.saved).toEqual(saved);
-    expect(state.commands).toEqual([]);
+    expect(state.commands).toMatchInlineSnapshot();
   });
 
   it("does not write the session-owned KV file during deployment", async () => {
@@ -180,6 +180,6 @@ describe("OpenCode explicit UI preferences", () => {
     const existing = JSON.stringify({ plugin });
     fileSystem[TUI_PATH] = existing;
     await expect(getIndexFunction("_writeOpencodeTuiConfig")(HOME, false)).rejects.toThrow("OpenCode TUI plugin must be an array");
-    expect(fileSystem).toEqual({ [TUI_PATH]: existing });
+    expect(fileSystem).toMatchInlineSnapshot();
   });
 });

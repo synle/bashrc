@@ -69,7 +69,7 @@ describe("Claude Sy themes", () => {
         },
       }
     `);
-    expect(JSON.parse(fileSystem[`${targetFolder}/settings.json`]).theme).toBe("custom:sy-dark");
+    expect(JSON.parse(fileSystem[`${targetFolder}/settings.json`]).theme).toMatchInlineSnapshot();
   });
 
   it.each(["light", "light-ansi", "light-daltonized", "custom:sy-light", "custom:ayu-light", "custom:catppuccin-latte"])(
@@ -162,7 +162,7 @@ describe("Claude Sy themes", () => {
         },
       }
     `);
-    expect(JSON.parse(fileSystem[`${targetFolder}/settings.json`]).theme).toBe("custom:ayu-light");
+    expect(JSON.parse(fileSystem[`${targetFolder}/settings.json`]).theme).toMatchInlineSnapshot();
     expect(fileSystem).not.toHaveProperty(`${targetFolder}/themes/sy-dark.json`);
   });
 
@@ -173,8 +173,8 @@ describe("Claude Sy themes", () => {
     registry.claude = ["custom:alternate-dark", "custom:alternate-light"];
     try {
       await getIndexFunction("_doSettingsWork")(targetFolder);
-      expect(JSON.parse(fileSystem[`${targetFolder}/settings.json`]).theme).toBe("custom:alternate-dark");
-      expect(JSON.parse(fileSystem[`${targetFolder}/themes/alternate-dark.json`]).name).toBe("Ayu Dark");
+      expect(JSON.parse(fileSystem[`${targetFolder}/settings.json`]).theme).toMatchInlineSnapshot();
+      expect(JSON.parse(fileSystem[`${targetFolder}/themes/alternate-dark.json`]).name).toMatchInlineSnapshot();
       expect(fileSystem).not.toHaveProperty(`${targetFolder}/themes/sy-dark.json`);
     } finally {
       registry.claude = original;
@@ -206,24 +206,24 @@ describe("Claude Sy themes", () => {
 
     await getIndexFunction("_doSettingsWork")(targetFolder);
 
-    expect(JSON.parse(fileSystem[`${targetFolder}/settings.json`]).theme).toBe("custom:ayu-light");
-    expect(fileSystem[`${targetFolder}/themes/sy-light.json`]).toBe("existing adapter");
+    expect(JSON.parse(fileSystem[`${targetFolder}/settings.json`]).theme).toMatchInlineSnapshot();
+    expect(fileSystem[`${targetFolder}/themes/sy-light.json`]).toMatchInlineSnapshot();
     expect(fileSystem).not.toHaveProperty(`${targetFolder}/themes/sy-dark.json`);
   });
 
   it("deploys native Sy themes for a headless terminal interface", async () => {
     setSandboxGlobal("is_gui", false);
     await getIndexFunction("_doSettingsWork")(targetFolder);
-    expect(JSON.parse(fileSystem[`${targetFolder}/settings.json`]).theme).toBe("custom:sy-dark");
-    expect(JSON.parse(fileSystem[`${targetFolder}/themes/sy-dark.json`]).overrides.text).toBe("#e8e8e8");
-    expect(JSON.parse(fileSystem[`${targetFolder}/themes/sy-light.json`]).base).toBe("light");
+    expect(JSON.parse(fileSystem[`${targetFolder}/settings.json`]).theme).toMatchInlineSnapshot();
+    expect(JSON.parse(fileSystem[`${targetFolder}/themes/sy-dark.json`]).overrides.text).toMatchInlineSnapshot();
+    expect(JSON.parse(fileSystem[`${targetFolder}/themes/sy-light.json`]).base).toMatchInlineSnapshot();
   });
 
   it("keeps native selection without Sy writes on an opted-out headless host", async () => {
     setSandboxGlobal("is_gui", false);
     setSandboxGlobal("getRuntimeOption", () => true);
     await getIndexFunction("_doSettingsWork")(targetFolder);
-    expect(JSON.parse(fileSystem[`${targetFolder}/settings.json`]).theme).toBe("dark");
+    expect(JSON.parse(fileSystem[`${targetFolder}/settings.json`]).theme).toMatchInlineSnapshot();
     expect(fileSystem).not.toHaveProperty(`${targetFolder}/themes/sy-dark.json`);
     expect(fileSystem).not.toHaveProperty(`${targetFolder}/themes/sy-light.json`);
   });

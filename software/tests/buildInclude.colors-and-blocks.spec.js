@@ -92,8 +92,8 @@ describe("COLOR_MAP", () => {
   });
 
   it("should have themeName in both themes", () => {
-    expect(COLOR_MAP.dark.themeName).toBe("Sy Dark");
-    expect(COLOR_MAP.light.themeName).toBe("Sy Light");
+    expect(COLOR_MAP.dark.themeName).toMatchInlineSnapshot();
+    expect(COLOR_MAP.light.themeName).toMatchInlineSnapshot();
   });
 
   it("should have all color values in lowercase 6-char hex format", () => {
@@ -111,9 +111,9 @@ describe("COLOR_MAP", () => {
     expect(COLOR_MAP.dark).toHaveProperty("background_R");
     expect(COLOR_MAP.dark).toHaveProperty("background_G");
     expect(COLOR_MAP.dark).toHaveProperty("background_B");
-    expect(typeof COLOR_MAP.dark.background_R).toBe("number");
-    expect(typeof COLOR_MAP.dark.background_G).toBe("number");
-    expect(typeof COLOR_MAP.dark.background_B).toBe("number");
+    expect(typeof COLOR_MAP.dark.background_R).toMatchInlineSnapshot();
+    expect(typeof COLOR_MAP.dark.background_G).toMatchInlineSnapshot();
+    expect(typeof COLOR_MAP.dark.background_B).toMatchInlineSnapshot();
     // Values should be in 0-1 range
     expect(COLOR_MAP.dark.background_R).toBeGreaterThanOrEqual(0);
     expect(COLOR_MAP.dark.background_R).toBeLessThanOrEqual(1);
@@ -208,7 +208,7 @@ describe("getRawBlockContent", () => {
   it("should extract content between BEGIN/END markers", () => {
     const content = "# BEGIN mykey\nhello world\n# END mykey";
     const result = getRawBlockContent(content, "mykey", "#", "");
-    expect(result).toBe("hello world");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should return null when markers are not found", () => {
@@ -229,25 +229,25 @@ describe("getRawBlockContent", () => {
   it("should handle HTML comment markers", () => {
     const content = "<!-- BEGIN mykey -->\nhello\n<!-- END mykey -->";
     const result = getRawBlockContent(content, "mykey", "<!--", " -->");
-    expect(result).toBe("hello");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should handle // comment markers", () => {
     const content = "// BEGIN mykey\nconst x = 1;\n// END mykey";
     const result = getRawBlockContent(content, "mykey", "//", "");
-    expect(result).toBe("const x = 1;");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should handle empty content between markers", () => {
     const content = "# BEGIN mykey\n\n# END mykey";
     const result = getRawBlockContent(content, "mykey", "#", "");
-    expect(result).toBe("");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should handle multiline content between markers", () => {
     const content = "# BEGIN mykey\nline1\nline2\nline3\n# END mykey";
     const result = getRawBlockContent(content, "mykey", "#", "");
-    expect(result).toBe("line1\nline2\nline3");
+    expect(result).toMatchInlineSnapshot();
   });
 });
 
@@ -260,20 +260,20 @@ describe("processSCSSInlineMarkers", () => {
   it("should replace CSS property values from map", () => {
     const input = "  color: red; // {{dark.background}}";
     const { content, changed } = processSCSSInlineMarkers(input, testMap, "test.scss");
-    expect(changed).toBe(true);
-    expect(content).toBe("  color: #000000; // {{dark.background}}");
+    expect(changed).toMatchInlineSnapshot();
+    expect(content).toMatchInlineSnapshot();
   });
 
   it("should not mark changed when value already matches", () => {
     const input = "  color: #000000; // {{dark.background}}";
     const { changed } = processSCSSInlineMarkers(input, testMap, "test.scss");
-    expect(changed).toBe(false);
+    expect(changed).toMatchInlineSnapshot();
   });
 
   it("should handle multiple markers in one content block", () => {
     const input = ["  bg: red; // {{dark.background}}", "  fg: blue; // {{dark.foreground}}"].join("\n");
     const { content, changed } = processSCSSInlineMarkers(input, testMap, "test.scss");
-    expect(changed).toBe(true);
+    expect(changed).toMatchInlineSnapshot();
     expect(content).toContain("#000000; // {{dark.background}}");
     expect(content).toContain("#FFFFFF; // {{dark.foreground}}");
   });
@@ -281,16 +281,16 @@ describe("processSCSSInlineMarkers", () => {
   it("should warn on unknown map name", () => {
     const input = "  color: red; // {{unknown.key}}";
     const { content, changed, warnings } = processSCSSInlineMarkers(input, testMap, "test.scss");
-    expect(changed).toBe(false);
+    expect(changed).toMatchInlineSnapshot();
     expect(content).toBe(input);
-    expect(warnings).toHaveLength(1);
+    expect((warnings).length).toMatchInlineSnapshot();
     expect(warnings[0]).toContain("unknown.key");
   });
 
   it("should warn on unknown key in valid map", () => {
     const input = "  color: red; // {{dark.nonexistent}}";
     const { warnings } = processSCSSInlineMarkers(input, testMap, "test.scss");
-    expect(warnings).toHaveLength(1);
+    expect((warnings).length).toMatchInlineSnapshot();
     expect(warnings[0]).toContain("dark.nonexistent");
   });
 

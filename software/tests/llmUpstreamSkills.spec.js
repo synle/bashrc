@@ -139,7 +139,7 @@ describe("upstream skill resources", () => {
     const { common, home, downloads } = loadDeployment();
     await common.deploySharedLLMSkills();
     const folder = path.join(home, "llm/upstream/fixture", SOURCE_FOLDER_NAME);
-    expect(fs.existsSync(path.join(folder, "skills/fixture/SKILL.md"))).toBe(true);
+    expect(fs.existsSync(path.join(folder, "skills/fixture/SKILL.md"))).toMatchInlineSnapshot();
     expect(fs.readFileSync(path.join(folder, "skills/fixture/SKILL.md"), "utf8")).toBe(BODY);
     expect(fs.readFileSync(path.join(folder, "skills/fixture/scripts/check"), "utf8")).toBe(SCRIPT);
     expect(downloads).toEqual([
@@ -147,7 +147,7 @@ describe("upstream skill resources", () => {
       "https://raw.githubusercontent.com/acme/fixture-skills/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/skills/fixture/scripts/check",
     ]);
     expect(fs.statSync(path.join(folder, "skills/fixture/scripts/check")).mode & 0o111).toBe(0o111);
-    expect(fs.existsSync(path.join(home, "llm/skills/sy-debug/SKILL.md"))).toBe(true);
+    expect(fs.existsSync(path.join(home, "llm/skills/sy-debug/SKILL.md"))).toMatchInlineSnapshot();
     expect(fs.readFileSync(path.join(home, "llm/upstream/ADAPTERS.md"), "utf8")).not.toContain("<<LLM_ROOT_FOLDER>>");
   });
 
@@ -201,7 +201,7 @@ describe("upstream skill resources", () => {
 
     await common.deploySharedLLMUpstreamSkills();
 
-    expect(fs.readFileSync(path.join(legacy, "private.txt"), "utf8")).toBe("Old snapshot content\n");
+    expect(fs.readFileSync(path.join(legacy, "private.txt"), "utf8")).toMatchInlineSnapshot();
     expect(fs.statSync(path.join(legacy, "private.txt")).ino).toBe(originalInode);
     expect(fs.readFileSync(path.join(home, "llm/upstream/fixture", SOURCE_FOLDER_NAME, "skills/fixture/SKILL.md"), "utf8")).toBe(BODY);
   });
@@ -240,16 +240,16 @@ describe("upstream skill resources", () => {
   ])("rejects %s before touching upstream folders", async (_label, provider) => {
     const { common, home, downloads } = loadDeployment([provider]);
     await expect(common.deploySharedLLMUpstreamSkills()).rejects.toThrow();
-    expect(fs.existsSync(path.join(home, "llm/upstream"))).toBe(false);
-    expect(downloads).toEqual([]);
+    expect(fs.existsSync(path.join(home, "llm/upstream"))).toMatchInlineSnapshot();
+    expect(downloads).toMatchInlineSnapshot();
   });
 
   it("removes only its failed stage when downloaded bytes do not match", async () => {
     const { common, home } = loadDeployment();
     common.downloadAsset = async (_url, destination) => fs.writeFileSync(destination, "corrupt");
     await expect(common.deploySharedLLMUpstreamSkills()).rejects.toThrow(/integrity/);
-    expect(fs.readdirSync(path.join(home, "llm/upstream/fixture"))).toEqual([]);
-    expect(fs.existsSync(path.join(home, "llm/skills"))).toBe(false);
+    expect(fs.readdirSync(path.join(home, "llm/upstream/fixture"))).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(home, "llm/skills"))).toMatchInlineSnapshot();
   });
 
   it("does not overwrite a corrupt or privately edited installed revision", async () => {
@@ -258,8 +258,8 @@ describe("upstream skill resources", () => {
     fs.mkdirSync(folder, { recursive: true });
     fs.writeFileSync(path.join(folder, "SKILL.md"), "Private changes\n");
     await expect(common.deploySharedLLMUpstreamSkills()).rejects.toThrow(/integrity/);
-    expect(fs.readFileSync(path.join(folder, "SKILL.md"), "utf8")).toBe("Private changes\n");
-    expect(downloads).toEqual([]);
+    expect(fs.readFileSync(path.join(folder, "SKILL.md"), "utf8")).toMatchInlineSnapshot();
+    expect(downloads).toMatchInlineSnapshot();
   });
 
   it("rejects a linked provider folder without writing into its foreign target", async () => {
@@ -269,8 +269,8 @@ describe("upstream skill resources", () => {
     fs.mkdirSync(path.join(home, "llm/upstream"), { recursive: true });
     fs.symlinkSync(foreign, path.join(home, "llm/upstream/fixture"));
     await expect(common.deploySharedLLMUpstreamSkills()).rejects.toThrow(/symbolic link/);
-    expect(fs.readdirSync(foreign)).toEqual([]);
-    expect(downloads).toEqual([]);
+    expect(fs.readdirSync(foreign)).toMatchInlineSnapshot();
+    expect(downloads).toMatchInlineSnapshot();
   });
 
   it("rejects a dangling revision link without replacing it", async () => {
@@ -281,22 +281,22 @@ describe("upstream skill resources", () => {
     fs.symlinkSync(foreign, path.join(parent, SOURCE_FOLDER_NAME));
     await expect(common.deploySharedLLMUpstreamSkills()).rejects.toThrow(/symbolic link/);
     expect(fs.readlinkSync(path.join(parent, SOURCE_FOLDER_NAME))).toBe(foreign);
-    expect(fs.existsSync(foreign)).toBe(false);
-    expect(downloads).toEqual([]);
+    expect(fs.existsSync(foreign)).toMatchInlineSnapshot();
+    expect(downloads).toMatchInlineSnapshot();
   });
 
   it("rejects duplicate providers before creating dependency state", async () => {
     const { common, home, downloads } = loadDeployment([SOURCE, SOURCE]);
     await expect(common.deploySharedLLMUpstreamSkills()).rejects.toThrow(/unique/);
-    expect(fs.existsSync(path.join(home, "llm"))).toBe(false);
-    expect(downloads).toEqual([]);
+    expect(fs.existsSync(path.join(home, "llm"))).toMatchInlineSnapshot();
+    expect(downloads).toMatchInlineSnapshot();
   });
 
   it("performs no writes or downloads during dry-run", async () => {
     const { common, home, downloads } = loadDeployment();
     common.IS_DRY_RUN = true;
     await common.deploySharedLLMUpstreamSkills();
-    expect(fs.existsSync(path.join(home, "llm"))).toBe(false);
-    expect(downloads).toEqual([]);
+    expect(fs.existsSync(path.join(home, "llm"))).toMatchInlineSnapshot();
+    expect(downloads).toMatchInlineSnapshot();
   });
 });

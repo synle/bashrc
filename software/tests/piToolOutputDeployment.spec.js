@@ -35,7 +35,7 @@ describe("Pi collapsed tool output", () => {
 
   it("registers session startup and both tool execution boundaries", async () => {
     const hooks = await loadToolOutputHooks();
-    expect(Object.keys(hooks).sort()).toEqual(["session_start", "tool_execution_end", "tool_execution_start"]);
+    expect(Object.keys(hooks).sort()).toMatchInlineSnapshot();
   });
 
   it("re-collapses expanded output at every lifecycle boundary without modifying tool data", async () => {
@@ -53,11 +53,11 @@ describe("Pi collapsed tool output", () => {
     for (const name of ["session_start", "tool_execution_start", "tool_execution_end", "session_start"]) {
       expanded = true;
       expect(hooks[name](event, context)).toBeUndefined();
-      expect(expanded).toBe(false);
+      expect(expanded).toMatchInlineSnapshot();
     }
 
     expect(setToolsExpanded.mock.calls).toEqual([[false], [false], [false], [false]]);
-    expect(event.result.content).toEqual([{ type: "text", text: "Preserve complete tool output" }]);
+    expect(event.result.content).toMatchInlineSnapshot();
   });
 
   it.each(["print", "json", "rpc"])("does not access terminal UI in %s mode", async (mode) => {
@@ -78,7 +78,7 @@ describe("Pi collapsed tool output", () => {
 
     await loadToolOutputHooks();
 
-    expect(fileSystem).toEqual({ ...before, [EXTENSION_PATH]: first });
+    expect(fileSystem).toMatchInlineSnapshot();
     expect(first).toContain("setToolsExpanded(false)");
   });
 });

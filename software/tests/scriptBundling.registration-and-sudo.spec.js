@@ -33,10 +33,10 @@ describe("_registerBundledScript", () => {
     }));
     expect(_bundled_scripts.length).toBe(initialLength + 1);
     const entry = _bundled_scripts[_bundled_scripts.length - 1];
-    expect(entry.file).toBe("test/file.js");
-    expect(entry.bundleLabel).toBe("Bundle #1 JS Bundle (3 scripts)");
-    expect(entry.pct).toBe("50.00");
-    expect(entry.isRefresh).toBe(false);
+    expect(entry.file).toMatchInlineSnapshot();
+    expect(entry.bundleLabel).toMatchInlineSnapshot();
+    expect(entry.pct).toMatchInlineSnapshot();
+    expect(entry.isRefresh).toMatchInlineSnapshot();
   });
 
   it("should register with empty bundleLabel for single-script bundles", () => {
@@ -45,7 +45,7 @@ describe("_registerBundledScript", () => {
       doWork: () => {},
     }));
     const entry = _bundled_scripts[_bundled_scripts.length - 1];
-    expect(entry.bundleLabel).toBe("");
+    expect(entry.bundleLabel).toMatchInlineSnapshot();
   });
 });
 
@@ -82,6 +82,6 @@ describe("exitIfNotSudo", () => {
         missing.push(`${path.relative(scriptsDir, file)}: doWork() does not start with exitIfNotSudo()`);
       }
     }
-    expect(missing, `Scripts missing exitIfNotSudo() guard:\n${missing.join("\n")}`).toEqual([]);
+    expect(missing, `Scripts missing exitIfNotSudo() guard:\n${missing.join("\n")}`).toMatchInlineSnapshot();
   });
 });

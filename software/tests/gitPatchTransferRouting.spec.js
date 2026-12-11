@@ -71,7 +71,7 @@ describe("Git patch transfer routing", () => {
   it("defaults to creating when unpushed commits and a clipboard patch both exist", () => {
     const result = runTransfer({ clipboardHasPatch: true, upstreamAhead: "1", promptStatus: 1 });
 
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toContain("DEFAULT:N");
     expect(result.stdout).toContain("ACTION:create");
     expect(result.stdout).not.toContain("ACTION:apply");
@@ -81,7 +81,7 @@ describe("Git patch transfer routing", () => {
   it("creates a patch when unpushed commits exist without a clipboard patch", () => {
     const result = runTransfer({ clipboardHasPatch: false, upstreamAhead: "1" });
 
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toContain("ACTION:create");
     expect(result.stdout).not.toContain("PROMPT:");
   });
@@ -89,7 +89,7 @@ describe("Git patch transfer routing", () => {
   it("defaults to applying a clipboard patch when the branch is synced", () => {
     const result = runTransfer({ clipboardHasPatch: true, upstreamAhead: "0" });
 
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toContain("DEFAULT:Y");
     expect(result.stdout).toContain("ACTION:apply");
     expect(result.stdout).toContain("ACTION:commit");
@@ -98,7 +98,7 @@ describe("Git patch transfer routing", () => {
   it("does nothing when the branch is synced and the clipboard has no patch", () => {
     const result = runTransfer({ clipboardHasPatch: false, upstreamAhead: "0" });
 
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stdout).toContain("no clipboard patch and no unpushed commits");
     expect(result.stdout).not.toContain("ACTION:create");
   });

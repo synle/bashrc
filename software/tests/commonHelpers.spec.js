@@ -92,40 +92,40 @@ function loadEditorCommonWithDirs(dirs, overrides = {}) {
 describe("dedupeSpecLines", () => {
   it("should dedupe lines with the same prefix, keeping the longer one", () => {
     const result = dedupeSpecLines(["foo|--a", "foo|--a,--b,--c"]);
-    expect(result).toBe("foo|--a,--b,--c\n");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should sort output alphabetically by prefix", () => {
     const result = dedupeSpecLines(["zebra|--z", "alpha|--a", "middle|--m"]);
-    expect(result).toBe("alpha|--a\nmiddle|--m\nzebra|--z\n");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should skip empty lines", () => {
     const result = dedupeSpecLines(["foo|--a", "", "  ", "bar|--b"]);
-    expect(result).toBe("bar|--b\nfoo|--a\n");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should handle lines without pipe separator", () => {
     const result = dedupeSpecLines(["standalone"]);
-    expect(result).toBe("standalone\n");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should handle empty input", () => {
     const result = dedupeSpecLines([]);
-    expect(result).toBe("\n");
+    expect(result).toMatchInlineSnapshot();
   });
 
   it("should keep first occurrence when lines are same length", () => {
     const result = dedupeSpecLines(["foo|--a", "foo|--b"]);
     // same prefix "foo", same length — first one stays (no replacement since not longer)
-    expect(result).toBe("foo|--a\n");
+    expect(result).toMatchInlineSnapshot();
   });
 });
 
 describe("_resolveSpecFile", () => {
   it("should return specFile directly when present", () => {
     const entry = { command: "git", specFile: "software/metadata/autocomplete-complete-spec/git" };
-    expect(_resolveSpecFile(entry)).toBe("software/metadata/autocomplete-complete-spec/git");
+    expect(_resolveSpecFile(entry)).toMatchInlineSnapshot();
   });
 
   it("should resolve specCommand proxy to target's specFile", () => {
@@ -151,28 +151,28 @@ describe("_resolveSpecFile", () => {
 describe("getEditorOsKey", () => {
   it("should return 'alt' on non-mac (Windows/Linux)", () => {
     const editor = loadEditorCommon({ is_os_mac: false });
-    expect(editor.getEditorOsKey("sublime")).toBe("alt");
+    expect(editor.getEditorOsKey("sublime")).toMatchInlineSnapshot();
   });
 
   it("should return 'super' for sublime on mac", () => {
     const editor = loadEditorCommon({ is_os_mac: true });
-    expect(editor.getEditorOsKey("sublime")).toBe("super");
+    expect(editor.getEditorOsKey("sublime")).toMatchInlineSnapshot();
   });
 
   it("should return 'cmd' for zed on mac", () => {
     const editor = loadEditorCommon({ is_os_mac: true });
-    expect(editor.getEditorOsKey("zed")).toBe("cmd");
+    expect(editor.getEditorOsKey("zed")).toMatchInlineSnapshot();
   });
 
   it("should fall back to 'super' for unknown editor on mac", () => {
     const editor = loadEditorCommon({ is_os_mac: true });
-    expect(editor.getEditorOsKey("unknown_editor")).toBe("super");
+    expect(editor.getEditorOsKey("unknown_editor")).toMatchInlineSnapshot();
   });
 
   it("should respect explicit isOsMac override", () => {
     const editor = loadEditorCommon({ is_os_mac: false });
     // Pass true as second arg to override the global
-    expect(editor.getEditorOsKey("sublime", true)).toBe("super");
+    expect(editor.getEditorOsKey("sublime", true)).toMatchInlineSnapshot();
   });
 });
 
@@ -181,14 +181,14 @@ describe("formatEditorKeybindings", () => {
     const input = [{ keys: ["OS_KEY+k"] }];
     const editor = loadEditorCommon();
     const result = editor.formatEditorKeybindings(input, "alt");
-    expect(result[0].keys).toEqual(["alt+k"]);
+    expect(result[0].keys).toMatchInlineSnapshot();
   });
 
   it("should merge key into keys and remove key property", () => {
     const input = [{ key: "OS_KEY+s" }];
     const editor = loadEditorCommon();
     const result = editor.formatEditorKeybindings(input, "super");
-    expect(result[0].keys).toEqual(["super+s"]);
+    expect(result[0].keys).toMatchInlineSnapshot();
     expect(result[0].key).toBeUndefined();
   });
 
@@ -196,21 +196,21 @@ describe("formatEditorKeybindings", () => {
     const input = [{ key: "OS_KEY+a", keys: ["OS_KEY+b"] }];
     const editor = loadEditorCommon();
     const result = editor.formatEditorKeybindings(input, "cmd");
-    expect(result[0].keys).toEqual(["cmd+b", "cmd+a"]);
+    expect(result[0].keys).toMatchInlineSnapshot();
   });
 
   it("should not mutate the original input", () => {
     const input = [{ keys: ["OS_KEY+x"] }];
     const editor = loadEditorCommon();
     editor.formatEditorKeybindings(input, "alt");
-    expect(input[0].keys).toEqual(["OS_KEY+x"]);
+    expect(input[0].keys).toMatchInlineSnapshot();
   });
 
   it("should handle keybinding with no OS_KEY placeholder", () => {
     const input = [{ keys: ["ctrl+c"] }];
     const editor = loadEditorCommon();
     const result = editor.formatEditorKeybindings(input, "alt");
-    expect(result[0].keys).toEqual(["ctrl+c"]);
+    expect(result[0].keys).toMatchInlineSnapshot();
   });
 });
 

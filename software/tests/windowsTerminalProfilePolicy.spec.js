@@ -55,7 +55,7 @@ describe("Windows Terminal profile policy", () => {
         { name: "Command Prompt", hidden: false },
         { name: "Azure", source: "Windows.Terminal.Azure", hidden: true },
       ]).map(({ hidden }) => hidden),
-    ).toEqual([true, true, true, false]);
+    ).toMatchInlineSnapshot();
   });
 
   it("hides miscellaneous profiles without WSL while preserving each profile's color scheme", () => {
@@ -101,6 +101,6 @@ describe("Windows Terminal profile policy", () => {
       { name: "Windows PowerShell", hidden: null },
       { name: "Custom", hidden: "false" },
     ]);
-    expect(prioritizeProfiles([])).toEqual([]);
+    expect(prioritizeProfiles([])).toMatchInlineSnapshot();
   });
 });

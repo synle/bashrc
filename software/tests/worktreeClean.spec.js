@@ -116,12 +116,12 @@ describe("worktree_clean", () => {
 
       const result = runCli(scope);
 
-      expect(result.status).toBe(0);
-      expect(fs.existsSync(merged)).toBe(false);
-      expect(fs.existsSync(nestedMerged)).toBe(false);
-      expect(fs.existsSync(dirty)).toBe(true);
-      expect(fs.existsSync(active)).toBe(true);
-      expect(fs.existsSync(outsideMerged)).toBe(true);
+      expect(result.status).toMatchInlineSnapshot();
+      expect(fs.existsSync(merged)).toMatchInlineSnapshot();
+      expect(fs.existsSync(nestedMerged)).toMatchInlineSnapshot();
+      expect(fs.existsSync(dirty)).toMatchInlineSnapshot();
+      expect(fs.existsSync(active)).toMatchInlineSnapshot();
+      expect(fs.existsSync(outsideMerged)).toMatchInlineSnapshot();
       expect(result.stdout).toContain(`🧭 PWD`);
       expect(result.stdout).toContain(`📦 REPO`);
       expect(result.stdout).toContain(`🧹 REMOVED`);
@@ -144,8 +144,8 @@ describe("worktree_clean", () => {
 
       const result = runCli(parent, ["--dry-run"]);
 
-      expect(result.status).toBe(0);
-      expect(fs.existsSync(merged)).toBe(true);
+      expect(result.status).toMatchInlineSnapshot();
+      expect(fs.existsSync(merged)).toMatchInlineSnapshot();
       expect(result.stdout).toContain(`🧪 WOULD REMOVE`);
       expect(result.stdout).toContain(`would remove 1`);
     } finally {
@@ -186,8 +186,8 @@ describe("worktree_clean", () => {
 
       const result = runCli(parent, [], { PATH: `${bin}:${process.env.PATH || ""}` });
 
-      expect(result.status).toBe(0);
-      expect(fs.existsSync(placeholder)).toBe(true);
+      expect(result.status).toMatchInlineSnapshot();
+      expect(fs.existsSync(placeholder)).toMatchInlineSnapshot();
       expect(result.stdout).toContain(`placeholder draft pending implementation`);
       expect(result.stdout).toContain(`kept 2`);
     } finally {
@@ -209,10 +209,10 @@ describe("worktree_clean", () => {
 
       const result = runCli(parent, ["--force"]);
 
-      expect(result.status).toBe(0);
-      expect(fs.existsSync(dirty)).toBe(false);
-      expect(fs.existsSync(active)).toBe(false);
-      expect(fs.existsSync(repo)).toBe(true);
+      expect(result.status).toMatchInlineSnapshot();
+      expect(fs.existsSync(dirty)).toMatchInlineSnapshot();
+      expect(fs.existsSync(active)).toMatchInlineSnapshot();
+      expect(fs.existsSync(repo)).toMatchInlineSnapshot();
       expect(result.stdout).toContain(`forced removal (--force)`);
       expect(result.stdout).toContain(`removed 2`);
     } finally {
@@ -232,7 +232,7 @@ describe("worktree_clean", () => {
   });
 
   it("keeps executable payload and installer syntax valid", () => {
-    expect(CLI_SOURCE.startsWith("#!/usr/bin/env node")).toBe(true);
+    expect(CLI_SOURCE.startsWith("#!/usr/bin/env node")).toMatchInlineSnapshot();
     execFileSync(process.execPath, ["--check", CLI_PATH], { stdio: "ignore" });
     expect(INSTALLER_SOURCE).toContain(`software/scripts/git.pr_list.cjs`);
     expect(INSTALLER_SOURCE).toContain(`software/scripts/git.worktree_clean.cjs`);

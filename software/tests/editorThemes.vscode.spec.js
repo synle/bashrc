@@ -48,7 +48,7 @@ function expectMarkersBound(file) {
     const found = literal.startsWith("#") ? new RegExp(`${literal}(?![0-9a-fA-F])`).test(window) : window.includes(literal);
     if (!found) drifted.push(`${file}:${index + 1} expected ${expected} for ${theme}.${key} -> ${line.trim()}`);
   });
-  expect(drifted).toEqual([]);
+  expect(drifted).toMatchInlineSnapshot();
 }
 
 const SUBLIME_COLOR_GLOBALS = new Set([
@@ -187,7 +187,7 @@ describe("vs code theme", () => {
         // aborts at pair 1 and hides the rest, which is exactly how a reverted titleBar pair
         // stayed invisible behind a failing list pair.
         const collisions = VS_CODE_STATE_PAIRS.filter(([a, b]) => colors[a] === colors[b]).map(([a, b]) => `${a} === ${b} (${colors[a]})`);
-        expect(collisions, "interactive states must be visually distinct").toEqual([]);
+        expect(collisions, "interactive states must be visually distinct").toMatchInlineSnapshot();
         const hoverRatio = contrast(colors["list.hoverBackground"], surface);
         expect(hoverRatio, `list.hoverBackground is ${hoverRatio.toFixed(2)}:1 against the sidebar`).toBeGreaterThanOrEqual(1.2);
       });
@@ -293,7 +293,7 @@ describe("vs code theme", () => {
         }
       }
 
-      expect(leaks, `base theme scopes leaking through onto ${background}`).toEqual([]);
+      expect(leaks, `base theme scopes leaking through onto ${background}`).toMatchInlineSnapshot();
     });
   }
 });

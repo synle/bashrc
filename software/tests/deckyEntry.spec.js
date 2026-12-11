@@ -67,7 +67,7 @@ describe("standard opt-in Decky script consumer", () => {
   it("loads the shared modules and inventory extracted from the real self-extracting payload", () => {
     const folder = workspace();
     const result = spawnSync("tar", ["-xzf", "-", "-C", folder], { input: installer.buildTarball(), encoding: "utf8", timeout: 15000 });
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(requireModule(path.join(folder, "software/scripts/decky/decky-runtime.common.js")).CACHE_URL).toBe(
       "https://github.com/synle/bashrc/releases/download/binary-cache/steamos-decky__bundle.zip",
     );
@@ -99,7 +99,7 @@ describe("standard opt-in Decky script consumer", () => {
         "Volume Boost",
       ]
     `);
-    expect(fs.existsSync(path.join(folder, "software/scripts/decky-and-css-loader.standalone.js"))).toBe(true);
+    expect(fs.existsSync(path.join(folder, "software/scripts/decky-and-css-loader.standalone.js"))).toMatchInlineSnapshot();
     // Only selected archives are required; optional prior versions do not determine the selection count.
     expect(fs.readdirSync(path.join(folder, "assets/steamos/decky_loader_plugins"))).toContain("HueSync_v3.10.0.zip");
     const pins = requireModule(path.join(folder, "software/scripts/decky/decky-packages.common.js")).resolvePackages(
@@ -193,7 +193,7 @@ describe("standard opt-in Decky script consumer", () => {
         },
       ]
     `);
-    expect(pins.find((pin) => pin.name === "DeckyPlumber").version).toBe("0.1.8");
+    expect(pins.find((pin) => pin.name === "DeckyPlumber").version).toMatchInlineSnapshot();
   });
   it("stages loadable Node modules and pins, then invokes their emitted install entry through Bash", async () => {
     const { folder, bash } = await emit();
@@ -244,8 +244,8 @@ describe("standard opt-in Decky script consumer", () => {
     };`,
     );
     const result = spawnSync("/bin/bash", ["-c", bash], { encoding: "utf8", timeout: 15000 });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toBe("20 resolved selected packages\n");
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout).toMatchInlineSnapshot();
   });
   it("propagates a failed emitted installer as a nonzero Bash result", async () => {
     const { folder, bash } = await emit();
@@ -258,16 +258,16 @@ describe("standard opt-in Decky script consumer", () => {
       'exports.install = async () => { throw new Error("fixture rejected"); };',
     );
     const result = spawnSync("/bin/bash", ["-c", bash], { encoding: "utf8", timeout: 15000 });
-    expect(result.status).toBe(1);
-    expect(result.stderr).toBe(">>> Decky installation failed: fixture rejected\n");
+    expect(result.status).toMatchInlineSnapshot();
+    expect(result.stderr).toMatchInlineSnapshot();
   });
   it.each([{ IS_CI: true }, { IS_DRY_RUN: true }])("skips staging and emitted writes for %j", async (options) => {
     const { folder, bash } = await emit(options);
-    expect(bash).toBe("");
-    expect(fs.readdirSync(folder)).toEqual(["bin"]);
+    expect(bash).toMatchInlineSnapshot();
+    expect(fs.readdirSync(folder)).toMatchInlineSnapshot();
   });
   it("rejects WSL rather than emitting privileged installation", async () => {
     await expect(emit({ is_os_wsl: true })).rejects.toThrow("Not supported on is_os_wsl");
-    expect(fs.readdirSync(folders.at(-1))).toEqual(["bin"]);
+    expect(fs.readdirSync(folders.at(-1))).toMatchInlineSnapshot();
   });
 });

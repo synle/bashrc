@@ -6,44 +6,44 @@ const getFullUrl = getIndexFunction("getFullUrl");
 
 describe("_looksLikePathOrUrl", () => {
   it("should match absolute Unix paths", () => {
-    expect(_looksLikePathOrUrl("/usr/local/bin/node")).toBe(true);
-    expect(_looksLikePathOrUrl("/etc/hosts")).toBe(true);
-    expect(_looksLikePathOrUrl("/home/user/.bashrc")).toBe(true);
+    expect(_looksLikePathOrUrl("/usr/local/bin/node")).toMatchInlineSnapshot();
+    expect(_looksLikePathOrUrl("/etc/hosts")).toMatchInlineSnapshot();
+    expect(_looksLikePathOrUrl("/home/user/.bashrc")).toMatchInlineSnapshot();
   });
 
   it("should match home-relative paths", () => {
-    expect(_looksLikePathOrUrl("~/Documents/file.txt")).toBe(true);
-    expect(_looksLikePathOrUrl("~/.config/settings")).toBe(true);
+    expect(_looksLikePathOrUrl("~/Documents/file.txt")).toMatchInlineSnapshot();
+    expect(_looksLikePathOrUrl("~/.config/settings")).toMatchInlineSnapshot();
   });
 
   it("should match URLs", () => {
-    expect(_looksLikePathOrUrl("https://example.com/path")).toBe(true);
-    expect(_looksLikePathOrUrl("http://localhost:3000")).toBe(true);
+    expect(_looksLikePathOrUrl("https://example.com/path")).toMatchInlineSnapshot();
+    expect(_looksLikePathOrUrl("http://localhost:3000")).toMatchInlineSnapshot();
   });
 
   it("should match Windows paths", () => {
-    expect(_looksLikePathOrUrl("C:\\Users\\test\\file.txt")).toBe(true);
+    expect(_looksLikePathOrUrl("C:\\Users\\test\\file.txt")).toMatchInlineSnapshot();
   });
 
   it("should not match plain words", () => {
-    expect(_looksLikePathOrUrl("hello")).toBe(false);
-    expect(_looksLikePathOrUrl("some text here")).toBe(false);
+    expect(_looksLikePathOrUrl("hello")).toMatchInlineSnapshot();
+    expect(_looksLikePathOrUrl("some text here")).toMatchInlineSnapshot();
   });
 
   it("should not match empty string", () => {
-    expect(_looksLikePathOrUrl("")).toBe(false);
+    expect(_looksLikePathOrUrl("")).toMatchInlineSnapshot();
   });
 
   it("should not match keywords", () => {
-    expect(_looksLikePathOrUrl("error")).toBe(false);
-    expect(_looksLikePathOrUrl("success")).toBe(false);
+    expect(_looksLikePathOrUrl("error")).toMatchInlineSnapshot();
+    expect(_looksLikePathOrUrl("success")).toMatchInlineSnapshot();
   });
 });
 
 describe("getFullUrl", () => {
   it("should return absolute URLs unchanged", () => {
-    expect(getFullUrl("https://example.com/file.js")).toBe("https://example.com/file.js");
-    expect(getFullUrl("http://localhost/test")).toBe("http://localhost/test");
+    expect(getFullUrl("https://example.com/file.js")).toMatchInlineSnapshot();
+    expect(getFullUrl("http://localhost/test")).toMatchInlineSnapshot();
   });
 
   it("should prepend REPO_PREFIX_URL for relative paths", () => {

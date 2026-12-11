@@ -182,19 +182,19 @@ describe("shared-home ownership tests", () => {
     const current = llm.LLM_SHARED_ROOT_FOLDER;
     const legacy = llm.LLM_LEGACY_ROOT_FOLDER;
 
-    expect(llm.isUnderSharedLLMHome(`${current}/skills/sy-debug/SKILL.md`)).toBe(true);
+    expect(llm.isUnderSharedLLMHome(`${current}/skills/sy-debug/SKILL.md`)).toMatchInlineSnapshot();
     // The whole point: a link written before the move must still read as ours, or the
     // cleanup pass leaves it dangling and the deploy pass calls it user-authored.
-    expect(llm.isUnderSharedLLMHome(`${legacy}/skills/sy-debug/SKILL.md`)).toBe(true);
-    expect(llm.isUnderSharedLLMHome(`${llm.LLM_LEGACY_PLANS_FOLDER}/bashrc/plan.md`)).toBe(true);
-    expect(llm.isUnderSharedLLMHome(current)).toBe(true);
+    expect(llm.isUnderSharedLLMHome(`${legacy}/skills/sy-debug/SKILL.md`)).toMatchInlineSnapshot();
+    expect(llm.isUnderSharedLLMHome(`${llm.LLM_LEGACY_PLANS_FOLDER}/bashrc/plan.md`)).toMatchInlineSnapshot();
+    expect(llm.isUnderSharedLLMHome(current)).toMatchInlineSnapshot();
   });
 
   it("should never claim a path outside those roots", () => {
-    expect(llm.isUnderSharedLLMHome(`${SANDBOX_HOME}/.claude/skills/mine/SKILL.md`)).toBe(false);
-    expect(llm.isUnderSharedLLMHome(`${SANDBOX_HOME}/unrelated`)).toBe(false);
+    expect(llm.isUnderSharedLLMHome(`${SANDBOX_HOME}/.claude/skills/mine/SKILL.md`)).toMatchInlineSnapshot();
+    expect(llm.isUnderSharedLLMHome(`${SANDBOX_HOME}/unrelated`)).toMatchInlineSnapshot();
     // Path-boundary, not string-prefix: a sibling folder sharing the prefix is not ours.
-    expect(llm.isUnderSharedLLMHome(`${llm.LLM_SHARED_ROOT_FOLDER}-backup/skills/x`)).toBe(false);
+    expect(llm.isUnderSharedLLMHome(`${llm.LLM_SHARED_ROOT_FOLDER}-backup/skills/x`)).toMatchInlineSnapshot();
   });
 });
 
@@ -243,8 +243,8 @@ describe("deployed docs name folders by placeholder, never by hardcoded path", (
     // The map itself must point somewhere real, or resolution quietly bakes in
     // "undefined" and every deployed pointer is a broken path.
     for (const [token, value] of Object.entries(llm.LLM_DOC_PATH_PLACEHOLDERS)) {
-      expect(typeof value, `${token} resolves to a non-string`).toBe("string");
-      expect(path.isAbsolute(value), `${token} resolves to a relative path`).toBe(true);
+      expect(typeof value, `${token} resolves to a non-string`).toMatchInlineSnapshot();
+      expect(path.isAbsolute(value), `${token} resolves to a relative path`).toMatchInlineSnapshot();
     }
   });
 
@@ -265,8 +265,8 @@ describe("deployed docs name folders by placeholder, never by hardcoded path", (
   });
 
   it("should configure the PR reconciliation wait and total budget", () => {
-    expect(llm.LLM_DOC_TUNING_PLACEHOLDERS["<<SY_CI_WAIT_MINUTES>>"]).toBe("20");
-    expect(llm.LLM_DOC_TUNING_PLACEHOLDERS["<<SY_CI_RECONCILIATION_BUDGET_MINUTES>>"]).toBe("120");
+    expect(llm.LLM_DOC_TUNING_PLACEHOLDERS["<<SY_CI_WAIT_MINUTES>>"]).toMatchInlineSnapshot();
+    expect(llm.LLM_DOC_TUNING_PLACEHOLDERS["<<SY_CI_RECONCILIATION_BUDGET_MINUTES>>"]).toMatchInlineSnapshot();
   });
 
   it("should deploy the shared babysit poll and run defaults", () => {

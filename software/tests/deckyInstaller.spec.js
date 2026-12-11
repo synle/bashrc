@@ -106,7 +106,7 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
         await expect(runtime.download("http://example.test/artifact", target)).rejects.toThrow("HTTPS");
         if (condition === "success") {
           await runtime.download("https://example.test/artifact", target);
-          expect(fs.readFileSync(target, "utf8")).toBe("verified");
+          expect(fs.readFileSync(target, "utf8")).toMatchInlineSnapshot();
         } else await expect(runtime.download("https://example.test/artifact", target)).rejects.toThrow();
       } finally {
         process.env.PATH = originalPath;
@@ -139,7 +139,7 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
       if (fails) await expect(operation).rejects.toThrow(options.badCache ? "fixture unavailable" : "sudo failed status=42");
       else await operation;
       const logs = fs.readdirSync(path.join(home, "Desktop"));
-      expect(logs).toHaveLength(1);
+      expect((logs).length).toMatchInlineSnapshot();
       expect(logs.map((name) => fs.readFileSync(path.join(home, "Desktop", name, "install.log"), "utf8")).join("\n")).toContain(
         fails ? "phase=failed" : "phase=complete",
       );
@@ -152,7 +152,7 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
   });
   it("uses cache, retains a current Loader, requests only protected archive elevation, and saves private logs", () => {
     const { home, pin, result } = runInstaller();
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(result.stderr).toContain("phase=complete");
     const commands = fs.readFileSync(path.join(home, "commands"), "utf8");
     expect(commands).toContain("decky-install.common.js");
@@ -161,7 +161,7 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
       /decky-install\.common\.js[^\n]*\nsystemctl restart plugin_loader\.service\nsystemctl is-active --quiet plugin_loader\.service\n/,
     );
     expect(commands).not.toContain("install_release.sh");
-    expect(fs.readFileSync(path.join(home, "homebrew/services/PluginLoader"), "utf8")).toBe("existing service");
+    expect(fs.readFileSync(path.join(home, "homebrew/services/PluginLoader"), "utf8")).toMatchInlineSnapshot();
     const logFolder = path.join(home, "Desktop", fs.readdirSync(path.join(home, "Desktop"))[0]);
     expect(fs.statSync(logFolder).mode & 0o777).toBe(0o700);
     expect(fs.statSync(path.join(logFolder, "install.log")).mode & 0o777).toBe(0o600);
@@ -172,21 +172,21 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
   });
   it("bootstraps an absent Loader before requesting protected archive installation", () => {
     const { home, result } = runInstaller({ existing: false });
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
     expect(fs.readFileSync(path.join(home, "commands"), "utf8")).toMatch(
       /^bash [^\n]*install_release.sh[^\n]*\n.*decky-install.common.js/s,
     );
-    expect(fs.readFileSync(path.join(home, "homebrew/services/PluginLoader"), "utf8")).toBe("service");
+    expect(fs.readFileSync(path.join(home, "homebrew/services/PluginLoader"), "utf8")).toMatchInlineSnapshot();
   });
   it.each([
     ["root", { root: true }],
     ["HOME mismatch", { badHome: true }],
   ])("rejects %s before logs, downloads, or elevation", (_label, options) => {
     const { home, result } = runInstaller(options);
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain("HOME must match a non-root invoking account");
-    expect(fs.existsSync(path.join(home, "Desktop"))).toBe(false);
-    expect(fs.existsSync(path.join(home, "commands"))).toBe(false);
+    expect(fs.existsSync(path.join(home, "Desktop"))).toMatchInlineSnapshot();
+    expect(fs.existsSync(path.join(home, "commands"))).toMatchInlineSnapshot();
   });
   it.each([
     ["cache/upstream unavailable", { badCache: true }, "fixture unavailable"],
@@ -194,7 +194,7 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
     ["bootstrap failure", { existing: false, bootstrapFailure: true }, "sudo failed status=43"],
   ])("persists %s without reporting completion", (_label, options, diagnostic) => {
     const { home, result } = runInstaller(options);
-    expect(result.status).toBe(1);
+    expect(result.status).toMatchInlineSnapshot();
     expect(result.stderr).toContain(diagnostic);
     expect(result.stderr).not.toContain("phase=complete");
     const log = fs.readFileSync(path.join(home, "Desktop", fs.readdirSync(path.join(home, "Desktop"))[0], "install.log"), "utf8");

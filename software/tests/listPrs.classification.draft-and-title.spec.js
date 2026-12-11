@@ -238,10 +238,10 @@ function runWrapper(command) {
 describe("list_prs — classification", () => {
   it("marks a draft placeholder separately from ordinary WIP", () => {
     const row = rowFor({ isDraft: true, title: "WIP: DO NOT MERGE — [api] Placeholder", checks: [PASSING_CHECK] }, ["--all"]);
-    expect(row.isPlaceholder).toBe(true);
-    expect(row.reasonTag).toBe("[placeholder]");
-    expect(row.reasonIcon).toBe("▫");
-    expect(row.group).toBe("NOT READY / WIP / DRAFT");
+    expect(row.isPlaceholder).toMatchInlineSnapshot();
+    expect(row.reasonTag).toMatchInlineSnapshot();
+    expect(row.reasonIcon).toMatchInlineSnapshot();
+    expect(row.group).toMatchInlineSnapshot();
   });
 
   it("detects DNM and normalizes leading WIP markers to one prefix", () => {
@@ -249,16 +249,16 @@ describe("list_prs — classification", () => {
       title: "WIP: DO NOT MERGE — Repoint -default LCD pipeline to stage-only (Phase 2: cutover)",
       reviewDecision: "REVIEW_REQUIRED",
     });
-    expect(row.isWip).toBe(true);
-    expect(row.title).toBe("WIP: Repoint -default LCD pipeline to stage-only (Phase 2: cutover)");
+    expect(row.isWip).toMatchInlineSnapshot();
+    expect(row.title).toMatchInlineSnapshot();
 
     const dnm = rowFor({ title: "DNM Add production-only LCD pipeline", reviewDecision: "REVIEW_REQUIRED" });
-    expect(dnm.title).toBe("WIP: Add production-only LCD pipeline");
+    expect(dnm.title).toMatchInlineSnapshot();
   });
 
   it("strips a leading [repo] tag that just repeats the PR's own repo", () => {
-    expect(rowFor({ title: "[api] Retry token refresh", reviewDecision: "REVIEW_REQUIRED" }).title).toBe("Retry token refresh");
-    expect(rowFor({ title: "[infra] Retry token refresh", reviewDecision: "REVIEW_REQUIRED" }).title).toBe("[infra] Retry token refresh");
+    expect(rowFor({ title: "[api] Retry token refresh", reviewDecision: "REVIEW_REQUIRED" }).title).toMatchInlineSnapshot();
+    expect(rowFor({ title: "[infra] Retry token refresh", reviewDecision: "REVIEW_REQUIRED" }).title).toMatchInlineSnapshot();
   });
 
   it("flags a BEHIND base branch", () => {

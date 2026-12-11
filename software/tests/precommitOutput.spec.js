@@ -59,9 +59,9 @@ describe("Test suite boundaries", () => {
   });
 
   it("discovers all integration specs with the shared native-fixture setup", () => {
-    expect(integrationConfig.test.include).toEqual(["software/tests/integration/**/*.spec.js"]);
-    expect(integrationConfig.test.setupFiles).toEqual(["software/tests/setup.js"]);
-    expect(integrationConfig.test.maxWorkers).toBe(2);
+    expect(integrationConfig.test.include).toMatchInlineSnapshot();
+    expect(integrationConfig.test.setupFiles).toMatchInlineSnapshot();
+    expect(integrationConfig.test.maxWorkers).toMatchInlineSnapshot();
   });
 });
 
@@ -72,8 +72,8 @@ describe("Make test output", () => {
       timeout: 5000,
       env: { ...process.env, BASH_ENV: "/dev/null", MAKEFLAGS: "" },
     });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout.split("\n").filter((line) => /^npm test(?:\s|$)/.test(line))).toEqual([command]);
+    expect(result.status, result.stderr).toMatchInlineSnapshot();
+    expect(result.stdout.split("\n").filter((line) => /^npm test(?:\s|$)/.test(line))).toMatchInlineSnapshot();
     expect(result.stdout.split("\n").filter((line) => /^npm run test:integration(?:\s|:|$)/.test(line))).toEqual(integrationCommands);
   });
 

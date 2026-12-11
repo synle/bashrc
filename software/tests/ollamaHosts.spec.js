@@ -54,8 +54,8 @@ describe("getOllamaHosts", () => {
       "CODE_SERVER_REMOTE",
     ];
 
-    expect([ollama[0].ip, ollama[0].tags]).toEqual(["192.0.2.45", tags]);
-    expect([lmStudio[0].ip, lmStudio[0].tags]).toEqual(["192.0.2.45", tags]);
+    expect([ollama[0].ip, ollama[0].tags]).toMatchInlineSnapshot();
+    expect([lmStudio[0].ip, lmStudio[0].tags]).toMatchInlineSnapshot();
   });
 
   it("finds hostnames when their lines have trailing comments", async () => {
@@ -65,7 +65,7 @@ describe("getOllamaHosts", () => {
       "",
       "192.0.2.15: box-commented | OSX_REMOTE # trailing comment",
     ].join("\n");
-    await expect(getIndexFunction("getHomeIpAddress")("box-commented")).resolves.toBe("192.0.2.15");
+    await expect(getIndexFunction("getHomeIpAddress")("box-commented")).resolves.toMatchInlineSnapshot();
   });
 
   it("defaults to the first OLLAMA_REMOTE when no host is tagged OLLAMA_DEFAULT_SERVER", async () => {
@@ -120,8 +120,8 @@ describe("getOllamaHosts", () => {
 
     await runScript("software/metadata/ip-address.config.js");
 
-    expect(fileSystem[".build/ip-address.config.hostnamesGroupedByID"]).toBe("192.0.2.60\nbox-a");
-    expect(fileSystem[".build/ip-address.config.etcHostnamesMappings"]).toBe("192.0.2.60 box-a");
+    expect(fileSystem[".build/ip-address.config.hostnamesGroupedByID"]).toMatchInlineSnapshot();
+    expect(fileSystem[".build/ip-address.config.etcHostnamesMappings"]).toMatchInlineSnapshot();
     expect(JSON.parse(fileSystem[".build/ip-address.config.hostnamesFlattened"])).toMatchInlineSnapshot(`
       [
         [

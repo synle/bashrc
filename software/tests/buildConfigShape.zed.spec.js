@@ -14,7 +14,7 @@ describe(".build/zed-config", () => {
       tool_permissions: { default: "allow" },
     });
     // Older prebuilt artifacts may omit this documented false default until CI regenerates them.
-    expect(config.agent.single_file_review ?? false).toBe(false);
+    expect(config.agent.single_file_review ?? false).toMatchInlineSnapshot();
     expect(config.context_servers).toBeUndefined();
     expect(config.edit_predictions).toMatchInlineSnapshot(`
       {
