@@ -25,9 +25,30 @@ The supplied notes identify these candidates:
 
 Verify package existence, maintainer and source identity, release history, licensing, supported client versions, APIs, behavior, security posture, and exact configuration before adopting any candidate. The notes are research leads, not implementation instructions.
 
+## Current client and candidate status
+
+The repository configures five LLM clients: Claude Code, GitHub Copilot CLI, Gemini CLI, OpenCode, and Pi. Zed consumes shared instructions and MCP configuration, but it is an editor integration rather than one of those five CLI clients. Ollama and LM Studio are model providers, not agent tool clients. See `software/scripts/advanced/llm/llm.md`.
+
+These findings describe the repository and upstream sources reviewed for this plan. They do not prove which clients or plugins are installed in a user's home directory. Recheck package releases and vendor APIs before implementation.
+
+| Client or candidate | Verified surface or finding | Status |
+| --- | --- | --- |
+| **Pi** | Pi extensions can override built-in tools, including `read` and `edit` ([extension docs](https://docs.pi.dev/latest/extensions)). `pi-hashline-edit` `0.9.0` is MIT-licensed and publishes its source at [GitLab](https://gitlab.com/Linioi/pi-hashline-edit). It overrides `read` and `edit`, rejects stale anchors, and supports `hashLength` from 2–4. Its defaults use two hash characters and allow `replace_text`; an opt-in setup should set `hashLength` to 4 and `replaceText` to `false`. | Best first prototype. Not installed, integrated, or live-tested by this work. |
+| **Pi Pro candidate** | `pi-hashline-edit-pro` `7.2.1` uses five-character allocated anchors and persistent SQLite-backed state. Its package documentation requires Node.js 22.19+ or a Bun runtime with SQLite support. | Deferred. It adds runtime and storage requirements that the standard package does not need. |
+| **OpenCode** | The configured client is OpenCode 2.5.1. OpenCode plugins can hook native tool execution ([plugin docs](https://opencode.ai/docs/plugins/)). The published package name is `@angdrew/opencode-hashline-plugin` `1.6.6`, not the shorter name in the supplied notes. Its MIT-licensed source is [available on GitHub](https://github.com/AngDrew/opencode-hashline). Its read hook catches Hashline processing errors and returns without replacing the native read output. That leaves an unannotated read available to the model, so this candidate fails the plan's fail-closed requirement. | Do not enable this candidate unless that fallback is fixed and verified. |
+| **OpenCode alternate** | `@withabdul/opencode-hashline` `0.2.0` is MIT-licensed and claims to override `edit` and `apply_patch`. The reviewed npm page did not identify source that could be audited. | Rejected until authoritative source and published artifact can be verified. |
+| **OpenCode broad suite** | `oh-my-openagent` was named in the supplied notes. Its scope and implementation were not reviewed. | Not evaluated. Do not adopt it as a Hashline dependency without a separate review. |
+| **Claude Code** | The official hooks API supports blocking or modifying tool input before execution. This review did not verify a complete Hashline read-output and edit-validation adapter. | No adapter. Investigate both sides of the read/edit path before claiming protection. |
+| **GitHub Copilot CLI** | Official extensions can add tools. The docs say an extension cannot force the model to call its tool when another route is available. No built-in read/edit override was verified. | No mechanically enforced integration. Treat any instructions or extra tool as advisory until interception is proven. |
+| **Gemini CLI** | Extensions support custom tools, MCP servers, and hooks. This review did not verify that they can replace or reliably guard built-in file reads and edits. | No adapter. Keep unsupported or advisory-only until the full tool path is proven. |
+| **Zed** | Zed receives shared instructions and MCP configuration, but it is not one of the five configured LLM CLI clients. | Hashline integration not evaluated. |
+| **Ollama and LM Studio** | These provide models and endpoints to configured clients; they do not own the agent's read/edit tool surface. | No direct Hashline adapter. Validate Hashline through the client using the provider. |
+
+**Implementation state:** No Hashline package, configuration, or adapter was added during the preceding work. The upstream candidates remain review leads, not approved dependencies.
+
 ## Repository context
 
-The LLM reference identifies five configured clients: Claude Code, GitHub Copilot CLI, Gemini CLI, OpenCode, and Pi. Shared instructions, skills, settings, and MCP configuration are deployed through the existing client setup scripts and shared LLM helpers. See `software/scripts/advanced/llm/llm.md`.
+Shared instructions, skills, settings, and MCP configuration are deployed through the existing client setup scripts and shared LLM helpers. See `software/scripts/advanced/llm/llm.md`.
 
 Current integration points verified in this checkout:
 
