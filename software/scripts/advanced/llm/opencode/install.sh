@@ -31,7 +31,7 @@ if [ -n "$opencode_binary" ]; then
   opencode_version=$("$opencode_binary" --version 2> /dev/null || true)
 fi
 case "$opencode_version" in
-2.*)
+2.* | v2.* | "opencode 2."* | "opencode v2."*)
   printf '%s\n' ">> opencode >> Verified OpenCode 2: $opencode_version"
   if npm_uninstall_global opencode-ai; then
     printf '%s\n' '>> opencode >> Removed legacy OpenCode 1 package'

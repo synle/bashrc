@@ -49,7 +49,7 @@ function runOpencodeInstall({ refreshMode = false, seedLegacyConfig = false, see
   fs.mkdirSync(installedPackagePath, { recursive: true });
   fs.mkdirSync(configFolder, { recursive: true });
   fs.writeFileSync(path.join(installedPackagePath, "package.json"), '{"name":"@opencode/cli","version":"2.5.1"}');
-  fs.writeFileSync(v2BinaryPath, "#!/bin/bash\nprintf '2.5.1\\n'\n");
+  fs.writeFileSync(v2BinaryPath, "#!/bin/bash\nprintf 'opencode v2.5.1\\n'\n");
   fs.chmodSync(v2BinaryPath, 0o755);
   if (seedLegacyConfig) {
     fs.writeFileSync(legacyConfigPath, '{"theme":"legacy"}');
@@ -137,6 +137,10 @@ describe("OpenCode Ollama metadata", () => {
     const npmArgs = runOpencodeInstall().npm;
 
     expect(npmArgs.trim()).toMatchInlineSnapshot(`"opencode-ai@latest opencode"`);
+  });
+
+  it("removes the legacy package when version output includes the executable prefix", () => {
+    expect(runOpencodeInstall().uninstall).toBe("opencode-ai");
   });
 
   it("removes V1 config and known backups before install while preserving V2 and user files", () => {

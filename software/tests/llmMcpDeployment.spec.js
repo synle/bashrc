@@ -156,6 +156,34 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
   });
 });
 
+describe("OpenCode V2 version detection", () => {
+  it("deploys MCP config when version output includes the executable prefix", async () => {
+    loadClient("opencode");
+    setSandboxGlobal("execBash", async () => "opencode v2.5.1");
+
+    await getIndexFunction("doWork")();
+
+    const target = "/mock/home/.config/opencode/opencode.json";
+    expect(fileSystem[target]).toBeDefined();
+    const config = JSON.parse(fileSystem[target]);
+    expect(config.mcp.servers["sy-mcp-browser"]).toEqual({
+      type: "local",
+      command: ["npx", "browser", "--headless"],
+      environment: { MODE: "test" },
+      disabled: false,
+    });
+  });
+
+  it("skips setup when version output reports OpenCode 1", async () => {
+    loadClient("opencode");
+    setSandboxGlobal("execBash", async () => "opencode v1.19.6");
+
+    await getIndexFunction("doWork")();
+
+    expect(fileSystem).not.toHaveProperty("/mock/home/.config/opencode/opencode.json");
+  });
+});
+
 describe("OpenCode 2 V1 config migration", () => {
   it("converts supported providers, agents, permissions, and nested settings", async () => {
     loadClient("opencode");

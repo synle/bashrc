@@ -862,7 +862,9 @@ async function doWork() {
   }
 
   const version = await execBash("opencode --version");
-  if (!/^(v)?2\./.test(version.trim())) {
+  /** @type {boolean} Whether the command reports a supported OpenCode 2 version. */
+  const isVersion2 = /^(?:opencode\s+)?v?2\./.test(version.trim());
+  if (!isVersion2) {
     log(">> Skipped opencode setup: OpenCode 2 is required; found", version || "no version output");
     return;
   }
