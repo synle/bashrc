@@ -330,7 +330,9 @@ async function _writeOpencodeCliConfig(configHome = getLLMConfigHome(), isWindow
     // half-width terminal where side-by-side cramming truncates both columns.
     // Trade for full-width terminals: lose the simultaneous before/after view.
     // tradeoff: less info density on wide screens. risk: none.
-    diffs: { ...existing.diffs, view: "unified", wrap: "word" },
+    // `single: false` keeps every changed file in the tree instead of collapsing
+    // to the selected patch alone, so multi-file reviews stay navigable.
+    diffs: { ...existing.diffs, view: "unified", wrap: "word", single: false },
     scroll: { ...existing.scroll, speed: 3, acceleration: true },
     // Solid, non-blinking block cursor. Default is `"default"` (whatever the
     // terminal is set to), which across iTerm2 / Ghostty / VS Code's integrated
@@ -348,9 +350,30 @@ async function _writeOpencodeCliConfig(configHome = getLLMConfigHome(), isWindow
     // often enough to feel like a missed keypress. tradeoff: a stray leader
     // press swallows the next 1.5s of typing. risk: low.
     leader: { ...existing.leader, timeout: 1500 },
-    session: { ...existing.session, scrollbar: true, sidebar: "hide" },
-    prompt: { ...existing.prompt, paste: "compact" },
+    // `thinking: "hide"` keeps reasoning blocks out of the transcript by default;
+    // the thinking keybind reveals them per session. `verbosity: "low"` summarizes
+    // each run of tools/thoughts instead of opening every exploration group.
+    // `tps: false` drops the streaming throughput counter, and
+    // `markdown: "rendered"` conceals Markdown syntax markers.
+    // `permissions: "autoaccept"` approves permission requests without prompting.
+    // This is deliberate for unattended local agent runs; switch it back to
+    // "prompt" on shared or production hosts.
+    session: {
+      ...existing.session,
+      scrollbar: true,
+      sidebar: "hide",
+      thinking: "hide",
+      verbosity: "low",
+      tps: false,
+      markdown: "rendered",
+      permissions: "autoaccept",
+    },
+    prompt: { ...existing.prompt, paste: "compact", image_preview: true },
     terminal: { ...existing.terminal, title: true },
+    // Release highlights only appear once after an OpenCode update; off keeps the
+    // first run after an upgrade clean. Tab strip uses status icons, not numbers.
+    highlights: false,
+    tabs: { ...existing.tabs, indicators: "status" },
     // Attention block: visual + OS-notification still on; audio chime OFF
     // because parallel-session workflows (e.g. running claude / copilot /
     // gemini / opencode side-by-side via `./run --preset=llm`) make
