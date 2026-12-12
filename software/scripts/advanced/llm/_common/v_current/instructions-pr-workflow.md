@@ -99,12 +99,14 @@ Existing **Fast-track PRs**, **Documentation PR independence**, repository gates
 
 - **Dispatcher ledgers** use fixed per-workflow paths. Review dispatchers use `<<LLM_ROOT_FOLDER>>/pr_reviews/_ledger.md`; babysit dispatchers use `<<LLM_ROOT_FOLDER>>/pr_babysits/_ledger.md`. Put run IDs and timestamps inside these files, never in aggregate filenames.
   - Each fixed ledger may hold multiple active run sections. Store scope, clock, stable PR job keys, session and automation owners, slot or queue state, latest `## State` blocks, fingerprints, and pulse snapshots.
-  - Update the ledger at enrollment, each pulse, worker returns, and every stop. Keep detailed history in the separate per-PR memories.
-  - Per-PR memories remain the detailed journals. Workers return their `## State` blocks; only dispatchers update aggregate ledgers.
+  - Update the ledger at enrollment, each pulse, worker returns, and every stop. Per-PR memories preserve detailed history.
+  - Workers return their `## State` blocks. Only dispatchers update aggregate ledgers.
   - Before dispatch and mutation, reconcile the fixed ledger with live sessions and automations. Adopt existing stable-key owners. A PR job key has one live owner across all run sections.
-  - Serialize writes with a short-lived sibling lock directory named `._ledger.lock`. Record the workflow, run ID, and session ID in `._ledger.lock/owner`. While holding the lock, reread the ledger, update only the matching run section, verify the write, then release only the lock you created.
+  - Before each mutation, create sibling lock directory `._ledger.lock` with atomic `mkdir`. If it exists, inspect its owner and wait; never write without owning the lock.
+  - Record the workflow, run ID, and session ID in `._ledger.lock/owner`. While holding the lock, reread the ledger and update only the matching run section. Verify the write, then release only the lock you created.
   - If the lock exists, inspect its owner and wait. Remove a stale lock only after runtime inventory confirms its session and automation are absent. Unknown ownership blocks the write.
-  - If a fixed ledger is missing or incomplete, inspect legacy timestamped `_dispatch_*.md` files and live runtime state before initializing it. Adopt an active legacy owner without migrating its ledger mid-write. After a safe handoff, import and verify its latest state, then retain the old file as a read-only archive.
+  - If a fixed ledger is missing or incomplete, inspect legacy timestamped `_dispatch_*.md` files and live runtime state before initializing it. Adopt an active legacy owner without migrating its ledger mid-write.
+  - After a safe handoff, import and verify the legacy owner's latest state. Retain the old file as a read-only archive.
   - On completion, persist final per-PR memories and mark the run terminal in the fixed ledger. Reuse the fixed path for later runs. Never create timestamped aggregate copies or delete legacy archives automatically.
 
 ## No stacked PRs
