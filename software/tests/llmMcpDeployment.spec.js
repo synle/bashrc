@@ -40,15 +40,15 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
 
     const result = JSON.parse(fileSystem[target]);
     expect(result.customSetting).toMatchInlineSnapshot(`"kept"`);
-    expect(result[key]).toEqual(
+    expect(getServers(result, cli, key)).toEqual(
       cli === "opencode"
         ? {
-            personal: { command: "personal-server" },
-            captain: { command: "captain", args: ["start"] },
-            "browser-extra": { command: "user-server" },
-            "custom-sy-browser": { command: "user-server" },
-            "sy-mcp-browser": { type: "local", command: ["npx", "browser", "--headless"], environment: { MODE: "test" }, enabled: true },
-            "sy-mcp-docs": { type: "remote", url: "https://example.com/mcp", enabled: true },
+            personal: { type: "local", command: ["personal-server"], disabled: false },
+            captain: { type: "local", command: ["captain", "start"], disabled: false },
+            "browser-extra": { type: "local", command: ["user-server"], disabled: false },
+            "custom-sy-browser": { type: "local", command: ["user-server"], disabled: false },
+            "sy-mcp-browser": { type: "local", command: ["npx", "browser", "--headless"], environment: { MODE: "test" }, disabled: false },
+            "sy-mcp-docs": { type: "remote", url: "https://example.com/mcp", disabled: false },
           }
         : {
             personal: { command: "personal-server" },
@@ -84,27 +84,26 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
 
     const result = JSON.parse(fileSystem[target]);
     expect(result.customSetting).toMatchInlineSnapshot(`"kept"`);
-    expect(Object.keys(result[key]).sort()).toEqual(
+    const servers = getServers(result, cli, key);
+    expect(Object.keys(servers).sort()).toEqual(
       cli === "pi"
         ? ["personal", "sy-mcp-codegraph", "sy-mcp-context7", "sy-mcp-localhost-service-gateway", "sy-mcp-playwright"]
         : ["personal", "sy-mcp-codegraph", "sy-mcp-context7", "sy-mcp-localhost-service-gateway", "sy-mcp-pi-lens", "sy-mcp-playwright"],
     );
-    expect(result[key]["sy-mcp-pi-lens"]).toEqual(
+    expect(servers["sy-mcp-pi-lens"]).toEqual(
       cli === "pi"
         ? undefined
         : cli === "opencode"
-          ? { type: "local", command: ["pi-lens-mcp"], enabled: true }
+          ? { type: "local", command: ["pi-lens-mcp"], disabled: false }
           : { command: "pi-lens-mcp", args: [] },
     );
-    expect(result[key]["sy-mcp-codegraph"]).toEqual(REQUESTED_SERVERS[key].codegraph);
-    expect(result[key].personal).toMatchInlineSnapshot(`
-      {
-        "command": "personal-server",
-      }
-    `);
-    expect(result[key]["sy-mcp-context7"]).toEqual(REQUESTED_SERVERS[key].context7);
-    expect(result[key]).not.toHaveProperty("sy-mcp-anydoc");
-    expect(result[key]["sy-mcp-localhost-service-gateway"]).toEqual(REQUESTED_SERVERS[key]["localhost-service-gateway"]);
+    expect(servers["sy-mcp-codegraph"]).toEqual(REQUESTED_SERVERS[key].codegraph);
+    expect(servers.personal).toEqual(
+      cli === "opencode" ? { type: "local", command: ["personal-server"], disabled: false } : { command: "personal-server" },
+    );
+    expect(servers["sy-mcp-context7"]).toEqual(REQUESTED_SERVERS[key].context7);
+    expect(servers).not.toHaveProperty("sy-mcp-anydoc");
+    expect(servers["sy-mcp-localhost-service-gateway"]).toEqual(REQUESTED_SERVERS[key]["localhost-service-gateway"]);
     const first = fileSystem[target];
     await getIndexFunction("doWork")();
     expect(fileSystem[target]).toBe(first);
@@ -153,6 +152,34 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
     expect(servers).toEqual(
       cli === "opencode" ? { captain: { type: "local", command: ["captain"], disabled: false } } : { captain: { command: "captain" } },
     );
+  });
+});
+
+describe("OpenCode V2 version detection", () => {
+  it("deploys MCP config when version output includes the executable prefix", async () => {
+    loadClient("opencode");
+    setSandboxGlobal("execBash", async () => "opencode v2.5.1");
+
+    await getIndexFunction("doWork")();
+
+    const target = "/mock/home/.config/opencode/opencode.json";
+    expect(fileSystem[target]).toBeDefined();
+    const config = JSON.parse(fileSystem[target]);
+    expect(config.mcp.servers["sy-mcp-browser"]).toEqual({
+      type: "local",
+      command: ["npx", "browser", "--headless"],
+      environment: { MODE: "test" },
+      disabled: false,
+    });
+  });
+
+  it("skips setup when version output reports OpenCode 1", async () => {
+    loadClient("opencode");
+    setSandboxGlobal("execBash", async () => "opencode v1.19.6");
+
+    await getIndexFunction("doWork")();
+
+    expect(fileSystem).not.toHaveProperty("/mock/home/.config/opencode/opencode.json");
   });
 });
 
