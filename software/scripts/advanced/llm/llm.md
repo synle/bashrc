@@ -317,6 +317,7 @@ Other files in `~/.config/opencode/` remain untouched.
 | Paste summary       | `prompt.paste: "compact"`   |
 | Terminal title      | `terminal.title: true`      |
 | Sidebar             | `session.sidebar: "hide"`   |
+| Session tabs        | `tabs.mode: "off"`          |
 | Scroll acceleration | `scroll.acceleration: true` |
 | Leader timeout      | `leader.timeout: 1500`      |
 

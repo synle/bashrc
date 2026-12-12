@@ -372,9 +372,10 @@ async function _writeOpencodeCliConfig(configHome = getLLMConfigHome(), isWindow
     prompt: { ...existing.prompt, paste: "compact", image_preview: true },
     terminal: { ...existing.terminal, title: true },
     // Release highlights only appear once after an OpenCode update; off keeps the
-    // first run after an upgrade clean. Tab strip uses status icons, not numbers.
+    // first run after an upgrade clean. Keep the session tab strip hidden while
+    // retaining status indicators if the user later enables tabs in OpenCode.
     highlights: false,
-    tabs: { ...existing.tabs, indicators: "status" },
+    tabs: { ...existing.tabs, mode: "off", indicators: "status" },
     // Attention block: visual + OS-notification still on; audio chime OFF
     // because parallel-session workflows (e.g. running claude / copilot /
     // gemini / opencode side-by-side via `./run --preset=llm`) make

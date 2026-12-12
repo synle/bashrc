@@ -43,6 +43,7 @@ describe("OpenCode 2 CLI settings", () => {
       diffWrap: config.diffs.wrap,
       diffSingle: config.diffs.single,
       highlights: config.highlights,
+      tabMode: config.tabs.mode,
       tabIndicators: config.tabs.indicators,
       editor: config.keybinds["prompt.editor"],
       transcriptStart: config.keybinds["session.first"],
@@ -60,6 +61,7 @@ describe("OpenCode 2 CLI settings", () => {
         "scrollbar": true,
         "sidebar": "hide",
         "tabIndicators": "status",
+        "tabMode": "off",
         "theme": "sy",
         "thinking": "hide",
         "tps": false,
@@ -89,11 +91,16 @@ describe("OpenCode 2 CLI settings", () => {
   });
 
   it("preserves unrelated V2 settings and stays byte-stable on reruns", async () => {
-    fileSystem[CLI_PATH] = JSON.stringify({ plugins: ["user-plugin"], userPreference: 0 });
+    fileSystem[CLI_PATH] = JSON.stringify({
+      plugins: ["user-plugin"],
+      tabs: { mode: "on" },
+      userPreference: 0,
+    });
     await getIndexFunction("_writeOpencodeCliConfig")(HOME, false);
     const first = fileSystem[CLI_PATH];
     const config = JSON.parse(first);
     expect(config.plugins).toEqual(["user-plugin"]);
+    expect(config.tabs.mode).toBe("off");
     expect(config.userPreference).toBe(0);
 
     await getIndexFunction("_writeOpencodeCliConfig")(HOME, false);
