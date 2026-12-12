@@ -17,6 +17,7 @@ Mode changes placement only, not scope, enrollment, state checkpoints, or cadenc
 ## Durable dispatcher ledger
 
 Use the fixed review ledger defined by **Dispatcher ledgers** in the shared PR workflow. Read it and reconcile legacy records with live runtime state before enrollment. Keep per-PR memories separate. Never create timestamped aggregate ledgers.
+Before enrollment, apply **Stale dispatcher handoff** across both ledgers. Close only verified stale run sections, and report unresolved owners before dispatching overlapping keys.
 Write all aggregate updates, including pulse snapshots and stop state, to that fixed file. Write detailed PR snapshots to their separate per-PR memories.
 
 ## Run clock overrides

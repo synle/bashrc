@@ -19,7 +19,7 @@ Claude Code is the **base / foundation**. Every other CLI (Copilot, Gemini, Open
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `_common/v_current/instructions.md`                                | `~/.claude/CLAUDE.md`, `~/.copilot/copilot-instructions.md`, `~/.gemini/GEMINI.md`, `~/.config/opencode/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.config/zed/AGENTS.md` |
 | `_common/v_current/skills/*.md`                                    | One copy under `~/_extra/ai_llm/skills/sy-*/SKILL.md`; client discovery links come from `LLM_SKILL_LINK_FOLDERS`. OpenCode also receives its command mirror.           |
-| Review state                                                       | Per-PR memories and the fixed dispatcher ledger at `~/_extra/ai_llm/pr_reviews/_ledger.md`                                                                              |
+| Review state                                                       | Per-PR memories and the fixed dispatcher ledger at `~/_extra/ai_llm/pr_reviews/_ledger.md`                                                                             |
 | Babysit state                                                      | Per-PR memories and the fixed dispatcher ledger at `~/_extra/ai_llm/pr_babysits/_ledger.md`                                                                            |
 | `_common/mcp-servers.jsonc`                                        | MCP destinations in the surface matrix below, including Zed; shared selection and deployment preserve user-only entries.                                               |
 | `<cli>/<cli>-keys.common.jsonc` + `<cli>/<cli>-keys.windows.jsonc` | Per-client keybinding files, with `OS_KEY` substituted per platform.                                                                                                   |
@@ -314,18 +314,18 @@ Use OpenCode's exposed tool schema for Code Mode calls. Pi's `tools.read(...)` a
 This cleanup does not migrate V1 theme or keybind values; the V2 setup writes managed terminal settings to `~/.config/opencode/cli.json`.
 Other files in `~/.config/opencode/` remain untouched.
 
-| V2 terminal setting   | Managed value                    |
+| V2 terminal setting  | Managed value                 |
 | --------------------- | -------------------------------- |
-| Diff wrapping         | `diffs.wrap: "word"`             |
-| Scrollbar             | `session.scrollbar: true`        |
-| Paste summary         | `prompt.paste: "compact"`        |
-| Prompt image preview  | `prompt.image_preview: true`     |
-| Terminal title        | `terminal.title: true`           |
-| Sidebar               | `session.sidebar: "hide"`        |
-| Transcript images     | `session.image_preview: true`    |
-| Session tabs          | `tabs.mode: "off"`               |
-| Scroll acceleration   | `scroll.acceleration: true`      |
-| Leader timeout        | `leader.timeout: 1500`           |
+| Diff wrapping        | `diffs.wrap: "word"`          |
+| Scrollbar            | `session.scrollbar: true`     |
+| Paste summary        | `prompt.paste: "compact"`     |
+| Prompt image preview | `prompt.image_preview: true`  |
+| Terminal title       | `terminal.title: true`        |
+| Sidebar              | `session.sidebar: "hide"`     |
+| Transcript images    | `session.image_preview: true` |
+| Session tabs         | `tabs.mode: "off"`            |
+| Scroll acceleration  | `scroll.acceleration: true`   |
+| Leader timeout       | `leader.timeout: 1500`        |
 
 Timestamps and tool-detail preferences are not carried forward because no verified native V2 settings exist for them.
 The setup preserves unrelated V2 settings and user plugins in `cli.json`.

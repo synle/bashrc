@@ -99,7 +99,7 @@ Existing **Fast-track PRs**, **Documentation PR independence**, repository gates
 
 - **Dispatcher ledgers** use fixed per-workflow paths. Review dispatchers use `<<LLM_ROOT_FOLDER>>/pr_reviews/_ledger.md`; babysit dispatchers use `<<LLM_ROOT_FOLDER>>/pr_babysits/_ledger.md`. Put run IDs and timestamps inside these files, never in aggregate filenames.
   - Each fixed ledger may hold multiple active run sections. Store scope, clock, stable PR job keys, session and automation owners, slot or queue state, latest `## State` blocks, fingerprints, and pulse snapshots.
-  - Update the ledger at enrollment, each pulse, worker returns, and every stop. Per-PR memories preserve detailed history.
+  - Update the ledger at enrollment, each pulse, worker returns, and every stop. Record `last_updated_at` in each run section using UTC ISO 8601. Per-PR memories preserve detailed history.
   - Workers return their `## State` blocks. Only dispatchers update aggregate ledgers.
   - Before dispatch and mutation, reconcile the fixed ledger with live sessions and automations. Adopt existing stable-key owners. A PR job key has one live owner across all run sections.
   - Before each mutation, create sibling lock directory `._ledger.lock` with atomic `mkdir`. If it exists, inspect its owner and wait; never write without owning the lock.
@@ -108,6 +108,16 @@ Existing **Fast-track PRs**, **Documentation PR independence**, repository gates
   - If a fixed ledger is missing or incomplete, inspect legacy timestamped `_dispatch_*.md` files and live runtime state before initializing it. Adopt an active legacy owner without migrating its ledger mid-write.
   - After a safe handoff, import and verify the legacy owner's latest state. Retain the old file as a read-only archive.
   - On completion, persist final per-PR memories and mark the run terminal in the fixed ledger. Reuse the fixed path for later runs. Never create timestamped aggregate copies or delete legacy archives automatically.
+
+- **Stale dispatcher handoff** — Before enrollment on every `/sy-review-prs` or `/sy-babysit-prs` invocation, inspect both fixed ledgers and legacy records. The inactivity threshold is `<<SY_PR_STALE_RUN_INACTIVITY_SECONDS>>` seconds, configured centrally.
+  - This startup sweep overrides normal idle-job resumption only for verified runs older than the threshold. It never preempts active work.
+  - Refresh `last_updated_at` only after a ledger mutation, pulse, or worker return. Reads do not refresh it. For older records, use the newest trustworthy mutation or pulse timestamp. Never infer activity from creation time, deadline, or expected ETA. Missing or malformed timestamps are unknown, not stale.
+  - A run section becomes a stale candidate only when `now - last_updated_at` exceeds the threshold. Confirm its exact run and job keys in live runtime inventory. A running owner session, active pass, child task, or side effect keeps the run open, regardless of age.
+  - Under `._ledger.lock`, reread the candidate and verify it has not changed. Pause each linked recurring automation by its exact run key and verify it is paused, completed, or absent. If a scheduled tick is executing, wait for a safe boundary. Do not pause an automation that also owns a non-stale run.
+  - Stop an exact idle session only through supported session control, after confirming no child operation or side effect remains. Failed, cancelled, or absent sessions still require checking child operations and linked automations.
+  - If inventory, ownership, pause, or safe-stop verification fails, preserve the run and do not dispatch duplicate keys. Report the exact blocker. Once all checks pass, mark only that run section terminal with `close_reason=stale_inactive` and `closed_at`.
+  - For a legacy candidate, import its preserved snapshot into the fixed ledger under the lock, mark the imported run terminal, and leave the timestamped source untouched. If that run ID is already recorded as terminal, treat the legacy file as archive evidence and do not reattach it.
+  - Preserve state blocks, per-PR memories, legacy files, worktrees, and unpushed changes. A later run must re-resolve current GitHub state and may enroll those PRs under a new run ID.
 
 ## No stacked PRs
 

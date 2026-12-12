@@ -23,6 +23,8 @@ const LLM_DOC_TUNING_PLACEHOLDERS = {
   "<<SY_PR_RUN_BUDGET_ROUNDS>>": "12", // 4 hours at the default keepalive
   /** How often a quiet PR is re-probed read-only for a state change. */
   "<<SY_PR_POLL_INTERVAL_SECONDS>>": "60", // 1 minute
+  /** Maximum inactivity before a runtime-idle PR dispatcher run is closed. */
+  "<<SY_PR_STALE_RUN_INACTIVITY_SECONDS>>": "14400", // 4 hours
   /** Maximum interval between full passes, even when no state changed. */
   "<<SY_PR_KEEPALIVE_INTERVAL_SECONDS>>": "1200", // 20 minutes
   /** How long to wait between retries of an unreachable GitHub / model call. */

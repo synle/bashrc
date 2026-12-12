@@ -269,6 +269,12 @@ describe("deployed docs name folders by placeholder, never by hardcoded path", (
     expect(llm.LLM_DOC_TUNING_PLACEHOLDERS["<<SY_CI_RECONCILIATION_BUDGET_MINUTES>>"]).toMatchInlineSnapshot(`"120"`);
   });
 
+  it("should resolve the configurable stale dispatcher cutoff", () => {
+    expect(llm.LLM_DOC_TUNING_PLACEHOLDERS["<<SY_PR_STALE_RUN_INACTIVITY_SECONDS>>"]).toMatchInlineSnapshot(`"14400"`);
+    const source = fs.readFileSync(path.join(ROOT, COMMON_FOLDER, "instructions-pr-workflow.md"), "utf-8");
+    expect(llm.resolveLLMDocPlaceholders(source)).toContain("The inactivity threshold is `14400` seconds");
+  });
+
   it("should deploy the shared babysit poll and run defaults", () => {
     const source = fs.readFileSync(path.join(ROOT, COMMON_FOLDER, "skills/babysit-pr.md"), "utf-8");
     const deployed = llm.resolveLLMDocPlaceholders(source);
