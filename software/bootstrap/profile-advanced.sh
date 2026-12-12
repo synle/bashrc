@@ -1624,6 +1624,184 @@ if type -P uvx > /dev/null 2>&1; then
   }
 fi
 
+# ocr: recognize text from local PDF, JPEG, and PNG files with Light OCR.
+# With no arguments, installs the pinned runtime under $SY_ROOT_FOLDER/ocr; conversions never upload source files.
+function ocr() {
+  if is_help_arg "${1:-}"; then
+    printf '%s\n' "ocr: recognize text from local images and PDFs
+  Usage:
+    ocr INPUT [INPUT ...]
+    ocr INPUT [INPUT ...] OUTPUT.md
+    ocr INPUT [INPUT ...] OUTPUT_DIR
+    ocr --output-dir OUTPUT_DIR INPUT [INPUT ...]
+
+  Output:
+    Without a target, writes combined Markdown to stdout.
+    OUTPUT.md combines inputs in order, with each full path above its recognized text.
+    OUTPUT_DIR writes one Markdown file per input, named after the input.
+    Supported inputs: PDF, JPEG, and PNG. Recognition runs locally.
+
+  Installation:
+    Run ocr with no arguments to install @arcships/light-ocr@0.5.9 under \$SY_ROOT_FOLDER/ocr."
+    return 0
+  fi
+  if [ -z "${SY_ROOT_FOLDER+x}" ] || [ -z "$SY_ROOT_FOLDER" ]; then
+    printf '%s\n' 'ocr: SY_ROOT_FOLDER is not configured; refresh the shell profile first.' >&2
+    return 1
+  fi
+  if ! type -P node > /dev/null 2>&1 || ! type -P npm > /dev/null 2>&1; then
+    printf '%s\n' 'ocr: Node.js and npm must be installed and available on PATH.' >&2
+    return 1
+  fi
+  if ! command node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' > /dev/null 2>&1; then
+    printf '%s\n' 'ocr: Light OCR requires Node.js 22 or newer.' >&2
+    return 1
+  fi
+  local ocr_folder="$SY_ROOT_FOLDER/ocr"
+  if [ "$#" -eq 0 ] || [ ! -f "$ocr_folder/node_modules/@arcships/light-ocr/package.json" ]; then
+    [ "$#" -eq 0 ] || printf '%s\n' '>> Installing Light OCR runtime.' >&2
+    command npm install --prefix "$ocr_folder" --ignore-scripts --no-audit --no-fund '@arcships/light-ocr@0.5.9' || return $?
+    [ "$#" -eq 0 ] && return 0
+  fi
+  command node - "$@" <<'OCR_NODE'
+"use strict";
+const fs = require("fs/promises");
+const path = require("path");
+/** Light OCR API loaded from its private installation folder. */
+const api = require(path.join(process.env.SY_ROOT_FOLDER, "ocr", "node_modules", "@arcships", "light-ocr"));
+/** File extensions supported by the installed Light OCR package. */
+const SUPPORTED_EXTENSIONS = new Set([".pdf", ".jpg", ".jpeg", ".png"]);
+/** Maximum source file size accepted by the OCR package. */
+const MAX_INPUT_BYTES = 100 * 1024 * 1024;
+/** Maximum recognized text per file and per combined output. */
+const MAX_OUTPUT_BYTES = 5 * 1024 * 1024;
+/** Maximum OCR duration per file. */
+const CONVERSION_TIMEOUT_MS = 5 * 60 * 1000;
+/** Maximum pages recognized from one PDF. */
+const MAX_PAGES = 100;
+/** Maximum pixels rendered for one PDF page. */
+const MAX_PAGE_PIXELS = 4096 * 4096;
+/** Maximum rendered pixels across one PDF request. */
+const MAX_TOTAL_PIXELS = 100 * 1024 * 1024;
+
+/**
+ * Resolves and validates one supported local OCR input.
+ * @param {string} value - Input path, relative to the current folder or absolute.
+ * @returns {Promise<{file: string, extension: string}>} Canonical input path and normalized extension.
+ * @throws {Error} If the path is unreadable, unsupported, not a regular file, oversized, or an invalid PDF.
+ */
+async function loadInput(value) {
+  const file = await fs.realpath(path.resolve(value));
+  const extension = path.extname(file).toLowerCase();
+  if (!SUPPORTED_EXTENSIONS.has(extension)) throw new Error(`Unsupported input extension: ${extension || "(none)"}`);
+  const stat = await fs.stat(file);
+  if (!stat.isFile() || stat.size > MAX_INPUT_BYTES) throw new Error(`Input must be a regular file no larger than ${MAX_INPUT_BYTES} bytes: ${file}`);
+  if (extension === ".pdf") {
+    const handle = await fs.open(file, "r");
+    try {
+      const header = Buffer.alloc(5);
+      const { bytesRead } = await handle.read(header, 0, 5, 0);
+      if (bytesRead !== 5 || header.toString() !== "%PDF-") throw new Error(`Invalid PDF signature: ${file}`);
+    } finally { await handle.close(); }
+  }
+  return { file, extension };
+}
+
+/**
+ * Renders the package's recognized lines as plain text.
+ * @param {Array<{text?: string}>} lines - OCR lines in reading order.
+ * @returns {string} Recognized text, or a clear empty-result message.
+ * @throws {Error} If the OCR package returns an invalid line collection.
+ */
+function linesText(lines) {
+  if (!Array.isArray(lines)) throw new Error("Light OCR returned an invalid result");
+  return lines.map((line) => (typeof line?.text === "string" ? line.text.trim() : "")).filter(Boolean).join("\n") || "No text recognized.";
+}
+
+/**
+ * Recognizes one image or PDF with the gateway's local limits.
+ * @param {{file: string, extension: string}} input - Validated local OCR input.
+ * @returns {Promise<string>} Recognized text with PDF page headings.
+ * @throws {Error} If OCR fails, times out, or exceeds the output limit.
+ * @sideEffects Reads the source file and creates or closes an OCR engine for images.
+ */
+async function recognize(input) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CONVERSION_TIMEOUT_MS);
+  timer.unref?.();
+  try {
+    if (input.extension === ".pdf") {
+      const pages = [];
+      let outputBytes = 0;
+      for await (const page of api.recognizeDocument(input.file, {
+        maxFileBytes: MAX_INPUT_BYTES, maxPages: MAX_PAGES, maxPagePixels: MAX_PAGE_PIXELS,
+        maxTotalPixels: MAX_TOTAL_PIXELS, signal: controller.signal,
+      })) {
+        const text = linesText(page.lines);
+        if (text === "No text recognized.") continue;
+        const section = `## Page ${page.index + 1}\n\n${text}`;
+        outputBytes += Buffer.byteLength(section, "utf8") + 2;
+        if (outputBytes > MAX_OUTPUT_BYTES) throw new Error(`OCR output exceeds ${MAX_OUTPUT_BYTES} bytes`);
+        pages.push(section);
+      }
+      return pages.join("\n\n") || "No text recognized.";
+    }
+    const engine = await api.createEngine();
+    try {
+      const result = await engine.recognizeEncoded(await fs.readFile(input.file, { signal: controller.signal }), { signal: controller.signal });
+      const text = linesText(result.lines);
+      if (Buffer.byteLength(text, "utf8") > MAX_OUTPUT_BYTES) throw new Error(`OCR output exceeds ${MAX_OUTPUT_BYTES} bytes`);
+      return text;
+    } finally { await engine.close(); }
+  } finally { clearTimeout(timer); }
+}
+
+/**
+ * Recognizes inputs in argument order and writes stdout, one combined file, or separate files.
+ * @param {string[]} argv - Command-line arguments after the Node script marker.
+ * @returns {Promise<void>} Resolves after all requested output is written.
+ * @throws {Error} If arguments are invalid, OCR fails, or the combined output exceeds its limit.
+ * @sideEffects Reads input files and writes the selected output files or stdout.
+ */
+async function main(argv) {
+  const args = [...argv];
+  let outputDirectory;
+  const dirIndex = args.indexOf("--output-dir");
+  if (dirIndex !== -1) {
+    if (args.length < dirIndex + 3 || args.indexOf("--output-dir", dirIndex + 1) !== -1) throw new Error("--output-dir requires a directory and at least one input");
+    outputDirectory = args[dirIndex + 1];
+    args.splice(dirIndex, 2);
+  }
+  let outputFile;
+  if (!outputDirectory && args.length > 1 && path.extname(args.at(-1)).toLowerCase() === ".md") outputFile = args.pop();
+  else if (!outputDirectory && args.length > 1 && !SUPPORTED_EXTENSIONS.has(path.extname(args.at(-1)).toLowerCase())) outputDirectory = args.pop();
+  if (!args.length) throw new Error("Provide at least one PDF, JPEG, or PNG input");
+  const results = [];
+  for (const arg of args) {
+    const input = await loadInput(arg);
+    results.push({ ...input, text: await recognize(input) });
+  }
+  const combined = results.map(({ file, text }) => `${file}\n\n${text}`).join("\n\n");
+  if (Buffer.byteLength(combined, "utf8") > MAX_OUTPUT_BYTES) throw new Error(`Combined OCR output exceeds ${MAX_OUTPUT_BYTES} bytes`);
+  if (outputFile) return fs.writeFile(path.resolve(outputFile), `${combined}\n`, "utf8");
+  if (outputDirectory) {
+    const folder = path.resolve(outputDirectory);
+    await fs.mkdir(folder, { recursive: true });
+    const paths = results.map(({ file }) => path.join(folder, `${path.basename(file)}.md`));
+    if (new Set(paths).size !== paths.length) throw new Error("Inputs have duplicate basenames; output filenames would collide");
+    for (let index = 0; index < results.length; index += 1) await fs.writeFile(paths[index], `${results[index].file}\n\n${results[index].text}\n`, "utf8");
+    return;
+  }
+  process.stdout.write(`${combined}\n`);
+}
+
+main(process.argv.slice(2)).catch((error) => {
+  process.stderr.write(`ocr: ${error.message}\n`);
+  process.exitCode = 1;
+});
+OCR_NODE
+}
+
 # --- Aliases: Git ---
 alias stash="git stash"
 alias pop="git stash pop"
