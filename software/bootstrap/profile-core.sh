@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # software/bootstrap/profile-core.sh
+# SOURCE | software/bootstrap/common-functions.bash
 
 # --- Debug Tracing ---
 # Enable:  echo 1 > $_BASHRC_DEBUG_DIR/debug
