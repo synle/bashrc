@@ -5120,7 +5120,7 @@ async function installBrowserExtension(repo) {
 // --- Script File Discovery & Platform Filtering ---
 /**
  * Deduplicates and filters raw file list to valid software script paths.
- * Normalizes prefixes, removes non-script files, and returns unique entries.
+ * Normalizes prefixes, removes non-script and dependency files, and returns unique entries.
  * @param {string[]} files - Raw list of file paths to filter
  * @returns {string[]} Deduplicated, filtered, and normalized script file paths
  */
@@ -5128,6 +5128,7 @@ function filterRepoScripts(files) {
   const filtered = (files || [])
     .map((s) => s.trim().replace(/^\.\//, ""))
     .filter((f) => f && f.startsWith("software/"))
+    .filter((f) => !/(^|\/)node_modules(\/|$)/.test(f))
     .filter((f) => !f.endsWith(".json") && !f.endsWith(".test.js") && f !== "software/index.js")
     .filter((f) => [`.js`, `.sh`].some((allowedExt) => f.endsWith(allowedExt)));
 

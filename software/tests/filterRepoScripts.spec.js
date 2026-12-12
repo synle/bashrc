@@ -29,6 +29,23 @@ describe("filterRepoScripts", () => {
     expect(result).not.toContain("software/tests/parsers.test.js");
   });
 
+  it("should exclude scripts under node_modules and keep ordinary scripts", () => {
+    const result = filterRepoScripts([
+      "software/scripts/advanced/llm/gemini/install.sh",
+      "software/scripts/advanced/llm/mcp/localhost-service-gateway/node_modules/@firecrawl/anydoc/cli.js",
+      "software/scripts/advanced/llm/mcp/localhost-service-gateway/node_modules/package/repair.sh",
+      "software/scripts/advanced/llm/mcp/localhost-service-gateway/node_modules-extra/package/ok.js",
+      "software/scripts/git.js",
+    ]);
+    expect(result).toMatchInlineSnapshot(`
+      [
+        "software/scripts/git.js",
+        "software/scripts/advanced/llm/gemini/install.sh",
+        "software/scripts/advanced/llm/mcp/localhost-service-gateway/node_modules-extra/package/ok.js",
+      ]
+    `);
+  });
+
   it("should exclude software/index.js", () => {
     const result = filterRepoScripts(["software/index.js"]);
     expect(result).not.toContain("software/index.js");
