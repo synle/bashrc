@@ -3,7 +3,6 @@
 # Ergonomic shortcut: when called with exactly one argument that resolves to a
 # readable file, send its contents as OpenCode 2's positional initial prompt.
 # All other invocations pass through unchanged.
-# SOURCE | software/bootstrap/common-functions.bash
 function opencode() {
   if ! type -P opencode > /dev/null 2>&1; then
     printf '%s\n' "opencode is not installed" >&2
