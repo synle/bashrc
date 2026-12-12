@@ -4,6 +4,7 @@
 # readable file, rewrite to `pi @<file>` so the file contents are attached as
 # the initial message instead of pi treating the path as a bare positional
 # message. All other invocations passthrough.
+# SOURCE | software/bootstrap/common-functions.bash
 function pi() {
   if ! type -P pi > /dev/null 2>&1; then
     printf '%s\n' "pi is not installed" >&2

@@ -1,4 +1,5 @@
 # Ollama performance env vars + operational helpers — tuned per platform
+# SOURCE | software/bootstrap/common-functions.bash
 
 # --- Daemon tuning ---
 #
