@@ -310,18 +310,18 @@ Use OpenCode's exposed tool schema for Code Mode calls. Pi's `tools.read(...)` a
 This cleanup does not migrate V1 theme or keybind values; the V2 setup writes managed terminal settings to `~/.config/opencode/cli.json`.
 Other files in `~/.config/opencode/` remain untouched.
 
-| V2 terminal setting | Managed value               |
-| ------------------- | --------------------------- |
-| Diff wrapping       | `diffs.wrap: "word"`        |
-| Scrollbar           | `session.scrollbar: true`   |
-| Paste summary       | `prompt.paste: "compact"`   |
-| Prompt image preview | `prompt.image_preview: true` |
-| Terminal title      | `terminal.title: true`      |
-| Sidebar             | `session.sidebar: "hide"`   |
-| Transcript images   | `session.image_preview: true` |
-| Session tabs        | `tabs.mode: "off"`          |
-| Scroll acceleration | `scroll.acceleration: true` |
-| Leader timeout      | `leader.timeout: 1500`      |
+| V2 terminal setting   | Managed value                    |
+| --------------------- | -------------------------------- |
+| Diff wrapping         | `diffs.wrap: "word"`             |
+| Scrollbar             | `session.scrollbar: true`        |
+| Paste summary         | `prompt.paste: "compact"`        |
+| Prompt image preview  | `prompt.image_preview: true`     |
+| Terminal title        | `terminal.title: true`           |
+| Sidebar               | `session.sidebar: "hide"`        |
+| Transcript images     | `session.image_preview: true`    |
+| Session tabs          | `tabs.mode: "off"`               |
+| Scroll acceleration   | `scroll.acceleration: true`      |
+| Leader timeout        | `leader.timeout: 1500`           |
 
 Timestamps and tool-detail preferences are not carried forward because no verified native V2 settings exist for them.
 The setup preserves unrelated V2 settings and user plugins in `cli.json`.

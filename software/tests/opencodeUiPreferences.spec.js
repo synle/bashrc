@@ -95,6 +95,7 @@ describe("OpenCode 2 CLI settings", () => {
   it("preserves unrelated V2 settings and stays byte-stable on reruns", async () => {
     fileSystem[CLI_PATH] = JSON.stringify({
       plugins: ["user-plugin"],
+      session: { image_preview: false },
       tabs: { mode: "on" },
       userPreference: 0,
     });
@@ -102,6 +103,7 @@ describe("OpenCode 2 CLI settings", () => {
     const first = fileSystem[CLI_PATH];
     const config = JSON.parse(first);
     expect(config.plugins).toEqual(["user-plugin"]);
+    expect(config.session.image_preview).toBe(true);
     expect(config.tabs.mode).toBe("off");
     expect(config.userPreference).toBe(0);
 

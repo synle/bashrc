@@ -81,6 +81,12 @@ describe("Other clients retain native or user-owned context metadata", () => {
     }
   });
 
+  it("lets the OpenCode review agent inherit the active session model", () => {
+    const config = getIndexFunction("_buildOpencodeConfig")([]);
+
+    expect(config.agents.review).not.toHaveProperty("model");
+  });
+
   it("leaves Gemini model configuration unchanged through settings writes", async () => {
     fileSystem["/mock/home/.gemini/settings.json"] = JSON.stringify({ model: { name: "user-model", maxSessionTurns: 0 } });
 

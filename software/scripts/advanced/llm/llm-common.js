@@ -1039,7 +1039,7 @@ const LLM_LOCAL_AGENT_MODELS = _getOllamaTierModels("agent", "largestFirst");
  * inventing a shape for a CLI that has no such key is how a config file becomes invalid.
  *
  * OpenCode 2 uses ordered `permissions` rules. The `general` dispatcher explicitly
- * permits `subagent` and inherits its model. The `review` role retains its edit deny.
+ * permits `subagent`; both agents inherit the parent session model, and `review` denies edits.
  *
  * The `local` opencode entry carries `models` (a preference list) instead of `model`,
  * because the winning tag depends on which Ollama host is reachable at setup time.
@@ -1078,7 +1078,6 @@ const AGENT_TO_MODEL_MAP = {
     opencode: {
       description: "Review code for correctness, regressions, security issues, and missing tests.",
       mode: "subagent",
-      model: `${LLM_COPILOT_PROVIDER_ID}/claude-opus-4.8`,
       permissions: [
         { action: "edit", resource: "*", effect: "deny" },
         { action: "shell", resource: "*", effect: "allow" },
