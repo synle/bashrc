@@ -38,7 +38,7 @@ describe("command snapshots", () => {
           "title": "software/scripts/windows/_full-setup-bootstrap.ps1.bash",
         },
         {
-          "hash": "43e7e60809fa0a4d5c0ecd091009d49b",
+          "hash": "b8414fbd58f64bd624b424406af61139",
           "title": "software/scripts/windows/_full-setup.ps1.bash",
         },
         {

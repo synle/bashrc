@@ -20,7 +20,7 @@ describe("command snapshots", () => {
           "title": "SCRIPTS TO RUN",
         },
         {
-          "hash": "434f6a3f43e0f83bca429b7a5d6abd78",
+          "hash": "8abcc8ce2a590fd99fb41fa3cc42e8ad",
           "title": "scriptToRunOptions",
         },
         {

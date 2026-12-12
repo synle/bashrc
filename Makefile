@@ -483,6 +483,8 @@ nuke:
 	  ~/.vimrc.bak_* \
 	  ~/.deno \
 	  ~/.fzf-tab-completion \
+	  ~/.local/bin/synle-bashrc-mcp-localhost-service-gateway \
+	  ~/.local/lib/node_modules/synle-bashrc-mcp-localhost-service-gateway \
 	  && printf '%s\n' 'Done cleaning up folders'
 	# ~/.bash_syle_* above also sweeps the legacy pre-_extra locations
 	# ~/.bash_syle_paths.* and ~/.bash_syle_recent_files.* left by the one-time
