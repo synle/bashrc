@@ -26,6 +26,7 @@
 
 // SOURCE software/scripts/advanced/llm/llm-common.js
 // SOURCE software/scripts/advanced/editor.common.js
+// SOURCE software/scripts/advanced/llm/mcp/localhost-service-gateway.install.common.js
 
 /**
  * Stream timeouts, in milliseconds, applied to every provider's `options`. Without
@@ -869,6 +870,7 @@ async function doWork() {
     return;
   }
   await _retireLegacyOpencodePreviewInstall();
+  await installLocalhostServiceGateway();
   const targetPath = path.join(getLLMConfigHome(), ".config/opencode/opencode.json");
   await mkdir(path.dirname(targetPath));
 
