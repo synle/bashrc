@@ -458,6 +458,7 @@ clean_artifacts:
 
 # Remove all bashrc config (~/.bash_sy*, fnm, hushlogin) and all repo-generated artifacts
 nuke:
+	$(_BUILD_ENV)
 	if [ -f ~/.bash_syle ]; then
 	  touch -r ~/.bash_syle /tmp/.bash_syle_ts
 	  > ~/.bash_syle
@@ -485,6 +486,7 @@ nuke:
 	  ~/.fzf-tab-completion \
 	  ~/.local/bin/synle-bashrc-mcp-localhost-service-gateway \
 	  ~/.local/lib/node_modules/synle-bashrc-mcp-localhost-service-gateway \
+	  "$$LLM_ROOT_FOLDER/mcp/synle-bashrc-mcp-localhost-service-gateway" \
 	  && printf '%s\n' 'Done cleaning up folders'
 	# ~/.bash_syle_* above also sweeps the legacy pre-_extra locations
 	# ~/.bash_syle_paths.* and ~/.bash_syle_recent_files.* left by the one-time
@@ -493,8 +495,8 @@ nuke:
 	# .inputrc, …) are left in place: backupConfigFile() already drops a redundant
 	# .bak_latest on each run, and the .bak_original is the pristine pre-setup
 	# snapshot worth keeping for a restore.
-	# ~/_extra is deliberately NOT nuked: it is the personal root (SY_ROOT_FOLDER),
-	# and ai_llm/plans holds authored plan files no re-run can regenerate.
+	# ~/_extra is not nuked wholesale: it is the personal root (SY_ROOT_FOLDER), and
+	# ai_llm/plans holds authored files. Only the gateway package is removed explicitly.
 	# Wipe every pulled Ollama model (the multi-GB blobs) via the recipe documented in
 	# llm-common.js; ollama.exe covers WSL, where models live on the Windows host.
 	# The binary itself stays. No daemon / no binary → nothing to remove.
