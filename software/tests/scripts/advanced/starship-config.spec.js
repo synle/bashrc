@@ -1,6 +1,8 @@
 /** doWork tests for software/scripts/advanced/starship-config.js. */
 import { describe, it, expect } from "vitest";
 import fs from "fs";
+import os from "os";
+import path from "path";
 import { spawnSync } from "child_process";
 import { fileSystem, fetchResponses, runScript, getIndexConstant } from "../../setup.js";
 
@@ -52,10 +54,13 @@ function _starship_time() { printf '%s' '01:00:00PM'; }
 function shorter_pwd_path() { printf '%s' '~/fixture'; }
 function _ifconfig2_fetch() { printf '%s' "$fixture_ip"; }
 fixture_ip=192.0.2.10,198.51.100.20
+ifconfig2 > /dev/null
+_ifconfig2_cache_loaded=1
 _starship_preexec
 printf '%s\\n' "$STARSHIP_IP_ADDR"
 fixture_ip=203.0.113.30
 ${transition}
+ifconfig2 > /dev/null
 _starship_preexec
 printf '%s\\n' "$STARSHIP_IP_ADDR"
 `,
@@ -66,6 +71,50 @@ printf '%s\\n' "$STARSHIP_IP_ADDR"
     expect(result.status, result.stderr).toBe(0);
     expect(result.stderr).toBe("");
     expect(result.stdout).toBe(`192.0.2.10, 198.51.100.20\n${expected}\n`);
+  });
+
+  it("returns immediately from a cold prompt and reuses the saved IP list in the next shell", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "starship-ip-cache-"));
+    const cacheFile = path.join(home, ".cache", "bashrc", "ip-addresses");
+    const legacy = fs.readFileSync("software/scripts/bash-prompt-legacy.profile.bash", "utf8");
+    const cache = legacy.slice(legacy.indexOf('_ifconfig2_cache=""'), legacy.indexOf("# truncates deep paths"));
+    try {
+      const firstShell = spawnSync("/bin/bash", ["--noprofile", "--norc"], {
+        input: `
+${cache}
+function is_help_arg() { return 1; }
+function _ifconfig2_fetch() { printf '%s' '192.0.2.10,198.51.100.20'; }
+ifconfig2 --background > /dev/null
+printf '<%s>\\n' "$_ifconfig2_cache"
+wait
+`,
+        env: { PATH: process.env.PATH, HOME: home, XDG_CACHE_HOME: path.join(home, ".cache"), BASH_ENV: "" },
+        encoding: "utf8",
+        timeout: 5000,
+      });
+      expect(firstShell.status, firstShell.stderr).toBe(0);
+      expect(firstShell.stdout).toBe("<>\n");
+      expect(fs.readFileSync(cacheFile, "utf8").split("\n").slice(1)).toEqual(["192.0.2.10,198.51.100.20", ""]);
+
+      const nextShell = spawnSync("/bin/bash", ["--noprofile", "--norc"], {
+        input: `
+${cache}
+function is_help_arg() { return 1; }
+function _ifconfig2_fetch() { printf '%s\\n' called >> "$HOME/fetches"; printf '%s' '203.0.113.30'; }
+ifconfig2 --background > /dev/null
+printf '<%s>\\n' "$_ifconfig2_cache"
+wait
+`,
+        env: { PATH: process.env.PATH, HOME: home, XDG_CACHE_HOME: path.join(home, ".cache"), BASH_ENV: "" },
+        encoding: "utf8",
+        timeout: 5000,
+      });
+      expect(nextShell.status, nextShell.stderr).toBe(0);
+      expect(nextShell.stdout).toBe("<192.0.2.10,198.51.100.20>\n");
+      expect(fs.existsSync(path.join(home, "fetches"))).toBe(false);
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
   });
 
   it.each([

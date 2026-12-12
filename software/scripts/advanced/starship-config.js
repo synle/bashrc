@@ -25,7 +25,7 @@ async function doWork() {
   }
 
   // register starship init with bash profile, including the env var updates
-  // that feed get_time, ifconfig2, and shorter_pwd_path into starship env vars
+  // that feed get_time, cached IP addresses, and shorter_pwd_path into starship env vars
   log(">>> Registering starship with bash profile");
   /** @type {string} Bash initialization and prompt-field updates registered in the managed profile. */
   const starshipProfile = code`
@@ -54,7 +54,7 @@ async function doWork() {
         printf '%s%s' "\${datetime% *}" "\${datetime##* }"
       }
 
-      # Update prompt fields after Starship initialization; retain IP cache updates in this shell.
+      # Update prompt fields after Starship initialization without waiting for IP discovery.
       # Takes no arguments, exports display fields, and returns the final export status.
       function _starship_preexec() {
         export STARSHIP_LOCAL_TIME="$(_starship_time)"
@@ -64,7 +64,7 @@ async function doWork() {
         else
           export STARSHIP_PROFILE_MARKER='🏠'
         fi
-        ifconfig2 > /dev/null
+        ifconfig2 --background > /dev/null
         # Keep machine-facing ifconfig2 output unchanged; space only the prompt list.
         export STARSHIP_IP_ADDR="\${_ifconfig2_cache//,/, }"
         export STARSHIP_SHORT_PWD="$(shorter_pwd_path)"

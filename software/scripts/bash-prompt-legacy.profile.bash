@@ -49,12 +49,17 @@ function parse_git_branch() {
   printf '%s\n' "$_git_branch_cache"
 }
 
-# shows local IP addresses (cached, refreshes after max_age seconds or max_calls calls)
+# shows local IP addresses; prompt reads a persistent cache and refreshes it asynchronously
 _ifconfig2_cache=""
 _ifconfig2_count=0
 _ifconfig2_time=0
 _ifconfig2_max_age=1800 # 30 minutes
 _ifconfig2_max_calls=60
+_ifconfig2_cache_file="${XDG_CACHE_HOME:-$HOME/.cache}/bashrc/ip-addresses"
+_ifconfig2_cache_loaded=0
+_ifconfig2_cache_present=0
+_ifconfig2_refresh_pending=0
+_ifconfig2_last_check_seconds=0
 function _ifconfig2_fetch() {
   local out
   out=$(hostname -I 2> /dev/null | tr ' ' '\n' | grep '\.' | grep -v '^127\.' | sort -u | paste -sd',' -)
@@ -63,20 +68,81 @@ function _ifconfig2_fetch() {
   fi
   printf '%s\n' "$out"
 }
-# running ifconfig manually invalidates the IP cache and shows full output
+# Loads the last complete IP result so new shells can display it without probing interfaces.
+function _ifconfig2_load_cache() {
+  [ -f "$_ifconfig2_cache_file" ] || return 1
+  {
+    IFS= read -r _ifconfig2_time || return 1
+    IFS= read -r _ifconfig2_cache || _ifconfig2_cache=""
+  } < "$_ifconfig2_cache_file"
+  case "$_ifconfig2_time" in
+  '' | *[!0-9]*)
+    _ifconfig2_time=0
+    _ifconfig2_cache=""
+    return 1
+    ;;
+  esac
+  _ifconfig2_cache_present=1
+  return 0
+}
+# Writes a fresh result in the background; a per-process temp file and rename keep reads atomic.
+function _ifconfig2_refresh_background() {
+  (
+    local cache_folder="${_ifconfig2_cache_file%/*}" output refreshed_at temp_file
+    umask 077
+    command mkdir -p "$cache_folder" || exit 1
+    output=$(_ifconfig2_fetch)
+    refreshed_at=$(command date +%s) || exit 1
+    temp_file="${_ifconfig2_cache_file}.tmp.$$"
+    printf '%s\n%s\n' "$refreshed_at" "$output" > "$temp_file" || exit 1
+    command mv -f "$temp_file" "$_ifconfig2_cache_file"
+  ) < /dev/null > /dev/null 2>&1 &
+}
+# running ifconfig manually invalidates the in-memory IP cache and shows full output
 function ifconfig() {
   _ifconfig2_cache=""
+  _ifconfig2_cache_present=0
+  _ifconfig2_refresh_pending=0
   command ifconfig "$@"
 }
 function ifconfig2() {
   if is_help_arg "${1:-}"; then
-    printf '%s\n' "ifconfig2: show local IP addresses (cached)
-  Usage: ifconfig2"
+    printf '%s\n' "ifconfig2: show local IP addresses; use --background for stale-while-refresh output
+  Usage: ifconfig2 [--background]"
     return 0
   fi
-  local now=$(command date +%s)
+  if [ "${1:-}" = "--background" ]; then
+    [ "$#" -eq 1 ] || return 2
+    if [ "$_ifconfig2_cache_loaded" -eq 0 ]; then
+      _ifconfig2_load_cache || true
+      _ifconfig2_cache_loaded=1
+      _ifconfig2_last_check_seconds=$SECONDS
+      _ifconfig2_count=0
+      if [ "$_ifconfig2_cache_present" -eq 0 ] || [ $(($(command date +%s) - _ifconfig2_time)) -ge "$_ifconfig2_max_age" ]; then
+        _ifconfig2_refresh_pending=1
+        _ifconfig2_refresh_background
+      fi
+    else
+      _ifconfig2_count=$((_ifconfig2_count + 1))
+      if [ "$_ifconfig2_refresh_pending" -eq 0 ] && { [ "$_ifconfig2_cache_present" -eq 0 ] || [ "$_ifconfig2_count" -ge "$_ifconfig2_max_calls" ] || [ $((SECONDS - _ifconfig2_last_check_seconds)) -ge "$_ifconfig2_max_age" ]; }; then
+        local now
+        now=$(command date +%s) || now=0
+        _ifconfig2_last_check_seconds=$SECONDS
+        _ifconfig2_count=0
+        if [ "$_ifconfig2_cache_present" -eq 0 ] || [ $((now - _ifconfig2_time)) -ge "$_ifconfig2_max_age" ]; then
+          _ifconfig2_refresh_pending=1
+          _ifconfig2_refresh_background
+        fi
+      fi
+    fi
+    printf '%s\n' "$_ifconfig2_cache"
+    return 0
+  fi
+  [ "$#" -eq 0 ] || return 2
+  local now
+  now=$(command date +%s) || return 1
   _ifconfig2_count=$((_ifconfig2_count + 1))
-  if [ -z "$_ifconfig2_cache" ] || [ $((now - _ifconfig2_time)) -ge $_ifconfig2_max_age ] || [ $_ifconfig2_count -ge $_ifconfig2_max_calls ]; then
+  if [ -z "$_ifconfig2_cache" ] || [ $((now - _ifconfig2_time)) -ge "$_ifconfig2_max_age" ] || [ "$_ifconfig2_count" -ge "$_ifconfig2_max_calls" ]; then
     _ifconfig2_cache=$(_ifconfig2_fetch)
     _ifconfig2_time=$now
     _ifconfig2_count=0
