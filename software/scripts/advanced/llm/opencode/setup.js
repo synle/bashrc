@@ -363,6 +363,7 @@ async function _writeOpencodeCliConfig(configHome = getLLMConfigHome(), isWindow
       ...existing.session,
       scrollbar: true,
       sidebar: "hide",
+      image_preview: true,
       thinking: "hide",
       verbosity: "low",
       tps: false,

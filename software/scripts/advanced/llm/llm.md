@@ -315,8 +315,10 @@ Other files in `~/.config/opencode/` remain untouched.
 | Diff wrapping       | `diffs.wrap: "word"`        |
 | Scrollbar           | `session.scrollbar: true`   |
 | Paste summary       | `prompt.paste: "compact"`   |
+| Prompt image preview | `prompt.image_preview: true` |
 | Terminal title      | `terminal.title: true`      |
 | Sidebar             | `session.sidebar: "hide"`   |
+| Transcript images   | `session.image_preview: true` |
 | Session tabs        | `tabs.mode: "off"`          |
 | Scroll acceleration | `scroll.acceleration: true` |
 | Leader timeout      | `leader.timeout: 1500`      |
