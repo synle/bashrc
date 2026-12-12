@@ -5,7 +5,7 @@
  * and total: it used to accept a fresh ~/.local/lib/node_modules/<pkg> tree as proof of a
  * working install, so any caller that deleted ~/.local/bin/<bin> to force a clean reinstall
  * (claude/install.sh, copilot/install.sh's self-heal) made the gate skip the npm call and left
- * the launcher permanently deleted — a fully installed package tree with `claude: command not
+ * the launcher permanently deleted: a fully installed package tree with `claude: command not
  * found`. These tests pin both directions: a package that declares a bin must reinstall when
  * its launcher is gone, and a package that ships no bin at all must still skip on the
  * node_modules marker alone.
@@ -60,7 +60,7 @@ beforeEach(() => {
       }
     }
   }
-  // _npm_global_declares_bin reads package.json through node — use the node running vitest.
+  // _npm_global_declares_bin reads package.json through node; use the node running vitest.
   fs.symlinkSync(process.execPath, path.join(sandbox, "bin", "node"));
 });
 
@@ -113,9 +113,11 @@ function seedCliData(bin) {
  * @param {string} opts.pkg
  * @param {string} opts.bin
  * @param {boolean} [opts.seedData=false]
+ * @param {string} [opts.approvedScriptPackage=""] - Exact npm package whose lifecycle script is allowed.
+ * @param {boolean} [opts.requirePackageTree=false] - Require the package itself to provide an existing launcher.
  * @returns {{ stdout: string, skipped: boolean, installed: boolean, dataPath: string }}
  */
-function run({ pkg, bin, seedData = false }) {
+function run({ pkg, bin, seedData = false, approvedScriptPackage = "", requirePackageTree = false }) {
   const home = path.join(sandbox, "home");
   const marker = path.join(sandbox, "install-attempted");
   const dataPath = seedData ? seedCliData(bin) : "";
@@ -133,7 +135,7 @@ function run({ pkg, bin, seedData = false }) {
     // is the signal that the gate let the install through.
     `function find_native_node() { return 1; }`,
     `function run_native() { echo "$*" >> ${JSON.stringify(marker)}; return 0; }`,
-    `_npm_install_global ${JSON.stringify(pkg)} ${JSON.stringify(bin)} true`,
+    `_npm_install_global ${JSON.stringify(pkg)} ${JSON.stringify(bin)} true ${JSON.stringify(approvedScriptPackage)} ${requirePackageTree}`,
   ].join("\n");
   const scriptPath = path.join(sandbox, "run.sh");
   fs.writeFileSync(scriptPath, script);
@@ -185,7 +187,7 @@ describe("_npm_install_global freshness gate", () => {
   });
 
   it("skips packages that ship no bin at all (vscode-markdown-languageserver)", () => {
-    // The node_modules marker is the only evidence these can ever offer — holding them to a
+    // The node_modules marker is the only evidence these can ever offer; holding them to a
     // launcher would reinstall them on every single run.
     seedInstall({ pkg: "vscode-markdown-languageserver", bin: null });
     const { skipped, installed } = run({

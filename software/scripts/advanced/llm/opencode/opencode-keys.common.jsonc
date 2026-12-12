@@ -1,188 +1,27 @@
-// OpenCode TUI keybinding overrides — applied on top of opencode's defaults
-// (https://opencode.ai/docs/keybinds/). Only the chords listed here are
-// touched; every other default is left intact via the deploy-time merge in
-// software/scripts/advanced/llm/opencode/setup.js.
-//
-// EXPLICIT-MATCH POLICY
-// ---------------------
-// Every chord we want from Claude's convention is listed here EXPLICITLY,
-// even if opencode's upstream default already happens to bind it. Rationale:
-//   (a) An upstream default flip silently breaks our parity. Owning the
-//       binding here means a re-run of opencode/setup.js always converges
-//       to the Claude-aligned chord even if opencode changes defaults.
-//   (b) The file is auditable in isolation — no need to consult opencode's
-//       schema docs to know which chords we "have".
-//   (c) The cross-tool comparison table in docs/editor-keybindings.md only
-//       credits chords that are explicitly listed in our key files; no
-//       "happens to align with upstream default" entries.
-//
-// OpenCode uses "super" as its primary OS modifier (Cmd on macOS, Super key
-// on Linux). The Windows-only companion replaces these chords with "alt" to
-// match the rest of this repo's Windows keybindings.
-//
-// Direct mirror of software/scripts/advanced/llm/claude/claude-keys.common.jsonc:
-//
-//   Claude action               OpenCode command            Claude chord(s)
-//   ───────────────────────────  ──────────────────────────  ────────────────────────
-//   chat:newline                input_newline               shift+enter, ctrl+enter
-//   chat:undo                   input_undo                  OS_KEY+z
-//   chat:clearInput             input_clear                 escape*
-//   (*escape = single press; opencode has no double-tap, see input_clear note)
-//   chat:clearScreen†           session_compact             ctrl+l, OS_KEY+l
-//   (†Claude/Copilot l-chords clear the chat transcript; opencode has no
-//    clear-transcript command, so ctrl+l / super+l route to session_compact —
-//    the closest "reset the chat so far" that keeps continuity.)
-//   chat:externalEditor         editor_open                 ctrl+g, ctrl+x
-//   chat:imagePaste             input_paste                 ctrl+v
-//   (readline HOME, ctrl+a null) input_line_home            ctrl+a, home
-//   (readline END, ctrl+e null)  input_line_end             ctrl+e, end
-//
-// Claude chords with NO opencode equivalent (gaps documented in
-// docs/editor-keybindings.md):
-//   app:toggleTodos (ctrl+t) — opencode has no todos panel; default ctrl+t
-//                              = variant_cycle, kept intact (NOT overridden
-//                              below).
-//
-// Opencode-specific additions (no Claude equivalent — kept for cross-app
-// muscle memory):
-//   sidebar_toggle    ctrl+\,super+\       — matches Sublime/VS Code/Zed
-//                                            sidebar toggle convention.
-//   input_buffer_home super+home           — start of multi-line prompt buffer.
-//   input_buffer_end  super+end            — end of multi-line prompt buffer.
-//   messages_first    ctrl+home            — jump to transcript start.
-//   messages_last     ctrl+end             — jump to latest transcript output.
-//   messages_copy     ctrl+y               — copy last assistant message
-//                                            (bash-readline yank chord).
-//   command_list      ctrl+p,super+p       — command palette (super+p matches
-//                                            Sublime / VS Code / Zed). Windows
-//                                            keeps ctrl+p because Windows
-//                                            Terminal owns alt+p.
-//   session_rename    f6                   — moved off f2 so f2 is free for
-//                                            future bindings.
-//   history_previous  up,ctrl+r            — recall previous prompt. Upstream
-//                                            default is "up"; we layer ctrl+r
-//                                            (bash reverse-i-search muscle
-//                                            memory). opencode has no
-//                                            incremental reverse-search command;
-//                                            history_previous is the nearest
-//                                            analog. ctrl+r is free because
-//                                            session_rename moved to f6.
-//   messages_first    ctrl+home,ctrl+alt+shift+g
-//                                          — moved off the upstream default
-//                                            "ctrl+g,home" so ctrl+g is free
-//                                            for editor_open (the chord that
-//                                            Claude, Copilot CLI, and Gemini
-//                                            CLI all ship as their
-//                                            external-editor default). Bare
-//                                            HOME belongs to input_line_home.
-//
-// Leader move:
-//   The default leader is ctrl+x — which collides with the bash-readline
-//   editor-open chord we keep as editor_open's secondary alias. We move the
-//   leader to ctrl+o (free in both opencode and bash readline; no tmux /
-//   XON-XOFF / terminal-level conflict) so ctrl+x stays available for
-//   editor_open alongside the primary ctrl+g.
-//   All ~30 <leader>X chords keep working — they're just typed as
-//   ctrl+o <key> now instead of ctrl+x <key>.
-//
-// OpenCode persists sidebar visibility in its state-folder kv.json.
-// setup.js registers a native TUI startup plugin that explicitly hides it.
-// The keybind and Ctrl+P palette can still toggle it during the session;
-// the managed hidden preference is reapplied at the next startup.
+// OpenCode 2 terminal-client keybindings, merged into cli.json by setup.js.
+// Every managed chord stays explicit so upstream defaults cannot change parity.
+// Windows replaces super chords with alt in the platform-specific companion.
 {
   "keybinds": {
-    // Move leader off ctrl+x so we can bind ctrl+x directly to editor_open.
-    // See header comment for rationale. Every <leader>X chord (~30 of them:
-    // <leader>e editor, <leader>n new session, <leader>t themes, <leader>m
-    // models, etc.) continues to work, just with ctrl+o as the prefix.
-    // session_rename: moved off f2 (opencode default) onto f6 so f2 stays
-    // free for terminal/system-level bindings.
-    "session_rename": "f6",
+    // Move the leader so Ctrl+X stays available for editor composition.
+    "session.rename": "f6",
     "leader": "ctrl+o",
-    // Open $EDITOR (typically vim) to compose input. ctrl+g is the canonical
-    // cross-CLI chord (Claude / Copilot / Gemini all default to it); ctrl+x is
-    // the secondary alias for bash-readline muscle memory and is why the
-    // leader stays moved to ctrl+o (see header). opencode's own default for
-    // editor_open is <leader>e, which keeps working as ctrl+o e.
-    "editor_open": "ctrl+g,ctrl+x",
-    // Transcript navigation uses Ctrl+Home/End, matching editor buffer navigation.
-    // Keep old transcript aliases; bare Home/End remain prompt line navigation.
-    "messages_first": "ctrl+home,ctrl+alt+shift+g",
-    "messages_last": "ctrl+end,ctrl+alt+g",
-    // Newline in input. Claude binds shift+enter / ctrl+enter. We list
-    // every chord explicitly (no reliance on opencode default) plus
-    // alt+return / ctrl+j which opencode upstream historically shipped.
-    "input_newline": "shift+return,ctrl+return,alt+return,ctrl+j",
-    // Beginning of current input line. We bind both ctrl+a and the physical
-    // HOME key to input_line_home so the user-visible behavior matches across
-    // Sublime, VS Code, Zed, and bash readline. For multi-line input, this
-    // jumps to the start of the current line; super+home jumps to the start
-    // of the whole prompt buffer. Ctrl+Home navigates the transcript.
-    "input_line_home": "ctrl+a,home",
-    // End of current input line. Mirror of input_line_home — binds ctrl+e
-    // and the physical END key.
-    "input_line_end": "ctrl+e,end",
-    // Keep alternate whole-prompt navigation without stealing transcript chords.
-    // Windows substitutes alt+home/end through its companion keymap.
-    "input_buffer_home": "super+home",
-    "input_buffer_end": "super+end",
-    // Clear current input — escape ONLY.
-    //
-    // Neither ctrl+l nor super+l is here — both go to session_compact below.
-    // Rationale: on Claude/Copilot the l-chords (ctrl+l / cmd+l) visually clear
-    // the chat transcript. opencode has NO clear-transcript command (only
-    // "Clear input field" and "Clear editor context"), so the nearest "reset
-    // the chat so far" that keeps continuity is session_compact — it summarizes
-    // + compacts the conversation, freeing the window while preserving condensed
-    // context. Both l-chords route there; input_clear keeps only escape.
-    //
-    // escape mirrors Claude/Copilot muscle memory: in those CLIs a double-tap of
-    // escape wipes the input field. opencode has NO double-tap / key-sequence
-    // mechanism (the only sequence is the leader key), so exact double-escape
-    // parity is impossible — escape is bound as a SINGLE press instead. opencode
-    // context-scopes chords, so this coexists with the upstream default
-    // session_interrupt="escape" (kept intact, not overridden here): escape
-    // clears the input when idle, and still interrupts a streaming response —
-    // exactly how opencode already ships two commands on escape
-    // (session_interrupt + prompt.autocomplete.hide). TRADEOFF: a single escape
-    // is more aggressive than Claude's double-tap, so an accidental escape
-    // clears the field; input_undo (super+z / ctrl+-) recovers it.
-    "input_clear": "escape",
-    // Compact the session — summarize + condense the conversation so far,
-    // freeing the context window without dropping continuity. Both ctrl+l and
-    // super+l are layered on for Claude/Copilot muscle memory (where the l-chords
-    // clear the chat transcript); opencode has no clear-transcript command, so
-    // compaction is the closest "reset the chat so far" analog. <leader>c
-    // (opencode's upstream default, typed ctrl+o c after our leader move) is kept
-    // explicitly so the binding this file writes doesn't drop it.
-    "session_compact": "ctrl+l,super+l,<leader>c",
-    // Undo last typed input. Claude binds super+z (cmd+z mac, super+z linux);
-    // ctrl+- is opencode's legacy chord retained for muscle memory.
-    "input_undo": "super+z,ctrl+-",
-    // Paste into the input field. Claude binds ctrl+v → chat:imagePaste;
-    // opencode's input_paste is text-paste (no image pipeline today).
-    // Listed explicitly so a future upstream default flip can't drop it.
-    "input_paste": "ctrl+v",
-    // Delete the previous word. Keep both readline muscle-memory chords.
-    "input_delete_word_backward": "ctrl+w,ctrl+backspace",
-    // Copy messages from the assistant's response. ctrl+y matches the
-    // bash-readline yank convention for muscle-memory carryover.
-    "messages_copy": "ctrl+y",
-    // Command list / palette. ctrl+p is the opencode upstream default
-    // (file-finder); super+p is the cross-app convention matching
-    // Sublime / VS Code / Zed command palette.
-    "command_list": "ctrl+p,super+p",
-    // Toggle sidebar (sessions / files / MCP pane). Default is "<leader>b";
-    // we add ctrl+\ as the primary chord (matches cross-app sidebar-toggle
-    // convention used by Sublime / VS Code / Zed) and super+\ as the
-    // OS-modifier alternate. The "\\" in the JSON source represents a literal
-    // backslash; after JSON parse the chords are "ctrl+\" and "super+\".
-    "sidebar_toggle": "ctrl+\\,super+\\",
-    // Recall previous prompt from input history. opencode's upstream default is
-    // "up"; we keep up-arrow AND layer ctrl+r (bash reverse-i-search muscle
-    // memory). opencode has no incremental reverse-search command — this is the
-    // nearest analog (cycle back through prior prompts). ctrl+r is free because
-    // session_rename (opencode's default ctrl+r) is reassigned to f6 above.
-    "history_previous": "up,ctrl+r",
+    "prompt.editor": "ctrl+g,ctrl+x",
+    "session.first": "ctrl+home,ctrl+alt+shift+g",
+    "session.last": "ctrl+end,ctrl+alt+g",
+    "input.newline": "shift+return,ctrl+return,alt+return,ctrl+j",
+    "input.line.home": "ctrl+a,home",
+    "input.line.end": "ctrl+e,end",
+    "input.buffer.home": "super+home",
+    "input.buffer.end": "super+end",
+    "prompt.clear": "escape",
+    "session.compact": "ctrl+l,super+l,<leader>c",
+    "input.undo": "super+z,ctrl+-",
+    "prompt.paste": "ctrl+v",
+    "input.delete.word.backward": "ctrl+w,ctrl+backspace",
+    "messages.copy": "ctrl+y",
+    "command.palette.show": "ctrl+p,super+p",
+    "session.sidebar.toggle": "ctrl+\\,super+\\",
+    "prompt.history.previous": "up,ctrl+r",
   },
 }

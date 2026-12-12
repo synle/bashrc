@@ -6,11 +6,11 @@
 {
   "keybinds": {
     // Ctrl+Home/End belong to transcript navigation on every platform.
-    "input_buffer_home": "alt+home",
-    "input_buffer_end": "alt+end",
-    "session_compact": "ctrl+l,alt+l,<leader>c",
-    "input_undo": "alt+z,ctrl+-",
-    "command_list": "ctrl+p",
-    "sidebar_toggle": "ctrl+\\,alt+\\",
+    "input.buffer.home": "alt+home",
+    "input.buffer.end": "alt+end",
+    "session.compact": "ctrl+l,alt+l,<leader>c",
+    "input.undo": "alt+z,ctrl+-",
+    "command.palette.show": "ctrl+p",
+    "session.sidebar.toggle": "ctrl+\\,alt+\\",
   },
 }

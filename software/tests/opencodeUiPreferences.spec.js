@@ -1,185 +1,91 @@
-/** Verifies explicit OpenCode startup preferences without writing a running session's state file. */
-import vm from "vm";
-import { beforeAll, describe, expect, it } from "vitest";
-import { fileSystem, getIndexFunction, loadScriptHelpers } from "./setup.js";
+/** Verifies OpenCode 2 native CLI settings and the V1 TUI-config cleanup. */
+import fs from "fs";
+import path from "path";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { fileSystem, getIndexFunction, loadScriptHelpers, mockFsExistence } from "./setup.js";
 
-/** Fixture configuration home with spaces to exercise local plugin paths. */
+/** Fixture configuration home with spaces to exercise path handling. */
 const HOME = "/mock/home with spaces";
-/** Native TUI config written by the deployment seam. */
-const TUI_PATH = `${HOME}/.config/opencode/tui.json`;
-/** Generated local plugin loaded by the native TUI. */
-const PLUGIN_PATH = `${HOME}/.config/opencode/sy-ui-preferences.mjs`;
+/** OpenCode 2 global terminal-client settings. */
+const CLI_PATH = `${HOME}/.config/opencode/cli.json`;
+/** V1 terminal-client file used only for one-time preference migration. */
+const LEGACY_PATH = `${HOME}/.config/opencode/tui.json`;
 
 beforeAll(() => {
   loadScriptHelpers("software/scripts/advanced/llm/opencode/setup.js");
 });
 
-/**
- * Executes the deployed plugin module using the verified default-object export contract.
- * @returns {{ id: string, tui: (api: object) => Promise<void> }} Generated plugin module.
- */
-function deployedPlugin() {
-  const context = {};
-  vm.runInNewContext(fileSystem[PLUGIN_PATH].replace("export default", "var plugin ="), context);
-  return context.plugin;
-}
+beforeEach(() => {
+  for (const name of ["common", "windows"]) {
+    const source = `software/scripts/advanced/llm/opencode/opencode-keys.${name}.jsonc`;
+    fileSystem[source] = fs.readFileSync(path.resolve(source), "utf8");
+    mockFsExistence[source] = true;
+  }
+});
 
-/**
- * Provides the native KV and command seams with independently captured app signals.
- * @param {Record<string, unknown>} initial - Saved state before TUI startup.
- * @returns {{ api: object, saved: object, signals: object, commands: string[] }} Observable startup state.
- */
-function startup(initial = {}) {
-  const saved = { ...initial };
-  const signals = {
-    pasteSummary: saved.paste_summary_enabled ?? true,
-    terminalTitle: saved.terminal_title_enabled ?? true,
-  };
-  const commands = [];
-  const handlers = {
-    "app.toggle.paste_summary": () => {
-      signals.pasteSummary = !signals.pasteSummary;
-      saved.paste_summary_enabled = signals.pasteSummary;
-    },
-    "terminal.title.toggle": () => {
-      signals.terminalTitle = !signals.terminalTitle;
-      saved.terminal_title_enabled = signals.terminalTitle;
-    },
-  };
-  return {
-    saved,
-    signals,
-    commands,
-    api: {
-      kv: {
-        get: (key, fallback) => saved[key] ?? fallback,
-        set: (key, value) => {
-          saved[key] = value;
-        },
-      },
-      keymap: {
-        dispatchCommand: (name) => {
-          commands.push(name);
-          handlers[name]();
-        },
-      },
-    },
-  };
-}
+describe("OpenCode 2 CLI settings", () => {
+  it("writes V2 schema, settings, and native keybind identifiers", async () => {
+    await getIndexFunction("_writeOpencodeCliConfig")(HOME, false);
+    const config = JSON.parse(fileSystem[CLI_PATH]);
 
-describe("OpenCode explicit UI preferences", () => {
-  it("registers a local TUI plugin without replacing unrelated plugins", async () => {
-    fileSystem[TUI_PATH] = JSON.stringify({ plugin: ["foreign-plugin", ["other-plugin", { enabled: false }]], userPreference: 0 });
-    await getIndexFunction("_writeOpencodeTuiConfig")(HOME, false);
-    const config = JSON.parse(fileSystem[TUI_PATH]);
-    expect({ plugin: config.plugin, userPreference: config.userPreference }).toMatchInlineSnapshot(`
+    expect({
+      schema: config.$schema,
+      theme: config.theme.name,
+      paste: config.prompt.paste,
+      sidebar: config.session.sidebar,
+      scrollbar: config.session.scrollbar,
+      diffWrap: config.diffs.wrap,
+      editor: config.keybinds["prompt.editor"],
+      transcriptStart: config.keybinds["session.first"],
+    }).toMatchInlineSnapshot(`
       {
-        "plugin": [
-          "foreign-plugin",
-          [
-            "other-plugin",
-            {
-              "enabled": false,
-            },
-          ],
-          "/mock/home with spaces/.config/opencode/sy-ui-preferences.mjs",
-        ],
-        "userPreference": 0,
-      }
-    `);
-  });
-
-  it("persists all seven requested values on a fresh startup", async () => {
-    await getIndexFunction("_writeOpencodeTuiConfig")(HOME, false);
-    const state = startup();
-    await deployedPlugin().tui(state.api);
-    expect(state.saved).toMatchInlineSnapshot(`
-      {
-        "diff_wrap_mode": "word",
-        "paste_summary_enabled": true,
-        "scrollbar_visible": true,
+        "diffWrap": "word",
+        "editor": "ctrl+g,ctrl+x",
+        "paste": "compact",
+        "schema": "https://opencode.ai/v2/cli.json",
+        "scrollbar": true,
         "sidebar": "hide",
-        "terminal_title_enabled": true,
-        "timestamps": "show",
-        "tool_details_visibility": true,
+        "theme": "sy",
+        "transcriptStart": "ctrl+home,ctrl+alt+shift+g",
       }
     `);
-    expect(state.commands).toEqual([]);
+    expect(config.keybinds).not.toHaveProperty("editor_open");
+    expect(config).not.toHaveProperty("diff_style");
   });
 
-  it("updates app-local signals as well as saved state when toggles were disabled", async () => {
-    await getIndexFunction("_writeOpencodeTuiConfig")(HOME, false);
-    const state = startup({ paste_summary_enabled: false, terminal_title_enabled: false });
-    await deployedPlugin().tui(state.api);
-    expect(state.signals).toEqual({ pasteSummary: true, terminalTitle: true });
-    expect(state.commands).toEqual(["app.toggle.paste_summary", "terminal.title.toggle"]);
-  });
-
-  it("preserves unrequested preferences while replacing contrary managed values", async () => {
-    await getIndexFunction("_writeOpencodeTuiConfig")(HOME, false);
-    const state = startup({
-      diff_wrap_mode: "none",
-      scrollbar_visible: false,
-      timestamps: "hide",
-      sidebar: "auto",
-      tool_details_visibility: false,
-      animations_enabled: false,
-      thinking_mode: "hide",
+  it("migrates user theme and unrelated keybinds, then backs up and retires tui.json", async () => {
+    mockFsExistence[LEGACY_PATH] = true;
+    fileSystem[LEGACY_PATH] = JSON.stringify({
       theme: "foreign",
-      customPreference: 0,
+      keybinds: { model_list: "f4", input_buffer_home: "ctrl+home" },
     });
-    await deployedPlugin().tui(state.api);
-    expect(state.saved).toMatchInlineSnapshot(`
-      {
-        "animations_enabled": false,
-        "customPreference": 0,
-        "diff_wrap_mode": "word",
-        "paste_summary_enabled": true,
-        "scrollbar_visible": true,
-        "sidebar": "hide",
-        "terminal_title_enabled": true,
-        "theme": "foreign",
-        "thinking_mode": "hide",
-        "timestamps": "show",
-        "tool_details_visibility": true,
-      }
-    `);
+
+    await getIndexFunction("_writeOpencodeCliConfig")(HOME, false);
+
+    const config = JSON.parse(fileSystem[CLI_PATH]);
+    expect(config.theme.name).toBe("foreign");
+    expect(config.keybinds.model_list).toBe("f4");
+    expect(config.keybinds["input.buffer.home"]).toBe("super+home");
+    expect(fileSystem).not.toHaveProperty(LEGACY_PATH);
+    expect(fileSystem).toHaveProperty(`${LEGACY_PATH}.bak_original`);
   });
 
-  it("stays byte-stable and avoids duplicate registrations on repeat deployment", async () => {
-    await getIndexFunction("_writeOpencodeTuiConfig")(HOME, false);
-    const config = fileSystem[TUI_PATH];
-    const plugin = fileSystem[PLUGIN_PATH];
-    await getIndexFunction("_writeOpencodeTuiConfig")(HOME, false);
-    expect(fileSystem[TUI_PATH]).toBe(config);
-    expect(fileSystem[PLUGIN_PATH]).toBe(plugin);
-    expect(JSON.parse(fileSystem[TUI_PATH]).plugin).toEqual([PLUGIN_PATH]);
+  it("preserves unrelated V2 settings and stays byte-stable on reruns", async () => {
+    fileSystem[CLI_PATH] = JSON.stringify({ plugins: ["user-plugin"], userPreference: 0 });
+    await getIndexFunction("_writeOpencodeCliConfig")(HOME, false);
+    const first = fileSystem[CLI_PATH];
+    const config = JSON.parse(first);
+    expect(config.plugins).toEqual(["user-plugin"]);
+    expect(config.userPreference).toBe(0);
+
+    await getIndexFunction("_writeOpencodeCliConfig")(HOME, false);
+    expect(fileSystem[CLI_PATH]).toBe(first);
   });
 
-  it("does not toggle enabled features off on repeated startup", async () => {
-    await getIndexFunction("_writeOpencodeTuiConfig")(HOME, false);
-    const state = startup({ paste_summary_enabled: true, terminal_title_enabled: true });
-    const plugin = deployedPlugin();
-    await plugin.tui(state.api);
-    const saved = { ...state.saved };
-    await plugin.tui(state.api);
-    expect(state.saved).toEqual(saved);
-    expect(state.commands).toEqual([]);
-  });
-
-  it("does not write the session-owned KV file during deployment", async () => {
-    const kvPath = `${HOME}/.local/state/opencode/kv.json`;
-    const existing = '{"sidebar":"auto","customPreference":false}';
-    fileSystem[kvPath] = existing;
-    await getIndexFunction("_writeOpencodeTuiConfig")(HOME, false);
-    expect(fileSystem[kvPath]).toBe(existing);
-    expect(fileSystem).not.toHaveProperty(`${kvPath}.bak_original`);
-  });
-
-  it.each([null, false, "foreign-plugin", {}])("rejects malformed plugin list %j before any writes", async (plugin) => {
-    const existing = JSON.stringify({ plugin });
-    fileSystem[TUI_PATH] = existing;
-    await expect(getIndexFunction("_writeOpencodeTuiConfig")(HOME, false)).rejects.toThrow("OpenCode TUI plugin must be an array");
-    expect(fileSystem).toEqual({ [TUI_PATH]: existing });
+  it("rejects malformed plugin settings before writing", async () => {
+    fileSystem[CLI_PATH] = JSON.stringify({ plugins: "not-an-array" });
+    const before = fileSystem[CLI_PATH];
+    await expect(getIndexFunction("_writeOpencodeCliConfig")(HOME, false)).rejects.toThrow("OpenCode CLI plugins must be an array");
+    expect(fileSystem[CLI_PATH]).toBe(before);
   });
 });

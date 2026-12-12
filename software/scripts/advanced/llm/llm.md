@@ -87,7 +87,7 @@ Run a single one:
 | Claude   | `~/.claude/CLAUDE.md`                                          | `~/.claude/skills/`                              | `~/.claude/keybindings.json`                                                     | `~/.claude/settings.json`                                                            | `~/.claude.json::mcpServers`             |
 | Copilot  | `~/.copilot/copilot-instructions.md`                           | `~/.copilot/skills/`                             | Build artifact only                                                              | `~/.copilot/settings.json`                                                           | `~/.copilot/mcp-config.json::mcpServers` |
 | Gemini   | `~/.gemini/GEMINI.md`                                          | `~/.agents/skills/`                              | `~/.gemini/keybindings.json`                                                     | `~/.gemini/settings.json`                                                            | `~/.gemini/settings.json::mcpServers`    |
-| OpenCode | `~/.config/opencode/AGENTS.md`                                 | `~/.config/opencode/skills/` plus command mirror | `~/.config/opencode/tui.json::keybinds`                                          | `~/.config/opencode/opencode.json`                                                   | `opencode.json::mcp`                     |
+| OpenCode | `~/.config/opencode/AGENTS.md`                                 | `~/.config/opencode/skills/` plus command mirror | `~/.config/opencode/cli.json::keybinds`                                          | `~/.config/opencode/opencode.json`                                                   | `opencode.json::mcp.servers`             |
 | Pi       | `~/.pi/agent/AGENTS.md`                                        | `~/.agents/skills/`                              | `~/.pi/agent/keybindings.json`                                                   | `~/.pi/agent/settings.json`                                                          | `~/.pi/agent/mcp.json::mcpServers`       |
 | Zed      | `~/.config/zed/AGENTS.md` (Windows: `%APPDATA%/Zed/AGENTS.md`) | —                                                | `~/.config/zed/keymap.json` (macOS/Linux), `%APPDATA%/Zed/keymap.json` (Windows) | `~/.config/zed/settings.json` (macOS/Linux), `%APPDATA%/Zed/settings.json` (Windows) | `settings.json::context_servers`         |
 
@@ -299,72 +299,39 @@ The agent registry remains empty. Each client setup still calls the shared deplo
 Cleanup preserves foreign files, folders, and links. Restart clients after deployment before checking their discovery inventories.
 The chat-style persona and its reminder hooks remain separate and unchanged.
 
-### OpenCode experimental Code Mode
+### OpenCode 2 Code Mode
 
-The `opencode` wrapper (also exposed as `op`) defaults
-`OPENCODE_EXPERIMENTAL_CODE_MODE` to `1` for the launched process. The installed
-OpenCode 1.19.3 binary recognizes this experimental flag and conditionally loads
-its native Code Mode tool; no additional plugin or JSON setting is required.
-Direct `command opencode` invocations bypass the wrapper's default.
+OpenCode 2 enables Code Mode by default for MCP tools. The `opencode` wrapper does not set a separate Code Mode flag.
+Use OpenCode's exposed tool schema for Code Mode calls. Pi's `tools.read(...)` and `text(...)` examples are not verified OpenCode APIs.
 
-Disable it for one invocation with:
+### OpenCode 2 terminal settings
 
-```bash
-OPENCODE_EXPERIMENTAL_CODE_MODE=0 opencode
-```
+`opencode/setup.js` writes native terminal settings to `~/.config/opencode/cli.json`.
+It migrates supported theme and keybind values from the old `tui.json`, backs that file up, then removes it from the active config folder.
 
-The wrapper preserves explicit overrides and does not export its default into the
-calling shell. Restart OpenCode after refreshing the profile; existing processes
-retain their startup environment.
+| V2 terminal setting | Managed value               |
+| ------------------- | --------------------------- |
+| Diff wrapping       | `diffs.wrap: "word"`        |
+| Scrollbar           | `session.scrollbar: true`   |
+| Paste summary       | `prompt.paste: "compact"`   |
+| Terminal title      | `terminal.title: true`      |
+| Sidebar             | `session.sidebar: "hide"`   |
+| Scroll acceleration | `scroll.acceleration: true` |
+| Leader timeout      | `leader.timeout: 1500`      |
 
-Code Mode can reduce model round trips by composing tool calls in JavaScript.
-Batch related calls, parallelize only independent work, and filter results before
-returning them to the model. Await dependent calls in order and retain errors and
-necessary evidence. Pi's `tools.read(...)` and `text(...)` examples are not a
-verified OpenCode scripting API: use the runtime's exposed tool schema instead.
-Neither individual-tool speedups nor Pi-equivalent UI rendering are guaranteed;
-native interactive execution and performance parity remain unverified.
-
-### OpenCode managed command-palette preferences
-
-`opencode/setup.js` registers the local `sy-ui-preferences.mjs` plugin in `tui.json`.
-The OpenCode 1.19.3 TUI schema has no direct fields for these persisted command-palette preferences:
-
-| Preference     | Explicit startup value          |
-| -------------- | ------------------------------- |
-| Diff wrapping  | `diff_wrap_mode: "word"`        |
-| Scrollbar      | `scrollbar_visible: true`       |
-| Paste summary  | `paste_summary_enabled: true`   |
-| Timestamps     | `timestamps: "show"`            |
-| Terminal title | `terminal_title_enabled: true`  |
-| Sidebar        | `sidebar: "hide"`               |
-| Tool details   | `tool_details_visibility: true` |
-
-The plugin uses native commands for paste-summary and terminal-title controls, then writes only managed values through the native KV API.
-Deployment never edits a running session's `kv.json` directly.
-Unrelated plugins and saved preferences, including animations, thinking mode, and theme selection, remain unchanged.
-Command-palette changes remain available during a session; the plugin reapplies managed values on the next startup.
+Timestamps and tool-detail preferences are not carried forward because no verified native V2 settings exist for them.
+The setup preserves unrelated V2 settings and user plugins in `cli.json`.
 
 Refresh with `./run --files="advanced/llm/opencode/setup.js"` or the broader `./run --preset=llm`, then restart OpenCode.
 Existing sessions keep their loaded plugins and local state.
 
 ### OpenCode nested dispatch
 
-For OpenCode 1.19.3, bootstrap generates top-level `subagent_depth: 2` and
-`agent.general.permission.task: "allow"`. This permits primary → general dispatcher
-→ worker while blocking further nesting. The general agent inherits its model;
-reviewer and local-agent permissions remain unchanged. Agent policy lives in
-`AGENT_TO_MODEL_MAP` in `llm-common.js`; the depth limit lives in `opencode/setup.js`.
+The generated server config uses `experimental.subagent_depth: 2` and a V2 `agents.general.permissions` rule for subagent dispatch.
+`AGENT_TO_MODEL_MAP` in `llm-common.js` owns role models and permissions; `opencode/setup.js` writes the V2 schema.
+The setup preserves reviewer edit denial and model inheritance for the general dispatcher.
 
-Native `task` is separate from Code Mode, whose discovery covers connected MCP
-tools only. A missing Code Mode entry does not prove that native `task` is absent.
-Refresh with `./run --files="advanced/llm/opencode/setup.js"` (or the broader
-`./run --preset=llm`), then restart OpenCode. Existing child sessions may
-retain persisted task-deny rules; configuration changes do not clear those rules.
-Do not recreate existing workers to bypass that restriction. Before resuming an
-existing handle, verify it exists: OpenCode 1.19.3 can create a new child when
-`task_id` lookup fails. This configuration does not enable experimental background
-subagents or resume a stopped watch.
+Refresh with `./run --files="advanced/llm/opencode/setup.js"` or `./run --preset=llm`, then restart OpenCode.
 
 ### Using MarkItDown CLI and local document conversion
 
@@ -407,7 +374,7 @@ The upstream `markitdown-mcp` server remains unused. Legacy bare `markitdown` en
 - `~/.claude/settings.json`: `mcpServers.markitdown`
 - `~/.copilot/mcp-config.json`: `mcpServers.markitdown`
 - `~/.gemini/settings.json`: `mcpServers.markitdown`
-- `~/.config/opencode/opencode.json`: `mcp.markitdown`
+- `~/.config/opencode/opencode.json`: `mcp.servers.markitdown`
 
 Preserve the remaining configuration and restart the affected CLI after cleanup.
 
@@ -450,13 +417,13 @@ own `webapp/` or any web task.
   - Claude / Gemini → `mcpServers.playwright` in `~/.claude/settings.json` /
     `~/.gemini/settings.json`
   - Copilot → `mcpServers.playwright` in `~/.copilot/mcp-config.json`
-  - OpenCode → `mcp.playwright` in `~/.config/opencode/opencode.json`
-    (translated `{ type: "local", command: ["npx", …], enabled: true }` shape)
+  - OpenCode → `mcp.servers.playwright` in `~/.config/opencode/opencode.json`
+    (translated `{ type: "local", command: ["npx", …], disabled: false }` shape)
 
 ### Shell dispatchers (`sy-*` and `<cli>_skill_*` from the terminal)
 
 The OpenCode wrapper defaults omitted Bash tool timeouts to 20 minutes through `OPENCODE_EXPERIMENTAL_BASH_DEFAULT_TIMEOUT_MS=1200000`.
-The installed OpenCode 1.19.5 binary reads this flag; explicit caller environment overrides and per-tool-call timeouts retain precedence.
+OpenCode 2 reads this flag; explicit caller overrides and per-tool-call timeouts retain precedence.
 The wrapper keeps the default local to its invocation, including readable-file prompts, without changing the parent environment.
 Reload the managed shell profile and restart OpenCode for new launches to inherit it; direct executable launches bypass the wrapper.
 
@@ -531,15 +498,15 @@ SY_LLM_NON_INTERACTIVE=1 sy-review-pr <pr-url>     # native + print output
 opencode_skill_run_review_pr <pr-url>              # same print behavior, pinned
 ```
 
-Native support and both execution argv live once in `_SY_LLM_SPECS`. Gemini and Pi have documented interactive native routes but no verified print-mode native route, so their run wrappers fall back to inline transport. OpenCode uses its dedicated `run --command` native route.
+Native support and both execution argv live once in `_SY_LLM_SPECS`. Gemini, OpenCode, and Pi use inline skill bodies for non-interactive runs because their run interfaces have no verified native skill-command route.
 
-| CLI        | Interactive native route                | Non-interactive native route                 |
-| ---------- | --------------------------------------- | -------------------------------------------- |
-| `claude`   | `claude "/sy-<name> <args>"`            | `claude -p "/sy-<name> <args>"`              |
-| `copilot`  | `copilot -i "/sy-<name> <args>"`        | `copilot -p "/sy-<name> <args>"`             |
-| `gemini`   | `gemini -i "/sy-<name> <args>"`         | inline fallback through `gemini -p`          |
-| `opencode` | `opencode --prompt "/sy-<name> <args>"` | `opencode run --command sy-<name> <args...>` |
-| `pi`       | `pi "/skill:sy-<name> <args>"`          | inline fallback through `pi -p`              |
+| CLI        | Interactive native route         | Non-interactive native route                |
+| ---------- | -------------------------------- | ------------------------------------------- |
+| `claude`   | `claude "/sy-<name> <args>"`     | `claude -p "/sy-<name> <args>"`             |
+| `copilot`  | `copilot -i "/sy-<name> <args>"` | `copilot -p "/sy-<name> <args>"`            |
+| `gemini`   | `gemini -i "/sy-<name> <args>"`  | inline fallback through `gemini -p`         |
+| `opencode` | `opencode "/sy-<name> <args>"`   | inline body through `opencode run <prompt>` |
+| `pi`       | `pi "/skill:sy-<name> <args>"`   | inline fallback through `pi -p`             |
 
 **Adding a CLI is ONE record in `_SY_LLM_SPECS` and nothing else.** No `case`
 arm, no second array, no edit to any dispatch function — `_sy_exec_prompt` and
@@ -671,17 +638,17 @@ is the cheat sheet for that move.
 
 If you wiped your machine today, this is the full surface area you'd need to recreate by hand before any other CLI feels comparable:
 
-| Layer                      | Path                                                                     | Purpose                                                             |
-| -------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| Global instructions        | `~/.claude/CLAUDE.md`                                                    | System-prompt-level engineering rules applied to every conversation |
-| Global slash commands      | `~/.claude/commands/*.md` (user-authored only)                           | User-invocable `/foo` prompts not managed by this repo              |
-| Global skills              | `~/_extra/ai_llm/skills/<name>/SKILL.md` → symlinked into every CLI      | Loadable playbooks, incl. every `/sy-*` workflow                    |
-| Global keybindings         | `~/.claude/keybindings.json`                                             | Chord and single-key bindings inside the TUI                        |
-| Global settings            | `~/.claude/settings.json`                                                | Model choice, banner, telemetry, auto-update, hooks, permissions    |
-| Per-project instructions   | `<repo>/CLAUDE.md`                                                       | Codebase-specific rules merged on top of global instructions        |
+| Layer                      | Path                                                                     | Purpose                                                                            |
+| -------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Global instructions        | `~/.claude/CLAUDE.md`                                                    | System-prompt-level engineering rules applied to every conversation                |
+| Global slash commands      | `~/.claude/commands/*.md` (user-authored only)                           | User-invocable `/foo` prompts not managed by this repo                             |
+| Global skills              | `~/_extra/ai_llm/skills/<name>/SKILL.md` → symlinked into every CLI      | Loadable playbooks, incl. every `/sy-*` workflow                                   |
+| Global keybindings         | `~/.claude/keybindings.json`                                             | Chord and single-key bindings inside the TUI                                       |
+| Global settings            | `~/.claude/settings.json`                                                | Model choice, banner, telemetry, auto-update, hooks, permissions                   |
+| Per-project instructions   | `<repo>/CLAUDE.md`                                                       | Codebase-specific rules merged on top of global instructions                       |
 | Per-project skills         | `<repo>/.claude/skills/<name>/SKILL.md`                                  | Repo-scoped playbooks (e.g. `/bashrc-add-package`, `/bashrc-run`, `/bashrc-check`) |
-| Per-project hooks/settings | `<repo>/.claude/settings.json` and `settings.local.json`                 | PreToolUse / Stop / PostToolUse hooks, repo-specific permissions    |
-| Memory                     | `~/.claude/projects/<encoded-cwd>/memory/MEMORY.md` + linked `.md` files | Per-project persistent facts that survive across conversations      |
+| Per-project hooks/settings | `<repo>/.claude/settings.json` and `settings.local.json`                 | PreToolUse / Stop / PostToolUse hooks, repo-specific permissions                   |
+| Memory                     | `~/.claude/projects/<encoded-cwd>/memory/MEMORY.md` + linked `.md` files | Per-project persistent facts that survive across conversations                     |
 
 ### Claude Code → OpenCode
 
@@ -696,10 +663,10 @@ its own `~/.config/opencode/AGENTS.md` is missing** (per
 | `~/.claude/CLAUDE.md`                    | `~/.config/opencode/AGENTS.md`                           | Copy verbatim — same Markdown-as-system-prompt model. OpenCode falls through to Claude's file if absent.                                   |
 | `~/.claude/commands/*.md`                | `~/.config/opencode/commands/*.md`                       | Same file format. Symlinking is safe and is what this repo does.                                                                           |
 | `~/_extra/ai_llm/skills/<name>/SKILL.md` | `~/.config/opencode/skills/<name>` (symlink)             | One physical skill, per-skill symlinks into every CLI. Model-invoked; `opencode/setup.js` also mirrors it as `/name` in the commands slot. |
-| `~/.claude/keybindings.json`             | `keybinds: { ... }` inside `~/.config/opencode/tui.json` | Schema differs — chord syntax is OpenCode-specific. Re-author rather than mechanically translate.                                          |
-| `~/.claude/settings.json`                | top-level keys inside `~/.config/opencode/opencode.json` | Single file holds providers, models, autoupdate, share-mode, experimental flags.                                                           |
+| `~/.claude/keybindings.json`             | `keybinds: { ... }` inside `~/.config/opencode/cli.json` | Schema differs; chord syntax is OpenCode-specific. Re-author rather than mechanically translate.                                           |
+| `~/.claude/settings.json`                | top-level keys inside `~/.config/opencode/opencode.json` | V2 server config holds providers, models, permissions, MCP, and agent definitions.                                                         |
 | `<repo>/CLAUDE.md`                       | `<repo>/AGENTS.md`                                       | OpenCode looks for `AGENTS.md` first. If you keep `CLAUDE.md` only, fallback works but is brittle.                                         |
-| `<repo>/.claude/skills/<name>/SKILL.md`  | ✅ read natively (same path)                             | Walks up from cwd to the git worktree root. Zero setup — this repo's nine skills load in OpenCode as-is.                                    |
+| `<repo>/.claude/skills/<name>/SKILL.md`  | ✅ read natively (same path)                             | Walks up from cwd to the git worktree root. Zero setup — this repo's nine skills load in OpenCode as-is.                                   |
 | `<repo>/.claude/settings.json` hooks     | ❌ no hook system today                                  | OpenCode has no PreToolUse/Stop/PostToolUse equivalent. Skill-able as wrapper scripts but not config-driven.                               |
 | `~/.claude/projects/.../memory/*.md`     | ❌ no auto-memory layer today                            | OpenCode has no persistent memory store. Anything load-bearing must move into `AGENTS.md`.                                                 |
 
@@ -718,7 +685,7 @@ You will lose ergonomics. Plan accordingly.
 | `~/.claude/keybindings.json`            | ❌ no live keymap config in v1.0.48        | This repo still builds a `copilot-keys.*.jsonc` artifact so the schema stays exercised for the day upstream ships one.                                                                                                                                                                   |
 | `~/.claude/settings.json`               | `~/.copilot/settings.json`                 | Different key names — see the settings-intent table above for the cross-CLI mapping.                                                                                                                                                                                                     |
 | `<repo>/CLAUDE.md`                      | `<repo>/AGENTS.md`                         | Copilot CLI also reads `AGENTS.md` at the repo root.                                                                                                                                                                                                                                     |
-| `<repo>/.claude/skills/<name>/SKILL.md` | ✅ read natively (same path)               | Verified `v1.0.76`: this repo's nine skills load as project skills with zero setup. Model-invoked only — no `/skill-name`.                                                                                                                                                              |
+| `<repo>/.claude/skills/<name>/SKILL.md` | ✅ read natively (same path)               | Verified `v1.0.76`: this repo's nine skills load as project skills with zero setup. Model-invoked only — no `/skill-name`.                                                                                                                                                               |
 | `<repo>/.claude/settings.json` hooks    | ❌ no hook system today                    | Same gap as OpenCode.                                                                                                                                                                                                                                                                    |
 | `~/.claude/projects/.../memory/*.md`    | ❌ no auto-memory layer today              | Same gap as OpenCode — anything load-bearing must move into `AGENTS.md`.                                                                                                                                                                                                                 |
 

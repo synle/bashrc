@@ -605,8 +605,8 @@ $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [En
 # Keep this list aligned with the npm_install_global calls in
 # software/scripts/advanced/llm/*/ (claude, copilot, gemini, ollama, opencode).
 $npmAiPackages = @(
-    @{ pkg = "opencode-ai@beta";   bin = "opencode" },  # OpenCode 2 terminal coding agent (https://opencode.ai)
-    @{ pkg = "@google/gemini-cli"; bin = "gemini"   }   # Google's AI CLI (https://github.com/google-gemini/gemini-cli)
+    @{ pkg = "@opencode/cli@2.5.1"; bin = "opencode"; approvedScripts = "@opencode/cli" },
+    @{ pkg = "@google/gemini-cli"; bin = "gemini" }
 )
 
 if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
@@ -615,22 +615,36 @@ if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
     foreach ($entry in $npmAiPackages) {
         $pkg = $entry.pkg
         $bin = $entry.bin
-        if (Get-Command $bin -ErrorAction SilentlyContinue) {
+        $isOpenCode = $bin -eq "opencode"
+        if (-not $isOpenCode -and (Get-Command $bin -ErrorAction SilentlyContinue)) {
             Write-Host "  Skipped: $pkg (already installed)" -ForegroundColor Yellow
-        } else {
-            Write-Host "  Installing: $pkg"
-            try {
+            continue
+        }
+        Write-Host "  Installing: $pkg"
+        try {
+            if ($entry.approvedScripts) {
+                npm install -g "--allow-scripts=$($entry.approvedScripts)" $pkg
+            } else {
                 npm install -g $pkg
-                Write-Host "  Installed: $pkg" -ForegroundColor Green
-            } catch {
-                Write-Host "  Failed to install $pkg`: $_" -ForegroundColor Red
             }
+            if ($LASTEXITCODE -ne 0) { throw "npm exited with code $LASTEXITCODE" }
+            if ($isOpenCode) {
+                $version = (& opencode --version 2>$null | Select-Object -First 1)
+                if ($LASTEXITCODE -ne 0 -or $version -notmatch '^2\.') {
+                    throw "OpenCode 2 verification failed: $version"
+                }
+                npm uninstall -g opencode-ai
+                if ($LASTEXITCODE -ne 0) { throw "Failed to remove legacy opencode-ai package" }
+            }
+            Write-Host "  Installed: $pkg" -ForegroundColor Green
+        } catch {
+            Write-Host "  Failed to install $pkg`: $_" -ForegroundColor Red
         }
     }
 }
 
 if (Get-Command opencode -ErrorAction SilentlyContinue) {
-    # opencode.json / tui.json stay owned by software/scripts/advanced/llm/opencode/setup.js.
+    # opencode.json / cli.json stay owned by software/scripts/advanced/llm/opencode/setup.js.
     $opencodeConfigDir = Join-Path (Join-Path $env:USERPROFILE ".config") "opencode"
     if (-not (Test-Path $opencodeConfigDir)) {
         New-Item -Path $opencodeConfigDir -ItemType Directory -Force | Out-Null

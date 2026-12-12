@@ -230,7 +230,7 @@ function resolveSharedMcpServers(servers, isMac, client) {
 
 /**
  * Translates ONE server entry from the standard `mcpServers` shape (used by
- * Claude / Copilot / Gemini) into the opencode-native `mcp` shape. Handles:
+ * Claude / Copilot / Gemini) into OpenCode 2's native `mcp.servers` shape. Handles:
  *
  *   Local stdio (standard `{ command, args, env }`) →
  *     `{ type: "local", command: [command, ...args], environment: env, enabled: true }`
@@ -248,16 +248,17 @@ function resolveSharedMcpServers(servers, isMac, client) {
 function _translateToOpencodeMcp(entry) {
   if (entry && typeof entry === "object") {
     if (typeof entry.command === "string") {
-      /** @type {string[]} CLI tokens — opencode expects a single array, not [command, args]. */
-      const command = [entry.command, ...(Array.isArray(entry.args) ? entry.args : [])];
+      /** @type {string[]} CLI tokens — OpenCode expects one array containing the executable and args. */
+      const command = Array.isArray(entry.command) ? entry.command : [entry.command, ...(Array.isArray(entry.args) ? entry.args : [])];
       /** @type {Record<string, any>} */
-      const out = { type: "local", command, enabled: true };
-      if (entry.env && typeof entry.env === "object") out.environment = entry.env;
+      const out = { type: "local", command, disabled: entry.enabled === false || entry.disabled === true };
+      if (entry.environment && typeof entry.environment === "object") out.environment = entry.environment;
+      else if (entry.env && typeof entry.env === "object") out.environment = entry.env;
       return out;
     }
     if (typeof entry.url === "string") {
       /** @type {Record<string, any>} */
-      const out = { type: "remote", url: entry.url, enabled: true };
+      const out = { type: "remote", url: entry.url, disabled: entry.enabled === false || entry.disabled === true };
       if (entry.headers && typeof entry.headers === "object") out.headers = entry.headers;
       return out;
     }
@@ -267,8 +268,8 @@ function _translateToOpencodeMcp(entry) {
 }
 
 /**
- * Translates a whole `name → standard-config` map into a `name → opencode-config`
- * map suitable for writing under `opencode.json::mcp`. Thin loop on top of
+ * Translates a whole `name → standard-config` map into an OpenCode 2 server map
+ * suitable for writing under `opencode.json::mcp.servers`. Thin loop on top of
  * `_translateToOpencodeMcp` so the per-CLI deploy stays one line.
  *
  * @param {Record<string, any>} servers - Standard-shape map (e.g. result of `loadSharedMcpServers`).
@@ -284,10 +285,83 @@ function translateMcpServersForOpencode(servers) {
 }
 
 /**
+ * Maps V1 permission action names to their OpenCode 2 equivalents.
+ * @param {string} action - V1 permission action.
+ * @returns {string} V2 permission action.
+ */
+function _opencodeV2PermissionAction(action) {
+  return { bash: "shell", task: "subagent", write: "edit", patch: "edit" }[action] || action;
+}
+
+/**
+ * Converts a V1 permission value into ordered OpenCode 2 rules.
+ * @param {string | Record<string, any> | undefined} permission - V1 permission setting.
+ * @returns {Array<{action: string, resource: string, effect: string}>} V2 permission rules.
+ * @throws {TypeError} If a V1 permission has an unsupported shape or effect.
+ */
+function _opencodeV2PermissionRules(permission) {
+  if (permission === undefined || permission === "allow") return [];
+  /** @type {Array<{action: string, resource: string, effect: string}>} */
+  const rules = [];
+  /** Append one validated OpenCode 2 permission rule. @param {string} action @param {string} resource @param {string} effect @returns {void} */
+  const addRule = (action, resource, effect) => {
+    if (!["allow", "deny", "ask"].includes(effect)) throw new TypeError("V1 permission effects must be allow, deny, or ask");
+    rules.push({ action: _opencodeV2PermissionAction(action), resource, effect });
+  };
+  if (typeof permission === "string") {
+    addRule("*", "*", permission);
+    return rules;
+  }
+  if (!permission || typeof permission !== "object" || Array.isArray(permission)) {
+    throw new TypeError("V1 permission settings must be an effect string or object");
+  }
+  for (const [action, setting] of Object.entries(permission)) {
+    if (typeof setting === "string") {
+      addRule(action, "*", setting);
+      continue;
+    }
+    if (!setting || typeof setting !== "object" || Array.isArray(setting)) {
+      throw new TypeError("V1 permission rules must map actions to effects or resource maps");
+    }
+    for (const [resource, effect] of Object.entries(setting)) addRule(action, resource, effect);
+  }
+  return rules;
+}
+
+/**
+ * Converts V1 agent fields into their OpenCode 2 counterparts.
+ * @param {Record<string, any>} agents - V1 agent map.
+ * @returns {Record<string, any>} V2 agent map.
+ * @throws {TypeError} If an agent entry is not an object.
+ */
+function _migrateOpencodeV1Agents(agents) {
+  if (!agents || typeof agents !== "object" || Array.isArray(agents)) throw new TypeError("V1 agents must be an object");
+  return Object.fromEntries(
+    Object.entries(agents).map(([name, entry]) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new TypeError("V1 agent entries must be objects");
+      const { prompt, disable, variant, permission, tools, ...rest } = entry;
+      if (typeof prompt === "string") rest.system = prompt;
+      if (typeof disable === "boolean") rest.disabled = disable;
+      if (typeof variant === "string" && typeof rest.model === "string") rest.model = `${rest.model}#${variant}`;
+      const permissions = [...(Array.isArray(rest.permissions) ? rest.permissions : []), ..._opencodeV2PermissionRules(permission)];
+      if (tools !== undefined) {
+        if (!tools || typeof tools !== "object" || Array.isArray(tools)) throw new TypeError("V1 agent tools must be an object");
+        for (const [tool, enabled] of Object.entries(tools)) {
+          if (typeof enabled !== "boolean") throw new TypeError("V1 agent tool values must be booleans");
+          if (!enabled) permissions.push({ action: _opencodeV2PermissionAction(tool), resource: "*", effect: "deny" });
+        }
+      }
+      if (permissions.length > 0) rest.permissions = permissions;
+      return [name, rest];
+    }),
+  );
+}
+
+/**
  * Reconciles bootstrap-owned MCP servers in a native client config file.
  * Removes every case-sensitive reserved-prefix name and exact bare registry name, including excluded entries.
  * Adds eligible servers with lowercase reserved-prefix names; preserves unrelated servers and top-level keys.
- * OpenCode overlays generated settings in the same backed-up write. No work means no write.
+ * OpenCode migrates V1 settings and overlays V2 defaults in the same backed-up write. No work means no write.
  * @param {string} targetPath - Native user config file to read, back up, and write.
  * @param {Record<string, any>} [managedConfig={}] - Other managed top-level settings.
  * @param {"standard" | "opencode"} [format="standard"] - Native MCP schema.
@@ -349,11 +423,92 @@ async function deploySharedMcpServers(targetPath, managedConfig = {}, format = "
     return;
   /** @type {Record<string, any>} Existing top-level settings with managed settings overlaid. */
   const merged = { ...existing, ...managedConfig };
-  if (key in existing || Object.keys(servers).length > 0) {
-    merged[key] = {
-      ...preserved,
-      ...(format === "opencode" ? translateMcpServersForOpencode(namedServers) : namedServers),
+  if (format === "opencode") {
+    /** Check whether a configuration value is a non-array object. @param {unknown} value @returns {boolean} */
+    const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+    for (const key of ["provider", "providers", "agent", "agents", "experimental", "compaction", "tools"]) {
+      if (existing[key] !== undefined && !isRecord(existing[key])) throw new TypeError(`OpenCode ${key} config must be an object`);
+    }
+    if (existing.plugins !== undefined && !Array.isArray(existing.plugins)) throw new TypeError("OpenCode plugins must be an array");
+    if (existing.permissions !== undefined && !Array.isArray(existing.permissions))
+      throw new TypeError("OpenCode permissions must be an array");
+
+    merged.providers = {
+      ...existing.provider,
+      ...existing.providers,
+      ...managedConfig.providers,
     };
+    merged.agents = {};
+    if (existing.agent) Object.assign(merged.agents, _migrateOpencodeV1Agents(existing.agent));
+    if (existing.agents) Object.assign(merged.agents, existing.agents);
+    if (managedConfig.agents) Object.assign(merged.agents, managedConfig.agents);
+
+    const managedPermissions = Array.isArray(managedConfig.permissions) ? managedConfig.permissions : [];
+    const existingPermissions = (existing.permissions || []).filter(
+      (rule) => !managedPermissions.some((managed) => JSON.stringify(managed) === JSON.stringify(rule)),
+    );
+    const legacyPermissionRules = _opencodeV2PermissionRules(existing.permission);
+    const legacyToolRules = [];
+    if (existing.tools) {
+      for (const [tool, enabled] of Object.entries(existing.tools)) {
+        if (typeof enabled !== "boolean") throw new TypeError("V1 tool settings must be booleans");
+        if (!enabled) legacyToolRules.push({ action: _opencodeV2PermissionAction(tool), resource: "*", effect: "deny" });
+      }
+    }
+    merged.permissions = [...managedPermissions, ...legacyPermissionRules, ...legacyToolRules, ...existingPermissions];
+
+    const experimental = { ...existing.experimental, ...managedConfig.experimental };
+    delete experimental.batch_tool;
+    delete experimental.disable_paste_summary;
+    merged.experimental = experimental;
+    const compaction = { ...existing.compaction };
+    delete compaction.prune;
+    delete compaction.reserved;
+    merged.compaction = { ...compaction, ...managedConfig.compaction };
+
+    const plugins = [...(existing.plugins || []), ...(managedConfig.plugins || [])];
+    const seenPlugins = new Set();
+    merged.plugins = plugins.filter((plugin) => {
+      const key = typeof plugin === "string" ? plugin : JSON.stringify(plugin);
+      if (seenPlugins.has(key)) return false;
+      seenPlugins.add(key);
+      return true;
+    });
+    for (const legacyKey of ["agent", "autoupdate", "lsp", "permission", "plugin", "provider", "small_model", "subagent_depth", "tools"]) {
+      delete merged[legacyKey];
+    }
+  }
+  if (format === "opencode") {
+    let existingMcp = {};
+    if (existing.mcp !== undefined) {
+      if (!existing.mcp || typeof existing.mcp !== "object" || Array.isArray(existing.mcp)) {
+        throw new TypeError("OpenCode MCP config must be an object");
+      }
+      existingMcp = existing.mcp;
+    }
+    let existingServers = existingMcp;
+    if (existingMcp.servers !== undefined) {
+      if (!existingMcp.servers || typeof existingMcp.servers !== "object" || Array.isArray(existingMcp.servers)) {
+        throw new TypeError("OpenCode MCP servers must be an object");
+      }
+      existingServers = existingMcp.servers;
+    }
+    const preservedServers = Object.fromEntries(
+      Object.entries(existingServers)
+        .filter(([name]) => name !== "servers" && !name.startsWith(SHARED_MCP_NAME_PREFIX) && !bareNames.has(name))
+        .map(([name, entry]) => [name, _translateToOpencodeMcp(entry)]),
+    );
+    const mcpSettings = {};
+    if (existingMcp.servers) Object.assign(mcpSettings, existingMcp);
+    merged.mcp = {
+      ...mcpSettings,
+      servers: {
+        ...preservedServers,
+        ...translateMcpServersForOpencode(namedServers),
+      },
+    };
+  } else if (key in existing || Object.keys(servers).length > 0) {
+    merged[key] = { ...preserved, ...namedServers };
   }
   log(`>> MCP: deploying ${Object.keys(servers).length} shared server(s):`, targetPath);
   await backupConfigFile(targetPath);
@@ -835,17 +990,13 @@ const LLM_COPILOT_MODEL_EXTENSIONS = {
 };
 
 /**
- * Whether opencode's DEFAULT agent (`build`) gets a PINNED GitHub Copilot model.
+ * Whether OpenCode's default `build` agent gets a pinned GitHub Copilot model.
  *
- * OFF on purpose. `build` is the agent opencode starts every session on, so a `model`
- * there does not act as a default — it acts as an override the model picker cannot beat:
- * the agent's own model wins on every turn, so a model chosen in the TUI is discarded the
- * moment `build` runs. With the pin off, the `build` row resolves to `null` and no
- * `agent.build` key is written at all, leaving opencode on whatever the user selected.
+ * This stays off because pinning `agents.build.model` overrides the model selected in the CLI.
+ * With the pin off, the generator omits that agent model and respects the selected model.
  *
- * Flip to `true` to hand opencode a fixed default again — `build` then pins
- * `OPENCODE_PINNED_DEFAULT_MODEL`. Roles a user invokes deliberately (`plan`, `review`,
- * `local`) keep their pins either way; only the always-on default is gated here.
+ * Set this to `true` to pin `OPENCODE_PINNED_DEFAULT_MODEL` for the default agent.
+ * Explicit `plan`, `review`, and `local` agent models remain pinned.
  * @type {boolean}
  */
 const IS_OPENCODE_DEFAULT_MODEL_PINNED = false;
@@ -881,24 +1032,22 @@ const LLM_LOCAL_AGENT_MODELS = _getOllamaTierModels("agent", "largestFirst");
  * inside one CLI's setup.js.
  *
  * A value is **the object that CLI needs, verbatim**, or `null` when that CLI has no
- * per-agent model surface. Only opencode has one today (`agent` in `opencode.json`,
+ * per-agent model surface. Only OpenCode has one today (`agents` in `opencode.json`,
  * https://opencode.ai/docs/agents/). Claude Code, Copilot CLI, and Gemini CLI pick their
  * model globally or interactively, so their entries are `null` — an explicit "known to be
  * unsupported", not a gap. A consumer MUST treat `null`/missing as "write nothing":
  * inventing a shape for a CLI that has no such key is how a config file becomes invalid.
  *
- * Permissions normally inherit the top-level `permission: "allow"`. The `general`
- * dispatcher explicitly permits `task` so OpenCode does not inject a child-session
- * deny; it leaves the model inherited. The `review` role retains its edit deny.
+ * OpenCode 2 uses ordered `permissions` rules. The `general` dispatcher explicitly
+ * permits `subagent` and inherits its model. The `review` role retains its edit deny.
  *
  * The `local` opencode entry carries `models` (a preference list) instead of `model`,
  * because the winning tag depends on which Ollama host is reachable at setup time.
  * `resolveOpencodeAgentConfig()` turns it into a concrete `model` and drops the agent
  * entirely when nothing local is reachable.
  *
- * `build`'s opencode entry is additionally gated on `IS_OPENCODE_DEFAULT_MODEL_PINNED`,
- * which is OFF: pinning a model on the agent opencode starts every session on overrides
- * the TUI picker rather than seeding it. `null` there means "no pin", not "unsupported".
+ * `build`'s OpenCode entry is gated on `IS_OPENCODE_DEFAULT_MODEL_PINNED`, which is off.
+ * Pinning its model overrides the selected model instead of setting a default. `null` means no pin.
  *
  * @type {Record<string, Record<string, object|null>>}
  */
@@ -907,16 +1056,14 @@ const AGENT_TO_MODEL_MAP = {
     claude: null,
     copilot: null,
     gemini: null,
-    // Gated on IS_OPENCODE_DEFAULT_MODEL_PINNED — `null` (the documented "write nothing"
-    // value) when the pin is off, so opencode.json carries no `agent.build` and the model
-    // picked in the TUI stands instead of being overridden on every turn.
+    // When the pin is off, V2 config omits `agents.build.model` and respects the selected model.
     opencode: IS_OPENCODE_DEFAULT_MODEL_PINNED ? { mode: "primary", model: OPENCODE_PINNED_DEFAULT_MODEL } : null,
   },
   general: {
     claude: null,
     copilot: null,
     gemini: null,
-    opencode: { permission: { task: "allow" } },
+    opencode: { permissions: [{ action: "subagent", resource: "*", effect: "allow" }] },
   },
   plan: {
     claude: null,
@@ -932,7 +1079,10 @@ const AGENT_TO_MODEL_MAP = {
       description: "Review code for correctness, regressions, security issues, and missing tests.",
       mode: "subagent",
       model: `${LLM_COPILOT_PROVIDER_ID}/claude-opus-4.8`,
-      permission: { edit: "deny", bash: "allow" },
+      permissions: [
+        { action: "edit", resource: "*", effect: "deny" },
+        { action: "shell", resource: "*", effect: "allow" },
+      ],
     },
   },
   local: {
@@ -948,19 +1098,19 @@ const AGENT_TO_MODEL_MAP = {
 };
 
 /**
- * Resolves `AGENT_TO_MODEL_MAP` into opencode's `agent` config object.
+ * Resolves `AGENT_TO_MODEL_MAP` into OpenCode 2's `agents` config object.
  *
  * Two things happen here that a raw map read cannot do:
  *   1. A `models` preference list (the `local` agent) collapses to the first
  *      `<providerId>/<tag>` actually served by a discovered provider. No match →
- *      the agent is dropped, so opencode never offers an agent whose model 404s.
+ *      the agent is dropped, so OpenCode never offers an agent whose model is unreachable.
  *   2. Roles whose opencode value is `null` are skipped.
  * Model-less entries pass through so built-in agents retain model inheritance.
  *
- * Returns `{}` when nothing resolves, letting the caller omit the `agent` key entirely.
+ * Returns `{}` when nothing resolves, letting the caller omit generated role agents.
  *
  * @param {Array<{id: string, models: Array<{name: string}>}>} [providersArray=[]] - Discovered Ollama providers, as returned by `getOllamaProviderInputs()`.
- * @returns {Record<string, object>} opencode-shaped `agent` map; may be empty.
+ * @returns {Record<string, object>} OpenCode 2-shaped `agents` map; may be empty.
  */
 function resolveOpencodeAgentConfig(providersArray = []) {
   /** @type {Record<string, object>} */

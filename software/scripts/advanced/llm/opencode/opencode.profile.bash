@@ -1,9 +1,8 @@
 # opencode: wrapper around the `opencode` binary.
 #
 # Ergonomic shortcut: when called with exactly one argument that resolves to a
-# readable file, rewrite to `opencode --prompt "$(cat <file>)"` so the file
-# contents are sent as the initial prompt instead of opencode treating the
-# path as a positional `project` arg. All other invocations passthrough.
+# readable file, send its contents as OpenCode 2's positional initial prompt.
+# All other invocations pass through unchanged.
 # SOURCE | software/bootstrap/common-functions.bash
 function opencode() {
   if ! type -P opencode > /dev/null 2>&1; then
@@ -17,12 +16,7 @@ function opencode() {
     return 1
   fi
 
-  # TODO: EXPERIMENTAL Code Mode in OpenCode 1.19.3; recheck this flag when upstream stabilizes it.
-  # Keep the default local to this invocation; an explicit 0 disables it.
-  local OPENCODE_EXPERIMENTAL_CODE_MODE="${OPENCODE_EXPERIMENTAL_CODE_MODE:-1}"
-  export OPENCODE_EXPERIMENTAL_CODE_MODE
-
-  # OpenCode 1.19.5 reads this process flag for Bash calls without an explicit timeout.
+  # OpenCode 2 reads this process flag for Bash calls without an explicit timeout.
   # Keep caller overrides and avoid changing the parent shell's environment.
   local OPENCODE_EXPERIMENTAL_BASH_DEFAULT_TIMEOUT_MS="${OPENCODE_EXPERIMENTAL_BASH_DEFAULT_TIMEOUT_MS:-1200000}"
   export OPENCODE_EXPERIMENTAL_BASH_DEFAULT_TIMEOUT_MS
@@ -36,7 +30,7 @@ function opencode() {
     fi
 
     # Single-arg + arg is a readable file -> pipe contents in as the prompt.
-    command opencode --prompt "$(command cat "$1")"
+    command opencode "$(command cat "$1")"
     return
   fi
 
@@ -45,13 +39,13 @@ function opencode() {
 
 alias op='opencode'
 
-# opencode_edit: open the ~/.config/opencode/ config dir (opencode.json, tui.json, AGENTS.md, commands/) in the editor
+# opencode_edit: open the ~/.config/opencode/ config dir (opencode.json, cli.json, AGENTS.md, commands/) in the editor
 function opencode_edit() {
   if is_help_arg "${1:-}"; then
     printf '%s\n' "opencode_edit: open ~/.config/opencode/ in the editor via view_file
   Usage: opencode_edit
 
-Opens the whole ~/.config/opencode/ config dir so opencode.json, tui.json,
+Opens the whole ~/.config/opencode/ config dir so opencode.json, cli.json,
 AGENTS.md, and commands/ are all reachable in the same session.
 
 Files inside ~/.config/opencode/ worth knowing about:
@@ -60,10 +54,10 @@ Files inside ~/.config/opencode/ worth knowing about:
                      tool_output truncation. \$schema:
                      https://opencode.ai/config.json. Managed defaults are
                      seeded by opencode/setup.js.
-  tui.json         - keybindings + TUI behavior (mouse capture, scroll speed,
+  cli.json         - OpenCode 2 keybindings + terminal behavior (mouse, scroll speed,
                      attention/notifications). Generated from
                      software/scripts/advanced/llm/opencode/opencode-keys.common.jsonc
-                     and the inline TUI defaults in opencode/setup.js.
+                     and the native OpenCode 2 settings in opencode/setup.js.
   AGENTS.md        - user-level engineering rules (sourced from
                      software/scripts/advanced/llm/_common/v_current/instructions.md).
   commands/*.md    - slash command definitions, symlinked from

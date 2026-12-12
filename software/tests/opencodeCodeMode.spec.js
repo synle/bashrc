@@ -1,4 +1,4 @@
-/** Verifies OpenCode wrapper defaults, prompt forwarding, and model refresh gating. */
+/** Verifies the OpenCode 2 wrapper forwards positional prompts and aliases. */
 
 import fs from "fs";
 import os from "os";

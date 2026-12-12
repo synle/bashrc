@@ -87,15 +87,15 @@ describe("AI CLI keymap parity — HOME → BOL, END → EOL across all 4 tools"
     }
   });
 
-  it("OpenCode: input_line_home includes ctrl+a and home; input_line_end includes ctrl+e and end", async () => {
+  it("OpenCode 2: input.line.home includes ctrl+a and home; input.line.end includes ctrl+e and end", async () => {
     const keybinds = await getIndexFunction("_loadOpencodeKeybinds")(false);
-    expect(keybinds.input_line_home.split(",")).toMatchInlineSnapshot(`
+    expect(keybinds["input.line.home"].split(",")).toMatchInlineSnapshot(`
       [
         "ctrl+a",
         "home",
       ]
     `);
-    expect(keybinds.input_line_end.split(",")).toMatchInlineSnapshot(`
+    expect(keybinds["input.line.end"].split(",")).toMatchInlineSnapshot(`
       [
         "ctrl+e",
         "end",

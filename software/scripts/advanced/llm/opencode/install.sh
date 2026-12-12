@@ -10,12 +10,27 @@
 # step for the Windows side. See CLAUDE.md "LLM CLIs" exception for the policy.
 printf '%s\n' '> Installing opencode'
 
-printf '%s' '>> opencode >> Installing latest as canonical command >> '
-if npm_install_global opencode-ai@latest opencode; then
-  printf '%s\n' 'Success'
-else
-  printf '%s\n' 'Error (non-fatal)'
+printf '%s' '>> opencode >> Installing OpenCode 2.5.1 as canonical command >> '
+npm_install_global @opencode/cli@2.5.1 opencode @opencode/cli true
+
+opencode_binary=$(type -P opencode 2> /dev/null || true)
+opencode_version=''
+if [ -n "$opencode_binary" ]; then
+  opencode_version=$("$opencode_binary" --version 2> /dev/null || true)
 fi
+case "$opencode_version" in
+2.*)
+  printf '%s\n' ">> opencode >> Verified OpenCode 2: $opencode_version"
+  if npm_uninstall_global opencode-ai; then
+    printf '%s\n' '>> opencode >> Removed legacy OpenCode 1 package'
+  else
+    printf '%s\n' '>> opencode >> Legacy OpenCode 1 package removal failed' >&2
+  fi
+  ;;
+*)
+  printf '%s\n' ">> opencode >> OpenCode 2 verification failed; kept legacy package: ${opencode_version:-unavailable}" >&2
+  ;;
+esac
 
 # Refresh the model catalog only when explicitly requested.
 if ((IS_REFRESH_MODE)) && has_persistent_binary opencode > /dev/null; then

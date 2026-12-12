@@ -1,8 +1,11 @@
-/** Verifies deployed persona hooks reinforce chat style without rewriting policy artifacts. */
+/** Verifies the OpenCode 2 persona plugin ports shared chat-mode behavior. */
 import { beforeAll, describe, expect, it } from "vitest";
 import vm from "vm";
 import fs from "fs";
 import { fileSystem, getIndexFunction, loadScriptHelpers, setSandboxGlobal } from "./setup.js";
+
+/** Generated V2 plugin entry point. */
+const PLUGIN_PATH = "/mock/home/.config/opencode/plugins/sy-persona-reminder/index.ts";
 
 beforeAll(() => {
   loadScriptHelpers("software/scripts/advanced/llm/opencode/setup.js");
@@ -111,7 +114,7 @@ describe("OpenCode persona reinforcement", () => {
     await hooks["chat.message"]({ sessionID: "one" }, status);
     expect(status.parts[1].text).toContain("ultracave");
     await hooks["experimental.chat.system.transform"]({ sessionID: "one" }, output);
-    expect((output.system).length).toMatchInlineSnapshot(`2`);
+    expect(output.system.length).toMatchInlineSnapshot(`2`);
     expect(output.system[1]).toContain('mode="ultracave"');
   });
 
@@ -128,7 +131,7 @@ describe("OpenCode persona reinforcement", () => {
     await hooks["experimental.session.compacting"]({}, output);
     await hooks["experimental.session.compacting"]({}, output);
 
-    expect((output.context).length).toMatchInlineSnapshot(`2`);
+    expect(output.context.length).toMatchInlineSnapshot(`2`);
     expect(output.context[0]).toMatchInlineSnapshot(`"Keep unfinished work"`);
     expect(output.context[1]).toContain("Caveman Speak");
   });

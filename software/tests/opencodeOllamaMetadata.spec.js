@@ -6,21 +6,19 @@ import path from "path";
 import vm from "vm";
 import { execFileSync } from "child_process";
 import { beforeAll, describe, expect, it } from "vitest";
-import { getIndexFunction, loadScriptHelpers } from "./setup.js";
+import { fileSystem, getIndexFunction, loadScriptHelpers, setSandboxGlobal } from "./setup.js";
 
 const OPENCODE_INSTALL_SCRIPT = path.resolve("software/scripts/advanced/llm/opencode/install.sh");
 const OPENCODE_PROFILE = path.resolve("software/scripts/advanced/llm/opencode/opencode.profile.bash");
-const OPENCODE_MIGRATION_SCRIPT = path.resolve("software/scripts/advanced/llm/migrate-opencode-v2.standalone.js");
-
-// TODO: Remove this migration regression test with the standalone migration script.
 
 /**
- * Loads the migration script with real filesystem operations against a temporary home.
+ * Loads the integrated preview-prefix cleanup with real filesystem operations.
  * @param {string} fakeHome - Temporary home root for the migration.
- * @returns {Record<string, any>} Script sandbox containing `doWork`.
+ * @returns {Record<string, any>} Sandbox containing the cleanup callback.
  */
-function loadOpencodeMigrationSandbox(fakeHome) {
-  const source = fs.readFileSync(OPENCODE_MIGRATION_SCRIPT, "utf-8").replace(/^(const|let|var) /gm, "var ");
+function loadOpencodePreviewCleanupSandbox(fakeHome) {
+  const cleanup = getIndexFunction("_retireLegacyOpencodePreviewInstall").toString();
+  const source = `${cleanup}\nthis.doWork = _retireLegacyOpencodePreviewInstall;`;
   const sandbox = {
     BASE_HOMEDIR_LINUX: fakeHome,
     IS_DRY_RUN: false,
@@ -41,18 +39,20 @@ function loadOpencodeMigrationSandbox(fakeHome) {
 function runOpencodeInstall(refreshMode) {
   const tempFolder = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-install-"));
   const v2BinaryPath = path.join(tempFolder, "home/.local/bin/opencode");
-  const installedPackagePath = path.join(tempFolder, "home/.local/lib/node_modules/opencode-ai");
+  const installedPackagePath = path.join(tempFolder, "home/.local/lib/node_modules/@opencode/cli");
   const npmMarkerPath = path.join(tempFolder, "npm-args");
   fs.mkdirSync(path.dirname(v2BinaryPath), { recursive: true });
   fs.mkdirSync(installedPackagePath, { recursive: true });
-  fs.writeFileSync(path.join(installedPackagePath, "package.json"), '{"name":"opencode-ai","version":"1.19.3"}');
-  fs.writeFileSync(v2BinaryPath, "#!/bin/bash\nprintf 'v2:%s\\n' \"$*\"\n");
+  fs.writeFileSync(path.join(installedPackagePath, "package.json"), '{"name":"@opencode/cli","version":"2.5.1"}');
+  fs.writeFileSync(v2BinaryPath, "#!/bin/bash\nprintf '2.5.1\\n'\n");
   fs.chmodSync(v2BinaryPath, 0o755);
   const script = [
     `HOME=${JSON.stringify(path.join(tempFolder, "home"))}`,
     `IS_REFRESH_MODE=${refreshMode ? 1 : 0}`,
     `BASHRC_TEMP_DIR=${JSON.stringify(tempFolder)}`,
-    `function npm_install_global() { printf '%s %s' "$*" > ${JSON.stringify(npmMarkerPath)}; }`,
+    `PATH=${JSON.stringify(path.join(tempFolder, "home/.local/bin"))}:$PATH`,
+    `function npm_install_global() { printf '%s' "$*" > ${JSON.stringify(npmMarkerPath)}; }`,
+    `function npm_uninstall_global() { printf '%s' "$*" > ${JSON.stringify(path.join(tempFolder, "uninstall-args"))}; }`,
     "function has_persistent_binary() { return 0; }",
     `function opencode() { printf '%s' "$*" > ${JSON.stringify(path.join(tempFolder, "stable-args"))}; }`,
     `source ${JSON.stringify(OPENCODE_INSTALL_SCRIPT)}`,
@@ -63,6 +63,9 @@ function runOpencodeInstall(refreshMode) {
     return {
       npm: fs.existsSync(npmMarkerPath) ? fs.readFileSync(npmMarkerPath, "utf-8") : "",
       stable: fs.existsSync(path.join(tempFolder, "stable-args")) ? fs.readFileSync(path.join(tempFolder, "stable-args"), "utf-8") : "",
+      uninstall: fs.existsSync(path.join(tempFolder, "uninstall-args"))
+        ? fs.readFileSync(path.join(tempFolder, "uninstall-args"), "utf-8")
+        : "",
     };
   } finally {
     fs.rmSync(tempFolder, { recursive: true, force: true });

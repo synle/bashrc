@@ -14,7 +14,7 @@ const CLIENTS = [
   { cli: "gemini", json: [".gemini/settings.json", ".gemini/keybindings.json"], markdown: [".gemini/GEMINI.md"] },
   {
     cli: "opencode",
-    json: [".config/opencode/opencode.json", ".config/opencode/opencode.jsonc", ".config/opencode/tui.json"],
+    json: [".config/opencode/opencode.json", ".config/opencode/opencode.jsonc", ".config/opencode/cli.json", ".config/opencode/tui.json"],
     markdown: [".config/opencode/AGENTS.md"],
   },
   {

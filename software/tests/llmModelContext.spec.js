@@ -56,7 +56,7 @@ describe("Other clients retain native or user-owned context metadata", () => {
 
     try {
       const config = getIndexFunction("_buildOpencodeConfig")([]);
-      expect(JSON.parse(JSON.stringify(config.provider["github-copilot"].models))).toMatchInlineSnapshot(`
+      expect(JSON.parse(JSON.stringify(config.providers["github-copilot"].models))).toMatchInlineSnapshot(`
         {
           "catalog-model": {
             "name": "github-copilot / catalog-model",

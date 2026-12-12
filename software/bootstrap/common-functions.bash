@@ -330,12 +330,14 @@ function _npm_global_declares_bin() {
   node -e 'const b = require(process.argv[1]).bin; process.exit(b && (typeof b === "string" || Object.keys(b).length > 0) ? 0 : 1)' "$pkg_json" 2> /dev/null
 }
 
-# npm_install_global <pkg> [binary] - Installs an npm package globally. Skips if already installed.
+# npm_install_global <pkg> [binary] [approved script package] [require package tree] - Installs a global npm package; skips a healthy install.
 #   pkg:    npm package name (e.g. @google/gemini-cli, yarn). If no `@<version>`
 #           suffix is present, `@latest` is auto-appended so we always re-fetch
 #           the npm "latest" dist-tag on refresh runs (the leading `@` of scoped
 #           packages is excluded from the suffix check).
 #   binary: binary name to check (defaults to last segment of pkg, e.g. gemini-cli from @google/gemini-cli)
+#   approved script package: exact package allowed to run its lifecycle script, or empty to use npm defaults
+#   require package tree: set true to require this package and any numeric pinned version to own the binary
 # Returns early (no removal, no npm call) when $HOME/.local/bin/<binary>,
 # $HOME/.local/share/<binary>, and/or $HOME/.local/lib/node_modules/<pkg> exist and none of
 # the present paths is stale per is_path_stale() (2 weeks, or always under IS_REFRESH_MODE) —
@@ -351,16 +353,21 @@ function _npm_global_declares_bin() {
 # When IS_FORCE_REFRESH=1 (and target is stale on the unix side, or unconditionally on Windows),
 # re-runs `npm install -g <pkg>` which re-fetches the npm "latest" dist-tag so callers like
 # gemini / opencode / yarn / clasp pick up upstream releases.
-# Core implementation function accepting 3 arguments: pkg, bin (optional), and always_latest (boolean: true/false)
-# Core implementation function accepting 3 arguments: pkg, bin (optional), and always_latest (boolean)
+# Core implementation accepts pkg, bin, always_latest, an exact script approval, and a package-tree requirement.
 function _npm_install_global() {
   local pkg="$1"
   local bin="${2:-${pkg##*/}}"
   local always_latest="${3:-false}"
+  local approved_script_package="${4:-}"
+  local require_package_tree="${5:-false}"
 
   # Auto-tag with @latest when no version is pinned
   local _check_pkg="${pkg#@}"
   [[ "$_check_pkg" != *@* ]] && pkg="${pkg}@latest"
+  if [ -n "$approved_script_package" ] && [ "${pkg%@*}" != "$approved_script_package" ]; then
+    printf '%s\n' "Refusing lifecycle-script approval for a different npm package: $approved_script_package" >&2
+    return 2
+  fi
 
   # Freshness gate — bail out *before* the destructive removals below when the existing
   # install is still fresh. Three paths matter: npm drops the launcher in ~/.local/bin,
@@ -398,7 +405,24 @@ function _npm_install_global() {
   if [ ! -e "$_bin_path" ] && [ ! -L "$_bin_path" ] && _npm_global_declares_bin "$_lib_path"; then
     _launcher_missing=1
   fi
-  if ((_present)) && ! ((_stale)) && ! ((_launcher_missing)) && ! binary_arch_mismatch "$_bin_path"; then
+  local _package_missing=0
+  if is_truthy "$require_package_tree"; then
+    if [ ! -e "$_lib_path" ] && [ ! -L "$_lib_path" ]; then
+      _package_missing=1
+    else
+      local _requested_version="${pkg##*@}" _installed_version=""
+      case "$_requested_version" in
+      *[!0-9.]* | "") ;;
+      *)
+        if [ -f "$_lib_path/package.json" ] && type -P node > /dev/null 2>&1; then
+          _installed_version=$(node -e 'const p=require(process.argv[1]); process.stdout.write(p.version || "")' "$_lib_path/package.json" 2> /dev/null || true)
+        fi
+        [ "$_installed_version" = "$_requested_version" ] || _package_missing=1
+        ;;
+      esac
+    fi
+  fi
+  if ((_present)) && ! ((_stale)) && ! ((_launcher_missing)) && ! ((_package_missing)) && ! binary_arch_mismatch "$_bin_path"; then
     printf '%s\n' ">> $pkg >> Installing with npm global >> Skipped (not stale: $_fresh_path)"
     return 0
   fi
@@ -436,9 +460,12 @@ function _npm_install_global() {
     local _action="Installing"
     [ -n "$_resolved" ] && _action="Refreshing"
     printf '%s' ">> $pkg >> ${_action} with npm global >> "
+    local npm_args=(install -g --prefix "$HOME/.local")
+    [ -n "$approved_script_package" ] && npm_args+=("--allow-scripts=$approved_script_package")
+    npm_args+=("$pkg")
     if (
       [ -n "$_native_node_dir" ] && export PATH="$_native_node_dir:$PATH"
-      run_native npm install -g --prefix "$HOME/.local" "$pkg"
+      run_native npm "${npm_args[@]}"
     ) < /dev/null >> "$BASHRC_TEMP_DIR/fullsetup.log" 2>&1; then
       printf '%s\n' "Success"
     else
@@ -457,7 +484,9 @@ function _npm_install_global() {
       local _winaction="Installing"
       ((_win_present)) && _winaction="Refreshing"
       printf '%s' ">> $pkg >> ${_winaction} with npm global (Windows) >> "
-      if cmd.exe /c "npm install -g $pkg" < /dev/null >> "$BASHRC_TEMP_DIR/fullsetup.log" 2>&1; then
+      local windows_script_flag=""
+      [ -n "$approved_script_package" ] && windows_script_flag="--allow-scripts=$approved_script_package "
+      if cmd.exe /c "npm install -g ${windows_script_flag}$pkg" < /dev/null >> "$BASHRC_TEMP_DIR/fullsetup.log" 2>&1; then
         printf '%s\n' "Success"
       else
         printf '%s\n' "Error"
@@ -492,9 +521,9 @@ function npm_uninstall_global() {
   return "$failed"
 }
 
-# Public wrapper preserving original name, defaulting always_latest to true
+# Public wrapper installs the newest requested version by default and allows only an exact optional lifecycle-script package.
 function npm_install_global() {
-  _npm_install_global "$1" "$2" "true"
+  _npm_install_global "$1" "$2" "true" "${3:-}" "${4:-false}"
 }
 
 # has_persistent_binary <name> - Returns 0 (true) when the binary is found in PATH and is NOT

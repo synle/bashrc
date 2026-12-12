@@ -34,7 +34,7 @@ const targets = {
   claude: [".claude/settings.json", ".claude/keybindings.json", ".claude/CLAUDE.md", ".claude.json"],
   copilot: [".copilot/settings.json", ".copilot/mcp-config.json", ".copilot/copilot-instructions.md"],
   gemini: [".gemini/settings.json", ".gemini/keybindings.json", ".gemini/GEMINI.md"],
-  opencode: [".config/opencode/opencode.json", ".config/opencode/opencode.jsonc", ".config/opencode/tui.json", ".config/opencode/AGENTS.md"],
+  opencode: [".config/opencode/opencode.json", ".config/opencode/opencode.jsonc", ".config/opencode/cli.json", ".config/opencode/tui.json", ".config/opencode/AGENTS.md"],
   pi: [".pi/agent/settings.json", ".pi/agent/keybindings.json", ".pi/agent/models.json", ".pi/agent/mcp.json", ".pi/agent/AGENTS.md", ".pi/agent/APPEND_SYSTEM.md"],
 };
 try {

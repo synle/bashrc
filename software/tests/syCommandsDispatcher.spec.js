@@ -23,7 +23,7 @@ beforeEach(() => {
     fs.writeFileSync(stubPath, `#!/usr/bin/env bash\nprintf '${cli}'\nfor a in "$@"; do printf ' [%s]' "$a"; done\nprintf '\\n'\n`);
     fs.chmodSync(stubPath, 0o755);
   }
-  // is_help_arg is a function the partial calls — provide a minimal definition
+  // is_help_arg is a function the partial calls; provide a minimal definition
   // so we don't have to load the entire common-functions.bash for these tests.
   fs.writeFileSync(
     path.join(sandbox, "helpers.bash"),
@@ -56,7 +56,7 @@ describe("sy-commands dispatcher", () => {
   it("defines sy-<name> for each ~/sy/ai_llm/skills/sy-<name>/SKILL.md on disk", () => {
     writeCommand("foo", "prompt for foo");
     writeCommand("bar", "prompt for bar");
-    // compgen is a bash builtin — no awk/tr/single-quote pitfalls when this
+    // compgen is a bash builtin; no awk/tr/single-quote pitfalls when this
     // string gets wrapped inside the outer `bash -c '...'` invocation.
     const declared = runBash("compgen -A function sy-");
     const fns = declared.split(/\s+/).filter(Boolean);
@@ -123,7 +123,7 @@ describe("sy-commands dispatcher", () => {
   });
 
   it("errors with a hint when the prompt body file is missing", () => {
-    // No writeCommand("foo") — body is absent on purpose.
+    // No writeCommand("foo"); body is absent on purpose.
     // Manually inject a sy-foo function via the dispatcher so we can exercise the missing-body path.
     let err = "";
     try {

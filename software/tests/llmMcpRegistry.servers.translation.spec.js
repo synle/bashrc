@@ -1,4 +1,4 @@
-/** Verifies MCP translation into native OpenCode configuration. */
+/** Verifies OpenCode 2 MCP server translation. */
 import { beforeAll, describe, it, expect } from "vitest";
 import { getIndexFunction, loadScriptHelpers } from "./setup.js";
 

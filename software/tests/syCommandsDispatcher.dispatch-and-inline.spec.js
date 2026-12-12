@@ -23,7 +23,7 @@ beforeEach(() => {
     fs.writeFileSync(stubPath, `#!/usr/bin/env bash\nprintf '${cli}'\nfor a in "$@"; do printf ' [%s]' "$a"; done\nprintf '\\n'\n`);
     fs.chmodSync(stubPath, 0o755);
   }
-  // is_help_arg is a function the partial calls — provide a minimal definition
+  // is_help_arg is a function the partial calls; provide a minimal definition
   // so we don't have to load the entire common-functions.bash for these tests.
   fs.writeFileSync(
     path.join(sandbox, "helpers.bash"),
@@ -126,11 +126,11 @@ describe("sy-commands dispatch modes", () => {
   it("prints command and both boolean options before launch", () => {
     writeCommand("foo", "body");
     const native = runBash("opencode_skill_foo 2>&1 >/dev/null");
-    expect(native).toContain("Command: opencode --prompt /sy-foo");
+    expect(native).toContain("Command: opencode /sy-foo");
     expect(native).toContain("SY_SKILL_INLINE=0 (0=native skill, 1=inline SKILL.md)");
     expect(native).toContain("SY_LLM_NON_INTERACTIVE=0 (0=interactive, 1=print and exit)");
     const run = runBash("opencode_skill_run_foo 2>&1 >/dev/null");
-    expect(run).toContain("Command: opencode run --command sy-foo");
+    expect(run).toContain("Command: opencode run <SKILL.md>");
     expect(run).toContain("SY_LLM_NON_INTERACTIVE=1");
   });
 });

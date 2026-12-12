@@ -1,6 +1,6 @@
 /** Exercises persisted CLI theme outputs, selection preservation, opt-out, and rejection without user-home IO. */
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { fileSystem, getIndexFunction, loadScriptHelpers, setSandboxGlobal } from "./setup.js";
+import { fileSystem, getIndexFunction, loadScriptHelpers, mockFsExistence, setSandboxGlobal } from "./setup.js";
 
 beforeAll(() => {
   loadScriptHelpers("software/scripts/advanced/llm/pi/setup.js");
@@ -90,7 +90,7 @@ describe("OpenCode paired native themes", () => {
         "light": "#1e1e1e",
       }
     `);
-    expect((Object.keys(theme.theme)).length).toMatchInlineSnapshot(`50`);
+    expect(Object.keys(theme.theme).length).toMatchInlineSnapshot(`50`);
     expect(JSON.parse(fileSystem[`${ocHome}/.config/opencode/tui.json`]).theme).toMatchInlineSnapshot(`"sy"`);
   });
   it("preserves a foreign ID and unrelated TUI configuration", async () => {
@@ -112,8 +112,9 @@ describe("OpenCode paired native themes", () => {
   it("rejects mismatched appearances before writing the theme or TUI settings", async () => {
     fileSystem["theme/sy/opencode_light.jsonc"] = '{"theme":{"text":"#1e1e1e"}}';
     const original = JSON.stringify({ theme: "foreign" });
+    mockFsExistence[`${ocHome}/.config/opencode/tui.json`] = true;
     fileSystem[`${ocHome}/.config/opencode/tui.json`] = original;
-    await expect(getIndexFunction("_writeOpencodeTuiConfig")(ocHome, false)).rejects.toThrow("matching non-empty native role objects");
+    await expect(getIndexFunction("_writeOpencodeCliConfig")(ocHome, false)).rejects.toThrow("matching non-empty native role objects");
     expect(fileSystem[`${ocHome}/.config/opencode/tui.json`]).toBe(original);
     expect(fileSystem).not.toHaveProperty(`${ocHome}/.config/opencode/themes/sy.json`);
   });
