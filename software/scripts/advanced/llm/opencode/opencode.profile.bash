@@ -1,7 +1,7 @@
 # opencode: wrapper around the `opencode` binary.
 #
 # Ergonomic shortcut: when called with exactly one argument that resolves to a
-# readable file, send its contents as OpenCode 2's positional initial prompt.
+# readable file, send its contents through OpenCode 2's `--prompt` flag.
 # All other invocations pass through unchanged.
 function opencode() {
   if ! type -P opencode > /dev/null 2>&1; then
@@ -28,8 +28,8 @@ function opencode() {
       cache_lastrun_mark opencode-models-refresh
     fi
 
-    # Single-arg + arg is a readable file -> pipe contents in as the prompt.
-    command opencode "$(command cat "$1")"
+    # Single-arg + arg is a readable file -> pass its contents with `--prompt`.
+    command opencode --prompt "$(command cat "$1")"
     return
   fi
 

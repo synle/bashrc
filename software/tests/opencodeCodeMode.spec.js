@@ -1,4 +1,4 @@
-/** Verifies the OpenCode 2 wrapper forwards positional prompts and aliases. */
+/** Verifies the OpenCode 2 wrapper forwards file prompts through --prompt and preserves aliases. */
 
 import fs from "fs";
 import os from "os";

@@ -105,7 +105,7 @@
 #   gemini    slash    installed v0.62.0 source builds auto-executing `/name`
 #                      commands that call `activate_skill`; help documents `-i`
 #                      as executing the prompt before continuing interactively.
-#   opencode  slash    V2 interactive slash route; V2 run uses inline skill text.
+#   opencode  slash    V2 interactive route uses --prompt; V2 run uses inline skill text.
 #   pi        skill    installed v1.0.4 docs specify `/skill:name <args>` to
 #                      force-load a skill; help documents positional messages as
 #                      initial interactive prompts.
@@ -116,7 +116,7 @@ _SY_LLM_SPECS=(
   "claude||-p|slash||slash|-p"
   "copilot|-i|-p|slash|-i|slash|-p"
   "gemini|-i|-p|slash|-i||"
-  "opencode||run|slash|||"
+  "opencode|--prompt|run|slash|--prompt||"
   "pi||-p|skill||||"
 )
 

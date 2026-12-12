@@ -104,7 +104,7 @@ describe("sy-commands dispatch modes", () => {
   it("honors both boolean controls on the call-time sy-<name> family", () => {
     writeCommand("foo", "the body");
     expect(runBash("SY_SKILL_INLINE=1 sy-foo opencode 2>/dev/null")).toMatchInlineSnapshot(`"opencode [--prompt] [the body]"`);
-    expect(runBash("SY_LLM_NON_INTERACTIVE=1 sy-foo opencode 2>/dev/null")).toMatchInlineSnapshot(`"opencode [run] [--command] [sy-foo]"`);
+    expect(runBash("SY_LLM_NON_INTERACTIVE=1 sy-foo opencode 2>/dev/null")).toMatchInlineSnapshot(`"opencode [run] [the body]"`);
   });
 
   it("uses native interactive routing when both booleans are unset", () => {
@@ -126,7 +126,7 @@ describe("sy-commands dispatch modes", () => {
   it("prints command and both boolean options before launch", () => {
     writeCommand("foo", "body");
     const native = runBash("opencode_skill_foo 2>&1 >/dev/null");
-    expect(native).toContain("Command: opencode /sy-foo");
+    expect(native).toContain("Command: opencode --prompt /sy-foo");
     expect(native).toContain("SY_SKILL_INLINE=0 (0=native skill, 1=inline SKILL.md)");
     expect(native).toContain("SY_LLM_NON_INTERACTIVE=0 (0=interactive, 1=print and exit)");
     const run = runBash("opencode_skill_run_foo 2>&1 >/dev/null");
@@ -167,8 +167,8 @@ describe("sy-commands raw-prompt inline wrappers", () => {
     writeCommand("foo", "the body");
     expect(runBash("claude_skill_run_foo 2>/dev/null")).toMatchInlineSnapshot(`"claude [-p] [/sy-foo]"`);
     expect(runBash("copilot_skill_run_foo 2>/dev/null")).toMatchInlineSnapshot(`"copilot [-p] [/sy-foo]"`);
-    expect(runBash("opencode_skill_run_foo arg 2>/dev/null")).toMatchInlineSnapshot(`"opencode [run] [--command] [sy-foo] [arg]"`);
-    expect(runBash("opencode_skill_run_foo arg 2>&1 >/dev/null")).toContain("Command: opencode run --command sy-foo arg");
+    expect(runBash("opencode_skill_run_foo arg 2>/dev/null")).toBe("opencode [run] [the body\n\nArguments: arg]");
+    expect(runBash("opencode_skill_run_foo arg 2>&1 >/dev/null")).toContain("Command: opencode run <SKILL.md>");
     expect(runBash("claude_skill_run_foo arg 2>&1 >/dev/null")).toContain("Command: claude -p /sy-foo arg");
   });
 
