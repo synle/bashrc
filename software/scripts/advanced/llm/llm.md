@@ -306,8 +306,9 @@ Use OpenCode's exposed tool schema for Code Mode calls. Pi's `tools.read(...)` a
 
 ### OpenCode 2 terminal settings
 
-`opencode/setup.js` writes native terminal settings to `~/.config/opencode/cli.json`.
-It migrates supported theme and keybind values from the old `tui.json`, backs that file up, then removes it from the active config folder.
+`opencode/install.sh` removes the V1 `tui.json` and its `.bak_original` / `.bak_latest` files before installing OpenCode 2.
+This cleanup does not migrate V1 theme or keybind values; the V2 setup writes managed terminal settings to `~/.config/opencode/cli.json`.
+Other files in `~/.config/opencode/` remain untouched.
 
 | V2 terminal setting | Managed value               |
 | ------------------- | --------------------------- |

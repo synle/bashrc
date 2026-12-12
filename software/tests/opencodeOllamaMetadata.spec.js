@@ -33,25 +33,40 @@ function loadOpencodePreviewCleanupSandbox(fakeHome) {
 
 /**
  * Runs the OpenCode installer with package and binary operations stubbed.
- * @param {boolean} refreshMode - Whether the installer runs as an explicit refresh target.
- * @returns {{ stable: string, npm: string }} Stubbed command arguments.
+ * @param {{refreshMode?: boolean, seedLegacyConfig?: boolean, seedV2Config?: boolean}} [options] - Installer mode and fixture V1/V2 configuration state.
+ * @returns {{ stable: string, npm: string, uninstall: string, legacyConfigDuringInstall: string, configEntriesAfterInstall: string[] }} Observed installer effects.
  */
-function runOpencodeInstall(refreshMode) {
+function runOpencodeInstall({ refreshMode = false, seedLegacyConfig = false, seedV2Config = false } = {}) {
   const tempFolder = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-install-"));
-  const v2BinaryPath = path.join(tempFolder, "home/.local/bin/opencode");
-  const installedPackagePath = path.join(tempFolder, "home/.local/lib/node_modules/@opencode/cli");
+  const homeFolder = path.join(tempFolder, "home");
+  const v2BinaryPath = path.join(homeFolder, ".local/bin/opencode");
+  const installedPackagePath = path.join(homeFolder, ".local/lib/node_modules/@opencode/cli");
+  const configFolder = path.join(homeFolder, ".config/opencode");
+  const legacyConfigPath = path.join(configFolder, "tui.json");
   const npmMarkerPath = path.join(tempFolder, "npm-args");
+  const legacyConfigMarkerPath = path.join(tempFolder, "legacy-config-during-install");
   fs.mkdirSync(path.dirname(v2BinaryPath), { recursive: true });
   fs.mkdirSync(installedPackagePath, { recursive: true });
+  fs.mkdirSync(configFolder, { recursive: true });
   fs.writeFileSync(path.join(installedPackagePath, "package.json"), '{"name":"@opencode/cli","version":"2.5.1"}');
   fs.writeFileSync(v2BinaryPath, "#!/bin/bash\nprintf '2.5.1\\n'\n");
   fs.chmodSync(v2BinaryPath, 0o755);
+  if (seedLegacyConfig) {
+    fs.writeFileSync(legacyConfigPath, '{"theme":"legacy"}');
+    fs.writeFileSync(`${legacyConfigPath}.bak_original`, '{"theme":"legacy-original"}');
+    fs.writeFileSync(`${legacyConfigPath}.bak_latest`, '{"theme":"legacy-latest"}');
+  }
+  if (seedV2Config) {
+    fs.writeFileSync(path.join(configFolder, "cli.json"), '{"theme":{"name":"v2"}}');
+    fs.writeFileSync(path.join(configFolder, "opencode.json"), '{"providers":{"custom":{}}}');
+    fs.writeFileSync(path.join(configFolder, "user-note.txt"), "keep this");
+  }
   const script = [
-    `HOME=${JSON.stringify(path.join(tempFolder, "home"))}`,
+    `HOME=${JSON.stringify(homeFolder)}`,
     `IS_REFRESH_MODE=${refreshMode ? 1 : 0}`,
     `BASHRC_TEMP_DIR=${JSON.stringify(tempFolder)}`,
-    `PATH=${JSON.stringify(path.join(tempFolder, "home/.local/bin"))}:$PATH`,
-    `function npm_install_global() { printf '%s' "$*" > ${JSON.stringify(npmMarkerPath)}; }`,
+    `PATH=${JSON.stringify(path.join(homeFolder, ".local/bin"))}:$PATH`,
+    `function npm_install_global() { if [ -e ${JSON.stringify(legacyConfigPath)} ] || [ -L ${JSON.stringify(legacyConfigPath)} ]; then printf present > ${JSON.stringify(legacyConfigMarkerPath)}; else printf absent > ${JSON.stringify(legacyConfigMarkerPath)}; fi; printf '%s' "$*" > ${JSON.stringify(npmMarkerPath)}; }`,
     `function npm_uninstall_global() { printf '%s' "$*" > ${JSON.stringify(path.join(tempFolder, "uninstall-args"))}; }`,
     "function has_persistent_binary() { return 0; }",
     `function opencode() { printf '%s' "$*" > ${JSON.stringify(path.join(tempFolder, "stable-args"))}; }`,
@@ -66,6 +81,8 @@ function runOpencodeInstall(refreshMode) {
       uninstall: fs.existsSync(path.join(tempFolder, "uninstall-args"))
         ? fs.readFileSync(path.join(tempFolder, "uninstall-args"), "utf-8")
         : "",
+      legacyConfigDuringInstall: fs.existsSync(legacyConfigMarkerPath) ? fs.readFileSync(legacyConfigMarkerPath, "utf-8") : "",
+      configEntriesAfterInstall: fs.readdirSync(configFolder).sort(),
     };
   } finally {
     fs.rmSync(tempFolder, { recursive: true, force: true });
@@ -105,21 +122,47 @@ beforeAll(() => {
 
 describe("OpenCode Ollama metadata", () => {
   it("refreshes the upstream model catalog during an explicit script refresh", () => {
-    const result = runOpencodeInstall(true);
+    const result = runOpencodeInstall({ refreshMode: true });
 
     expect(result.stable).toMatchInlineSnapshot(`"models --refresh"`);
   });
 
   it("does not refresh the upstream model catalog during a normal setup run", () => {
-    const result = runOpencodeInstall(false);
+    const result = runOpencodeInstall();
 
     expect(result.stable).toMatchInlineSnapshot(`""`);
   });
 
   it("installs the latest OpenCode package as the canonical command", () => {
-    const npmArgs = runOpencodeInstall(false).npm;
+    const npmArgs = runOpencodeInstall().npm;
 
     expect(npmArgs.trim()).toMatchInlineSnapshot(`"opencode-ai@latest opencode"`);
+  });
+
+  it("removes V1 config and known backups before install while preserving V2 and user files", () => {
+    const result = runOpencodeInstall({ seedLegacyConfig: true, seedV2Config: true });
+
+    expect(result.legacyConfigDuringInstall).toBe("absent");
+    expect(result.configEntriesAfterInstall).toMatchInlineSnapshot(`
+      [
+        "cli.json",
+        "opencode.json",
+        "user-note.txt",
+      ]
+    `);
+  });
+
+  it("leaves the config folder untouched when no V1 config exists", () => {
+    const result = runOpencodeInstall({ seedV2Config: true });
+
+    expect(result.legacyConfigDuringInstall).toBe("absent");
+    expect(result.configEntriesAfterInstall).toMatchInlineSnapshot(`
+      [
+        "cli.json",
+        "opencode.json",
+        "user-note.txt",
+      ]
+    `);
   });
 
   it("routes opencode and op to the canonical v2 binary", () => {

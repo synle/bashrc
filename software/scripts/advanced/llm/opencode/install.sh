@@ -10,6 +10,18 @@
 # step for the Windows side. See CLAUDE.md "LLM CLIs" exception for the policy.
 printf '%s\n' '> Installing opencode'
 
+# OpenCode 2 uses cli.json; discard only the old V1 TUI config and its known backups.
+legacy_tui_config="$HOME/.config/opencode/tui.json"
+for legacy_path in "$legacy_tui_config" "${legacy_tui_config}.bak_original" "${legacy_tui_config}.bak_latest"; do
+  if [ -f "$legacy_path" ] || [ -L "$legacy_path" ]; then
+    if ! rm -f "$legacy_path"; then
+      printf '%s\n' ">> opencode >> Could not remove legacy V1 config: $legacy_path" >&2
+      exit 1
+    fi
+    printf '%s\n' ">> opencode >> Removed legacy V1 config: $legacy_path"
+  fi
+done
+
 printf '%s' '>> opencode >> Installing OpenCode 2.5.1 as canonical command >> '
 npm_install_global @opencode/cli@2.5.1 opencode @opencode/cli true
 
