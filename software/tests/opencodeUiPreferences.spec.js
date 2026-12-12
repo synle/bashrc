@@ -64,9 +64,9 @@ describe("OpenCode 2 CLI settings", () => {
         "tabIndicators": "status",
         "tabMode": "off",
         "theme": "sy",
-        "transcriptImagePreview": true,
         "thinking": "hide",
         "tps": false,
+        "transcriptImagePreview": true,
         "transcriptStart": "ctrl+home,ctrl+alt+shift+g",
         "verbosity": "low",
       }

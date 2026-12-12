@@ -7,7 +7,7 @@ beforeAll(() => {
 });
 
 describe("translateMcpServersForOpencode", () => {
-  it("translates a local stdio entry to opencode's `{ type, command, environment, enabled }` shape", async () => {
+  it("translates a local stdio entry to OpenCode's `disabled: false` shape", async () => {
     const out = getIndexFunction("translateMcpServersForOpencode")({
       myserver: { command: "node", args: ["server.js"], env: { K: "V" } },
     });
@@ -18,7 +18,7 @@ describe("translateMcpServersForOpencode", () => {
             "node",
             "server.js",
           ],
-          "enabled": true,
+          "disabled": false,
           "environment": {
             "K": "V",
           },
@@ -28,7 +28,7 @@ describe("translateMcpServersForOpencode", () => {
     `);
   });
 
-  it("translates a local entry with no args / no env to `{ type, command: [command], enabled }`", async () => {
+  it("translates a local entry with no args or environment to a disabled-false server", async () => {
     const out = getIndexFunction("translateMcpServersForOpencode")({ bare: { command: "uvx" } });
     expect(out).toMatchInlineSnapshot(`
       {
@@ -36,21 +36,21 @@ describe("translateMcpServersForOpencode", () => {
           "command": [
             "uvx",
           ],
-          "enabled": true,
+          "disabled": false,
           "type": "local",
         },
       }
     `);
   });
 
-  it("translates a remote URL entry to opencode's `{ type: 'remote', url, headers, enabled }` shape", async () => {
+  it("translates a remote URL entry to OpenCode's disabled-false shape", async () => {
     const out = getIndexFunction("translateMcpServersForOpencode")({
       remote: { url: "https://example.com/mcp", headers: { Authorization: "Bearer x" } },
     });
     expect(out).toMatchInlineSnapshot(`
       {
         "remote": {
-          "enabled": true,
+          "disabled": false,
           "headers": {
             "Authorization": "Bearer x",
           },
@@ -66,7 +66,7 @@ describe("translateMcpServersForOpencode", () => {
     expect(out).toMatchInlineSnapshot(`
       {
         "r": {
-          "enabled": true,
+          "disabled": false,
           "type": "remote",
           "url": "https://example.com/mcp",
         },

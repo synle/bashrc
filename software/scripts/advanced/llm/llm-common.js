@@ -233,10 +233,10 @@ function resolveSharedMcpServers(servers, isMac, client) {
  * Claude / Copilot / Gemini) into OpenCode 2's native `mcp.servers` shape. Handles:
  *
  *   Local stdio (standard `{ command, args, env }`) →
- *     `{ type: "local", command: [command, ...args], environment: env, enabled: true }`
+ *     `{ type: "local", command: [command, ...args], environment: env, disabled: false }`
  *
  *   Remote URL  (standard `{ url, headers }`) →
- *     `{ type: "remote", url, headers, enabled: true }`
+ *     `{ type: "remote", url, headers, disabled: false }`
  *
  * Entries that don't look like either shape are returned with `type` left
  * undefined so opencode surfaces the schema error at load time instead of

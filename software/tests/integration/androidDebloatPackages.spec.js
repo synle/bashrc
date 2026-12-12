@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import fs from "fs";
 import { spawnSync } from "child_process";
 
-/** Full collection traversal exceeded 5 seconds on macOS (2026-12-09); keep a bounded integration-only budget. */
-const ANDROID_PAYLOAD_TIMEOUT_MS = 15000;
+/** Full collection traversal took 27.9 seconds in isolation; keep a bounded integration budget. */
+const ANDROID_PAYLOAD_TIMEOUT_MS = 60000;
+/** Vitest budget allows a bounded Android payload to complete and report its result. */
+const ANDROID_COLLECTION_TEST_TIMEOUT_MS = 65000;
 
 /** Shared ADB helper source; all ADB commands run through the fixture stub. */
 const COMMON_SOURCE = fs.readFileSync("docs/android/common-android.sh", "utf8");
@@ -173,10 +175,12 @@ describe("Android debloat package policy", () => {
     );
   });
 
-  it("removes requested extras without removing protected integrations", () => {
-    const result = runAndroid(DEBLOAT_SOURCE);
-    expect(result.status, result.stderr).toBe(0);
-    expect(NEW_REMOVALS.filter((name) => result.stdout.includes(`ADB shell pm uninstall -k --user 0 ${name}\n`))).toMatchInlineSnapshot(`
+  it(
+    "removes requested extras without removing protected integrations",
+    () => {
+      const result = runAndroid(DEBLOAT_SOURCE);
+      expect(result.status, result.stderr).toBe(0);
+      expect(NEW_REMOVALS.filter((name) => result.stdout.includes(`ADB shell pm uninstall -k --user 0 ${name}\n`))).toMatchInlineSnapshot(`
       [
         "com.aura.oobe.samsung",
         "com.aura.oobe.samsung.gl",
@@ -199,25 +203,35 @@ describe("Android debloat package policy", () => {
         "com.samsung.safetyinformation",
       ]
     `);
-    expect(PROTECTED_PACKAGES.filter((name) => result.stdout.includes(`ADB shell pm uninstall ${name}\n`))).toMatchInlineSnapshot(`[]`);
-  });
+      expect(PROTECTED_PACKAGES.filter((name) => result.stdout.includes(`ADB shell pm uninstall ${name}\n`))).toMatchInlineSnapshot(`[]`);
+    },
+    ANDROID_COLLECTION_TEST_TIMEOUT_MS,
+  );
 
-  it("keeps protected integrations out of bulk restore", () => {
-    const result = runAndroid(RESTORE_SOURCE);
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain("ADB shell cmd package install-existing com.samsung.android.smartcallprovider\n");
-    expect(
-      PROTECTED_PACKAGES.filter((name) => result.stdout.includes(`ADB shell cmd package install-existing ${name}\n`)),
-    ).toMatchInlineSnapshot(`[]`);
-    expect(PROTECTED_PACKAGES.filter((name) => result.stdout.includes(`ADB shell pm enable ${name}\n`))).toMatchInlineSnapshot(`[]`);
-  });
+  it(
+    "keeps protected integrations out of bulk restore",
+    () => {
+      const result = runAndroid(RESTORE_SOURCE);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain("ADB shell cmd package install-existing com.samsung.android.smartcallprovider\n");
+      expect(
+        PROTECTED_PACKAGES.filter((name) => result.stdout.includes(`ADB shell cmd package install-existing ${name}\n`)),
+      ).toMatchInlineSnapshot(`[]`);
+      expect(PROTECTED_PACKAGES.filter((name) => result.stdout.includes(`ADB shell pm enable ${name}\n`))).toMatchInlineSnapshot(`[]`);
+    },
+    ANDROID_COLLECTION_TEST_TIMEOUT_MS,
+  );
 
-  it("runs active semi-aggressive replacements but keeps commented aggressive apps", () => {
-    const result = runAndroid(DEBLOAT_SOURCE);
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).not.toContain("ADB shell pm uninstall com.samsung.android.app.dressroom\n");
-    expect(result.stdout).not.toContain("ADB shell pm uninstall com.google.android.gms.supervision\n");
-  });
+  it(
+    "runs active semi-aggressive replacements but keeps commented aggressive apps",
+    () => {
+      const result = runAndroid(DEBLOAT_SOURCE);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).not.toContain("ADB shell pm uninstall com.samsung.android.app.dressroom\n");
+      expect(result.stdout).not.toContain("ADB shell pm uninstall com.google.android.gms.supervision\n");
+    },
+    ANDROID_COLLECTION_TEST_TIMEOUT_MS,
+  );
 
   it.each([
     ["debloat", DEBLOAT_SOURCE],

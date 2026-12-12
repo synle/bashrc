@@ -82,7 +82,7 @@ describe("Pi native theme deployment", () => {
 
 describe("OpenCode paired native themes", () => {
   it("persists a complete paired theme and selects its filename ID", async () => {
-    await getIndexFunction("_writeOpencodeTuiConfig")(ocHome, false);
+    await getIndexFunction("_writeOpencodeCliConfig")(ocHome, false);
     const theme = JSON.parse(fileSystem[`${ocHome}/.config/opencode/themes/sy.json`]);
     expect(theme.theme.text).toMatchInlineSnapshot(`
       {
@@ -91,18 +91,18 @@ describe("OpenCode paired native themes", () => {
       }
     `);
     expect(Object.keys(theme.theme).length).toMatchInlineSnapshot(`50`);
-    expect(JSON.parse(fileSystem[`${ocHome}/.config/opencode/tui.json`]).theme).toMatchInlineSnapshot(`"sy"`);
+    expect(JSON.parse(fileSystem[`${ocHome}/.config/opencode/cli.json`]).theme.name).toBe("sy");
   });
-  it("preserves a foreign ID and unrelated TUI configuration", async () => {
-    fileSystem[`${ocHome}/.config/opencode/tui.json`] = JSON.stringify({ theme: "foreign", userPreference: false });
-    await getIndexFunction("_writeOpencodeTuiConfig")(ocHome, false);
-    const settings = JSON.parse(fileSystem[`${ocHome}/.config/opencode/tui.json`]);
-    expect({ theme: settings.theme, userPreference: settings.userPreference }).toMatchInlineSnapshot(`
-      {
-        "theme": "foreign",
-        "userPreference": false,
-      }
-    `);
+  it("migrates the legacy theme and retires unrelated TUI settings", async () => {
+    const legacyPath = `${ocHome}/.config/opencode/tui.json`;
+    fileSystem[legacyPath] = JSON.stringify({ theme: "foreign", userPreference: false });
+    mockFsExistence[legacyPath] = true;
+    await getIndexFunction("_writeOpencodeCliConfig")(ocHome, false);
+    const settings = JSON.parse(fileSystem[`${ocHome}/.config/opencode/cli.json`]);
+    expect(settings.theme.name).toBe("foreign");
+    expect(settings).not.toHaveProperty("userPreference");
+    expect(fileSystem[legacyPath]).toBeUndefined();
+    expect(fileSystem[`${legacyPath}.bak_original`]).toBe(JSON.stringify({ theme: "foreign", userPreference: false }));
   });
   it("selects the native fallback without creating a theme when opted out", async () => {
     setSandboxGlobal("getRuntimeOption", () => true);

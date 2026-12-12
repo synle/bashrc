@@ -8,6 +8,8 @@ import { getIndexFunction } from "../setup.js";
 
 /** Native configuration source, loaded without the network-enabled plugin bootstrap. */
 const settingsPath = path.resolve("software/scripts/vim-config-settings.vim");
+/** Full-suite Vim probes hit 5s during Android load; isolated probes pass. */
+const NATIVE_VIM_THEME_PROBE_TIMEOUT_MS = 15000;
 /** Owned capability-probe folder; native Windows Vim cannot write to /dev/stdout. */
 const capabilityFolder = fs.mkdtempSync(path.join(os.tmpdir(), "vim capability "));
 /** Runtime plugin path returned by the installed Vim binary. */
@@ -100,7 +102,7 @@ export async function probeTheme(selection, appearance, commands = [], extraSche
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill();
-    }, 5000);
+    }, NATIVE_VIM_THEME_PROBE_TIMEOUT_MS);
     onTestFinished(() => {
       clearTimeout(timer);
       if (child.exitCode === null && child.signalCode === null) child.kill();

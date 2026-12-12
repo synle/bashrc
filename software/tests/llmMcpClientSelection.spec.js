@@ -123,15 +123,14 @@ describe("MCP client selection", () => {
     `);
   });
 
-  it.each(["standard", "opencode"])("cleans excluded-only inventory without adding servers (%s)", async (format) => {
+  it("cleans excluded-only standard inventory without adding servers", async () => {
     fetchResponses[REGISTRY_PATH] = JSON.stringify({
       mcpServers: { "pi-lens": { command: "managed", excludeClients: ["pi"] } },
     });
-    const key = format === "opencode" ? "mcp" : "mcpServers";
     mockFsExistence["/mock/mcp.json"] = true;
     fileSystem["/mock/mcp.json"] = JSON.stringify({
       keep: true,
-      [key]: {
+      mcpServers: {
         "pi-lens": { command: "old" },
         "sy-mcp-pi-lens": { command: "old" },
         "sy-mcp-": { command: "old" },
@@ -140,10 +139,36 @@ describe("MCP client selection", () => {
       },
     });
     const original = fileSystem["/mock/mcp.json"];
-    await getIndexFunction("deploySharedMcpServers")("/mock/mcp.json", {}, format, "pi");
+    await getIndexFunction("deploySharedMcpServers")("/mock/mcp.json", {}, "standard", "pi");
     expect(JSON.parse(fileSystem["/mock/mcp.json"])).toEqual({
       keep: true,
-      [key]: { "pi-lens-extra": { command: "personal" }, captain: { command: "captain" } },
+      mcpServers: { "pi-lens-extra": { command: "personal" }, captain: { command: "captain" } },
+    });
+    expect(fileSystem["/mock/mcp.json.bak_original"]).toBe(original);
+  });
+
+  it("cleans excluded-only OpenCode inventory into native server config", async () => {
+    fetchResponses[REGISTRY_PATH] = JSON.stringify({
+      mcpServers: { "pi-lens": { command: "managed", excludeClients: ["pi"] } },
+    });
+    mockFsExistence["/mock/mcp.json"] = true;
+    fileSystem["/mock/mcp.json"] = JSON.stringify({
+      keep: true,
+      mcp: {
+        "pi-lens": { command: "old" },
+        "sy-mcp-pi-lens": { command: "old" },
+        "sy-mcp-": { command: "old" },
+        "pi-lens-extra": { command: "personal" },
+        captain: { command: "captain" },
+      },
+    });
+    const original = fileSystem["/mock/mcp.json"];
+    await getIndexFunction("deploySharedMcpServers")("/mock/mcp.json", {}, "opencode", "pi");
+    const result = JSON.parse(fileSystem["/mock/mcp.json"]);
+    expect(result.keep).toBe(true);
+    expect(result.mcp.servers).toEqual({
+      "pi-lens-extra": { type: "local", command: ["personal"], disabled: false },
+      captain: { type: "local", command: ["captain"], disabled: false },
     });
     expect(fileSystem["/mock/mcp.json.bak_original"]).toBe(original);
   });
@@ -153,11 +178,10 @@ describe("MCP client selection", () => {
     await expect(getIndexFunction("loadSharedMcpServers")(false, "pi")).rejects.toThrow("object value");
   });
 
-  it.each(["standard", "opencode"])("matches names case-sensitively and only at exact boundaries (%s)", async (format) => {
+  it("matches standard server names case-sensitively at exact boundaries", async () => {
     fetchResponses[REGISTRY_PATH] = JSON.stringify({ mcpServers: { playwright: { command: "managed", excludeClients: ["pi"] } } });
-    const key = format === "opencode" ? "mcp" : "mcpServers";
     fileSystem["/mock/mcp.json"] = JSON.stringify({
-      [key]: {
+      mcpServers: {
         playwright: { command: "old" },
         "sy-mcp-playwright": { command: "old" },
         Playwright: { command: "custom" },
@@ -168,8 +192,8 @@ describe("MCP client selection", () => {
         "custom-sy-mcp-playwright": { command: "custom" },
       },
     });
-    await getIndexFunction("deploySharedMcpServers")("/mock/mcp.json", {}, format, "pi");
-    expect(JSON.parse(fileSystem["/mock/mcp.json"])[key]).toEqual({
+    await getIndexFunction("deploySharedMcpServers")("/mock/mcp.json", {}, "standard", "pi");
+    expect(JSON.parse(fileSystem["/mock/mcp.json"]).mcpServers).toEqual({
       Playwright: { command: "custom" },
       "SY-MCP-playwright": { command: "custom" },
       "sy-MCP-playwright": { command: "custom" },
@@ -179,22 +203,58 @@ describe("MCP client selection", () => {
     });
   });
 
-  it.each(["standard", "opencode"])("writes lowercase managed names while preserving launcher casing (%s)", async (format) => {
+  it("matches OpenCode server names case-sensitively at exact boundaries", async () => {
+    fetchResponses[REGISTRY_PATH] = JSON.stringify({ mcpServers: { playwright: { command: "managed", excludeClients: ["pi"] } } });
+    fileSystem["/mock/mcp.json"] = JSON.stringify({
+      mcp: {
+        playwright: { command: "old" },
+        "sy-mcp-playwright": { command: "old" },
+        Playwright: { command: "custom" },
+        "SY-MCP-playwright": { command: "custom" },
+        "sy-MCP-playwright": { command: "custom" },
+        "sy-playwright": { command: "custom" },
+        "playwright-extra": { command: "custom" },
+        "custom-sy-mcp-playwright": { command: "custom" },
+      },
+    });
+    await getIndexFunction("deploySharedMcpServers")("/mock/mcp.json", {}, "opencode", "pi");
+    expect(JSON.parse(fileSystem["/mock/mcp.json"]).mcp.servers).toEqual({
+      Playwright: { type: "local", command: ["custom"], disabled: false },
+      "SY-MCP-playwright": { type: "local", command: ["custom"], disabled: false },
+      "sy-MCP-playwright": { type: "local", command: ["custom"], disabled: false },
+      "sy-playwright": { type: "local", command: ["custom"], disabled: false },
+      "playwright-extra": { type: "local", command: ["custom"], disabled: false },
+      "custom-sy-mcp-playwright": { type: "local", command: ["custom"], disabled: false },
+    });
+  });
+
+  it("writes lowercase managed standard names while preserving launcher casing", async () => {
     fetchResponses[REGISTRY_PATH] = JSON.stringify({
       mcpServers: { PLAYWrite: { command: "CaseSensitiveBinary", args: ["MixedCase"] } },
     });
-    const key = format === "opencode" ? "mcp" : "mcpServers";
     fileSystem["/mock/mcp.json"] = JSON.stringify({
-      [key]: { PLAYWrite: { command: "old" }, playwrite: { command: "custom" }, captain: { command: "captain" } },
+      mcpServers: { PLAYWrite: { command: "old" }, playwrite: { command: "custom" }, captain: { command: "captain" } },
     });
-    await getIndexFunction("deploySharedMcpServers")("/mock/mcp.json", {}, format);
-    expect(JSON.parse(fileSystem["/mock/mcp.json"])[key]).toEqual({
+    await getIndexFunction("deploySharedMcpServers")("/mock/mcp.json", {}, "standard");
+    expect(JSON.parse(fileSystem["/mock/mcp.json"]).mcpServers).toEqual({
       playwrite: { command: "custom" },
       captain: { command: "captain" },
-      "sy-mcp-playwrite":
-        format === "opencode"
-          ? { type: "local", command: ["CaseSensitiveBinary", "MixedCase"], enabled: true }
-          : { command: "CaseSensitiveBinary", args: ["MixedCase"] },
+      "sy-mcp-playwrite": { command: "CaseSensitiveBinary", args: ["MixedCase"] },
+    });
+  });
+
+  it("writes lowercase OpenCode names while preserving launcher casing", async () => {
+    fetchResponses[REGISTRY_PATH] = JSON.stringify({
+      mcpServers: { PLAYWrite: { command: "CaseSensitiveBinary", args: ["MixedCase"] } },
+    });
+    fileSystem["/mock/mcp.json"] = JSON.stringify({
+      mcp: { PLAYWrite: { command: "old" }, playwrite: { command: "custom" }, captain: { command: "captain" } },
+    });
+    await getIndexFunction("deploySharedMcpServers")("/mock/mcp.json", {}, "opencode");
+    expect(JSON.parse(fileSystem["/mock/mcp.json"]).mcp.servers).toEqual({
+      playwrite: { type: "local", command: ["custom"], disabled: false },
+      captain: { type: "local", command: ["captain"], disabled: false },
+      "sy-mcp-playwrite": { type: "local", command: ["CaseSensitiveBinary", "MixedCase"], disabled: false },
     });
   });
 

@@ -70,6 +70,7 @@ const OTHER_DEPLOYMENTS = [
   "_doPiPersonaExtensionWork",
   "_doPiToolOutputExtensionWork",
   "_ensureOpencodeAuthSymlink",
+  "installLocalhostServiceGateway",
   "_writeOpencodeCliConfig",
   "_doOpencodeInstructionsWork",
   "_doOpencodePersonaPluginWork",

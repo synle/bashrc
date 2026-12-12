@@ -88,37 +88,36 @@ describe("AI CLI transcript navigation deployment", () => {
     { isWindows: false, inputHome: "super+home", inputEnd: "super+end" },
     { isWindows: true, inputHome: "alt+home", inputEnd: "alt+end" },
   ])("deploys exclusive OpenCode transcript chords with isWindows=$isWindows", async ({ isWindows, inputHome, inputEnd }) => {
-    const target = `${HOME}/.config/opencode/tui.json`;
-    fileSystem[target] = JSON.stringify({ keybinds: { input_buffer_home: "ctrl+home", input_buffer_end: "ctrl+end", model_list: "f4" } });
+    const target = `${HOME}/.config/opencode/cli.json`;
+    fileSystem[`${HOME}/.config/opencode/tui.json`] = JSON.stringify({
+      keybinds: { input_buffer_home: "ctrl+home", input_buffer_end: "ctrl+end", model_list: "f4" },
+    });
 
-    await getIndexFunction("_writeOpencodeTuiConfig")(HOME, isWindows);
+    await getIndexFunction("_writeOpencodeCliConfig")(HOME, isWindows);
 
     const config = JSON.parse(fileSystem[target]);
-    expect(config.keybinds.input_buffer_home).toBe(inputHome);
-    expect(config.keybinds.input_buffer_end).toBe(inputEnd);
-    const { messages_first, messages_last, input_line_home, input_line_end, model_list } = config.keybinds;
-    expect({ messages_first, messages_last, input_line_home, input_line_end, model_list }).toMatchInlineSnapshot(`
+    expect(config.keybinds["input.buffer.home"]).toBe(inputHome);
+    expect(config.keybinds["input.buffer.end"]).toBe(inputEnd);
+    expect({
+      first: config.keybinds["session.first"],
+      last: config.keybinds["session.last"],
+      lineHome: config.keybinds["input.line.home"],
+      lineEnd: config.keybinds["input.line.end"],
+      modelList: config.keybinds.model_list,
+    }).toMatchInlineSnapshot(`
       {
-        "input_line_end": "ctrl+e,end",
-        "input_line_home": "ctrl+a,home",
-        "messages_first": "ctrl+home,ctrl+alt+shift+g",
-        "messages_last": "ctrl+end,ctrl+alt+g",
-        "model_list": "f4",
+        "first": "ctrl+home,ctrl+alt+shift+g",
+        "last": "ctrl+end,ctrl+alt+g",
+        "lineEnd": "ctrl+e,end",
+        "lineHome": "ctrl+a,home",
+        "modelList": "f4",
       }
     `);
     const chords = Object.values(config.keybinds).flatMap((value) => value.split(","));
-    expect(chords.filter((key) => key === "ctrl+home")).toMatchInlineSnapshot(`
-      [
-        "ctrl+home",
-      ]
-    `);
-    expect(chords.filter((key) => key === "ctrl+end")).toMatchInlineSnapshot(`
-      [
-        "ctrl+end",
-      ]
-    `);
+    expect(chords.filter((key) => key === "ctrl+home")).toEqual(["ctrl+home"]);
+    expect(chords.filter((key) => key === "ctrl+end")).toEqual(["ctrl+end"]);
     const first = fileSystem[target];
-    await getIndexFunction("_writeOpencodeTuiConfig")(HOME, isWindows);
+    await getIndexFunction("_writeOpencodeCliConfig")(HOME, isWindows);
     expect(fileSystem[target]).toBe(first);
   });
 });

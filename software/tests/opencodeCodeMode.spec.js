@@ -47,9 +47,9 @@ function runWrapper(flag, invocation, refreshDue = false) {
 }
 
 describe("OpenCode Code Mode wrapper", () => {
-  it("enables Code Mode by default without leaking the flag into the caller", () => {
+  it("leaves Code Mode at OpenCode's default without setting the environment flag", () => {
     expect(runWrapper(undefined, 'opencode run "two words"').output).toMatchInlineSnapshot(`
-      "mode=1
+      "mode=unset
       <run>
       <two words>
       parent=unset
@@ -75,18 +75,18 @@ describe("OpenCode Code Mode wrapper", () => {
     `);
   });
 
-  it("uses the enabled default for an empty override without changing the caller", () => {
+  it("preserves an empty override without changing the caller", () => {
     expect(runWrapper("", "opencode --version").output).toMatchInlineSnapshot(`
-      "mode=1
+      "mode=
       <--version>
       parent=
       "
     `);
   });
 
-  it("enables Code Mode through the op alias after repeated profile sourcing", () => {
+  it("leaves Code Mode at OpenCode's default through the op alias", () => {
     expect(runWrapper(undefined, "eval 'op --version'").output).toMatchInlineSnapshot(`
-      "mode=1
+      "mode=unset
       <--version>
       parent=unset
       "
@@ -94,7 +94,7 @@ describe("OpenCode Code Mode wrapper", () => {
   });
 
   it.each([
-    [undefined, "1", "unset"],
+    [undefined, "unset", "unset"],
     ["0", "0", "0"],
   ])("forwards readable-file prompts with caller flag %s", (flag, expected, parent) => {
     expect(runWrapper(flag, 'opencode "$PROMPT_FILE"').output).toBe(
@@ -106,10 +106,10 @@ describe("OpenCode Code Mode wrapper", () => {
     const result = runWrapper(undefined, 'opencode "$PROMPT_FILE"', true);
 
     expect(result.output).toMatchInlineSnapshot(`
-      "mode=1
+      "mode=unset
       <models>
       <--refresh>
-      mode=1
+      mode=unset
       <--prompt>
       <Read this prompt.
       Keep both lines.>

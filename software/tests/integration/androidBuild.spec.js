@@ -11,8 +11,10 @@ const SOURCE_FOLDER = path.resolve("docs/android");
 /** Makefile copied into fixtures to exercise recursive Make with normal discovery. */
 const MAKEFILE = path.resolve("Makefile");
 
-/** Full collection traversal exceeded 5 seconds on macOS (2026-12-09); keep a bounded integration-only budget. */
-const ANDROID_PAYLOAD_TIMEOUT_MS = 15000;
+/** Source/build payload parity took 38.1 seconds in isolation; keep each process bounded. */
+const ANDROID_PAYLOAD_TIMEOUT_MS = 60000;
+/** Vitest budget allows two payloads to reach their individual process limits. */
+const ANDROID_PARITY_TEST_TIMEOUT_MS = 125000;
 
 /** Subprocesses must not load the developer's startup files. */
 const SHELL_ENV = { ...process.env, BASH_ENV: "/dev/null", ENV: "/dev/null" };
@@ -186,24 +188,28 @@ describe("Android standalone builder", () => {
     ["android-mobile", "restore", "ADB shell cmd package install-existing com.samsung.android.calendar\n", "com.samsung.android.calendar"],
     ["android-tv-fire", "debloat", "ADB shell pm uninstall -k --user 0 com.amazon.windowshop\n", "com.amazon.windowshop"],
     ["android-tv-fire", "restore", "ADB shell cmd package install-existing com.amazon.windowshop\n", "com.amazon.windowshop"],
-  ])("preserves real %s %s behavior with no device or network access", (platform, action, expectedCommand, installedPackage) => {
-    const common = fs.readFileSync(path.join(SOURCE_FOLDER, "common-android.sh"), "utf8");
-    const platformSource = fs.readFileSync(path.join(SOURCE_FOLDER, `${platform}.sh`), "utf8");
-    const entrypoint = fs.readFileSync(path.join(SOURCE_FOLDER, `${platform}.${action}.sh`), "utf8");
-    fs.writeFileSync(path.join(androidFolder, `${platform}.sh`), platformSource);
-    fs.writeFileSync(path.join(androidFolder, `${platform}.${action}.sh`), entrypoint);
-    const result = build();
-    expect(result.status, result.stderr).toBe(0);
-    const source = `${common}\n${platformSource}\n${entrypoint}`;
-    const artifact = fs.readFileSync(path.join(androidFolder, "build", `${platform}_${action}.sh`), "utf8");
-    const baseline = runPayload(source, [installedPackage]);
-    const generated = runPayload(artifact, [installedPackage]);
-    expect(baseline.status, baseline.stderr).toBe(0);
-    expect(generated.status, generated.stderr).toBe(0);
-    expect(generated.stdout, generated.stderr).toContain(expectedCommand);
-    expect(generated.stdout).toBe(baseline.stdout);
-    expect(generated.stderr).toBe(baseline.stderr);
-  });
+  ])(
+    "preserves real %s %s behavior with no device or network access",
+    (platform, action, expectedCommand, installedPackage) => {
+      const common = fs.readFileSync(path.join(SOURCE_FOLDER, "common-android.sh"), "utf8");
+      const platformSource = fs.readFileSync(path.join(SOURCE_FOLDER, `${platform}.sh`), "utf8");
+      const entrypoint = fs.readFileSync(path.join(SOURCE_FOLDER, `${platform}.${action}.sh`), "utf8");
+      fs.writeFileSync(path.join(androidFolder, `${platform}.sh`), platformSource);
+      fs.writeFileSync(path.join(androidFolder, `${platform}.${action}.sh`), entrypoint);
+      const result = build();
+      expect(result.status, result.stderr).toBe(0);
+      const source = `${common}\n${platformSource}\n${entrypoint}`;
+      const artifact = fs.readFileSync(path.join(androidFolder, "build", `${platform}_${action}.sh`), "utf8");
+      const baseline = runPayload(source, [installedPackage]);
+      const generated = runPayload(artifact, [installedPackage]);
+      expect(baseline.status, `${baseline.stderr}\n${baseline.stdout.slice(-2000)}`).toBe(0);
+      expect(generated.status, `${generated.stderr}\n${generated.stdout.slice(-2000)}`).toBe(0);
+      expect(generated.stdout, generated.stderr).toContain(expectedCommand);
+      expect(generated.stdout).toBe(baseline.stdout);
+      expect(generated.stderr).toBe(baseline.stderr);
+    },
+    ANDROID_PARITY_TEST_TIMEOUT_MS,
+  );
 
   it("runs generation after formatter prerequisites during parallel make format", () => {
     fs.writeFileSync(path.join(folder, "Makefile"), fs.readFileSync(MAKEFILE));

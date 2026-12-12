@@ -136,7 +136,7 @@ describe("OpenCode Ollama metadata", () => {
   it("installs the latest OpenCode package as the canonical command", () => {
     const npmArgs = runOpencodeInstall().npm;
 
-    expect(npmArgs.trim()).toMatchInlineSnapshot(`"opencode-ai@latest opencode"`);
+    expect(npmArgs.trim()).toMatchInlineSnapshot(`"@opencode/cli@2.5.1 opencode @opencode/cli true"`);
   });
 
   it("removes the legacy package when version output includes the executable prefix", () => {
@@ -186,7 +186,7 @@ describe("OpenCode Ollama metadata", () => {
     fs.mkdirSync(path.dirname(canonicalBinary), { recursive: true });
     fs.writeFileSync(canonicalBinary, "v2");
     try {
-      await loadOpencodeMigrationSandbox(tempFolder).doWork();
+      await loadOpencodePreviewCleanupSandbox(tempFolder).doWork();
       expect(fs.existsSync(legacyPrefix)).toMatchInlineSnapshot(`false`);
       expect(fs.readdirSync(path.join(tempFolder, ".local/opencode-migrations"))).toHaveLength(1);
       expect(fs.readFileSync(canonicalBinary, "utf-8")).toMatchInlineSnapshot(`"v2"`);
@@ -195,38 +195,37 @@ describe("OpenCode Ollama metadata", () => {
     }
   });
 
-  it("allows one nested dispatcher level without pinning the general agent model", () => {
+  it("allows one nested dispatcher level and grants the general agent subagent access", () => {
     const config = getIndexFunction("_buildOpencodeConfig")([]);
 
-    expect(config.subagent_depth).toMatchInlineSnapshot(`2`);
-    expect(config.agent.general).toEqual({ permission: { task: "allow" } });
+    expect(config.experimental.subagent_depth).toBe(2);
+    expect(config.agents.general).toEqual({
+      permissions: [{ action: "subagent", resource: "*", effect: "allow" }],
+    });
   });
 
-  it("keeps leaf-agent permissions unchanged when nested dispatch is enabled", () => {
+  it("keeps review permissions and inherits the active model when nested dispatch is enabled", () => {
     const config = getIndexFunction("_buildOpencodeConfig")([]);
 
-    expect(config.agent.review.permission).toMatchInlineSnapshot(`
-      {
-        "bash": "allow",
-        "edit": "deny",
-      }
-    `);
-    expect(config.agent).not.toHaveProperty("local");
+    expect(config.agents.review.permissions).toEqual([
+      { action: "edit", resource: "*", effect: "deny" },
+      { action: "shell", resource: "*", effect: "allow" },
+    ]);
+    expect(config.agents.review).not.toHaveProperty("model");
+    expect(config.agents).not.toHaveProperty("local");
   });
 
-  it("keeps long pasted input collapsed by default", () => {
-    const buildOpencodeConfig = getIndexFunction("_buildOpencodeConfig");
-    const config = buildOpencodeConfig([]);
+  it("keeps CLI-only paste preferences out of the server config", () => {
+    const config = getIndexFunction("_buildOpencodeConfig")([]);
 
-    expect(config.experimental.disable_paste_summary).toMatchInlineSnapshot(`false`);
+    expect(config.experimental).toEqual({ subagent_depth: 2 });
   });
 
-  it("leaves GitHub Copilot model discovery native when no extension is verified", () => {
-    const buildOpencodeConfig = getIndexFunction("_buildOpencodeConfig");
-    const config = buildOpencodeConfig([]);
+  it("leaves Copilot model discovery native and lets review inherit the active model", () => {
+    const config = getIndexFunction("_buildOpencodeConfig")([]);
 
-    expect(config.provider).not.toHaveProperty("github-copilot");
-    expect(config.agent.review.model).toMatchInlineSnapshot(`"github-copilot/claude-opus-4.8"`);
+    expect(config.providers).not.toHaveProperty("github-copilot");
+    expect(config.agents.review).not.toHaveProperty("model");
   });
 
   it("pulls the requested default models on a 24 GB card", () => {
@@ -307,8 +306,8 @@ describe("OpenCode Ollama metadata", () => {
       },
     ]);
 
-    expect(config.agent.local.model).toMatchInlineSnapshot(`"ol-local/qwen3.8:latest"`);
-    expect(config.provider["ol-local"].models["qwen3.8:latest"]).not.toHaveProperty("limit");
+    expect(config.agents.local.model).toMatchInlineSnapshot(`"ol-local/qwen3.8:latest"`);
+    expect(config.providers["ol-local"].models["qwen3.8:latest"]).not.toHaveProperty("limit");
   });
 
   it("shows the short host name, model, and Ollama address without duplicate labels", () => {
@@ -322,10 +321,10 @@ describe("OpenCode Ollama metadata", () => {
       },
     ]);
 
-    expect(config.provider["ol-my-desktop"].name).toMatchInlineSnapshot(`"ol-my-desktop"`);
-    expect(config.provider["ol-my-desktop"].models["gpt-oss:20b"].name).toMatchInlineSnapshot(`"gpt-oss:20b / 192.168.1.45:11434"`);
-    expect(config.agent.local.model).toMatchInlineSnapshot(`"ol-my-desktop/gpt-oss:20b"`);
-    expect(config.provider["ollama-my-desktop"]).toBeUndefined();
+    expect(config.providers["ol-my-desktop"].name).toMatchInlineSnapshot(`"ol-my-desktop"`);
+    expect(config.providers["ol-my-desktop"].models["gpt-oss:20b"].name).toMatchInlineSnapshot(`"gpt-oss:20b / 192.168.1.45:11434"`);
+    expect(config.agents.local.model).toMatchInlineSnapshot(`"ol-my-desktop/gpt-oss:20b"`);
+    expect(config.providers["ollama-my-desktop"]).toBeUndefined();
   });
 
   it("maps LM Studio providers to the lm- prefix and keeps the /v1 base URL", () => {
@@ -339,9 +338,9 @@ describe("OpenCode Ollama metadata", () => {
       },
     ]);
 
-    const provider = config.provider["lm-my-desktop"];
+    const provider = config.providers["lm-my-desktop"];
     expect(provider.options.baseURL).toMatchInlineSnapshot(`"http://192.0.2.45:1234/v1"`);
     expect(provider.models["qwen/qwen3.8-27b"].name).toMatchInlineSnapshot(`"qwen/qwen3.8-27b / 192.0.2.45:1234"`);
-    expect(config.provider["lm-studio-my-desktop"]).toBeUndefined();
+    expect(config.providers["lm-studio-my-desktop"]).toBeUndefined();
   });
 });
