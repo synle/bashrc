@@ -3763,11 +3763,11 @@ async function flushProfileBlocks(immediate = false) {
         textContent = cleanupExtraWhitespaces(replaceBlocks(textContent, appendMap, "#", "", "append"));
       }
 
-      // Check for duplicate BEGIN markers after flush
+      // Warn once with the original counts, then keep the first complete copy of each block.
       const beginMatches = textContent.match(/^# BEGIN .+$/gm) || [];
       const beginCounts = {};
-      for (const m of beginMatches) {
-        beginCounts[m] = (beginCounts[m] || 0) + 1;
+      for (const marker of beginMatches) {
+        beginCounts[marker] = (beginCounts[marker] || 0) + 1;
       }
       const duplicates = Object.entries(beginCounts).filter(([, count]) => count > 1);
       if (duplicates.length > 0) {
@@ -3775,6 +3775,49 @@ async function flushProfileBlocks(immediate = false) {
         for (const [marker, count] of duplicates) {
           log(colorRed(`>>>   ${marker} (${count}x)`));
         }
+
+        const lines = textContent.split("\n");
+        const cleanedLines = [];
+        const seenMarkers = new Set();
+        for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+          const beginMatch = lines[lineIndex].match(/^# BEGIN (.+)$/);
+          if (!beginMatch) {
+            cleanedLines.push(lines[lineIndex]);
+            continue;
+          }
+
+          const markerKey = beginMatch[1];
+          if (!seenMarkers.has(markerKey)) {
+            seenMarkers.add(markerKey);
+            cleanedLines.push(lines[lineIndex]);
+            continue;
+          }
+
+          const markerStack = [markerKey];
+          let endIndex = -1;
+          for (let blockIndex = lineIndex + 1; blockIndex < lines.length; blockIndex++) {
+            const nestedBegin = lines[blockIndex].match(/^# BEGIN (.+)$/);
+            if (nestedBegin) {
+              markerStack.push(nestedBegin[1]);
+              continue;
+            }
+
+            const endMatch = lines[blockIndex].match(/^# END (.+)$/);
+            if (!endMatch || markerStack[markerStack.length - 1] !== endMatch[1]) continue;
+            markerStack.pop();
+            if (markerStack.length === 0) {
+              endIndex = blockIndex;
+              break;
+            }
+          }
+
+          if (endIndex === -1) {
+            cleanedLines.push(lines[lineIndex]);
+            continue;
+          }
+          lineIndex = endIndex;
+        }
+        textContent = cleanedLines.join("\n");
       }
 
       await writeText(profilePath, textContent);

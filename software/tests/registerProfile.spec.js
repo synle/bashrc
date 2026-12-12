@@ -3,7 +3,7 @@ import fs from "fs";
 
 import path from "path";
 
-import { fileSystem, fetchResponses, getIndexFunction, getIndexConstant, setMockExecSyncReturn } from "./setup.js";
+import { fileSystem, fetchResponses, getIndexFunction, getIndexConstant, setMockExecSyncReturn, setSandboxGlobal } from "./setup.js";
 
 const _validateBashSyntax = getIndexFunction("_validateBashSyntax");
 
@@ -237,6 +237,76 @@ bottom content`;
     expect(written).not.toContain("OLD_VAR=old");
     expect(written).toContain("top content");
     expect(written).toContain("bottom content");
+  });
+
+  it("should keep the first duplicate block, remove later copies, and warn once", async () => {
+    fileSystem[BASH_SYLE_PATH] = `before
+# BEGIN software/bootstrap/help-arg.bash
+help-arg-first
+# END software/bootstrap/help-arg.bash
+# BEGIN software/bootstrap/safe-source.bash
+safe-source-first
+# END software/bootstrap/safe-source.bash
+# BEGIN software/bootstrap/help-arg.bash
+help-arg-second
+# END software/bootstrap/help-arg.bash
+# BEGIN software/bootstrap/help-arg.bash
+help-arg-third
+# END software/bootstrap/help-arg.bash
+# BEGIN software/bootstrap/help-arg.bash
+help-arg-fourth
+# END software/bootstrap/help-arg.bash
+# BEGIN software/bootstrap/safe-source.bash
+safe-source-second
+# BEGIN software/bootstrap/nested-source.bash
+nested-source-content
+# END software/bootstrap/nested-source.bash
+# END software/bootstrap/safe-source.bash
+# BEGIN software/bootstrap/safe-source.bash
+safe-source-third
+# END software/bootstrap/safe-source.bash
+after`;
+    const logs = [];
+    setSandboxGlobal("log", (...args) => logs.push(args.join(" ")));
+
+    try {
+      await flushProfileBlocks(true);
+      await flushProfileBlocks(true);
+    } finally {
+      setSandboxGlobal("log", () => {});
+    }
+
+    const written = fileSystem[BASH_SYLE_PATH];
+    expect(written.match(/^# BEGIN software\/bootstrap\/help-arg\.bash$/gm)).toHaveLength(1);
+    expect(written.match(/^# BEGIN software\/bootstrap\/safe-source\.bash$/gm)).toHaveLength(1);
+    expect(written).toContain("help-arg-first");
+    expect(written).toContain("safe-source-first");
+    expect(written).not.toContain("help-arg-second");
+    expect(written).not.toContain("help-arg-third");
+    expect(written).not.toContain("help-arg-fourth");
+    expect(written).not.toContain("safe-source-second");
+    expect(written).not.toContain("safe-source-third");
+    expect(written).not.toContain("nested-source-content");
+    expect(written).toContain("before");
+    expect(written).toContain("after");
+    expect(logs.filter((message) => message.includes("WARNING: Duplicate BEGIN blocks detected after flush"))).toHaveLength(1);
+    expect(logs.some((message) => message.includes("# BEGIN software/bootstrap/help-arg.bash (4x)"))).toBe(true);
+    expect(logs.some((message) => message.includes("# BEGIN software/bootstrap/safe-source.bash (3x)"))).toBe(true);
+  });
+
+  it("should preserve a duplicate block when its end marker is missing", async () => {
+    fileSystem[BASH_SYLE_PATH] = `# BEGIN malformed
+first copy
+# END malformed
+# BEGIN malformed
+incomplete copy`;
+
+    await flushProfileBlocks(true);
+
+    const written = fileSystem[BASH_SYLE_PATH];
+    expect(written.match(/^# BEGIN malformed$/gm)).toHaveLength(2);
+    expect(written).toContain("first copy");
+    expect(written).toContain("incomplete copy");
   });
 
   it("should register multiple independent blocks", async () => {
