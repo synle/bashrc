@@ -19,7 +19,8 @@ Claude Code is the **base / foundation**. Every other CLI (Copilot, Gemini, Open
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `_common/v_current/instructions.md`                                | `~/.claude/CLAUDE.md`, `~/.copilot/copilot-instructions.md`, `~/.gemini/GEMINI.md`, `~/.config/opencode/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.config/zed/AGENTS.md` |
 | `_common/v_current/skills/*.md`                                    | One copy under `~/_extra/ai_llm/skills/sy-*/SKILL.md`; client discovery links come from `LLM_SKILL_LINK_FOLDERS`. OpenCode also receives its command mirror.           |
-| Review and babysit PR memory                                       | `~/_extra/ai_llm/pr_reviews/` and `~/_extra/ai_llm/pr_babysits/`                                                                                                       |
+| Review state                                                       | Per-PR memories and the fixed dispatcher ledger at `~/_extra/ai_llm/pr_reviews/_ledger.md`                                                                              |
+| Babysit state                                                      | Per-PR memories and the fixed dispatcher ledger at `~/_extra/ai_llm/pr_babysits/_ledger.md`                                                                            |
 | `_common/mcp-servers.jsonc`                                        | MCP destinations in the surface matrix below, including Zed; shared selection and deployment preserve user-only entries.                                               |
 | `<cli>/<cli>-keys.common.jsonc` + `<cli>/<cli>-keys.windows.jsonc` | Per-client keybinding files, with `OS_KEY` substituted per platform.                                                                                                   |
 
@@ -34,6 +35,9 @@ variable inside a `mkdir -p` writes at the filesystem root. Repo-local docs (thi
 them, so a placeholder there would never expand. The `llmInstructionsSplit.budget*.spec.js` specs fail the
 build on a hardcoded path in a deployed source, on a placeholder that survives resolution,
 and on a deployed doc read with bare `readText`.
+
+Dispatcher ledgers are runtime state, not generated instruction output. Client setup may
+create their parent folders, but it must preserve fixed ledgers and per-PR memories.
 
 ### Shared PR creation pipeline
 

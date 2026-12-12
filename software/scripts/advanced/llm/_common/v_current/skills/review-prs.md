@@ -14,6 +14,11 @@ Keep one owner per repository and preserve the reviewer-lens ranking within each
 Honor foreground signals `foreground`, `fg`, `inline`, `blocking`, `synchronous`, `sync`, or `wait`, stripping the mode token.
 Mode changes placement only, not scope, enrollment, state checkpoints, or cadence; shared **Fast-track PRs** governs optional workspace/setup bypass.
 
+## Durable dispatcher ledger
+
+Use the fixed review ledger defined by **Dispatcher ledgers** in the shared PR workflow. Read it and reconcile legacy records with live runtime state before enrollment. Keep per-PR memories separate. Never create timestamped aggregate ledgers.
+Write all aggregate updates, including pulse snapshots and stop state, to that fixed file. Write detailed PR snapshots to their separate per-PR memories.
+
 ## Run clock overrides
 
 Read **Run clock overrides** in `<<LLM_ROOT_FOLDER>>/skills/sy-babysit-pr/SKILL.md` before parsing: it owns duration/round grammar, defaults, clamps, parse-failure reporting, and natural-language mapping. This dispatcher owns the clock; strip overrides before scope resolution and do not forward them to `pass=single` workers.

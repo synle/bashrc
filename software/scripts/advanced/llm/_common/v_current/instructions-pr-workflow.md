@@ -97,6 +97,16 @@ Existing **Fast-track PRs**, **Documentation PR independence**, repository gates
 - **Checklists** — tick only what the diff proves; call out gaps in the summary.
 - **Body drift** — re-read the body after any push that changes what the PR does; diff it against `git diff <base>...HEAD`. Amend only drifted parts through the reviewed body file (`gh pr edit <n> --body-file <tmp>`). During draft/placeholder promotion, replace placeholder prose with the implemented diff and tick only proven boxes. Clear only completed `TODO —` items; **PR publication milestones** governs WIP retention and removal.
 
+- **Dispatcher ledgers** use fixed per-workflow paths. Review dispatchers use `<<LLM_ROOT_FOLDER>>/pr_reviews/_ledger.md`; babysit dispatchers use `<<LLM_ROOT_FOLDER>>/pr_babysits/_ledger.md`. Put run IDs and timestamps inside these files, never in aggregate filenames.
+  - Each fixed ledger may hold multiple active run sections. Store scope, clock, stable PR job keys, session and automation owners, slot or queue state, latest `## State` blocks, fingerprints, and pulse snapshots.
+  - Update the ledger at enrollment, each pulse, worker returns, and every stop. Keep detailed history in the separate per-PR memories.
+  - Per-PR memories remain the detailed journals. Workers return their `## State` blocks; only dispatchers update aggregate ledgers.
+  - Before dispatch and mutation, reconcile the fixed ledger with live sessions and automations. Adopt existing stable-key owners. A PR job key has one live owner across all run sections.
+  - Serialize writes with a short-lived sibling lock directory named `._ledger.lock`. Record the workflow, run ID, and session ID in `._ledger.lock/owner`. While holding the lock, reread the ledger, update only the matching run section, verify the write, then release only the lock you created.
+  - If the lock exists, inspect its owner and wait. Remove a stale lock only after runtime inventory confirms its session and automation are absent. Unknown ownership blocks the write.
+  - If a fixed ledger is missing or incomplete, inspect legacy timestamped `_dispatch_*.md` files and live runtime state before initializing it. Adopt an active legacy owner without migrating its ledger mid-write. After a safe handoff, import and verify its latest state, then retain the old file as a read-only archive.
+  - On completion, persist final per-PR memories and mark the run terminal in the fixed ledger. Reuse the fixed path for later runs. Never create timestamped aggregate copies or delete legacy archives automatically.
+
 ## No stacked PRs
 
 - **Every PR branches off the default branch and targets it — no stacked PRs, ever.** Pass `--base <default>` explicitly; cut the branch from an up-to-date default. Pre-flight: `git log --oneline origin/<default>..HEAD` must list only this PR's commits. If it lists a sibling's, re-cut from default and re-apply only this branch's work — never point `--base` at the sibling. A stacked child is unmergeable until its parent lands, shows a polluted diff, and breaks when the parent squash-merges under it.
