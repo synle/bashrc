@@ -39,7 +39,7 @@ describe(".build/ip-address.config.hostnamesGroupedByID", () => {
         const [address, ...hostnames] = group.split(/\r?\n/);
         return IPV4_SHAPE.test(address) && hostnames.length > 0;
       }),
-    ).toMatchInlineSnapshot();
+    ).toBe(true);
   });
 });
 
@@ -51,6 +51,6 @@ describe(".build/ip-address.config.etcHostnamesMappings", () => {
     const mappings = readBuildText(filename).split(/\r?\n/).filter(Boolean);
     const flattened = readBuildJson("ip-address.config.hostnamesFlattened");
     expect(mappings.length).toBe(flattened.length);
-    expect(mappings.every((line) => /^\S+\s+\S+$/.test(line))).toMatchInlineSnapshot();
+    expect(mappings.every((line) => /^\S+\s+\S+$/.test(line))).toBe(true);
   });
 });

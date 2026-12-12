@@ -2024,6 +2024,7 @@ const LLM_COMMAND_DEPLOY_MAP = {
   "sy-babysit-pr": "babysit-pr",
   "sy-babysit-prs": "babysit-prs",
   "sy-clean-instructions": "clean-instructions",
+  "sy-clear-and-delete-and-reset-all-pr-ledgers": "clear-and-delete-and-reset-all-pr-ledgers",
   "sy-debug": "debug",
   "sy-dep-bump": "dep-bump",
   "sy-execute-plan": "execute-plan",
