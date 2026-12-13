@@ -2,7 +2,7 @@
 
 [![build](https://github.com/synle/bashrc/actions/workflows/build-main.yml/badge.svg)](https://github.com/synle/bashrc/actions/workflows/build-main.yml)
 
-Personal bash profile and dotfiles management system. Automates shell configuration, editor settings, fonts, Git config, and OS-specific tweaks across 6+ platforms from a single codebase.
+Personal bash profile and dotfiles management system. Automates shell configuration, editor settings, fonts, Git configuration, and platform-specific setup from one codebase.
 
 ## Demo
 
@@ -24,8 +24,8 @@ https://synle.github.io/bashrc/
 
 A custom spec-based autocomplete system that works on both Bash and PowerShell from the same source files. Plain text spec files define completions for any command -- no shell-specific syntax required.
 
-- **37 spec files** covering **49 commands** (including aliases like `g` for `git`, `n` for `npm`)
-- **20 dynamic tokens** that expand at tab time (`__git_branches__`, `__npm_scripts__`, `__makefile_targets__`, `__ssh_hosts__`, etc.) — plus **per-spec `>__name__|...` macros** for static flag lists, resolved at build time
+- Text specs define command completions for Bash and PowerShell.
+- Dynamic tokens resolve runtime values; per-spec macros expand static lists at build time.
 - **Nested subcommand support** (`kubectl rollout status <TAB>` gives resource types + flags)
 - **Spec generators** that auto-build specs from `--help` output (git, docker, npm)
 - **Alias proxying** -- one line to give any alias the same completions as its target command
@@ -41,15 +41,15 @@ run|__npm_scripts__
 
 ### Marker-Based Profile Assembly
 
-`~/.bash_syle` is assembled from 20+ self-contained scripts using `# BEGIN`/`# END` markers. Each script owns its own section -- add a tool by creating one file, remove it by deleting that file. No central config to edit.
+`~/.bash_syle` is assembled from self-contained scripts using `# BEGIN` and `# END` markers. Each script owns its section, so adding a tool does not require a separate central configuration.
 
 ### Node | Bash Pipeline
 
-Scripts are written in Node.js but execute as bash. `cat index.js | node | bash` -- Node generates bash commands to stdout, bash executes them. This gives you the full power of Node (async I/O, JSON parsing, template literals) with native shell integration.
+`run.sh` loads `software/index.js`; Node selects scripts and emits Bash commands, then Bash executes them through a logged pipeline. This combines Node's asynchronous I/O and JSON handling with native shell integration.
 
 ### Tagged Template Literal API
 
-Six tagged template literals replace a dozen legacy functions with one consistent pattern:
+Tagged template helpers provide consistent patterns for generated text, lists, sets, JSONC, and file reads:
 
 ```js
 code`...`; // dedented string
@@ -75,7 +75,7 @@ For new feature colors, follow [the shared theme workflow](theme/README.md#requi
 
 ### AI CLI Setup
 
-Unified setup for the major terminal AI clients: Claude Code, GitHub Copilot CLI, Gemini CLI, and OpenCode. Lives under `software/scripts/advanced/llm/` with active rules and slash commands in `_common/v_current/` and shared runtime helpers in `_common/` (the `v_current/instructions.md` file is the single source for the generated global `AGENTS` / `AGENTS.md` / `GEMINI.md` configs). Includes an Ollama installer + dynamic provider discovery shared between Zed and OpenCode.
+Unified setup for Claude Code, GitHub Copilot CLI, Gemini CLI, OpenCode, and Pi lives under `software/scripts/advanced/llm/`. Shared client guidance and skills live in `_common/v_current/`; `llm-common.js` owns deployment registries and runtime helpers. Repository rules remain in `AGENTS.md`; `CLAUDE.md` and `GEMINI.md` point directly to it. Ollama provider discovery also serves Zed and OpenCode.
 
 ### CI/CD
 
@@ -85,7 +85,7 @@ GitHub Actions with 5 parallel OS builds (Ubuntu, RHEL, Arch, Debian, macOS), au
 
 ### Option A — single-file installer (recommended)
 
-Self-extracting bash script bundling `run` + `run.sh` + runtime `software/` sources + `theme/sy/` as a base64 payload. One HTTP request, no runtime raw fetches — works behind proxies and rate limits. Re-published on every push to `main`.
+Self-extracting Bash script bundling `run`, `run.sh`, runtime `software/` sources, and `theme/sy/` as a base64 payload. It avoids runtime source fetches and is published to the rolling cache by default-branch CI.
 
 Download once, then pass any `run.sh` flag:
 
@@ -130,10 +130,12 @@ tmp=$(mktemp -d) && cd "$tmp" && git clone --depth 1 https://github.com/synle/ba
 make setup               # Full setup from local files
 make setup_local_profile # Profile refresh only
 make setup_prod          # Bootstrap from GitHub
-make validate            # Format + tests — run before pushing
+make precommit           # Lint + default unit tests
+make validate            # Full local validation gate
 make build_installer     # .build/install-bashrc.sh
 make test_all            # All test suites (skips coverage)
-make clean / make doctor # Clean up / diagnostics
+make clean               # Remove generated artifacts
+make doctor              # Diagnose the local environment
 ```
 
 ### ./run
@@ -159,13 +161,15 @@ Hash-prefixed preset shorthand and implicit fuzzy abbreviations are unsupported;
 ## Architecture
 
 ```
-run.sh / Makefile
-  -> source common-env.sh (OS detection, env vars)
-  -> cat software/index.js | node | bash
-       -> index.js discovers scripts, emits bash commands to stdout
-       -> bash executes them (installs tools, writes configs, assembles profile)
-  -> ~cleanup.js strips unfilled markers, writes build artifacts
+./run -> run.sh
+  -> load shared environment and encode command-line arguments
+  -> run Node with software/index.js
+       -> resolve scripts or presets and emit Bash commands
+       -> stream generated commands through the logged Bash pipeline
+  -> ~cleanup.js flushes profile blocks and writes build artifacts
 ```
+
+`run.sh` can use the checkout's `software/index.js` or fetch the engine when the checkout is unavailable.
 
 Scripts are auto-discovered from `software/scripts/`. Filename prefixes control execution order (`_init` first, `~cleanup` last, alphabetical in between). OS-specific scripts live in `software/scripts/<os>/`.
 
