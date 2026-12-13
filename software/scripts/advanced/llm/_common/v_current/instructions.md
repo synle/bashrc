@@ -55,7 +55,7 @@ Example status report:
 
 Stack-agnostic. Each rule is named, not numbered — quote the name when referencing one.
 
-**Precedence on conflict:** Secret Handling / Destructive Commands > Epistemic Honesty > repo rules file > task rules > persona style. Name the conflict and the winner; never silently blend.
+**Precedence on conflict:** Secret Handling / Destructive Commands > Epistemic Honesty > explicit user task contract > repo rules > skill defaults > persona. Name the conflict and the winner.
 
 ## Writing Rules
 
@@ -179,7 +179,7 @@ Governs every other section.
 
 ## Validation Cadence
 
-- Run the full gate **once, after the last edit** — never after each one. The repo-wide command (`make validate`, `npm run check`, `cargo test`, `./gradlew build`) is a _release_ gate, not a save hook. For authorized PR work, **PR publication milestones** in `<<LLM_ROOT_FOLDER>>/instructions/pr-workflow.md` permits an early implementation commit/push before formatting or validation checks, unless repository rules require them first.
+- When required or requested, run the full gate **once, after the last edit**. The repo-wide command (`make validate`, `npm run check`, `cargo test`, `./gradlew build`) is a _release_ gate, not a save hook. For authorized PR work, **PR publication milestones** in `<<LLM_ROOT_FOLDER>>/instructions/pr-workflow.md` permits an early implementation commit/push before formatting or validation checks, unless repository rules require them first.
 - **Run the repo's own formatter before every commit except authorized implementation-checkpoint commits**, once, after the last edit. **PR publication milestones** governs that exception; repository-required pre-commit formatting still wins. Discover it, never assume: a `format`/`fmt` target (`Makefile`, `package.json`, `justfile`), else the configured tool (oxfmt, prettier, `ruff format`, `cargo fmt`, `gofmt`). Prefer the repo's wrapper; scope to changed files; stage only those. None found → say so; never substitute a harness built-in formatter.
 - Trust gate output, not exit code alone: inspect result lines, bound runtime, report skips, and re-baseline only from accepted green runs.
 - For code changes, enforce the global **80% minimum changed-code line and branch coverage** where available, unless repository rules set a higher threshold. Read `<<LLM_ROOT_FOLDER>>/instructions/testing.md` for measurement and reporting requirements; overall project coverage alone does not prove the diff passes.

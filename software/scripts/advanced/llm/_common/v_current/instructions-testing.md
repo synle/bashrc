@@ -38,6 +38,7 @@ Honesty from the main instructions governs this file too.
 - Skill evaluations separate trigger accuracy from task success. Compare a revised skill with its previous version on the same realistic prompts. Include should-trigger cases and adjacent near-misses that should not trigger; reserve held-out prompts to detect overfitting. Inspect resulting artifacts and execution traces, not only activation or aggregate scores.
   Repeat stochastic cases and report case count, repetitions, spread, and model, prompt, and tool revisions. List previously passing cases that regress separately from aggregate gains. Prefer deterministic graders for checkable outputs; calibrate model judges against human-reviewed cases before trusting their scores.
 - Coverage percentage is a smoke detector, not a goal. Never write a test to move the number, never delete a meaningful assertion to hit a threshold.
+- If later changes invalidate an earlier check, mark the recorded result stale until rerun. At handoff, name the checked revision or input state and the next check.
 - Report passed, failed, errored, and skipped tests separately. A skipped test is not a pass: report its reason, especially when a dependency, browser, network, credential, OS, or external service is unavailable. A required test that cannot run is a failure, not a skip.
 
 ## UI screenshot evidence
