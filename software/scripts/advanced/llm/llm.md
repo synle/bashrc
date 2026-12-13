@@ -617,7 +617,7 @@ Current eager versus on-demand instruction-loading choices remain unchanged pend
 
 Use `AGENTS.md` as canonical shared repository context when creating or consolidating guidance.
 Preserve distinct existing rules before consolidation.
-In this repository, `CLAUDE.md -> AGENTS.md` and `GEMINI.md -> CLAUDE.md` retain one policy body.
+In this repository, both `CLAUDE.md` and `GEMINI.md` link directly to `AGENTS.md`, which keeps one policy body.
 
 The legacy compatibility helper below serves repositories that still keep their source in `CLAUDE.md`:
 
