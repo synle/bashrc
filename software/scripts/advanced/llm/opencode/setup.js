@@ -47,6 +47,12 @@ const PROVIDER_STREAM_TIMEOUTS = { chunkTimeout: 300000, headerTimeout: 300000 }
 const OPENCODE_SMALL_MODEL = "github-copilot/gpt-5.5";
 
 /**
+ * Recovery settings explicitly passed to the OpenCode 2 auto-resume plugin.
+ * @type {{ chunkTimeoutMs: number, maxRetries: number }}
+ */
+const OPENCODE_AUTO_RESUME_OPTIONS = { chunkTimeoutMs: 180000, maxRetries: 3 };
+
+/**
  * Tokens held back from the context window so compaction has room to run.
  *
  * Compaction is itself an LLM call: it must fit the summarization prompt plus its
@@ -854,7 +860,7 @@ async function _retireLegacyOpencodePreviewInstall() {
 
 /**
  * Configures installed OpenCode: discovered providers, MCP, CLI settings, instructions,
- * persona plugin, command/skill links, retired-agent cleanup, and the existing auth-store link.
+ * persona and supported auto-resume plugins, command/skill links, retired-agent cleanup, and auth-store linking.
  * Omits local LLM providers when discovery returns none; skips if OpenCode is absent.
  * @returns {Promise<void>} Resolves after deployment; MCP validation and IO errors propagate.
  */
@@ -899,6 +905,14 @@ async function doWork() {
   const personaPluginFolder = await _doOpencodePersonaPluginWork();
   const managedConfig = _buildOpencodeConfig(providerInputs);
   managedConfig.plugins = [personaPluginFolder];
+  // V2 delivers plugin options through object entries only from OpenCode 2.0.5 onward.
+  const autoResumeVersion = /^(?:opencode\s+)?v?2\.(\d+)\.(\d+)/i.exec(version.trim());
+  const supportsAutoResume = autoResumeVersion !== null && (Number(autoResumeVersion[1]) > 0 || Number(autoResumeVersion[2]) >= 5);
+  if (supportsAutoResume) {
+    managedConfig.plugins.push({ package: "opencode-auto-resume", options: OPENCODE_AUTO_RESUME_OPTIONS });
+  } else {
+    log(">> opencode: skipping opencode-auto-resume; OpenCode 2.0.5+ is required");
+  }
   await deploySharedMcpServers(targetPath, managedConfig, "opencode", "opencode");
   log(">> opencode config written:", targetPath);
 

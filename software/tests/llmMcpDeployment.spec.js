@@ -209,6 +209,29 @@ describe("OpenCode V2 version detection", () => {
 
     expect(fileSystem).not.toHaveProperty("/mock/home/.config/opencode/opencode.json");
   });
+
+  it("registers auto-resume with v2 options on OpenCode 2.0.5", async () => {
+    loadClient("opencode");
+    setSandboxGlobal("execBash", async () => "opencode v2.0.5");
+
+    await getIndexFunction("doWork")();
+
+    const config = JSON.parse(fileSystem["/mock/home/.config/opencode/opencode.json"]);
+    expect(config.plugins).toEqual([
+      "/mock/home/.config/opencode/plugins/sy-persona-reminder",
+      { package: "opencode-auto-resume", options: { chunkTimeoutMs: 180000, maxRetries: 3 } },
+    ]);
+  });
+
+  it("does not register auto-resume before OpenCode 2.0.5", async () => {
+    loadClient("opencode");
+    setSandboxGlobal("execBash", async () => "opencode v2.0.4");
+
+    await getIndexFunction("doWork")();
+
+    const config = JSON.parse(fileSystem["/mock/home/.config/opencode/opencode.json"]);
+    expect(config.plugins).toEqual(["/mock/home/.config/opencode/plugins/sy-persona-reminder"]);
+  });
 });
 
 describe("OpenCode 2 V1 config migration", () => {
@@ -277,7 +300,11 @@ describe("OpenCode 2 V1 config migration", () => {
     expect(config.permissions).toContainEqual({ action: "read", resource: "*.env", effect: "deny" });
     expect(config.experimental).toEqual({ location_idle_timeout: "3 hours", subagent_depth: 2 });
     expect(config.compaction).toEqual({ tail_turns: 6, auto: true, buffer: 12000 });
-    expect(config.plugins).toEqual(["user-v2-plugin", "/mock/home/.config/opencode/plugins/sy-persona-reminder"]);
+    expect(config.plugins).toEqual([
+      "user-v2-plugin",
+      "/mock/home/.config/opencode/plugins/sy-persona-reminder",
+      { package: "opencode-auto-resume", options: { chunkTimeoutMs: 180000, maxRetries: 3 } },
+    ]);
     for (const key of ["agent", "autoupdate", "permission", "plugin", "provider", "small_model", "subagent_depth", "tools", "lsp"])
       expect(config).not.toHaveProperty(key);
   });
