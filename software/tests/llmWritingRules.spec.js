@@ -167,8 +167,18 @@ describe("shared skill invocation semantics", () => {
     expect(sync).toContain("Once loaded, execute these steps inline");
     expect(sync).toContain("Do not probe or invoke a shell command named `sy-sync-pr-branch`");
     expect(sync).toContain("argument payload, not a shell command");
-    expect(sync).toContain("plus a secret scan of");
-    expect(sync).toContain("git log @{u}..HEAD -p");
+    const localGate = sync.split("8. **Pre-push gate, push, and report.**\n", 2)[1];
+    expect(localGate).toContain("scan pending commits for secrets under **Secret Handling**");
+    expect(localGate).toContain("Verify the pending range against the actual remote destination");
+  });
+
+  it("requires publication checks before the server-side branch update", () => {
+    const sync = fs.readFileSync(path.join(SOURCE_FOLDER, "skills/sync-pr-branch.md"), "utf8");
+    const fastPath = sync.split("4. **Fast path", 2)[1].split("\n5. **Workspace.**", 1)[0];
+    expect(fastPath).toContain("Require an open PR");
+    expect(fastPath).toContain("Verify authorization and every applicable gate in Steps 7 and 8 before the remote update");
+    expect(fastPath).toContain("If you cannot verify the exact update against those gates, use Step 5 instead.");
+    expect(fastPath).toContain("Do not push again.");
   });
 
   it("keeps internal sync argument examples separate from terminal commands", () => {
@@ -188,7 +198,8 @@ describe("shared skill invocation semantics", () => {
     expect(pass).toContain("`Fixed in <SHA>`");
     expect(pass).toContain("`Addressed`");
     expect(pass).toContain("`Rejected`");
-    expect(pass).toContain("a direct link to the updated artifact and its verification");
+    expect(pass).toContain("with verification and a link to the updated artifact at the pushed revision");
+    expect(pass).toContain("re-fetch and verify that the reply is visible and the thread is resolved");
     expect(babysit).toContain("Give addressed work a clear disposition and linked evidence");
   });
 

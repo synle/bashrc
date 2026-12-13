@@ -67,12 +67,13 @@ A delegated run never creates or removes a worktree, never touches the caller's 
    - **An ancestor whose PR was `CLOSED` without merging** → flag `orphaned-base`, report `"base <branch> belongs to PR <link>, closed without merging — retarget this PR"`, skip it as a merge source, continue with the rest of the chain. Never wedge on it.
    - **Merge order = floor first, then every ancestor from root-most down to the immediate parent.** The floor's commits arrive first, so each ancestor merge lands on a base that already has them — the conflict set stays small and is resolved once instead of once per level.
 
-4. **Fast path — server-side update (skipped unless it applies).** Only when **all** hold: `server-side=auto`, the chain has no ancestors (floor is the only source), the floor is the PR's actual base, `push=now`, and `mergeable != "CONFLICTING"`. Then `gh pr update-branch <number> --repo <owner/repo>` (merge strategy; **never `--rebase`**) and jump to Step 8 with `method: server-side`.
-   - **A stack always skips this.** `gh pr update-branch` merges only the immediate base, so on a stack it leaves the branch behind the default branch and behind every ancestor above the parent.
-   - On failure or conflict, fall through to Step 5 — the local path resolves what the server refused.
+4. **Fast path — server-side update (skipped unless it applies).** Require an open PR, `server-side=auto`, `push=now`, and `mergeable == "MERGEABLE"`. The floor must be the PR's actual base and its only merge source.
+   - Treat a server-side update as publication. Verify authorization and every applicable gate in Steps 7 and 8 before the remote update. If you cannot verify the exact update against those gates, use Step 5 instead.
+   - If eligible, use `gh pr update-branch <number> --repo <owner/repo>` with the merge strategy, never `--rebase`. Verify the updated remote head and emit the Step 8 result with `method: server-side`. Do not push again.
+   - After a failed or ambiguous update, read the remote PR head before falling back locally. Re-resolve the sync chain if the head or base changed.
 
 5. **Workspace.** With `workspace=<path>`: `cd` there and use it as-is — do not create, reset, or clean it, and do not remove it on exit; the caller owns it (it has usually already run its own interrupted-run recovery).
-   Without it, resolve the canonical worktree — **never the user's primary checkout** (see Never do PR-branch work in the primary checkout / One rigid worktree path):
+   Without it, use a dedicated worktree. Follow **Worktrees** and **Canonical path** in the shared PR workflow:
    - `WT="$(worktree_create <headRefName>)"` — one command, no hand-rolled path and no hand-rolled `git worktree add`. It resolves `$HOME/.worktrees/<owner>/<repo>/<sanitized-branch>`, prunes orphan records first so `already registered` cannot bite, reuses a linked worktree already on `<headRefName>`, and never returns the primary checkout.
    - Read the case it reports on stderr and pay what it owes: `keeping <n> unpushed local commit(s)` means it checked the branch out **as-is, no reset** — reconcile via `git merge origin/<headRefName> --no-edit`; `DETACHED` means the branch is checked out in the MAIN worktree, so push with `git push origin HEAD:<headRefName>` later. When cwd is not the target repo there is no `origin` to read, so clone the repository outside `$HOME/.worktrees/<owner>/<repo>/`, then run `worktree_create` inside that clone.
    - **Resume, never discard, what a prior interrupted run left behind.** Verify task ownership of the operation, dirty hunks, and pending commits before resuming. A canonical path is not evidence of ownership. Finish only verified task-owned work through the normal gates. Stop before changing or publishing ambiguous work. Never stash, reset, or check out over it.
@@ -100,7 +101,7 @@ A delegated run never creates or removes a worktree, never touches the caller's 
    - Re-verify (single head descending from the floor), commit the re-parented migration. Needs judgment you don't have → stop and ask, same escape hatch as the conflict resolver.
 
 8. **Pre-push gate, push, and report.**
-   - **Pre-push gate — blocking, no exceptions.** Apply shared **Commit-author check** and **Secret Handling** to the verified pending range. Stop on an unresolved identity mismatch or secret finding. Never rewrite commits as a default response.
+   - **Pre-push gate — blocking, no exceptions.** Apply shared **Commit-author check** and scan pending commits for secrets under **Secret Handling**. Verify the pending range against the actual remote destination, including for a detached worktree. Stop on an unresolved identity mismatch or secret finding. Never rewrite commits as a default response.
    - `push=now` → `git push`, or `git push origin HEAD:<headRefName>` from a detached workspace. **Never force-push.** `push=defer` → stop here and report the unpushed SHAs; the caller pushes.
    - **Emit the result block** — always, in both report modes. `report=prose` adds a human summary around it (PR link, fresh `mergeStateStatus`, and the re-triggered CI run from `gh run list --branch <headRefName> --limit 1`); `report=structured` emits the block alone:
 
