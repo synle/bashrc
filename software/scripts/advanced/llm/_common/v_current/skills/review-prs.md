@@ -4,7 +4,7 @@
 
 **Recommended order.** Run `/sy-review-prs` first (verdict pass — no code changes), then `/sy-babysit-prs` (apply fixes, drive CI green). Reversing wastes babysit cycles on PRs that would otherwise be requested-changes and rewritten. Both commands run the same budgeted polling cadence, so both are long-running fan-outs by design.
 
-Argument: $ARGUMENTS (optional — scope filter; see "Resolving scope" below). Defaults to **all open PRs in the current repo authored by anyone EXCEPT me** when invoked from inside a git checkout — reviewing is something you do for other people, so your own PRs are excluded unless you ask for them by name (`me` / `mine` / `self`, or your handle). Outside a git checkout there is no repo to scope to, so the default falls back to `--author=@me`; say so, since that is the one default that hands you your own PRs.
+Argument: $ARGUMENTS (optional scope filter). Inside a checkout, default to other authors' open PRs in that repository. Outside a checkout, require explicit scope. Never post a self-review.
 
 ## Execution mode
 
@@ -39,8 +39,8 @@ Schedule — <command name>
 ## Steps
 
 1. **Resolve scope.** Parse `$ARGUMENTS` and build the `gh search prs` call:
-   - **Empty `$ARGUMENTS`** — if invoked from inside a git checkout, default to the current repo (resolve via `git remote get-url origin` → `<owner>/<repo>`) and **every author except you**: `gh search prs --repo <owner>/<repo> --state=open -- -author:@me`. Reviewing is work you do for other people, so your own PRs are out of scope unless asked for by name; say how many were excluded so the count is never silently short. If not inside a repo, there is no repo to scope to — fall back to `--author=@me` and **say that the default flipped to your own PRs**, since that is the one case where this command hands you your own work and `/sy-babysit-prs` is probably what was meant.
-   - **`me` / `mine` / `self`** (case-insensitive) → `--author=@me`. Honor it — an explicit ask overrides the exclusion above — but note once that reviewing your own PRs produces no approval and no audience, and name `/sy-babysit-prs` as the command that acts on them.
+   - **Empty `$ARGUMENTS`** — inside a checkout, resolve the repository and search its open PRs by other authors. Outside a checkout, ask for an explicit repository, author, or PR reference and stop before dispatch.
+   - **`me` / `mine` / `self`**, or your own handle — report that this workflow does not review your own PRs. Do not dispatch. An explicitly named self-authored PR is skipped without posting.
    - **`<github-handle>`** (single bare token, no spaces) → `--author=<handle>`.
    - **`<full name>`** (multiple tokens, no slashes) → resolve via `gh api "search/users?q=<name>" --jq '.items[0].login'`, confirm with the user, then `--author=<resolved-handle>`.
    - **`<owner>/<repo>`** (single token containing `/`) → `--repo <owner>/<repo>`. Multiple `<owner>/<repo>` tokens (comma- or space-separated) → fan out one `gh search prs` call per repo and union the results.
@@ -53,7 +53,7 @@ Schedule — <command name>
 
    Then, for stack detection and worktree paths, one follow-up per PR: `gh pr view <url> --json headRefName,baseRefName`. **`gh search prs` has no `headRefName` / `baseRefName` field** and **`gh pr view` has no `repository` field** — see the `gh` field traps in `/sy-list-prs` (Fetch PR data). Without an explicit `--limit`, search returns only 30 and the tail is silently missing, which would strand PRs before enrollment ever runs; if the count comes back exactly at the limit, report the set as possibly truncated.
 
-3. **Announce:** Tell the user how many open PRs were found and list them (repo, PR number, title, author). When the set includes any author other than you (`gh api user --jq .login`), lead with a `Mixed authors: <handle> (N), …` line and keep the author on every row — reviewing your own PR and reviewing a teammate's are different acts, and the default scope here is "all authors in the current repo". Skip PRs already filtered out by `/sy-review-pr`'s own skip rules in the per-PR step — don't pre-filter here.
+3. **Announce:** Report the number of eligible PRs and list their repository, number, title, and author. Report self-authored targets as skipped before enrollment. If no targets are eligible because all named targets are your own, stop.
 
 4. **Concurrent-migration cross-check — always, whatever the scope.** Run this BEFORE dispatching any review job — once the fan-out is in flight the jobs run concurrently and can't be handed shared context, and a per-PR job only ever sees its own branch. **There is no scope condition on this step:** same-repo PRs share one migration DAG, so a single-repo scope is the _most_ likely place two migrations collide, not the least.
 
