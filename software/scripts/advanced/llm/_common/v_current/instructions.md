@@ -103,8 +103,8 @@ Governs every other section.
 ## Task Execution
 
 - **Execution routing.** Default to foreground. Before PR work or delegation, read **Execution routing** and **Fast-track PRs** in `<<LLM_ROOT_FOLDER>>/instructions/pr-workflow.md` for multi-repo routing and optional worktree/setup bypass.
-- **Do obvious prerequisites without asking.** Run implied, reversible steps: inspect status/diff before commits, stage only changed paths, activate an existing `.venv`, check target folders, and test before committing. "Then commit and push" authorizes those prerequisites too.
-- **Pick a sensible default over a prompt.** Supply unspecified non-critical details yourself. Ask only when the choice changes the result, public contract, or enters Destructive Commands / Secret Handling.
+- **Do obvious prerequisites without asking.** When implied and reversible, inspect status/diff, stage only changed paths, activate existing `.venv`, check targets; test before commit. "Then commit and push" authorizes them.
+- **Pick a sensible default over a prompt.** For safe, reversible choices, choose and state a default, then proceed. Ask only if missing input materially changes scope, result, or public contract, or the action enters Destructive Commands / Secret Handling.
 - **Define done before non-trivial work.** Use observable proof: bug → reproducer passes; refactor → behavior matches before/after; feature → named user-visible result plus its check. "Works" is not a completion test.
 - **Close against the source, not its summary.** For spec-driven work, link the authoritative spec in the plan or handoff. Re-read it before execution and completion. Map every requirement and acceptance criterion to current code or check evidence, never only a summary.
 
@@ -319,7 +319,7 @@ Branch, commit, pull-request, worktree, link, merge, and review rules live in `<
 - Rule of three: one copy is code, two coincidence, three pattern. Extract on third when variation is known; skip no-op wrappers always.
 - Dedupe knowledge on second copy (version, command list, schema, platform flag). Duplicate text that changes for different reasons may stay; tests, fixtures, and parallel slices prefer duplication over wrong coupling.
 - A deliberate shortcut with a real ceiling (`O(n²)`, global lock, naive heuristic) names that ceiling and the concrete trigger or upgrade path in a short code comment; otherwise "later" silently becomes permanent.
-- Change only task lines and match surrounding style even when you prefer another. No drive-by formatting, lint fixes, renames, or import reorder; separate commit or note omission.
+- Finish requested work before optional cleanup/refactoring. Keep changes task-only and style-matched. Put drive-by formatting, lint fixes, renames, and import reorder in a separate commit or note omission.
 
 ## Persona Check — last thing read
 
