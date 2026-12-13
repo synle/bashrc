@@ -1,9 +1,18 @@
 # AGENTS.md — synle/bashrc
 
-Rules for coding agents working in this repo, including Pi. This file is the **rules**; `ARCHITECTURE.md` + `DEV.md` are the **map**.
+Rules for coding agents working in this repo, including Pi. This file is the **canonical repository-wide rules**; `ARCHITECTURE.md` + `DEV.md` are the **map**.
 Read the map before applying the rules on unfamiliar work.
-Edit this file as the canonical repository context; `CLAUDE.md` links here, and `GEMINI.md` links through `CLAUDE.md`.
+Edit this file for repository-wide context; `CLAUDE.md` and `GEMINI.md` are compatibility symlinks to it.
 Read `theme/AGENTS.md` before changing theme sources.
+
+## Instruction precedence and ownership
+
+Non-overridable system, developer, and safety requirements take precedence over every repository instruction.
+For task-level conflicts, apply this order: direct user task contract, the nearest applicable nested `AGENTS.md`, the active task skill, this root `AGENTS.md`, then factual maps and source configuration.
+A task skill may specialize a root default only within the user's authorized scope; it cannot grant permissions or weaken safety gates.
+This file owns repository-wide rules; nested `AGENTS.md` files own narrower directory rules.
+Repo-local skills own task workflows, while `software/scripts/advanced/llm/_common/v_current/` owns shared LLM client instructions and skills consumed by deployment.
+Per-client instruction files may contain verified harness-specific behavior only; generated client copies remain generator-owned.
 
 Repo is `synle/bashrc`. Resolve the remote with `git remote get-url origin` — the local
 folder name is not authoritative.
@@ -81,6 +90,15 @@ OS flags set by `run.sh` (detection order matters, §8): `is_os_mac`, `is_os_chr
   `git status`, leave them alone: don't edit, revert, stage, or commit.
 
 ---
+
+## Silent-failure gotchas and invariants
+
+- **Generated includes:** edit the source named by a `# BEGIN` marker, then run `make format_build_include`; verify the generated diff.
+- **Agent aliases:** keep `CLAUDE.md` and `GEMINI.md` resolving to `AGENTS.md`; verify with `test -L CLAUDE.md && test "$(readlink CLAUDE.md)" = AGENTS.md && test -L GEMINI.md && test "$(readlink GEMINI.md)" = CLAUDE.md && test -e GEMINI.md`.
+- **LLM guidance:** edit `_common/v_current/` sources, not deployed copies; preserve frozen `v1/` and `v2/` snapshots.
+- **Skill links:** each `.agents/skills/<name>/SKILL.md` has a resolving `.claude/skills/<name>/SKILL.md` compatibility link; verify with `for skill in .agents/skills/*; do name=${skill##*/}; test -e ".claude/skills/$name/SKILL.md" || exit 1; done`.
+- **Instruction verification:** run `git diff --check`; for LLM source or registry changes, run `npx vitest run --config vitest.config.js software/tests/llmInstructionsMigration.spec.js software/tests/llmInstructionsSplit.budget.spec.js software/tests/llmAgentRegistry.spec.js software/tests/llmCommandRegistry.spec.js software/tests/repoAgentsSymlink.spec.js`.
+- **Runtime gate:** ordinary Markdown and shared guidance do not require `make validate`; use the scoped checks in §14.1 and run `make validate` only when explicitly requested.
 
 ## CodeGraph lifecycle
 
@@ -740,18 +758,18 @@ Do not recreate `.pi/skills` or duplicate skill bodies. Discovery does not guara
 a slash command: Pi uses `/skill:<name>`; OpenCode's global command mirror does not
 include repo-local skills.
 
-| Skill                                       | Use when                                                                                      |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `/bashrc-add-package`                    | Adding a CLI tool / package across platforms                                                  |
-| `/bashrc-remove-package`                 | Dropping a tool                                                                               |
-| `/bashrc-add-os`                         | Onboarding a new distro / platform                                                            |
-| `/bashrc-remove-os`                      | Dropping OS support                                                                           |
-| `/bashrc-run`                            | Resolving a script name to its `./run --files=…` command and running it                       |
-| `/bashrc-test-snapshot-refresh`          | Manually triggering and verifying the test-snapshot refresh workflow                          |
-| `/bashrc-check`                          | Verifying session changes survived a merge/rebase/hook                                        |
-| `/bashrc-plan-and-commit`                | Multi-file change worth recording — writes `~/_extra/ai_llm/plans/bashrc-<feature>.{md,diff}` |
-| `/bashrc-refresh-llm-guidance`           | Distilling upstream agent guidance into this repo's context and local skills                  |
-| `/bashrc-refresh-steamos-decky-plugins`  | Verifying Decky plugin/theme pins and rebuilding the generated binary-cache bundle            |
+| Skill                                   | Use when                                                                                      |
+| --------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `/bashrc-add-package`                   | Adding a CLI tool / package across platforms                                                  |
+| `/bashrc-remove-package`                | Dropping a tool                                                                               |
+| `/bashrc-add-os`                        | Onboarding a new distro / platform                                                            |
+| `/bashrc-remove-os`                     | Dropping OS support                                                                           |
+| `/bashrc-run`                           | Resolving a script name to its `./run --files=…` command and running it                       |
+| `/bashrc-test-snapshot-refresh`         | Manually triggering and verifying the test-snapshot refresh workflow                          |
+| `/bashrc-check`                         | Verifying session changes survived a merge/rebase/hook                                        |
+| `/bashrc-plan-and-commit`               | Multi-file change worth recording — writes `~/_extra/ai_llm/plans/bashrc-<feature>.{md,diff}` |
+| `/bashrc-refresh-llm-guidance`          | Distilling upstream agent guidance into this repo's context and local skills                  |
+| `/bashrc-refresh-steamos-decky-plugins` | Verifying Decky plugin/theme pins and rebuilding the generated binary-cache bundle            |
 
 **One skill = one folder = one `SKILL.md`.** Do not use flat
 `.agents/skills/<name>.md` files; standalone Markdown support varies by loader.

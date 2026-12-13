@@ -100,13 +100,13 @@ After Steps 4–10, run the normal undo path only if local uninstall was request
 ./run --remove --files="<name>.js"
 ```
 
-Then delete the scripts recorded in Step 3 and run the full gate:
+Then delete the scripts recorded in Step 3 and run the required local gate:
 
 ```bash
-make validate
+make precommit
 ```
 
-Confirm all tests pass — the script-list config and build artifacts regenerate automatically.
+Run `make validate` only when the user explicitly requests the full local gate; CI owns routine integration, profile, dry-run, and shellcheck suites. The script-list config and build artifacts regenerate automatically.
 
 ## Safety
 
@@ -125,7 +125,7 @@ If a block, PATH entry, or preset is shared with another tool, stop and ask rath
 Before declaring success, confirm and report:
 
 - the reference search from Step 1 re-run and now empty, or every remaining hit explained
-- `make format && make validate` run, with its result quoted, not paraphrased
+- `make format && make precommit` run, with its result quoted, not paraphrased; run `make validate` only when explicitly requested
 - a fresh shell starts clean — no missing-binary or missing-completion error from the removed tool
 - what was deliberately left behind (generated files awaiting the next build, a shared helper) and why
 

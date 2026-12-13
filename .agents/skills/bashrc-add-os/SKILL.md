@@ -156,11 +156,13 @@ Prove the new folder actually executes before running the full gate:
 ./run --files="<name>/_init.js"     # second run must be a clean no-op (idempotency)
 ```
 
-Then:
+Then run the required local gate:
 
 ```bash
-make validate
+make precommit
 ```
+
+Run `make validate` only when the user explicitly requests the full local gate; CI owns routine integration, profile, dry-run, and shellcheck suites.
 
 ## Safety
 
@@ -179,7 +181,7 @@ If detection would overlap an existing OS (a derivative distro, a variant sharin
 Before declaring success, confirm and report:
 
 - `./run --files="<a script in the new folder>"` run twice, second run idempotent
-- `make format && make validate` run, with its result quoted, not paraphrased
+- `make format && make precommit` run, with its result quoted, not paraphrased; run `make validate` only when explicitly requested
 - the new case in `software/tests/osDetection.spec.js` asserts no other distro flag leaks
 - `/bin/bash -n` clean on every new `.sh` file — a bare `bash -n` is Homebrew 5.x on macOS and will not catch a 3.2 break
 - what was deliberately skipped (CI build, `LIMITED_SUPPORT_OSES` entry) and why

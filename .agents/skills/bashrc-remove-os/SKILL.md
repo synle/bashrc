@@ -96,11 +96,13 @@ npx vitest run --config vitest.config.js software/tests/osDetection.spec.js soft
 
 ### 11. Validate
 
+Run the required local gate:
+
 ```bash
-make validate
+make precommit
 ```
 
-Confirm all tests pass.
+Run `make validate` only when the user explicitly requests the full local gate; CI owns routine integration, profile, dry-run, and shellcheck suites.
 
 ## Safety
 
@@ -119,7 +121,7 @@ If a reference is ambiguous — a shared detection rule, a guard another OS also
 Before declaring success, confirm and report:
 
 - the reference search from Step 1 re-run and now empty for `is_os_<name>`
-- `make format && make validate` run, with its result quoted, not paraphrased
+- `make format && make precommit` run, with its result quoted, not paraphrased; run `make validate` only when explicitly requested
 - which OSes had detection rules adjusted because they depended on this one
 - what was deliberately left behind (stale release assets, generated files awaiting the next build) and why
 

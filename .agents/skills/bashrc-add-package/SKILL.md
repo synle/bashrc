@@ -18,7 +18,9 @@ Follow AGENTS.md's installer priority: official `curl -fsSL` installer first, pa
 - `software/scripts/redhat/_full-setup.sh` -> `installDnfPackage <name>`
 - `software/scripts/arch_linux/_full-setup.sh` -> `installPacmanPackage <name>`
 - `software/scripts/steamos/_full-setup.sh` -> `installPacmanPackage <name>`
-- `software/scripts/chromeos/_full-setup.sh` -> `installAptPackage <name>` - `software/scripts/windows/_winget-install.sh` -> add the verified winget ID to `winget_packages` under the matching `# --- Category ---` section; do not duplicate that list elsewhere. - Place entries alphabetically within the relevant package group.
+- `software/scripts/chromeos/_full-setup.sh` -> `installAptPackage <name>`
+- `software/scripts/windows/_winget-install.sh` -> add the verified winget ID to `winget_packages` under the matching `# --- Category ---` section; do not duplicate that list elsewhere.
+- Place entries alphabetically within the relevant package group.
 - **Resolve the real package name per ecosystem before writing the line** — names drift (`fd` vs `fd-find`, `ripgrep` vs `rg`):
 
   ```bash
@@ -115,11 +117,13 @@ Package-manager-only changes (no new script) are exercised by the dry run instea
 ./run --dryrun --setup
 ```
 
-Then the full gate:
+Then run the required local gate:
 
 ```bash
-make validate        # includes formatting and regeneration; run once after final edits
+make precommit
 ```
+
+Run `make validate` only when the user explicitly requests the full local gate; CI owns routine integration, profile, dry-run, and shellcheck suites.
 
 If you created or modified files in `software/scripts/`, write or update unit tests in `software/tests/`.
 
@@ -141,6 +145,6 @@ Stop and ask if installer provenance, package identity, or supported-platform sc
 Before declaring success, confirm and report:
 
 - `./run --files="<the script>"` run twice, second run idempotent — or `./run --dryrun --setup` for a package-manager-only change
-- `make format && make validate` run, with its result quoted, not paraphrased
+- `make format && make precommit` run, with its result quoted, not paraphrased; run `make validate` only when explicitly requested
 - a fresh shell starts clean and the binary resolves via `type -P`
 - which platforms actually got the package, and which were deliberately skipped and why
