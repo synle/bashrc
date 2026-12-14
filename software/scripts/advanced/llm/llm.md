@@ -443,23 +443,23 @@ next shell picks up every wrapper):
 
 | Family                   | Surface        | CLI chosen   | Example                                 |
 | ------------------------ | -------------- | ------------ | --------------------------------------- |
-| `sy-<name>`              | interactive    | at call time | `sy-review-pr opencode <pr-url>`        |
-| `sy-run-<name>`          | print and exit | at call time | `sy-run-review-pr opencode <pr-url>`    |
+| `sy_llm_run_interactive__<name>` | interactive | at call time | `sy_llm_run_interactive__review-pr opencode <pr-url>`        |
+| `sy_llm_run_print__<name>` | print and exit | at call time | `sy_llm_run_print__review-pr opencode <pr-url>`    |
 | `<cli>_skill_<name>`     | interactive    | pinned       | `opencode_skill_review_pr <pr-url>`     |
 | `<cli>_skill_run_<name>` | print and exit | pinned       | `opencode_skill_run_review_pr <pr-url>` |
 
-CLI selection for the `sy-<name>` family mirrors the `EDITOR` convention:
+CLI selection for the call-time launchers mirrors the `EDITOR` convention:
 
 ```bash
-sy-review-pr <pr-url>                # uses $LLM (default opencode)
-sy-review-pr opencode <pr-url>       # leading positional override
-LLM=gemini sy-review-pr <pr-url>     # env-var override
+sy_llm_run_interactive__review-pr <pr-url>                # uses $LLM (default opencode)
+sy_llm_run_interactive__review-pr opencode <pr-url>       # leading positional override
+LLM=gemini sy_llm_run_interactive__review-pr <pr-url>     # env-var override
 ```
 
 Supported tags in registry order: `opencode`, `pi`, `claude`, `copilot`, `gemini`. Unknown values for
 `$LLM` fall back to the default. Resolved CLI is echoed to stderr so the
 user can see which one fired, which route runs, and both boolean controls.
-`sy-<name> --help` prints inline help without invoking any CLI.
+`sy_llm_run_interactive__<name> --help` prints inline help without invoking any CLI.
 
 The pinned families ignore `$LLM`; every arg goes to the workflow. Hyphens in
 the skill name flatten to underscores to match the prefix
@@ -471,12 +471,14 @@ the skill name flatten to underscores to match the prefix
 `inline` is a reserved name in both families carrying no `SKILL.md` at all — the arguments **are** the prompt:
 
 ```bash
-opencode_skill_inline "look at the failing migration and fix it"
-opencode_skill_run_inline "summarize this repo"
-sy-inline gemini "summarize this repo"           # CLI picked at call time
-sy-run-inline gemini "summarize this repo"       # print output and exit
-LLM=copilot sy-inline "summarize this repo"      # env-var override
+opencode_prompt_interactive "look at the failing migration and fix it"
+opencode_prompt_print "summarize this repo"
+sy_llm_run_interactive gemini "summarize this repo"           # CLI picked at call time
+sy_llm_run_print gemini "summarize this repo"       # print output and exit
+LLM=copilot sy_llm_run_interactive "summarize this repo"      # env-var override
 ```
+
+The old `sy-inline`, `sy-run-inline`, `sy-<name>`, and `sy-run-<name>` shell names remain compatible. Native `/sy-<name>` skills are unchanged.
 
 Raw wrappers read no `SKILL.md`; arguments become the prompt. Interactive and run argv both come from the CLI registry. A deployed skill named `sy-inline` is skipped rather than allowed to shadow these reserved wrappers.
 
@@ -491,9 +493,9 @@ so `1`, `true`, `y`, and `yes` enable them; unset and false values disable them.
 | `SY_LLM_NON_INTERACTIVE` | `0`     | interactive session                                    | print output and exit                   |
 
 ```bash
-sy-review-pr <pr-url>                              # native + interactive
-SY_SKILL_INLINE=1 sy-review-pr <pr-url>            # inline + interactive
-SY_LLM_NON_INTERACTIVE=1 sy-review-pr <pr-url>     # native + print output
+sy_llm_run_interactive__review-pr <pr-url>                              # native + interactive
+SY_SKILL_INLINE=1 sy_llm_run_interactive__review-pr <pr-url>            # inline + interactive
+sy_llm_run_print__review-pr <pr-url>     # native + print output
 opencode_skill_run_review_pr <pr-url>              # same print behavior, pinned
 ```
 

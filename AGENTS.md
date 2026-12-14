@@ -840,7 +840,7 @@ It unlinks duplicate symlinks, backs up real entries outside discovery, and pres
 - **Shell dispatchers have their own single registry: `_SY_LLM_SPECS`** in `_common/sy-commands.profile.bash`.
   The registry owns interactive/run arguments and separate native routes for both surfaces; read its field comments before editing.
   Add a CLI with one record; `_SY_SUPPORTED_LLMS` and `_SY_DEFAULT_LLM` derive from it.
-  One registration loop creates `sy-<name>`, `sy-run-<name>`, `<cli>_skill_<name>`, and `<cli>_skill_run_<name>`.
+  One registration loop creates `sy_llm_run_interactive__<name>`, `sy_llm_run_print__<name>`, and the CLI-pinned skill wrappers. Legacy `sy-<name>` and `sy-run-<name>` remain compatible.
   Keep CLI names inside the registry; `software/tests/syCommandsDispatcher*.spec.js` enforce this boundary.
 - **`inline` is reserved and is the raw-prompt path.** Raw wrappers read no skill body; skill wrappers share the registry-driven execution helpers.
   Keep transport (`SY_SKILL_INLINE`) separate from execution (`SY_LLM_NON_INTERACTIVE`); both default to `0`.

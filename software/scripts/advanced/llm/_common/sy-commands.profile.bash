@@ -6,17 +6,18 @@
 # Bash wrappers around every `_common/v_current/skills/<name>.md` so the same workflow
 # can be invoked from the terminal. Four families are auto-registered per skill:
 #
-#   sy-<name>                       interactive; CLI chosen at call time
-#   sy-run-<name>                   print output; CLI chosen at call time
+#   sy_llm_run_interactive__<name>  interactive; CLI chosen at call time
+#   sy_llm_run_print__<name>        print output; CLI chosen at call time
 #   <cli>_skill_<name>              interactive; CLI baked into function name
 #   <cli>_skill_run_<name>          print output; CLI baked into function name
 #
 # Plus one reserved pair carrying no skill body at all — the raw-prompt form:
 #
-#   sy-inline [<llm>] <prompt>      interactive raw prompt
-#   sy-run-inline [<llm>] <prompt>  non-interactive raw prompt
-#   <cli>_skill_inline <prompt>     interactive raw prompt
-#   <cli>_skill_run_inline <prompt> non-interactive raw prompt
+#   sy_llm_run_interactive [<llm>] <prompt>  interactive raw prompt
+#   sy_llm_run_print [<llm>] <prompt>        non-interactive raw prompt
+#   <cli>_prompt_interactive <prompt>       interactive raw prompt
+#   <cli>_prompt_print <prompt>             non-interactive raw prompt
+# Legacy shell names remain compatible; native skill names do not change.
 #
 # The wrappers resolve two independent booleans. `SY_SKILL_INLINE=1` sends the
 # full SKILL.md instead of naming the native skill. `SY_LLM_NON_INTERACTIVE=1`
@@ -30,22 +31,22 @@
 #   1. First positional arg, if it names a known LLM CLI, picks that CLI and
 #      gets stripped off the prompt argv.
 #   2. Otherwise the `$LLM` env var picks the CLI.
-#   3. Otherwise `$_SY_DEFAULT_LLM` (default `claude`).
+#   3. Otherwise `$_SY_DEFAULT_LLM` (default `opencode`).
 #
 # The `<cli>_skill_<name>` family exists so one CLI can be pinned without an
 # override token, and so `opencode_skill_<TAB>` completes every skill that CLI
 # can run. Hyphens in the skill name become underscores, matching the prefix.
 #
 # Example invocations:
-#   sy-review-pr <pr-url>                # uses $LLM (default opencode)
-#   sy-review-pr opencode <pr-url>       # uses opencode for this call only
-#   LLM=gemini sy-review-pr <pr-url>     # uses gemini via env override
+#   sy_llm_run_interactive__review-pr <pr-url>           # uses $LLM
+#   sy_llm_run_interactive__review-pr opencode <pr-url>  # explicit CLI override
+#   LLM=gemini sy_llm_run_interactive__review-pr <pr-url>
 #   opencode_skill_review_pr <pr-url>    # pinned to opencode
 #   opencode_skill_run_review_pr <pr-url># print output and exit
 #   claude_skill_review_pr <pr-url>      # pinned to claude
-#   opencode_skill_inline "free text"    # raw prompt, no skill body
-#   opencode_skill_run_inline "free text"# raw prompt, print output and exit
-#   sy-inline gemini "free text"         # raw prompt, CLI picked at call time
+#   opencode_prompt_interactive "free text"  # raw prompt, no skill body
+#   opencode_prompt_print "free text"        # raw prompt, print and exit
+#   sy_llm_run_interactive gemini "free text" # raw prompt, explicit CLI override
 #
 # --- Skill transport and execution surface ---
 #
@@ -371,7 +372,7 @@ function _sy_help_inline() {
 
 prompt...  Joined with spaces and passed as the CLI's initial prompt. No SKILL.md is read.
 
-  CLI is pinned to '$pinned' — use sy-$_SY_INLINE_NAME to pick one at call time."
+  CLI is pinned to '$pinned' — use sy_llm_run_interactive or sy_llm_run_print to pick one at call time."
   else
     printf '%s\n' "$fn: send a raw prompt to the chosen LLM CLI ($surface)
   Usage: $fn [<llm>] <prompt...>
@@ -398,7 +399,7 @@ function _sy_dispatch_inline() {
   if is_help_arg "${1:-}"; then
     local infix=""
     [ "$non_interactive" = "1" ] && infix="run_"
-    _sy_help_inline "${llm}_skill_${infix}${_SY_INLINE_NAME}" "$llm" "$non_interactive"
+    _sy_help_inline "${_SY_LAUNCHER_NAME:-${llm}_skill_${infix}${_SY_INLINE_NAME}}" "$llm" "$non_interactive"
     return 0
   fi
   if [ $# -eq 0 ]; then
@@ -425,7 +426,7 @@ function _sy_dispatch_inline_any() {
   if is_help_arg "${1:-}"; then
     local prefix="sy-"
     [ "$non_interactive" = "1" ] && prefix="sy-run-"
-    _sy_help_inline "${prefix}${_SY_INLINE_NAME}" "" "$non_interactive"
+    _sy_help_inline "${_SY_LAUNCHER_NAME:-${prefix}${_SY_INLINE_NAME}}" "" "$non_interactive"
     return 0
   fi
   local override=""
@@ -531,7 +532,7 @@ function _sy_help() {
   args...    Forwarded to the prompt; substituted into \$ARGUMENTS where the body
              references it, otherwise appended as a trailing \`Arguments: ...\` line.
 
-  CLI is pinned to '$pinned' — use sy-$name to pick one at call time instead."
+  CLI is pinned to '$pinned' — use sy_llm_run_interactive__$name or sy_llm_run_print__$name to pick one at call time."
   else
     printf '%s\n' "$fn: dispatch the sy-$name workflow via the chosen LLM CLI
   Usage: $fn [<llm>] [args...]
@@ -562,7 +563,7 @@ function _sy_dispatch() {
   if is_help_arg "${1:-}"; then
     local prefix="sy-"
     [ "$_SY_FORCE_NON_INTERACTIVE" = "1" ] && prefix="sy-run-"
-    _sy_help "${prefix}${name}" "$name" ""
+    _sy_help "${_SY_LAUNCHER_NAME:-${prefix}${name}}" "$name" ""
     return 0
   fi
   local _SY_LLM=""
@@ -608,9 +609,9 @@ function _sy_register_dispatchers() {
   local skill_file skill_folder base name flat llm defs
   # Raw-prompt family first: no SKILL.md is involved, so these exist even on a
   # machine where nothing has been deployed yet.
-  defs="function sy-${_SY_INLINE_NAME}() { _sy_dispatch_inline_any 0 \"\$@\"; }; function sy-run-${_SY_INLINE_NAME}() { _sy_dispatch_inline_any 1 \"\$@\"; };"
+  defs="function sy_llm_run_interactive() { local _SY_LAUNCHER_NAME=sy_llm_run_interactive; SY_LLM_NON_INTERACTIVE=0 _sy_dispatch_inline_any 0 \"\$@\"; }; function sy_llm_run_print() { local _SY_LAUNCHER_NAME=sy_llm_run_print; _sy_dispatch_inline_any 1 \"\$@\"; }; function sy-${_SY_INLINE_NAME}() { _sy_dispatch_inline_any 0 \"\$@\"; }; function sy-run-${_SY_INLINE_NAME}() { _sy_dispatch_inline_any 1 \"\$@\"; };"
   for llm in "${_SY_SUPPORTED_LLMS[@]}"; do
-    defs="${defs} function ${llm}_skill_${_SY_INLINE_NAME}() { _sy_dispatch_inline '${llm}' 0 \"\$@\"; }; function ${llm}_skill_run_${_SY_INLINE_NAME}() { _sy_dispatch_inline '${llm}' 1 \"\$@\"; };"
+    defs="${defs} function ${llm}_prompt_interactive() { local _SY_LAUNCHER_NAME=${llm}_prompt_interactive; SY_LLM_NON_INTERACTIVE=0 _sy_dispatch_inline '${llm}' 0 \"\$@\"; }; function ${llm}_prompt_print() { local _SY_LAUNCHER_NAME=${llm}_prompt_print; _sy_dispatch_inline '${llm}' 1 \"\$@\"; }; function ${llm}_skill_${_SY_INLINE_NAME}() { _sy_dispatch_inline '${llm}' 0 \"\$@\"; }; function ${llm}_skill_run_${_SY_INLINE_NAME}() { _sy_dispatch_inline '${llm}' 1 \"\$@\"; };"
   done
   eval "$defs"
   for skill_file in "$_SY_SKILLS_DIR"/sy-*/SKILL.md; do
@@ -631,10 +632,11 @@ function _sy_register_dispatchers() {
     fi
     # Hyphens can't follow the `<cli>_skill_` prefix without reading as a typo,
     # so the pinned family flattens them: sy-review-pr -> claude_skill_review_pr.
+    case "$name" in '' | *[!a-z0-9-]*) continue ;; esac
     flat="${name//-/_}"
     # One `eval` per skill defines both call-time wrappers and both pinned
     # wrappers per CLI, avoiding one eval per generated function.
-    defs="function sy-${name}() { _sy_dispatch '${name}' \"\$@\"; }; function sy-run-${name}() { local _SY_FORCE_NON_INTERACTIVE=1; _sy_dispatch '${name}' \"\$@\"; };"
+    defs="function sy_llm_run_interactive__${name}() { local _SY_LAUNCHER_NAME=sy_llm_run_interactive__${name} _SY_FORCE_NON_INTERACTIVE=0; SY_LLM_NON_INTERACTIVE=0 _sy_dispatch '${name}' \"\$@\"; }; function sy_llm_run_print__${name}() { local _SY_LAUNCHER_NAME=sy_llm_run_print__${name} _SY_FORCE_NON_INTERACTIVE=1; _sy_dispatch '${name}' \"\$@\"; }; function sy-${name}() { _sy_dispatch '${name}' \"\$@\"; }; function sy-run-${name}() { local _SY_FORCE_NON_INTERACTIVE=1; _sy_dispatch '${name}' \"\$@\"; };"
     for llm in "${_SY_SUPPORTED_LLMS[@]}"; do
       defs="${defs} function ${llm}_skill_${flat}() { _sy_dispatch_cli '${llm}' '${name}' 0 \"\$@\"; }; function ${llm}_skill_run_${flat}() { _sy_dispatch_cli '${llm}' '${name}' 1 \"\$@\"; };"
     done

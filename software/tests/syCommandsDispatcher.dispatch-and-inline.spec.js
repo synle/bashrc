@@ -151,6 +151,24 @@ describe("sy-commands dispatch modes", () => {
   });
 });
 
+describe("explicit LLM launcher names", () => {
+  it("routes raw prompts without a skill and forces the named execution mode", () => {
+    expect(runBash("SY_LLM_NON_INTERACTIVE=1 sy_llm_run_interactive pi hello 2>/dev/null")).toBe("pi [hello]");
+    expect(runBash("sy_llm_run_print pi hello 2>/dev/null")).toBe("pi [-p] [hello]");
+    expect(runBash("pi_prompt_interactive hello 2>/dev/null")).toBe("pi [hello]");
+    expect(runBash("pi_prompt_print hello 2>/dev/null")).toBe("pi [-p] [hello]");
+  });
+
+  it("preserves hyphenated skill names in both launcher modes and help", () => {
+    writeCommand("review-pr", "Review $ARGUMENTS");
+    expect(runBash("SY_LLM_NON_INTERACTIVE=1 sy_llm_run_interactive__review-pr pi target 2>/dev/null")).toBe(
+      "pi [/skill:sy-review-pr target]",
+    );
+    expect(runBash("sy_llm_run_print__review-pr pi target 2>/dev/null")).toBe("pi [-p] [Review target]");
+    expect(runBash("sy_llm_run_print__review-pr --help")).toContain("Usage: sy_llm_run_print__review-pr");
+  });
+});
+
 describe("sy-commands raw-prompt inline wrappers", () => {
   it("registers <cli>_skill_inline for every CLI plus the call-time sy-inline", () => {
     const fns = runBash('compgen -A function | grep -E "_skill_inline\\$|^sy-inline\\$"').split(/\s+/).filter(Boolean);
