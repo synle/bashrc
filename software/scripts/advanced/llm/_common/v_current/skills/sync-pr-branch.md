@@ -15,7 +15,7 @@ Native-tool discovery and the mandatory identity and secret-scan gates remain un
 - A PR is behind its base branch and CI requires "up to date with base" before merging.
 - `gh pr merge` reports `MERGEABLE: BEHIND` and you don't want the full `/sy-babysit-pr` loop.
 - A stacked PR needs its parent's (and grandparent's) latest commits, not just main's.
-- **Any Sy command that needs a branch synced.** `/sy-babysit-pr` Step 5 calls this; `/sy-babysit-prs` gets it transitively. Do not re-implement the merge, the ancestor walk, or the conflict resolver anywhere else — call this and consume its result block.
+- **Any Sy command that needs a branch synced.** `/sy-babysit-pr` uses this procedure for branch sync. Do not re-implement the merge, the ancestor walk, or the conflict resolver anywhere else — call this and consume its result block.
 
 For address-comments + drive-CI-green work, use `/sy-babysit-pr`. This command syncs and stops.
 
@@ -132,5 +132,5 @@ A delegated run never creates or removes a worktree, never touches the caller's 
 - **Use shared Worktrees and Fast-track PRs for workspace selection.** A caller-supplied `workspace=` may be a safe existing task checkout; use it as-is and never clean it up. Otherwise use `worktree_create` at the canonical path and remove only a workspace this run created.
 - **Resume an interrupted run, never discard it (Step 5).** Follow the ownership and recovery checks there. Never force a clean tree or replace a branch with unpushed work.
 - **Migration head stays single (Step 7)** — one head descending from the floor, re-parented rather than merge-revisioned, and never re-parenting an ancestor PR's migration.
-- **One target per invocation.** For every open PR at once, use `/sy-babysit-prs`, which fans out one `/sy-babysit-pr` per PR and reaches this command through it.
+- **One target per invocation.** Callers with an explicit PR list invoke sync separately for each eligible PR.
 - **Resolve `<owner>/<repo>` from the remote, never the folder name (see Repo Identification).**

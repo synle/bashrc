@@ -753,7 +753,7 @@ function classify(raw, includeActivity = false) {
   /** @type {string} Greppable word form of that state, or "" where a tag adds nothing. */
   const reasonTag = REASON_TAGS[reasonKey] || ``;
 
-  // The row is the machine contract consumed by /sy-list-prs and /sy-babysit-prs.
+  // The row is the machine contract consumed by /sy-list-prs.
   // The human renderer uses only url/title/signal/status/ageDays/isDraft; the rest
   // exist so a JSON consumer never has to fall back to a per-PR `gh pr view` —
   // notably headRefName/baseRefName (which `gh search prs` cannot return) and the

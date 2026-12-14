@@ -21,6 +21,9 @@ const RETIRED_WORKERS = [
 ];
 /** @type {string[]} Unused skill names that must disappear from managed deployment. */
 const RETIRED_UNUSED_SKILLS = [
+  "sy-babysit-prs",
+  "sy-review-prs",
+  "sy-clear-and-delete-and-reset-all-pr-ledgers",
   "sy-maintenance-day",
   "sy-squash-unpushed",
   "sy-sync-and-clean-repo",

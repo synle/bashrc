@@ -19,20 +19,8 @@
 const LLM_DOC_TUNING_PLACEHOLDERS = {
   /** Maximum words per prose sentence when writing or revising guidance and replies. */
   "<<SY_PROSE_SENTENCE_MAX_WORDS>>": "30",
-  /** Run duration in keepalive rounds, unless the invocation overrides it. */
-  "<<SY_PR_RUN_BUDGET_ROUNDS>>": "12", // 4 hours at the default keepalive
-  /** How often a quiet PR is re-probed read-only for a state change. */
-  "<<SY_PR_POLL_INTERVAL_SECONDS>>": "60", // 1 minute
-  /** Maximum inactivity before a runtime-idle PR dispatcher run is closed. */
-  "<<SY_PR_STALE_RUN_INACTIVITY_SECONDS>>": "14400", // 4 hours
-  /** Maximum interval between full passes, even when no state changed. */
-  "<<SY_PR_KEEPALIVE_INTERVAL_SECONDS>>": "1200", // 20 minutes
-  /** How long to wait between retries of an unreachable GitHub / model call. */
-  "<<SY_PR_RETRY_INTERVAL_SECONDS>>": "15",
-  /** How many consecutive unreachable retries end the run. */
-  "<<SY_PR_RETRY_MAX_FAILURES>>": "5",
-  /** How many actionable review comments activate babysit remediation. */
-  "<<SY_PR_REVIEW_CHANGE_THRESHOLD>>": "5",
+  /** Total repair and CI wait time for one babysit invocation, before WIP wrap-up. */
+  "<<SY_PR_BABYSIT_BUDGET_MINUTES>>": "120",
   /** Maximum wait for one CI cycle during PR reconciliation. */
   "<<SY_CI_WAIT_MINUTES>>": "20",
   /** Maximum total runtime for PR feedback and CI reconciliation. */
@@ -2024,9 +2012,7 @@ const LLM_COMMAND_SOURCE_FOLDER = "software/scripts/advanced/llm/_common/v_curre
  */
 const LLM_COMMAND_DEPLOY_MAP = {
   "sy-babysit-pr": "babysit-pr",
-  "sy-babysit-prs": "babysit-prs",
   "sy-clean-instructions": "clean-instructions",
-  "sy-clear-and-delete-and-reset-all-pr-ledgers": "clear-and-delete-and-reset-all-pr-ledgers",
   "sy-debug": "debug",
   "sy-dep-bump": "dep-bump",
   "sy-execute-plan": "execute-plan",
@@ -2038,7 +2024,6 @@ const LLM_COMMAND_DEPLOY_MAP = {
   "sy-plan-grill-me": "plan-grill-me",
   "sy-pr-reconciliation-pass": "pr-reconciliation-pass",
   "sy-review-pr": "review-pr",
-  "sy-review-prs": "review-prs",
   "sy-rfc": "rfc",
   "sy-slack-prs": "slack-prs",
   "sy-standup": "standup",
@@ -2105,6 +2090,10 @@ const LLM_COMMAND_RETIRED_NAMES = [
   "sy-sync-and-clean-repos",
   // 2026-10-25: scheduler removed when restoring the pre-scheduler guidance.
   "sy-pr-loop",
+  // Retire recurring PR dispatch and the dispatcher-only reset command.
+  "sy-babysit-prs",
+  "sy-review-prs",
+  "sy-clear-and-delete-and-reset-all-pr-ledgers",
   // Keep until the 2026-08-26 rename has cleared the three-month and rollout window.
   "sy-sync-and-groom-repo", // renamed to sy-sync-and-clean-repo (2026-08-26)
   "sy-sync-and-groom-repos", // renamed to sy-sync-and-clean-repos (2026-08-26)

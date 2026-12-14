@@ -6,13 +6,13 @@ import path from "path";
 /** @type {string} Canonical active guidance folder. */
 const SOURCE_FOLDER = path.resolve("software/scripts/advanced/llm/_common/v_current");
 /** @type {string[]} Restored workflows that must not depend on deleted scheduling guidance. */
-const WORKFLOWS = ["babysit-pr", "babysit-prs", "review-pr", "review-prs"];
+const WORKFLOWS = ["babysit-pr", "review-pr"];
 
 describe("restored guidance integrity", () => {
   it.each(WORKFLOWS)("keeps %s independent of retired skills and named workers", (name) => {
     const body = fs.readFileSync(path.join(SOURCE_FOLDER, "skills", `${name}.md`), "utf-8");
     expect(body).not.toMatch(/sy-pr-loop|sy-execute-plan|sy-agent-pr-/);
-    expect(body).toContain("pass=single");
+    expect(body).toContain("**Explicit PR lists**");
   });
 
   it.each(["sy-merge", "sy-release", "sy-close-stale-prs", "sy-create-pr", "sy-draft-pr"])(
@@ -38,7 +38,7 @@ describe("restored guidance integrity", () => {
     expect(workflow).toContain("stopped-for-human");
     expect(workflow).toContain("needs-human");
     expect(workflow).toContain("**Release is never automatic.**");
-    expect(babysit).toContain("**Release dispatch is NEVER automatic.**");
+    expect(babysit).toContain("Do not merge or newly enable automerge");
   });
 
   it("owns the three PR lifecycle transitions in shared guidance", () => {
@@ -69,16 +69,18 @@ describe("restored guidance integrity", () => {
   });
 });
 
-describe("fan-out launch safety guidance", () => {
-  it.each(["babysit-prs", "review-prs"])("keeps accepted %s workers alive after a partial launch", (name) => {
-    const body = fs.readFileSync(path.join(SOURCE_FOLDER, "skills", `${name}.md`), "utf-8");
-    expect(body).toContain("never cancel healthy workers merely because peer launches failed");
-    expect(body).toContain("A task/tool permission denial is a placement failure, not a PR failure");
-    expect(body).toContain("run that slot's assigned PRs inline in the main agent");
-    expect(body).toContain("Accepted count alone does not prove the concurrency cap");
-    expect(body).toContain("k == 0");
-    expect(body).not.toContain("cancel and relaunch");
-    expect(body).not.toContain("Then set `S = k`");
-    expect(body).not.toContain("sequential and must be relaunched");
+describe("explicit PR workflow contracts", () => {
+  it("uses one babysit deadline and visits actionable targets before waiting", () => {
+    const body = fs.readFileSync(path.join(SOURCE_FOLDER, "skills/babysit-pr.md"), "utf8");
+    expect(body).toContain("before waiting on any build");
+    expect(body).toContain("never reset it");
+    expect(body).toContain("Do not wait for CI after the final push");
+  });
+
+  it("takes the review fast exit only after a completed review with complete evidence", () => {
+    const body = fs.readFileSync(path.join(SOURCE_FOLDER, "skills/review-pr.md"), "utf8");
+    expect(body).toContain("A completed prior review and unchanged, complete evidence");
+    expect(body).toContain("Do not stop because of a conflict, CI issue");
+    expect(body).toContain("Do not post or react without a new finding");
   });
 });

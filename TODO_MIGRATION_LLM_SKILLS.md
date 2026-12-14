@@ -6,6 +6,8 @@ Replace generic custom Sy workflow bodies with reviewed upstream skills, while p
 
 ## Status and scope
 
+The plural PR schedulers were subsequently retired. Their rows below record historical audit findings, not active recommendations.
+
 **Status: all thirteen requested source integrations implemented; live deployment and agent compliance remain pending.** This document records the replacement audit and implementation checklist; it is not new standing agent guidance.
 
 No skill migration, installation, retirement, deployment, commit, push, merge, or release is authorized by this checklist alone.

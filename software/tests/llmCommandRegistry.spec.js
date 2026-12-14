@@ -144,7 +144,7 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
     expect(instructions).toContain("/sy-pr-reconciliation-pass");
     expect(instructions).toContain("scope=all-actionable");
     expect(babysit).toContain("/sy-pr-reconciliation-pass");
-    expect(babysit).toContain("scope=caller-selected");
+    expect(babysit).toContain("scope=all-actionable");
   });
 
   it("every command body is non-empty and starts with the [Sy] marker", () => {

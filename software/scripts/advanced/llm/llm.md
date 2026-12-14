@@ -19,8 +19,8 @@ Claude Code is the **base / foundation**. Every other CLI (Copilot, Gemini, Open
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `_common/v_current/instructions.md`                                | `~/.claude/CLAUDE.md`, `~/.copilot/copilot-instructions.md`, `~/.gemini/GEMINI.md`, `~/.config/opencode/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.config/zed/AGENTS.md` |
 | `_common/v_current/skills/*.md`                                    | One copy under `~/_extra/ai_llm/skills/sy-*/SKILL.md`; client discovery links come from `LLM_SKILL_LINK_FOLDERS`. OpenCode also receives its command mirror.           |
-| Review state                                                       | Per-PR memories and the fixed dispatcher ledger at `~/_extra/ai_llm/pr_reviews/_ledger.md`                                                                             |
-| Babysit state                                                      | Per-PR memories and the fixed dispatcher ledger at `~/_extra/ai_llm/pr_babysits/_ledger.md`                                                                            |
+| Review state                                                       | Per-PR memories under `~/_extra/ai_llm/pr_reviews/`                                                                             |
+| Babysit state                                                      | Per-PR memories under `~/_extra/ai_llm/pr_babysits/`                                                                            |
 | `_common/mcp-servers.jsonc`                                        | MCP destinations in the surface matrix below, including Zed; shared selection and deployment preserve user-only entries.                                               |
 | `<cli>/<cli>-keys.common.jsonc` + `<cli>/<cli>-keys.windows.jsonc` | Per-client keybinding files, with `OS_KEY` substituted per platform.                                                                                                   |
 
@@ -36,8 +36,7 @@ them, so a placeholder there would never expand. The `llmInstructionsSplit.budge
 build on a hardcoded path in a deployed source, on a placeholder that survives resolution,
 and on a deployed doc read with bare `readText`.
 
-Dispatcher ledgers are runtime state, not generated instruction output. Client setup may
-create their parent folders, but it must preserve fixed ledgers and per-PR memories.
+Historical dispatcher ledgers and per-PR memories are runtime state. Client setup preserves them.
 
 ### Shared PR creation pipeline
 
@@ -274,19 +273,11 @@ type error from the same workspace.
 Repeat in each client; record untested clients and platforms explicitly.
 Do not invoke MCP rebuild or mutation tools merely to test connectivity.
 
-### Pull-request watching after the rollback
+### Explicit pull request work
 
-The active guidance restores the pre-scheduler workflows. Use `sy-babysit-pr` for an owned PR and `sy-review-pr` for another author's PR.
-Their plural workflows handle fan-out; each dispatcher owns its clock and passes `pass=single` to its workers.
-Creating a PR does not start babysitting. Watch loops still require an explicit request.
-
-The shared scheduler remains retired, and deployment removes its managed leftovers.
-`sy-execute-plan` is restored as a thin adapter around `sy-loop` and **PR publication milestones** in the shared PR workflow.
-It executes verified plan pieces, publishes implementation and validation checkpoints, then reconciles CI and reviewer feedback through the shared bounded workflow.
-The task loop owns implementation only; the PR workflow owns waiting and final completion. Local-only requests never publish.
-The restored review and babysit workflows do not expose the removed readiness-goal or all-feedback modes.
-Read the active single-PR skill for current repair, posting, approval, and automerge rules.
-A quiet probe does not replace keepalive or final verification.
+Use `sy-babysit-pr` for owned PRs and `sy-review-pr` for other authors' PRs. Both rank explicit lists once and run in the foreground.
+Review visits each target once. Babysitting shares one deadline and checkpoints eligible work at expiry.
+Deployment removes managed copies of retired skills. Implementation work still follows the separate publication reconciliation checkpoint.
 
 ### Execution routing and publication
 

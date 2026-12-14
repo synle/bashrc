@@ -818,11 +818,9 @@ PR creation and promotion live in `_common/v_current/instructions-pr-workflow.md
 Apply its three author states and existing publication authority; a writing component supplies prose, never permission to publish or merge.
 Provider cache identity includes the selected-resource fingerprint as well as the upstream commit; preserve old snapshot folders rather than mutating them.
 
-PR scheduling lives in the restored single/batch babysit and review workflows.
-Each dispatcher owns its clock and invokes single-pass workers; there is no shared scheduler skill.
-The removed scheduler stays in `LLM_COMMAND_RETIRED_NAMES` so deployment sweeps managed leftovers.
-`sy-execute-plan` proxies implementation to `sy-loop` and publication to the shared PR milestones; it does not restore the scheduler.
-Keep the general task loop separate from PR waiting.
+Review and babysitting rank explicit targets once and run in the foreground. Review visits each target once. Babysitting shares one configurable repair and CI wait deadline.
+Retired schedulers stay in `LLM_COMMAND_RETIRED_NAMES` so deployment sweeps managed leftovers. Preserve historical ledgers and per-PR memories.
+`sy-execute-plan` uses `sy-loop` for implementation and shared milestones for publication. Neither owns ad hoc PR watching.
 
 Deploy = one physical copy plus symlinks: `deploySharedLLMSkills()` writes
 `~/_extra/ai_llm/skills/<key>/SKILL.md` once, then links it into each folder in
