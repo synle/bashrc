@@ -10,18 +10,22 @@ Argument: optional `mode=babysit|review`; default is `babysit`. Reject duplicate
 
 2. Keep `READY TO MERGE (with comments)` because unresolved threads still need attention. Apply filters before clustering, so cluster rank and repo lists describe only work that remains.
 
-3. **Print the `clusters` render and nothing else** — feature clusters first (most urgent cluster on top), each with its repo list, then the standalone block, numbered `pr1`…`pr<N>` straight through. Every line carries the same four fields in the same order: URL, handle, what the PR does, status.
+3. Persist ranked candidates before printing.
+   - For each PR line, call `pr_ledger start --workflow <review|babysit> --scope current --pr-url <URL> --title <title> --author <author> --pr-state OPEN --status ranked --rank <rank> --rank-reason <status> --description <description>`.
+   - Capture the returned JSON `runId` for later updates. If any ledger write fails, report the failed URL and do not claim the inventory was saved.
+   - Use the `pr<N>` handle only as rank. Never store it as PR identity.
+4. **Print the `clusters` render and nothing else** — feature clusters first (most urgent cluster on top), each with its repo list, then the standalone block, numbered `pr1`…`pr<N>` straight through. Every line carries the same fields in the same order: URL, handle, author, title, what the PR does, status.
 
-   ```
+   ```text
    ### oauth-migration (2) — owner/repo-a, owner/repo-b
-   - https://github.com/owner/repo-a/pull/123 — pr1 — issue refresh tokens on the token endpoint — 🔴 CI FAILED — unit-tests
-   - https://github.com/owner/repo-b/pull/456 — pr2 — swap the login form to the new flow — 🟡 AWAITING REVIEW
+   - https://github.com/owner/repo-a/pull/123 — pr1 — @alice — Retry token refresh — issue refresh tokens on the token endpoint — 🔴 CI FAILED — unit-tests
+   - https://github.com/owner/repo-b/pull/456 — pr2 — @bob — Replace login form — swap the login form to the new flow — 🟡 AWAITING REVIEW
 
    ### Standalone (1)
-   - https://github.com/owner/repo-c/pull/789 — pr3 — cache the org lookup in the sync job — 🟡 BUILD IN PROGRESS (2 running)
+   - https://github.com/owner/repo-c/pull/789 — pr3 — @carol — Cache org lookup — cache the org lookup in the sync job — 🟡 BUILD IN PROGRESS (2 running)
    ```
 
-   No summary line, no counts beyond the heading's, no code fence. `<description>` is ≤8 words of what the PR does — never the PR title pasted in, and inside a cluster it is what that PR contributes rather than a repeat of the heading. Zero pending PRs → print nothing.
+   No summary line, no counts beyond the heading's, no code fence. `<title>` is the actual PR title. `<description>` is ≤8 words of what the PR does, never the title pasted in, and inside a cluster it names that PR's contribution. Zero pending PRs → print nothing.
 
 ## Rules
 
@@ -29,4 +33,4 @@ Argument: optional `mode=babysit|review`; default is `babysit`. Reject duplicate
 - **Never re-implement repo discovery here.** Copy the resulting URLs into the review or babysit workflow as explicit targets.
 - **Grouping is the value; ranking is the order.** The same feature landing in three repos is three PRs one merge order applies to, so they print together with their repo list, and the cluster carrying the most urgent PR prints first. Never re-sort by repo after clustering.
 - **`pr<N>` handles are per-render pointers, not identifiers.** They exist so the next message can say "babysit pr2 and pr4"; they change on every run and are never stored, quoted back later, or written into a PR body.
-- **Output stays paste-clean** — `###` headings and the `—` annotation tail are the only decoration, and every PR line leads with the full URL as its first field after `- `, so a line stays clickable and greppable wherever it lands.
+- **Output stays paste-clean** — `###` headings and the `—` annotation tail are the only decoration. Every PR line starts with its full URL, so it remains clickable and greppable.

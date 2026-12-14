@@ -820,7 +820,7 @@ Apply its three author states and existing publication authority; a writing comp
 Provider cache identity includes the selected-resource fingerprint as well as the upstream commit; preserve old snapshot folders rather than mutating them.
 
 Review and babysitting rank explicit targets once and run in the foreground. Review visits each target once. Babysitting shares one configurable repair and CI wait deadline.
-Preserve historical ledgers and per-PR memories.
+Preserve SQLite PR ledger history and per-PR memories. Treat legacy Markdown dispatcher ledgers as historical records, not live status. `git-functions.js` installs the `pr_ledger` CLI into `~/.local/bin` beside `list_prs`.
 `sy-execute-plan` uses `sy-loop` for implementation and shared milestones for publication. Neither owns ad hoc PR watching.
 
 Deploy = one physical copy plus symlinks: `deploySharedLLMSkills()` writes

@@ -21,6 +21,7 @@ Claude Code is the **base / foundation**. Every other CLI (Copilot, Gemini, Open
 | `_common/v_current/skills/*.md`                                    | One copy under `~/_extra/ai_llm/skills/sy-*/SKILL.md`; client discovery links come from `LLM_SKILL_LINK_FOLDERS`. OpenCode also receives its command mirror.           |
 | Review state                                                       | Per-PR memories under `~/_extra/ai_llm/pr_reviews/`                                                                             |
 | Babysit state                                                      | Per-PR memories under `~/_extra/ai_llm/pr_babysits/`                                                                            |
+| Shared PR activity                                                 | `ledger.sqlite` under `LLM_ROOT_FOLDER`; installed `pr_ledger` command writes and queries review and babysit runs.              |
 | `_common/mcp-servers.jsonc`                                        | MCP destinations in the surface matrix below, including Zed; shared selection and deployment preserve user-only entries.                                               |
 | `<cli>/<cli>-keys.common.jsonc` + `<cli>/<cli>-keys.windows.jsonc` | Per-client keybinding files, with `OS_KEY` substituted per platform.                                                                                                   |
 
@@ -36,7 +37,13 @@ them, so a placeholder there would never expand. The `llmInstructionsSplit.budge
 build on a hardcoded path in a deployed source, on a placeholder that survives resolution,
 and on a deployed doc read with bare `readText`.
 
-Historical dispatcher ledgers and per-PR memories are runtime state. Client setup preserves them.
+The SQLite PR ledger and per-PR memories are runtime state. Client setup preserves them; workflow skills update status through `pr_ledger`.
+
+### PR activity ledger
+
+`ledger.sqlite` lives at `path.join(process.env.LLM_ROOT_FOLDER, "ledger.sqlite")`. The `git-functions.js` installer places the standalone `pr_ledger` command beside `list_prs` in `~/.local/bin`. Run `./run --files="git-functions.js"` to install or refresh both commands.
+
+The schema uses `pwd_scopes`, `pull_requests`, `review_runs`, `babysit_runs`, and append-only `pr_notes` tables. `pr_ledger list` and `get` return every saved PWD scope and both workflows unless filters are supplied. Writes require a workflow and full PR URL. The OpenCode sidebar queries the active location's PWD scope and only renders active workflow states.
 
 ### Shared PR creation pipeline
 

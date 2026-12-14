@@ -2,6 +2,10 @@
 
 Argument: `$ARGUMENTS` accepts one or more explicit PR references and the optional `parallel=on|off` token. Parallel mode defaults to `on`. Remove the token before resolving PR references, and reject duplicate or invalid values before any PR mutation. With no references, use the current branch's PR. Follow **Explicit PR lists** in the shared PR workflow. Keep the parent in the foreground. Preserve the existing dry-run aliases and approval rules.
 
+## PR ledger
+
+Only after confirming a review is owed, use `pr_ledger start` with `--workflow review`, `--scope current`, the full URL, actual title, author, current fingerprint, rank, `--pr-state OPEN`, and `--status reviewing`. Read its JSON `runId`. If ranking already created a `ranked` run, update that run to `reviewing`. Update the same run after each workflow-state change; use `needs_user` for a verified human blocker, `paused` for incomplete work, and `complete` only after this review pass finishes. Add concise durable notes with `pr_ledger note add`; keep detailed evidence in the per-PR memory. Never key the ledger by `pr<N>`.
+
 ## Dispatch mode
 
 With `parallel=on`, dispatch one subagent per eligible PR, up to the harness concurrency limit. Dispatch ranked batches when the list exceeds that limit. Each subagent handles only its assigned PR, follows this complete skill, and does not delegate further. Pass through applicable review controls, including any explicit dry-run token. The parent owns target resolution, ranking, authority, and the final report; it waits for every assigned result and accounts for every PR.
@@ -26,7 +30,7 @@ With `parallel=off`, the parent reviews eligible PRs sequentially in ranked orde
 
 3. **Review current code when owed.** Read applicable rules, then apply the full-diff review in Step 7. Do not stop because of a conflict, CI issue, or another reviewer's block. Apply the selected project's policy to flags and approval. Revalidate the head and applicable gates before posting; if the head moved and cannot be reviewed in this invocation, report incomplete and post no stale verdict.
 
-4. **Record scoped context.** Store the verified head, feature summary, applicable rules, and non-obvious evidence in the per-PR memory.
+4. **Record scoped context.** Store the verified head, feature summary, applicable rules, and non-obvious evidence in the per-PR memory. Mirror only the current status and concise durable notes to the PR ledger.
 
 5. **Pre-flight author flags (always leave as PR comments, never as the review verdict).** These are coordination signals to the author, NOT blockers. Collect flags before posting. Apply Step 9 before every flag and revalidate the head. Write each eligible flag to a unique temporary Markdown file, post with `gh pr comment <number> --repo <owner/repo> --body-file <tmp-comment-file>`, capture the result, and delete the file immediately. Skip any flag already raised in an existing comment (see Step 6's de-dup rule). **In dry-run mode, buffer each flag into the proposal list instead of posting — see Dry-run mode.**
    - **Diff doesn't match the PR title or description.** Read `body` + the diff (`gh pr diff <number> --repo <owner/repo>`). If the implemented changes diverge from what the title / description promises (extra scope, missing scope, different feature), comment: `"The diff appears to diverge from the PR title / description. Could you update the title or description so they match what landed?"`.

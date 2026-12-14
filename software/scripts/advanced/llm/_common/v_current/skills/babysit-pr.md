@@ -6,6 +6,10 @@ Argument: `$ARGUMENTS` accepts one or more explicit PR references and the option
 
 Record the invocation start and one deadline of <<SY_PR_BABYSIT_BUDGET_MINUTES>> minutes before dispatch. If the refresh dispatcher assigns an earlier shared deadline, use it for this PR. Pushes, worker restarts, and moving between PRs never reset the deadline. Do not resume a previous clock.
 
+## PR ledger
+
+When this workflow takes ownership of a selected PR, reuse its active `babysit` run from `pr_ledger get`; start one only when no active run exists. Update that run after every status change, including `babysitting`, `waiting_ci`, `needs_user`, `paused`, `complete`, or `failed`. Keep the `runId` in the per-PR memory. Add only concise, durable notes with `pr_ledger note add`; the Markdown memory remains the detailed journal. If a ledger write fails, report it and do not claim that status was saved.
+
 ## Dispatch mode
 
 With `parallel=on`, dispatch one subagent per eligible PR, up to the harness concurrency limit. Dispatch ranked batches when the list exceeds that limit. Each subagent handles only its assigned PR, follows this complete skill, and does not delegate further. Pass the same invocation deadline and only the publication authority already granted by the caller. Use isolated worktrees for concurrent branch changes.
@@ -16,7 +20,7 @@ With `parallel=off`, the parent babysits eligible PRs sequentially in ranked ord
 
 ## Repair and CI
 
-1. Visit each eligible PR in the announced order before waiting on any build. Revalidate saved human blockers and recover only verified task-owned local work. Apply the workspace rules below if repairs or synchronization are needed.
+1. Visit each eligible PR in the announced order before waiting on any build. Revalidate saved human blockers and recover only verified task-owned local work. Read its latest ledger state, but treat the ledger as historical status, not proof that a worker is alive. Apply the workspace rules below if repairs or synchronization are needed.
 2. Fetch all relevant threads and current-head checks. Classify each thread as fixed, rejected with evidence, pending without an open decision, or needing action. Do not resolve pending work. Repair actionable comments and completed CI failures. Apply **Skill invocation** to load `/sy-pr-reconciliation-pass` with `scope=all-actionable`. Follow **Give addressed work a clear disposition and linked evidence**. For a verified base or migration blocker, use shared sync independently of comment repair. Apply workspace safety and publication authority. Preserve approval by avoiding unnecessary changes, not by ignoring actionable feedback.
 3. Identify the latest required check attempts for the exact current PR head, including the latest relevant build-main task when applicable. A default-branch build is diagnostic evidence, not proof of PR CI success. Inspect matching default-branch failures and dependency blockers before attempting repairs. Do not treat pending CI or missing evidence as green.
 4. After the initial visits, revisit only unfinished PRs. Wait in the foreground for up to the shared CI interval (<<SY_CI_WAIT_MINUTES>> minutes), shortened to the remaining budget. Refresh current heads, checks, and threads before acting. Batch new actionable findings and completed failures; do not retry an identical failed repair without new evidence.

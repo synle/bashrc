@@ -1,8 +1,7 @@
 /**
  * Installs the standalone Git command-line functions.
  *
- * Payloads use `.cjs` so script discovery does not execute them as setup scripts
- * and older Node runtimes can execute their CommonJS `require` calls.
+ * Payloads use `.cjs` / `.mjs` so script discovery does not execute them as setup scripts.
  * This installer copies commands and sibling support modules to `~/.local/bin`.
  * Commands are executable; support modules are non-executable.
  */
@@ -12,6 +11,8 @@ const GIT_FUNCTION_PAYLOADS = [
   { source: `software/scripts/git.worktree_info.cjs`, command: `git.worktree_info.cjs`, mode: 0o644 },
   { source: `software/scripts/git.codegraph_refresh.cjs`, command: `codegraph_refresh` },
   { source: `software/scripts/git.checkout.cjs`, command: `git_checkout` },
+  { source: `software/scripts/advanced/llm/pr-ledger.mjs`, command: `pr-ledger.mjs`, mode: 0o644 },
+  { source: `software/scripts/git.pr_ledger.cjs`, command: `pr_ledger` },
   { source: `software/scripts/git.pr_list.cjs`, command: `list_prs` },
   { source: `software/scripts/git.worktree_clean.cjs`, command: `worktree_clean` },
   { source: `software/scripts/git.worktree_list.cjs`, command: `worktree_list` },

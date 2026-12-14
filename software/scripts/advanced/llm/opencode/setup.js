@@ -324,12 +324,23 @@ async function _writeOpencodeCliConfig(configHome = getLLMConfigHome(), isWindow
   const theme = await _doOpencodeThemeWork(configHome, existing.theme?.name ?? legacyTheme);
   /** @type {Record<string, any>} */
   const keybinds = await _loadOpencodeKeybinds(isWindowsConfig);
+  const ledgerPluginPath = path.join(configHome, ".config/opencode/plugins/sy-pr-ledger-sidebar");
+  const plugins = (existing.plugins ?? []).filter((entry) =>
+    (typeof entry === "string" ? entry : entry?.package) !== ledgerPluginPath,
+  );
+  plugins.push({
+    package: ledgerPluginPath,
+    options: {
+      ledgerCommand: path.join(BASE_HOMEDIR_LINUX, ".local/bin/pr_ledger"),
+      ledgerRoot: process.env.LLM_ROOT_FOLDER,
+    },
+  });
   /** @type {Record<string, any>} */
   const out = {
     $schema: "https://opencode.ai/v2/cli.json",
     ...existing,
     theme: { ...existing.theme, name: theme },
-    plugins: [...(existing.plugins ?? [])],
+    plugins,
     mouse: existing.mouse ?? legacy.mouse ?? true,
     // Force single-column stacked diff rendering instead of the default "auto"
     // (which flips to side-by-side on wide terminals). Stacked diffs read
@@ -368,7 +379,7 @@ async function _writeOpencodeCliConfig(configHome = getLLMConfigHome(), isWindow
     session: {
       ...existing.session,
       scrollbar: true,
-      sidebar: "hide",
+      sidebar: "auto",
       image_preview: true,
       thinking: "hide",
       verbosity: "low",
@@ -833,6 +844,33 @@ export default Plugin.define({
 }
 
 /**
+ * Deploys the local TUI sidebar plugin that reads the shared PR ledger.
+ * Existing files are updated only when their managed marker proves ownership.
+ * @returns {Promise<string>} The deployed plugin folder.
+ * @throws {Error} If an unowned file blocks a managed plugin target.
+ */
+async function _doOpencodePrLedgerPluginWork() {
+  const pluginFolder = path.join(getLLMConfigHome(), ".config/opencode/plugins/sy-pr-ledger-sidebar");
+  const sourceFolder = path.resolve("software/scripts/advanced/llm/opencode/pr-ledger-sidebar");
+  const files = [
+    { name: "package.json", marker: '"name": "sy-pr-ledger-sidebar"' },
+    { name: "model.mjs", marker: "Sy-managed PR ledger sidebar model" },
+    { name: "tui.tsx", marker: "Sy-managed PR ledger sidebar" },
+  ];
+  await mkdir(pluginFolder);
+  for (const file of files) {
+    const sourcePath = path.join(sourceFolder, file.name);
+    const targetPath = path.join(pluginFolder, file.name);
+    const content = fs.readFileSync(sourcePath, "utf8");
+    if (fs.existsSync(targetPath) && !fs.readFileSync(targetPath, "utf8").includes(file.marker)) {
+      throw new Error(`OpenCode PR ledger plugin target is not managed: ${file.name}`);
+    }
+    await writeText(targetPath, content);
+  }
+  return pluginFolder;
+}
+
+/**
  * Moves an isolated OpenCode 2 preview prefix into a dated backup.
  * @returns {Promise<void>} Resolves when no preview prefix remains active.
  * @throws {Error} If the canonical V2 binary is missing or the move fails.
@@ -903,6 +941,7 @@ async function doWork() {
   await deploySharedLLMInstructions();
 
   const personaPluginFolder = await _doOpencodePersonaPluginWork();
+  await _doOpencodePrLedgerPluginWork();
   const managedConfig = _buildOpencodeConfig(providerInputs);
   managedConfig.plugins = [personaPluginFolder];
   // V2 delivers plugin options through object entries only from OpenCode 2.0.5 onward.

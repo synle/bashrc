@@ -34,6 +34,7 @@ describe("OpenCode 2 CLI settings", () => {
       paste: config.prompt.paste,
       imagePreview: config.prompt.image_preview,
       sidebar: config.session.sidebar,
+      managedLedgerPlugin: config.plugins.find((entry) => entry?.package === `${HOME}/.config/opencode/plugins/sy-pr-ledger-sidebar`),
       scrollbar: config.session.scrollbar,
       transcriptImagePreview: config.session.image_preview,
       thinking: config.session.thinking,
@@ -55,12 +56,19 @@ describe("OpenCode 2 CLI settings", () => {
         "editor": "ctrl+g,ctrl+x",
         "highlights": false,
         "imagePreview": true,
+        "managedLedgerPlugin": {
+          "options": {
+            "ledgerCommand": "/mock/home/.local/bin/pr_ledger",
+            "ledgerRoot": "/mock/home/_extra/ai_llm",
+          },
+          "package": "/mock/home with spaces/.config/opencode/plugins/sy-pr-ledger-sidebar",
+        },
         "markdown": "rendered",
         "paste": "compact",
         "permissions": "autoaccept",
         "schema": "https://opencode.ai/v2/cli.json",
         "scrollbar": true,
-        "sidebar": "hide",
+        "sidebar": "auto",
         "tabIndicators": "status",
         "tabMode": "off",
         "theme": "sy",
@@ -102,7 +110,8 @@ describe("OpenCode 2 CLI settings", () => {
     await getIndexFunction("_writeOpencodeCliConfig")(HOME, false);
     const first = fileSystem[CLI_PATH];
     const config = JSON.parse(first);
-    expect(config.plugins).toEqual(["user-plugin"]);
+    expect(config.plugins[0]).toBe("user-plugin");
+    expect(config.plugins).toHaveLength(2);
     expect(config.session.image_preview).toBe(true);
     expect(config.tabs.mode).toBe("off");
     expect(config.userPreference).toBe(0);

@@ -245,7 +245,7 @@ Print groups in this fixed display order. Skip empty groups (don't print the hea
 Before rendering, resolve your own handle once (`gh api user --jq .login`) and compare it against every PR's `author.login`.
 
 - **All PRs are yours** → omit the author entirely. It's noise.
-- **Any PR has a different author** → the list is mixed. Surface authors in every format, and lead the output with one line: `Mixed authors: <handle> (N), <handle> (N), …`.
+- **Any PR has a different author** → the list is mixed. Surface authors in every format. Lead with `Mixed authors: <handle> (N), <handle> (N), …` except for `clusters`, which carries each author on its PR line.
 
 Where the author goes, per format:
 
@@ -255,7 +255,7 @@ Where the author goes, per format:
 | `long`     | In the description line, right after the repo: `#123 [owner/repo] @alice — <title> — <status>`                            |
 | `table`    | A dedicated `Author` column, inserted after `Repo`                                                                        |
 | `links`    | Nowhere — `links` is pure machine input and carries no author, heading, or summary line                                   |
-| `clusters` | Cluster heading only — `### oauth-migration (3 — @me 2, @alice 1) — acme/api, acme/web`. **PR lines stay bare.**          |
+| `clusters` | Cluster heading carries author counts; each PR line carries its author and title after the handle.                         |
 
 **`short` URL lines are machine input — never decorate them.** Keep each URL line undecorated.
 
@@ -349,22 +349,22 @@ The cross-repo view. Same URLs as `links`, bucketed by **feature cluster** (see 
 
 ```
 ### oauth-migration (3) — acme/api, acme/web, acme/widget-store
-- https://github.com/acme/api/pull/51 — pr1 — issue refresh tokens on the token endpoint — 🔴 CI FAILED — unit-tests
-- https://github.com/acme/web/pull/7 — pr2 — swap the login form to the new flow — 🟡 AWAITING REVIEW
-- https://github.com/acme/widget-store/pull/109 — pr3 — drop the old session cookie reader — 🟢 CI PASSED · APPROVED
+- https://github.com/acme/api/pull/51 — pr1 — @alice — Issue refresh tokens — issue refresh tokens on the token endpoint — 🔴 CI FAILED — unit-tests
+- https://github.com/acme/web/pull/7 — pr2 — @bob — Replace login form — swap the login form to the new flow — 🟡 AWAITING REVIEW
+- https://github.com/acme/widget-store/pull/109 — pr3 — @carol — Remove old cookie reader — drop the old session cookie reader — 🟢 CI PASSED · APPROVED
 
 ### ABC-1234 (2) — acme/api, acme/web
-- https://github.com/acme/api/pull/60 — pr4 — add the org-fields column to the sync payload — 🟡 BUILD IN PROGRESS (2 running)
-- https://github.com/acme/web/pull/18 — pr5 — render org fields on the profile card — 🟡 AWAITING REVIEW
+- https://github.com/acme/api/pull/60 — pr4 — @alice — Add org fields to sync — add the org-fields column to the sync payload — 🟡 BUILD IN PROGRESS (2 running)
+- https://github.com/acme/web/pull/18 — pr5 — @bob — Render org fields — render org fields on the profile card — 🟡 AWAITING REVIEW
 
 ### Standalone (2)
-- https://github.com/acme/widget-store/pull/113 — pr6 — retry token refresh on 401 — 🔴 MERGE CONFLICT
-- https://github.com/acme/api/pull/42 — pr7 — drop the legacy /v1 search endpoint — 🟢 CI PASSED · APPROVED
+- https://github.com/acme/widget-store/pull/113 — pr6 — @dave — Retry token refresh — retry token refresh on 401 — 🔴 MERGE CONFLICT
+- https://github.com/acme/api/pull/42 — pr7 — @erin — Remove legacy search — drop the legacy /v1 search endpoint — 🟢 CI PASSED · APPROVED
 ```
 
 - **Cluster heading**: `### <label> (<n>) — <repo>, <repo>, …`, repos comma-separated in the order their PRs appear. The repo list is the whole point of the heading: it answers "which repos does this feature still need" without reading a single URL. Single-repo clusters (two PRs in the same repo) still print the repo once.
 - **Standalone block**: everything with no partner, under a literal `### Standalone (<n>)` heading, always last, no repo list. Print it even when it holds every PR — an all-standalone list is a real answer, not an error.
-- **PR line**: `- <full URL> — pr<N> — <description> — <color emoji> <status>`. Same four fields in the same order on every line in the render, clustered and standalone alike — no per-block variant to remember, and a line means the same thing wherever it is pasted. `<color emoji>` and `<status>` use the exact vocabulary and roll-up rule as `long` (`CI FAILED — <check>`, `CHANGES REQUESTED`, `MERGE CONFLICT`, `BUILD IN PROGRESS (<n> running)`, `AWAITING REVIEW`, `CI PASSED`, `APPROVED`, `·`-separated). Use the normalized `WIP: ` title and prepend `[draft]` when they apply.
+- **PR line**: `- <full URL> — pr<N> — @<author> — <title> — <description> — <color emoji> <status>`. Keep this order for every clustered and standalone row. `<title>` is the actual PR title; `<description>` is the ≤8-word summary of its contribution. `<color emoji>` and `<status>` use the exact vocabulary and roll-up rule as `long` (`CI FAILED — <check>`, `CHANGES REQUESTED`, `MERGE CONFLICT`, `BUILD IN PROGRESS (<n> running)`, `AWAITING REVIEW`, `CI PASSED`, `APPROVED`, `·`-separated). Use the normalized `WIP: ` title and prepend `[draft]` when they apply.
 - **The URL leads every PR line — always the first field after `- `.** Everything else is a trailing annotation, so a line stays clickable, greppable, and copy-pasteable no matter how many annotations get appended later. Never put the `pr<N>` handle, a status, or a description ahead of the URL.
 - **Every line says what its PR does** — `<description>` is ≤8 words of plain English written from that PR's title and body, never the title pasted verbatim, never the branch name, never a restatement of the status. Without it a reader gets a bare number and a color and has to open every link to triage. Cannot tell from title and body what it does → say the narrowest true thing (`config change in the ingest job`), never invent a purpose.
 - **Inside a cluster, `<description>` is what that PR contributes, not what the feature is** — the `###` heading already said the feature, so repeating it on all three lines burns the one field that could tell them apart. Write the differentiator: `issue refresh tokens on the token endpoint`, not `oauth migration`.
