@@ -58,6 +58,23 @@ describe("pr_ledger SQLite contract", () => {
     }
   });
 
+  it("omits ranked PR rows from active lists", () => {
+    const root = makeFolder();
+    const scope = path.join(root, "workspace");
+    fs.mkdirSync(scope);
+    const database = openLedger(path.join(root, "ledger.sqlite"));
+    try {
+      startRun(database, runInput(scope, 1));
+      startRun(database, { ...runInput(scope, 2), status: "reviewing" });
+      expect(listRuns(database, { scope, active: true }).items.map(({ number, status }) => ({ number, status }))).toEqual([
+        { number: 2, status: "reviewing" },
+      ]);
+    } finally {
+      database.close();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("appends notes and freezes completed runs", () => {
     const root = makeFolder();
     const scope = path.join(root, "workspace");
@@ -88,26 +105,30 @@ describe("pr_ledger SQLite contract", () => {
     try {
       await Promise.all(
         [11, 12, 13, 14].map((number) =>
-          execFileAsync(path.join(bin, "pr_ledger"), [
-            "start",
-            "--workflow",
-            "review",
-            "--scope",
-            scope,
-            "--pr-url",
-            `https://github.com/acme/widget-store/pull/${number}`,
-            "--title",
-            `Example ${number}`,
-            "--author",
-            "alice",
-            "--status",
-            "ranked",
-            "--rank",
-            String(number),
-          ], {
-            cwd: scope,
-            env: { ...process.env, LLM_ROOT_FOLDER: root },
-          }),
+          execFileAsync(
+            path.join(bin, "pr_ledger"),
+            [
+              "start",
+              "--workflow",
+              "review",
+              "--scope",
+              scope,
+              "--pr-url",
+              `https://github.com/acme/widget-store/pull/${number}`,
+              "--title",
+              `Example ${number}`,
+              "--author",
+              "alice",
+              "--status",
+              "ranked",
+              "--rank",
+              String(number),
+            ],
+            {
+              cwd: scope,
+              env: { ...process.env, LLM_ROOT_FOLDER: root },
+            },
+          ),
         ),
       );
       const output = execFileSync(path.join(bin, "pr_ledger"), ["list", "--scope", scope, "--json"], {

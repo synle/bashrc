@@ -43,6 +43,7 @@ describe("OpenCode PR ledger sidebar model", () => {
       schemaVersion: 1,
       items: [
         row({ scope: canonicalScope, number: 43, rank: 2, url: "https://github.com/acme/widget-store/pull/43" }),
+        row({ scope: canonicalScope, number: 46, status: "ranked", url: "https://github.com/acme/widget-store/pull/46" }),
         row({ scope: fs.realpathSync(second), number: 44, url: "https://github.com/acme/widget-store/pull/44" }),
         row({ scope: canonicalScope, number: 45, status: "complete", url: "https://github.com/acme/widget-store/pull/45" }),
       ],

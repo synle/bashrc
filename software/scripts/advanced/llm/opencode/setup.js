@@ -904,6 +904,7 @@ async function _retireLegacyOpencodePreviewInstall() {
 /**
  * Configures installed OpenCode: discovered providers, MCP, CLI settings, instructions,
  * persona and supported auto-resume plugins, command/skill links, retired-agent cleanup, and auth-store linking.
+ * `OPENCODE_PR_LEDGER_PLUGIN_ONLY=1` deploys only the managed sidebar plugin without touching auth stores.
  * Omits local LLM providers when discovery returns none; skips if OpenCode is absent.
  * @returns {Promise<void>} Resolves after deployment; MCP validation and IO errors propagate.
  */
@@ -918,6 +919,10 @@ async function doWork() {
   const isVersion2 = /^(?:opencode\s+)?v?2\./.test(version.trim());
   if (!isVersion2) {
     log(">> Skipped opencode setup: OpenCode 2 is required; found", version || "no version output");
+    return;
+  }
+  if (process.env.OPENCODE_PR_LEDGER_PLUGIN_ONLY === "1") {
+    await _doOpencodePrLedgerPluginWork();
     return;
   }
   await _retireLegacyOpencodePreviewInstall();

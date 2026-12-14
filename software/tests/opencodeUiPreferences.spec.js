@@ -26,6 +26,20 @@ beforeEach(() => {
 });
 
 describe("OpenCode 2 CLI settings", () => {
+  it("deploys the managed PR ledger sidebar into the shared plugin root", async () => {
+    const sourceFolder = "software/scripts/advanced/llm/opencode/pr-ledger-sidebar";
+    for (const name of ["package.json", "model.mjs", "tui.tsx"]) {
+      const source = path.resolve(sourceFolder, name);
+      fileSystem[source] = fs.readFileSync(source, "utf8");
+      mockFsExistence[source] = true;
+    }
+    await getIndexFunction("_doOpencodePrLedgerPluginWork")();
+    const pluginFolder = path.join(LLM_ROOT, "plugins/sy-pr-ledger-sidebar");
+    expect(JSON.parse(fileSystem[path.join(pluginFolder, "package.json")]).name).toBe("sy-pr-ledger-sidebar");
+    expect(fileSystem[path.join(pluginFolder, "model.mjs")]).toContain("Sy-managed PR ledger sidebar model");
+    expect(fileSystem[path.join(pluginFolder, "tui.tsx")]).toContain("Sy-managed PR ledger sidebar");
+  });
+
   it("writes V2 schema, settings, and native keybind identifiers", async () => {
     await getIndexFunction("_writeOpencodeCliConfig")(HOME, false);
     const config = JSON.parse(fileSystem[CLI_PATH]);

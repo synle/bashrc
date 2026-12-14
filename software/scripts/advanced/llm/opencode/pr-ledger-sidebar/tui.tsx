@@ -3,7 +3,7 @@
 // Sy-managed PR ledger sidebar.
 
 import { execFile } from "node:child_process";
-import { createSignal } from "solid-js";
+import { For, createSignal } from "solid-js";
 import { Plugin } from "@opencode/plugin/tui";
 import { parseLedgerList } from "./model.mjs";
 
@@ -75,14 +75,20 @@ export default Plugin.define({
             {isExpanded ? (
               <box flexDirection="column">
                 {currentMessage ? <text fg={foreground}>{currentMessage}</text> : null}
-                {currentRows.slice(0, MAX_ROWS).map((row) => (
-                  <box flexDirection="column">
-                    <text fg={linkForeground}><a href={row.url}>{row.title}</a></text>
-                    <text fg={foreground}>{"#" + row.number + " · " + row.author + " · " + row.workflow + ": " + row.status}</text>
-                    {row.rankReason ? <text fg={foreground}>{row.rankReason}</text> : null}
-                    <text fg={linkForeground}><a href={row.url}>{row.url}</a></text>
-                  </box>
-                ))}
+                <For each={currentRows.slice(0, MAX_ROWS)}>
+                  {(row) => (
+                    <box flexDirection="column">
+                      <text fg={linkForeground}>
+                        <a href={row.url}>{row.title}</a>
+                      </text>
+                      <text fg={foreground}>{"#" + row.number + " · " + row.author + " · " + row.workflow + ": " + row.status}</text>
+                      {row.rankReason ? <text fg={foreground}>{row.rankReason}</text> : null}
+                      <text fg={linkForeground}>
+                        <a href={row.url}>{row.url}</a>
+                      </text>
+                    </box>
+                  )}
+                </For>
                 {currentRows.length > MAX_ROWS ? <text fg={foreground}>{"+" + (currentRows.length - MAX_ROWS) + " more PRs"}</text> : null}
               </box>
             ) : null}
