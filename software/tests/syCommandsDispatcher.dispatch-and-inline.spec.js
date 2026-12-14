@@ -198,7 +198,7 @@ describe("sy-commands raw-prompt inline wrappers", () => {
   it("picks the CLI at call time on sy-inline, stripping the override token", () => {
     expect(runBash("sy-inline opencode hello world 2>/dev/null")).toMatchInlineSnapshot(`"opencode [--prompt=hello world]"`);
     expect(runBash("LLM=gemini sy-inline hello 2>/dev/null")).toMatchInlineSnapshot(`"gemini [-i] [hello]"`);
-    expect(runBash("sy-inline hello 2>/dev/null")).toMatchInlineSnapshot(`"claude [hello]"`);
+    expect(runBash("sy-inline hello 2>/dev/null")).toMatchInlineSnapshot(`"opencode [--prompt=hello]"`);
     expect(runBash("sy-run-inline gemini hello 2>/dev/null")).toMatchInlineSnapshot(`"gemini [-p] [hello]"`);
   });
 

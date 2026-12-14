@@ -451,12 +451,12 @@ next shell picks up every wrapper):
 CLI selection for the `sy-<name>` family mirrors the `EDITOR` convention:
 
 ```bash
-sy-review-pr <pr-url>                # uses $LLM (default claude)
+sy-review-pr <pr-url>                # uses $LLM (default opencode)
 sy-review-pr opencode <pr-url>       # leading positional override
 LLM=gemini sy-review-pr <pr-url>     # env-var override
 ```
 
-Supported tags: `claude`, `copilot`, `gemini`, `opencode`, `pi`. Unknown values for
+Supported tags in registry order: `opencode`, `pi`, `claude`, `copilot`, `gemini`. Unknown values for
 `$LLM` fall back to the default. Resolved CLI is echoed to stderr so the
 user can see which one fired, which route runs, and both boolean controls.
 `sy-<name> --help` prints inline help without invoking any CLI.

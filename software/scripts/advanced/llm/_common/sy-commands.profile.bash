@@ -37,7 +37,7 @@
 # can run. Hyphens in the skill name become underscores, matching the prefix.
 #
 # Example invocations:
-#   sy-review-pr <pr-url>                # uses $LLM (default claude)
+#   sy-review-pr <pr-url>                # uses $LLM (default opencode)
 #   sy-review-pr opencode <pr-url>       # uses opencode for this call only
 #   LLM=gemini sy-review-pr <pr-url>     # uses gemini via env override
 #   opencode_skill_review_pr <pr-url>    # pinned to opencode
@@ -113,11 +113,11 @@
 # Adding a CLI is ONE record here and nothing else. Order matters only in that
 # the first record is the default CLI (see _SY_DEFAULT_LLM below).
 _SY_LLM_SPECS=(
+  "opencode|--prompt=|run --|slash|--prompt||"
+  "pi||-p|skill||||"
   "claude||-p|slash||slash|-p"
   "copilot|--interactive=|-p|slash|--interactive=|slash|-p"
   "gemini|-i|-p|slash|-i||"
-  "opencode|--prompt=|run --|slash|--prompt||"
-  "pi||-p|skill||||"
 )
 
 # Directory where the deployed prompt bodies live. Single canonical location

@@ -64,10 +64,10 @@ describe("sy-commands dispatcher", () => {
     expect(fns).toContain("sy-foo");
   });
 
-  it("defaults to claude when no override and $LLM is unset", () => {
+  it("defaults to opencode when no override and $LLM is unset", () => {
     writeCommand("foo", "the prompt body");
     const out = runBash("sy-foo 2>/dev/null");
-    expect(out).toMatchInlineSnapshot(`"claude [/sy-foo]"`);
+    expect(out).toMatchInlineSnapshot(`"opencode [--prompt] [/sy-foo]"`);
   });
 
   it("uses $LLM when the env var names a supported CLI", () => {
@@ -85,26 +85,26 @@ describe("sy-commands dispatcher", () => {
   it("does NOT strip the first arg when it is not a supported CLI", () => {
     writeCommand("foo", "body");
     const out = runBash("sy-foo somerandomthing 2>/dev/null");
-    expect(out).toContain("claude");
-    expect(out).toMatchInlineSnapshot(`"claude [/sy-foo somerandomthing]"`);
+    expect(out).toContain("opencode");
+    expect(out).toMatchInlineSnapshot(`"opencode [--prompt] [/sy-foo somerandomthing]"`);
   });
 
   it("substitutes $ARGUMENTS into the body when the body references it", () => {
     writeCommand("foo", "Review this PR: $ARGUMENTS — be thorough.");
     const out = runBash("sy-foo https://example.com/pr/1 2>/dev/null");
-    expect(out).toMatchInlineSnapshot(`"claude [/sy-foo https://example.com/pr/1]"`);
+    expect(out).toMatchInlineSnapshot(`"opencode [--prompt] [/sy-foo https://example.com/pr/1]"`);
   });
 
   it("appends a trailing `Arguments:` line when the body has no $ARGUMENTS placeholder", () => {
     writeCommand("foo", "Do the thing.");
     const out = runBash("sy-foo first second 2>/dev/null");
-    expect(out).toMatchInlineSnapshot(`"claude [/sy-foo first second]"`);
+    expect(out).toMatchInlineSnapshot(`"opencode [--prompt] [/sy-foo first second]"`);
   });
 
   it("dispatches without an args appendix when no prompt args were forwarded", () => {
     writeCommand("foo", "Plain body.");
     const out = runBash("sy-foo 2>/dev/null");
-    expect(out).toMatchInlineSnapshot(`"claude [/sy-foo]"`);
+    expect(out).toMatchInlineSnapshot(`"opencode [--prompt] [/sy-foo]"`);
   });
 
   it("prints help via is_help_arg without invoking any CLI", () => {
@@ -115,10 +115,10 @@ describe("sy-commands dispatcher", () => {
     expect(out).not.toContain("should not appear");
   });
 
-  it("falls back to claude when $LLM is set to an unknown name", () => {
+  it("falls back to opencode when $LLM is set to an unknown name", () => {
     writeCommand("foo", "body");
     const out = runBash("LLM=somethingweird sy-foo 2>/dev/null");
-    expect(out).toContain("claude");
+    expect(out).toContain("opencode");
     expect(out).toContain("[/sy-foo]");
   });
 
@@ -153,7 +153,7 @@ describe("sy-commands dispatcher", () => {
 
 describe("sy-commands CLI registry", () => {
   it("derives _SY_SUPPORTED_LLMS from the single _SY_LLM_SPECS registry", () => {
-    expect(runBash("echo ${_SY_SUPPORTED_LLMS[*]}")).toMatchInlineSnapshot(`"claude copilot gemini opencode pi"`);
+    expect(runBash("echo ${_SY_SUPPORTED_LLMS[*]}")).toMatchInlineSnapshot(`"opencode pi claude copilot gemini"`);
   });
 
   it("declares a native dispatch kind only for CLIs that expose one", () => {
