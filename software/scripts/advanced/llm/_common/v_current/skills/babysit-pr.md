@@ -2,9 +2,17 @@
 
 ## Scope and deadline
 
-Argument: $ARGUMENTS accepts one or more explicit PR references. With none, use the current branch's PR. Follow **Explicit PR lists** in the shared PR workflow. Verify ownership and publication authority before modifying any PR. Skip closed, merged, and placeholder-draft PRs.
+Argument: `$ARGUMENTS` accepts one or more explicit PR references and the optional `parallel=on|off` token. Parallel mode defaults to `on`. Remove the token before resolving PR references, and reject duplicate or invalid values before any PR mutation. With no references, use the current branch's PR. Follow **Explicit PR lists** in the shared PR workflow. Verify ownership and publication authority before modifying any PR. Skip closed, merged, and placeholder-draft PRs.
 
-Record the invocation start and one deadline of <<SY_PR_BABYSIT_BUDGET_MINUTES>> minutes. Pushes, restarts, and moving to another PR never reset it. Do not start background workers or resume a previous clock.
+Record the invocation start and one deadline of <<SY_PR_BABYSIT_BUDGET_MINUTES>> minutes before dispatch. Pushes, worker restarts, and moving between PRs never reset it. Do not resume a previous clock.
+
+## Dispatch mode
+
+With `parallel=on`, dispatch one subagent per eligible PR, up to the harness concurrency limit. Dispatch ranked batches when the list exceeds that limit. Each subagent handles only its assigned PR, follows this complete skill, and does not delegate further. Pass the same invocation deadline and only the publication authority already granted by the caller. Use isolated worktrees for concurrent branch changes.
+
+Preserve the initial-visit barrier: every eligible PR must complete its initial visit before any worker waits on CI. Collect an initial-pass checkpoint from every worker, then continue unfinished PRs in parallel using the same deadline and per-PR memory. If the harness cannot delegate or coordinate this barrier, process PRs sequentially and report reduced parallelism.
+
+With `parallel=off`, the parent babysits eligible PRs sequentially in ranked order. The parent remains in the foreground, owns the shared deadline, and reports every target's disposition.
 
 ## Repair and CI
 

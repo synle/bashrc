@@ -275,8 +275,8 @@ Do not invoke MCP rebuild or mutation tools merely to test connectivity.
 
 ### Explicit pull request work
 
-Use `sy-pr-babysit` for owned PRs and `sy-pr-review` for other authors' PRs. Both rank explicit lists once and run in the foreground.
-Review visits each target once. Babysitting shares one deadline and checkpoints eligible work at expiry.
+Use `sy-pr-babysit` for owned PRs and `sy-pr-review` for other authors' PRs. Both rank explicit lists once and keep the parent in the foreground. `parallel=on|off` controls per-PR subagent dispatch and defaults to `on`; `parallel=off` processes targets sequentially. Parallel dispatch uses one worker per eligible PR, within the harness concurrency limit.
+Review visits each target once. Babysitting shares one invocation deadline, completes every initial visit before CI waiting, and checkpoints eligible work at expiry.
 Deployment removes managed copies of retired skills. Implementation work still follows the separate publication reconciliation checkpoint.
 
 ### Execution routing and publication

@@ -103,7 +103,7 @@ Resolve and deduplicate all explicit targets before any mutation. Preserve input
 
 Rank once and announce the order with reasons. For babysitting, prioritize verified local pending work, actionable human feedback, completed CI failures or conflicts, other actionable work, then waiting-only PRs. For reviewing, prioritize direct review requests, first reviews, changed repeat reviews, then unchanged repeats. Break ties by newest meaningful activity across commits, comments, reviews, and CI. If evidence is incomplete, report the fallback to PR update time. Revalidate each PR before acting.
 
-Run in the foreground. Finish or report each review once. Babysitting visits every actionable target before waiting on a build and shares one invocation deadline. Neither workflow enrolls new PRs, persists a dispatcher ledger, or resumes a scheduled job.
+Keep the dispatcher in the foreground. Both workflows accept `parallel=on|off`, defaulting to `on`. In parallel mode, dispatch one bounded subagent per eligible PR, within the harness concurrency limit; workers handle only their assigned PR and do not fan out. The parent retains target scope, existing authority, shared deadlines, and the final report. Use ranked batches when needed. In sequential mode, the parent handles each PR in ranked order. If delegation is unavailable, process targets sequentially and report reduced parallelism. Babysitting must complete every target's initial visit before any worker waits on CI, and all workers share one invocation deadline. Neither workflow enrolls new PRs, persists a dispatcher ledger, or resumes a scheduled job.
 
 ## No stacked PRs
 

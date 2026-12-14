@@ -1,6 +1,12 @@
 [Sy] Review other authors' pull requests once. Review the current head even when approval is blocked. Post only material changes.
 
-Argument: $ARGUMENTS accepts one or more explicit PR references. With no references, use the current branch's PR. Follow **Explicit PR lists** in the shared PR workflow. Run in the foreground. Preserve the existing dry-run aliases and approval rules.
+Argument: `$ARGUMENTS` accepts one or more explicit PR references and the optional `parallel=on|off` token. Parallel mode defaults to `on`. Remove the token before resolving PR references, and reject duplicate or invalid values before any PR mutation. With no references, use the current branch's PR. Follow **Explicit PR lists** in the shared PR workflow. Keep the parent in the foreground. Preserve the existing dry-run aliases and approval rules.
+
+## Dispatch mode
+
+With `parallel=on`, dispatch one subagent per eligible PR, up to the harness concurrency limit. Dispatch ranked batches when the list exceeds that limit. Each subagent handles only its assigned PR, follows this complete skill, and does not delegate further. Pass through applicable review controls, including any explicit dry-run token. The parent owns target resolution, ranking, authority, and the final report; it waits for every assigned result and accounts for every PR.
+
+With `parallel=off`, the parent reviews eligible PRs sequentially in ranked order. If delegation is unavailable in parallel mode, review them sequentially and report reduced parallelism.
 
 ## Steps
 
