@@ -1,14 +1,14 @@
-[Sy] List my pending pull requests under the current folder, grouped by feature and numbered `pr1`, `pr2`, …; exclude fully clear PRs and placeholder drafts.
+[Sy] List pending pull requests for babysitting or review, grouped by feature and numbered `pr1`, `pr2`, …; exclude fully clear PRs and placeholder drafts.
 
-Argument: none. Scope is always PWD, author is always `@me`, format is always `clusters`. For anything else, call `/sy-pr-list` directly.
+Argument: optional `mode=babysit|review`; default is `babysit`. Reject duplicate or invalid mode values before listing. Format is always `clusters`. Use mode `babysit` for the current user's PRs, or mode `review` for other authors' PRs.
 
-**Pending = still needs something.** Keep open `@me` PRs except fully clear ones (passing CI, approved, no conflicts, zero unresolved threads) and placeholder drafts (`isDraft == true`, title contains `Placeholder`). Babysitting still enrolls fully clear PRs for watching; this pending view deliberately filters them.
+**Pending = still needs something.** Keep open PRs except fully clear ones (passing CI, approved, no conflicts, zero unresolved threads) and placeholder drafts (`isDraft == true`, title contains `Placeholder`). Babysitting still enrolls fully clear PRs for watching; this pending view deliberately filters them. Review mode also excludes every draft and WIP PR because the review workflow skips them.
 
 ## Steps
 
-1. Run `/sy-pr-list clusters pwd` for the current folder's owned PRs.
+1. For `mode=babysit`, use `sy-pr-list` with `clusters pending pwd`. For `mode=review`, use `sy-pr-list` with `clusters pending reviewable scope=other`. The shared listing operation owns discovery, classification, filtering, and clustering.
 
-2. **Drop group 5, `READY TO MERGE`, and drop placeholder drafts** — the fully-clear one (CI passing + approved + no conflicts + zero unresolved threads), plus any PR where `isDraft` is true and the title contains `Placeholder`. Keep the other four groups, including the separate `READY TO MERGE (with comments)` group, which still has threads to resolve and so is still pending. Drop them **before** clustering, so a cluster's rank and repo list describe only the work that is actually left; a cluster whose every member was green or placeholder-only disappears with them.
+2. Keep `READY TO MERGE (with comments)` because unresolved threads still need attention. Apply filters before clustering, so cluster rank and repo lists describe only work that remains.
 
 3. **Print the `clusters` render and nothing else** — feature clusters first (most urgent cluster on top), each with its repo list, then the standalone block, numbered `pr1`…`pr<N>` straight through. Every line carries the same four fields in the same order: URL, handle, what the PR does, status.
 
@@ -25,8 +25,8 @@ Argument: none. Scope is always PWD, author is always `@me`, format is always `c
 
 ## Rules
 
-- **Thin wrapper — `/sy-pr-list` owns everything** (discovery, fetch, classification, clustering, sort, `clusters` layout). This command adds only the fixed scope and the pending filter, including dropping placeholder drafts. Layout and clustering-signal changes go in `/sy-pr-list`.
-- **Never re-implement repo discovery here.** Copy the resulting URLs into the single-command review or babysit workflow as explicit targets.
+- **Thin wrapper — `sy-pr-list` owns everything** (discovery, fetch, classification, filters, clustering, sort, and `clusters` layout). This command adds only the mode selection and output contract. Layout and clustering-signal changes go in `sy-pr-list`.
+- **Never re-implement repo discovery here.** Copy the resulting URLs into the review or babysit workflow as explicit targets.
 - **Grouping is the value; ranking is the order.** The same feature landing in three repos is three PRs one merge order applies to, so they print together with their repo list, and the cluster carrying the most urgent PR prints first. Never re-sort by repo after clustering.
 - **`pr<N>` handles are per-render pointers, not identifiers.** They exist so the next message can say "babysit pr2 and pr4"; they change on every run and are never stored, quoted back later, or written into a PR body.
 - **Output stays paste-clean** — `###` headings and the `—` annotation tail are the only decoration, and every PR line leads with the full URL as its first field after `- `, so a line stays clickable and greppable wherever it lands.

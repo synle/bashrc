@@ -2,15 +2,17 @@
 
 ## Inputs
 
-`$ARGUMENTS` is a free-form string that may carry three independent dimensions: a **format keyword**, a **scope**, and an **author**.
+`$ARGUMENTS` is a free-form string that may carry a **format keyword**, a **scope**, an **author**, and optional **filters**.
 
 - **Format keyword** (one of, case-insensitive): `short`, `long`, `table`, `links`, `clusters`. Defaults to `short` if absent. `links` (alias `link`) prints bare PR URLs with no headings at all. `clusters` (aliases `cluster`, `grouped`, `feature`) prints the same URLs bucketed by **feature cluster** — one feature that spans several repos reads as one block — with a running `pr<N>` handle on every line; it is what `/sy-pr-list-pending` renders.
 - **Scope** — pick exactly one (first match wins):
   - **PWD** (default, no scope token present) — scan for git repos at or below cwd, two levels deep (depth chosen because PRs often live in nested repo folders), and list `@me` open PRs in those repos only. PWD scope forces author = `@me` (ignores any author token).
   - **All** — one of: `all`, `every`, `global` (case-insensitive). Every open PR for the resolved author across all repos.
+  - **Other authors** — `scope=other` lists PRs by everyone except the current user in repositories under cwd. It does not accept author or PR-reference tokens.
   - **PWD keyword** — one of the PWD keyword set (see below, case-insensitive). Same as default PWD scope above.
   - **Explicit PR refs** — one or more PR refs: full URL (`https://github.com/<owner>/<repo>/pull/<n>`), shorthand `<owner>/<repo>#<n>`, `#<n>`, or bare digits `<n>`. Bare `#<n>` / digits require cwd to be a git repo (resolve `<owner>/<repo>` via `git remote get-url origin`, never from the folder name — see Repo Identification). Explicit-refs scope is author-agnostic (you asked for those PRs).
 - **Author** (only meaningful in `all` scope): a GitHub handle, a full name, or one of `me`/`mine`/`self` (= current user). Defaults to `@me`.
+- **Filters** — optional `pending` removes fully clear PRs and placeholder drafts before sorting or clustering. `reviewable` requires `pending` and also removes every draft or WIP PR.
 
 **PWD keyword set:** `pwd`, `.`, `./`, `here`, `cwd`, `this folder`, `this-folder` (case-insensitive, trimmed).
 
@@ -32,13 +34,17 @@ Examples:
 - `/sy-pr-list links all` → bullet list of every `@me` PR URL across all repos
 - `/sy-pr-list clusters` → `@me` PRs under cwd, bucketed by feature cluster, numbered `pr1`, `pr2`, …
 - `/sy-pr-list clusters all` → same clustering across every repo
+- `/sy-pr-list clusters pending pwd` → pending owned PRs, filtered before clustering
+- `/sy-pr-list clusters pending reviewable scope=other` → pending, non-draft PRs by other authors under cwd
 
 ## Parsing $ARGUMENTS
 
 1. Tokenize `$ARGUMENTS` on whitespace. (Quoted multi-word author names — e.g. `"Alice Doe"` — preserve as one token.)
 2. **Extract the format keyword** — pick the first token (case-insensitive) that matches `short`, `long`, `table`, `links` / `link` (both normalize to `links`), `clusters` / `cluster` / `grouped` / `feature` (all four normalize to `clusters`). Remove it from the token list. If no match, format = `short`.
-3. **Determine scope from remaining tokens** (first match wins):
+3. **Extract filters** — remove `pending` and `reviewable` tokens, case-insensitively. `reviewable` without `pending` is an error. Apply filters before display sorting and feature clustering.
+4. **Determine scope from remaining tokens** (first match wins):
    - **Explicit PR refs** — every remaining token is a PR ref (URL, `<owner>/<repo>#<n>`, `#<n>`, or pure digits) → scope = explicit. Normalize each to a full URL (bare `#<n>` / digits require cwd is a git repo with GitHub `origin`; resolve `<owner>/<repo>` via `git remote get-url origin` — never from the folder name; bad tokens error out — do NOT silently skip).
+   - **`scope=other`** — scope = other; list everyone else's PRs in repositories under cwd. Reject any additional author, scope, or PR-reference token.
    - **PWD keyword** — first remaining token (case-insensitive) is one of the PWD keyword set → scope = pwd. Any extra tokens after the keyword are an error (PWD mode takes no author or refs).
    - **`all` / `every` / `global`** — scope = all.
    - **Otherwise** → scope = all (default for author tokens). The remaining tokens form the author:
@@ -46,7 +52,7 @@ Examples:
      - Single token of `me`/`mine`/`self` (case-insensitive) → current user.
      - Single token (no spaces) → treat as a GitHub handle (`--author=<token>`).
      - Multiple tokens → treat as a full name. Resolve via `gh api "search/users?q=<name>" --jq '.items[0].login'` and confirm the match with the user before proceeding.
-4. **No mixing.** PWD keyword + explicit refs in the same call is an error; pick one.
+5. **No mixing.** A scope token cannot be combined with explicit refs; pick one. Filters can be combined with `pwd` or `scope=other`.
 
 ## Fetch PR data
 
@@ -65,9 +71,10 @@ pr_list_my_open --json --activity                       # opt-in activity data; 
 pr_list_my_open --json <owner>/<repo> <owner>/<repo>    # explicit repo list
 pr_list_my_open --json --author=<handle>                # same scopes, one named author
 pr_list_other_open --json --cwd                         # everyone else's PRs in the repos below cwd
+pr_list_other_need_attention --json --cwd               # pending PRs by everyone else in the repos below cwd
 ```
 
-`pr_list_my_open` is `list_prs --all --me=1` — every open PR, ready-to-merge ones included. Use it here: the sibling `pr_list_my_need_attention` (`list_prs --me=1`) applies a pending filter that drops the fully-green PRs `short` / `long` / `table` / `links` / `clusters` still have to render. `/sy-pr-list-pending` is the one caller that wants the filter, so it may call `pr_list_my_need_attention` instead and skip its own Step 2. Repo scope is a flag, not a positional: with no repo argument and no `--cwd` a mine-only search is **global** (every repo you have an open PR in); pass `--cwd` to scope it to the git repos at or below the current folder. Audience is `--me=1` (yours) / `--me=0` (everyone but you) / omitted (everyone), and anything wider than yourself implies `--cwd`, since an unscoped search of everyone's PRs is all of GitHub. `--json` output is always plain (no ANSI); the default text render is two lines per PR (colored title, then URL), `--verbose` adds a third metadata line, `--links` prints only the URLs, and color is emitted only for an interactive terminal.
+`pr_list_my_open` is `list_prs --all --me=1` — every open PR, ready-to-merge ones included. For pending `pwd` scope, use `pr_list_my_need_attention`; for pending `other` scope, use `pr_list_other_need_attention`. Both remove fully clear PRs before rendering. Apply any remaining placeholder or reviewability filter before sorting and clustering. Repo scope is a flag, not a positional: with no repo argument and no `--cwd` a mine-only search is **global** (every repo you have an open PR in); pass `--cwd` to scope it to the git repos at or below the current folder. Audience is `--me=1` (yours) / `--me=0` (everyone but you) / omitted (everyone), and anything wider than yourself implies `--cwd`, since an unscoped search of everyone's PRs is all of GitHub. `--json` output is always plain (no ANSI); the default text render is two lines per PR (colored title, then URL), `--verbose` adds a third metadata line, `--links` prints only the URLs, and color is emitted only for an interactive terminal.
 
 Each JSON row normally carries `url repo number title author createdAt updatedAt ageDays headRefName baseRefName isDraft isWip group signal color reasonIcon reasonTag autoMerge autoMergeMethod ci review failedCheck runningChecks approvalGates mergeable mergeStateStatus openThreads openHumanThreads openBotThreads resolvedThreads status`. With opt-in `--activity`, it additionally carries `activityAt` (the newest observed PR, commit, issue-comment, review, review-thread-comment, or CI timestamp). The default row shape, GraphQL query, and wrapper behavior stay unchanged. `headRefName` / `baseRefName` (which `gh search prs` cannot return) and the unresolved / bot-vs-human thread split (which `gh pr view --json` cannot return) are already present on the normal fast path. `group` is already this file's Classification; `signal` (aliased as `color`) is its roll-up emoji, computed with the same rules; `approvalGates` counts the pending human gates the CI status already excluded.
 
@@ -105,7 +112,7 @@ Each JSON row normally carries `url repo number title author createdAt updatedAt
 
 **The head branch prefixes the title, in cyan, separated by `:`.** It is the handle every local command takes (`worktree_create`, `git checkout`, `git log`), and the only field that says _where_ the work lives — a URL alone forces a click to find out. Cyan because every other slot is spoken for (red / yellow / green by the roll-up signal, blue by the URL line, magenta by the running marker) and because a branch is an address you retype, not a footnote — dim would hide the one field you copy out of the render. It goes **after** the tags and **before** the title so the reason column stays flush, and it is render-only: `headRefName` is already its own JSON field and `title` stays clean, so nothing matching a PR by name ever sees it. Omitted when `headRefName` is empty (the explicit-refs fallback path), never replaced by a placeholder.
 
-**The fast path covers all three repo scopes, not explicit PR refs.** Plain `pr_list_my_open --json` serves **all** scope (global search), `--cwd` serves **pwd** scope, and positional slugs serve an **explicit repo list**; `--author` / `--me` change only whose PRs it looks for. Fall through to the manual `gh search prs` steps whenever the command is absent, exits non-zero, or scope is explicit PR refs (it takes repos, not PR numbers).
+**The fast path covers `all`, `pwd`, and `other` scopes, not explicit PR refs.** Plain `pr_list_my_open --json` serves **all** scope, `--cwd` serves **pwd** scope, and `pr_list_other_open --json --cwd` serves **other** scope. Fall through to the manual `gh search prs` steps whenever the command is absent, exits non-zero, or scope is explicit PR refs (it takes repos, not PR numbers).
 
 1. **Fetch the open PR list — branch on scope:**
 
@@ -128,10 +135,16 @@ Each JSON row normally carries `url repo number title author createdAt updatedAt
    - Query in one call:
      `gh search prs --author=@me --state=open --limit 1000 --repo <o1>/<r1> --repo <o2>/<r2> ... --json number,title,repository,isDraft,url,createdAt,updatedAt,author`
 
-   b. **Scope = all**:
+   b. **Scope = other**:
+   - Discover repository roots under cwd as in `pwd` scope.
+   - Resolve the current user's GitHub handle once with `gh api user --jq .login`.
+   - Search each repository for open PRs with `gh search prs --state=open --limit 1000 --repo <owner>/<repo> --json number,title,repository,isDraft,url,createdAt,updatedAt,author`.
+   - Keep only rows whose `author.login` differs from the current user's handle. Apply the limit and truncation checks for each repository.
+
+   c. **Scope = all**:
    `gh search prs --author=<resolved> --state=open --limit 1000 --json number,title,repository,isDraft,url,createdAt,updatedAt,author`
 
-   c. **Scope = explicit refs**:
+   d. **Scope = explicit refs**:
    - For each normalized PR URL, fetch metadata:
      `gh pr view <url> --json number,title,headRefName,baseRefName,isDraft,url,createdAt,updatedAt,author`
    - De-duplicate by URL. Order preserves the user's input order; classification + sort still happen below.
@@ -161,6 +174,7 @@ Each JSON row normally carries `url repo number title author createdAt updatedAt
      - **Human vs bot** — a thread is a bot thread when its first comment's `author.__typename == "Bot"`. Use the typename, not a `[bot]` login suffix: GitHub's own review bots post under plain-looking logins, so a suffix match misses them and reads a bot nit as a human blocker.
 
    - Mergeability / conflicts: `gh pr view <number> --repo <owner/repo> --json mergeable,mergeStateStatus`
+
 ## Classification — 5 groups
 
 Classify each PR into exactly one group. Evaluate in this priority order (first match wins):
@@ -177,6 +191,10 @@ Classify each PR into exactly one group. Evaluate in this priority order (first 
 The color in parentheses is the same roll-up the `long` and `table` formats render. Group 1 takes whichever color its own signals earn — a draft with failing CI is still 🔴.
 
 Group 3 is deliberately the catch-all rather than a third specific rule: green requires CI passed **and** approved **and** no conflict, so anything that clears group 2 without clearing all three lands here. That closes the hole where an already-approved PR with a still-running build matched no group at all — it is 🟡 `NEED APPROVAL`, waiting on the build rather than on a human, and the `BUILD IN PROGRESS` line in the rendered status says which.
+
+## Filter before sorting and clustering
+
+Apply requested filters after status classification and before sorting, feature clustering, or rendering. `pending` removes group 5 (`READY TO MERGE`) and placeholder drafts. It keeps `READY TO MERGE (with comments)` because unresolved threads still need attention. `reviewable` also removes every draft or WIP PR because the review workflow skips them. If a filter removes every PR, `links` and `clusters` print nothing.
 
 ## Sort within each group
 

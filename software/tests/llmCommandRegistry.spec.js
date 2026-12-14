@@ -134,11 +134,29 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
       babysit: DEPLOY_MAP["sy-pr-babysit"],
       list: DEPLOY_MAP["sy-pr-list"],
       pending: DEPLOY_MAP["sy-pr-list-pending"],
+      refresh: DEPLOY_MAP["sy-pr-list-pending-refresh-and-start-over"],
       review: DEPLOY_MAP["sy-pr-review"],
-    }).toEqual({ babysit: "babysit-pr", list: "list-prs", pending: "list-prs-pending", review: "review-pr" });
+    }).toEqual({
+      babysit: "babysit-pr",
+      list: "list-prs",
+      pending: "list-prs-pending",
+      refresh: "list-prs-pending-refresh-and-start-over",
+      review: "review-pr",
+    });
     expect(Object.keys(DEPLOY_MAP)).not.toEqual(
       expect.arrayContaining(["sy-babysit-pr", "sy-list-prs", "sy-list-prs-pending", "sy-review-pr"]),
     );
+  });
+
+  it("shares babysit and review modes with the pending refresh dispatcher", () => {
+    const pending = fs.readFileSync(sourcePath("list-prs-pending"), "utf-8");
+    const refresh = fs.readFileSync(sourcePath("list-prs-pending-refresh-and-start-over"), "utf-8");
+
+    expect(pending).toContain("mode=babysit|review");
+    expect(pending).toContain("default is `babysit`");
+    expect(pending).toContain("clusters pending reviewable scope=other");
+    expect(refresh).toContain("one refresh pass");
+    expect(refresh).toContain("parallel=off");
   });
 
   it("routes both PR workflows through the shared reconciliation pass", () => {

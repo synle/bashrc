@@ -4,7 +4,7 @@
 
 Argument: `$ARGUMENTS` accepts one or more explicit PR references and the optional `parallel=on|off` token. Parallel mode defaults to `on`. Remove the token before resolving PR references, and reject duplicate or invalid values before any PR mutation. With no references, use the current branch's PR. Follow **Explicit PR lists** in the shared PR workflow. Verify ownership and publication authority before modifying any PR. Skip closed, merged, and placeholder-draft PRs.
 
-Record the invocation start and one deadline of <<SY_PR_BABYSIT_BUDGET_MINUTES>> minutes before dispatch. Pushes, worker restarts, and moving between PRs never reset it. Do not resume a previous clock.
+Record the invocation start and one deadline of <<SY_PR_BABYSIT_BUDGET_MINUTES>> minutes before dispatch. If the refresh dispatcher assigns an earlier shared deadline, use it for this PR. Pushes, worker restarts, and moving between PRs never reset the deadline. Do not resume a previous clock.
 
 ## Dispatch mode
 

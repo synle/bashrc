@@ -2022,6 +2022,7 @@ const LLM_COMMAND_DEPLOY_MAP = {
   "sy-pr-babysit": "babysit-pr",
   "sy-pr-list": "list-prs",
   "sy-pr-list-pending": "list-prs-pending",
+  "sy-pr-list-pending-refresh-and-start-over": "list-prs-pending-refresh-and-start-over",
   "sy-pr-reconciliation-pass": "pr-reconciliation-pass",
   "sy-pr-review": "review-pr",
   "sy-rfc": "rfc",
