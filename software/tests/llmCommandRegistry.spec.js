@@ -52,8 +52,6 @@ function loadLlmCommon() {
 const llm = loadLlmCommon();
 /** @type {Record<string, string>} Deployed command name (no extension) -> source basename. */
 const DEPLOY_MAP = llm.LLM_COMMAND_DEPLOY_MAP;
-/** @type {string[]} Command names we no longer deploy and must sweep off dev machines. */
-const RETIRED = llm.LLM_COMMAND_RETIRED_NAMES;
 /** @type {string} Repo-relative folder holding every command body. */
 const SOURCE_FOLDER = llm.LLM_COMMAND_SOURCE_FOLDER;
 /** @type {string} First-line prefix every command body carries. */
@@ -88,10 +86,6 @@ describe("llm-common.js registry constants", () => {
     expect(fs.existsSync(path.join(ROOT, SOURCE_FOLDER))).toMatchInlineSnapshot(`true`);
   });
 
-  it("exposes LLM_COMMAND_RETIRED_NAMES as an array of strings", () => {
-    expect(Array.isArray(RETIRED)).toMatchInlineSnapshot(`true`);
-    for (const name of RETIRED) expect(name).toBeTypeOf("string");
-  });
 });
 
 // ---- Shared skills folder ----
@@ -198,12 +192,4 @@ describe("LLM_COMMAND_DEPLOY_MAP key hygiene", () => {
     expect(keys).toEqual([...keys].sort());
   });
 
-  it("no retired name is still registered as a live command", () => {
-    const live = new Set(Object.keys(DEPLOY_MAP));
-    const conflicts = RETIRED.filter((name) => live.has(name));
-    expect(
-      conflicts,
-      `names in both LLM_COMMAND_RETIRED_NAMES and LLM_COMMAND_DEPLOY_MAP - a live command would be swept off disk: ${conflicts.join(", ")}`,
-    ).toMatchInlineSnapshot(`[]`);
-  });
 });

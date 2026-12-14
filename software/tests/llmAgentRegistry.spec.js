@@ -1,4 +1,4 @@
-/** Filesystem regressions for retiring managed skills and PR workers without deleting private artifacts. */
+/** Filesystem regressions for pruning marked skills and PR workers without deleting private artifacts. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { expandSourceMarkers, getIndexFunction } from "./setup.js";
 import fs from "fs";
@@ -18,21 +18,6 @@ const RETIRED_WORKERS = [
   "sy-pr-reviewer",
   "sy-agent-pr-babysitter",
   "sy-agent-pr-reviewer",
-];
-/** @type {string[]} Unused skill names that must disappear from managed deployment. */
-const RETIRED_UNUSED_SKILLS = [
-  "sy-babysit-prs",
-  "sy-review-prs",
-  "sy-clear-and-delete-and-reset-all-pr-ledgers",
-  "sy-maintenance-day",
-  "sy-squash-unpushed",
-  "sy-sync-and-clean-repo",
-  "sy-sync-and-clean-repos",
-  "sy-merge",
-  "sy-release",
-  "sy-close-stale-prs",
-  "sy-create-pr",
-  "sy-draft-pr",
 ];
 
 /**
@@ -167,11 +152,11 @@ describe("retired PR guidance deployment", () => {
     expect(fs.readdirSync(common.LLM_SHARED_AGENTS_FOLDER)).toMatchInlineSnapshot(`[]`);
   });
 
-  it("replaces a legacy execute-plan skill and retires the scheduler on repeat deployment", async () => {
+  it("replaces the live execute-plan skill and prunes a stale marked skill", async () => {
     for (const name of ["sy-pr-loop", "sy-execute-plan"]) {
       const oldSource = path.join(common.LLM_SHARED_SKILLS_FOLDER, name);
       fs.mkdirSync(oldSource, { recursive: true });
-      fs.writeFileSync(path.join(oldSource, "SKILL.md"), "Old skill without a marker\n");
+      fs.writeFileSync(path.join(oldSource, "SKILL.md"), "[Sy] Stale managed skill\n");
       for (const folder of common.LLM_SKILL_LINK_FOLDERS) {
         fs.mkdirSync(folder, { recursive: true });
         fs.symlinkSync(oldSource, path.join(folder, name));
@@ -191,13 +176,11 @@ describe("retired PR guidance deployment", () => {
     const executorFile = fs.statSync(executor);
     await common.deploySharedLLMSkills();
 
-    expect(common.LLM_COMMAND_RETIRED_NAMES).toContain("sy-pr-loop");
-    expect(common.LLM_COMMAND_RETIRED_NAMES).not.toContain("sy-execute-plan");
     expect(fs.existsSync(path.join(common.LLM_SHARED_SKILLS_FOLDER, "sy-pr-loop"))).toMatchInlineSnapshot(`false`);
     expect(executorContent).toContain("name: sy-execute-plan\n");
     expect(executorContent).toContain("skills/sy-loop/SKILL.md");
     expect(executorContent).toContain("instructions/pr-workflow.md");
-    expect(executorContent).not.toContain("Old skill without a marker");
+    expect(executorContent).not.toContain("[Sy] Stale managed skill");
     expect(executorContent).not.toMatch(/<<[A-Z_]+>>/);
     expect(fs.readFileSync(executor, "utf-8")).toBe(executorContent);
     expect(fs.statSync(executor).ino).toBe(executorFile.ino);
@@ -214,7 +197,7 @@ describe("retired PR guidance deployment", () => {
     }
   });
 
-  it("preserves real restored-skill folders and foreign retired-skill links", async () => {
+  it("preserves real restored-skill folders and foreign skill links", async () => {
     const destination = common.LLM_SKILL_LINK_FOLDERS[0];
     const privateFolder = path.join(destination, "sy-execute-plan");
     const privateSource = path.join(home, "private-skill");
@@ -239,31 +222,13 @@ describe("retired PR guidance deployment", () => {
     `);
   });
 
-  it.each(RETIRED_UNUSED_SKILLS)("retires unused %s and its owned links on repeat deployment", async (name) => {
-    /** @type {string} Legacy canonical skill folder, deliberately without a managed marker. */
-    const source = path.join(common.LLM_SHARED_SKILLS_FOLDER, name);
-    fs.mkdirSync(source, { recursive: true });
-    fs.writeFileSync(path.join(source, "SKILL.md"), "Legacy workflow without a marker\n");
-    for (const folder of common.LLM_SKILL_LINK_FOLDERS) {
-      fs.mkdirSync(folder, { recursive: true });
-      fs.symlinkSync(source, path.join(folder, name));
-    }
-
-    await common.deploySharedLLMSkills();
-    await common.deploySharedLLMSkills();
-
-    expect(fs.existsSync(source)).toMatchInlineSnapshot(`false`);
-    expect(common.LLM_COMMAND_DEPLOY_MAP[name]).toBeUndefined();
-    expect(common.LLM_COMMAND_RETIRED_NAMES).toContain(name);
-    for (const folder of common.LLM_SKILL_LINK_FOLDERS) expect(fs.readdirSync(folder)).not.toContain(name);
-  });
-
-  it.each(RETIRED_UNUSED_SKILLS)("preserves private folders and foreign links named %s", async (name) => {
-    /** @type {string} Unmanaged real client folder sharing a retired name. */
+  it("preserves private folders and foreign links for unmanaged skill names", async () => {
+    const name = "sy-private-workflow";
+    /** @type {string} Unmanaged real client folder sharing this name. */
     const privateFolder = path.join(common.LLM_SKILL_LINK_FOLDERS[0], name);
     /** @type {string} Foreign skill source outside the managed shared skills folder. */
     const privateSource = path.join(home, "private-skill");
-    /** @type {string} Another client's foreign link sharing that retired name. */
+    /** @type {string} Another client's foreign link sharing this name. */
     const privateLink = path.join(common.LLM_SKILL_LINK_FOLDERS[1], name);
     fs.mkdirSync(privateFolder, { recursive: true });
     fs.mkdirSync(privateSource, { recursive: true });

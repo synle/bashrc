@@ -456,9 +456,10 @@ clean_include:
 clean_artifacts:
 	rm -rf ./dist ./software/types/* ./.build/*
 
-# Remove all bashrc config (~/.bash_sy*, fnm, hushlogin) and all repo-generated artifacts
+# Remove bashrc config, shared LLM instructions/skills, and repo-generated artifacts
 nuke:
 	$(_BUILD_ENV)
+	: "$${LLM_ROOT_FOLDER:?LLM_ROOT_FOLDER is not configured}"
 	if [ -f ~/.bash_syle ]; then
 	  touch -r ~/.bash_syle /tmp/.bash_syle_ts
 	  > ~/.bash_syle
@@ -487,6 +488,8 @@ nuke:
 	  ~/.local/bin/synle-bashrc-mcp-localhost-service-gateway \
 	  ~/.local/lib/node_modules/synle-bashrc-mcp-localhost-service-gateway \
 	  "$$LLM_ROOT_FOLDER/mcp/synle-bashrc-mcp-localhost-service-gateway" \
+	  "$$LLM_ROOT_FOLDER/instructions" \
+	  "$$LLM_ROOT_FOLDER/skills" \
 	  && printf '%s\n' 'Done cleaning up folders'
 	# ~/.bash_syle_* above also sweeps the legacy pre-_extra locations
 	# ~/.bash_syle_paths.* and ~/.bash_syle_recent_files.* left by the one-time

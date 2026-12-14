@@ -2006,7 +2006,7 @@ const LLM_COMMAND_SOURCE_FOLDER = "software/scripts/advanced/llm/_common/v_curre
  * Adding a command: drop the new `.md` there + add ONE entry here — every CLI
  *   picks it up on its next setup run. Aliasing: add a second key pointing at
  *   the same value; aliased sources are read once and stay byte-exact.
- * Renaming / removing: move the OLD key into LLM_COMMAND_RETIRED_NAMES below.
+ * Renaming / removing: update the map; stale shared skills with a Sy marker are pruned on deployment.
  *
  * @type {Record<string, string>}
  */
@@ -2051,53 +2051,6 @@ const LLM_SKILL_MARKER = "[Sy] ";
  * @type {string[]}
  */
 const LLM_SKILL_MARKERS = [LLM_SKILL_MARKER, "Sy Skill - "];
-
-/**
- * Command names we used to deploy but no longer do, and which may not carry any
- * LLM_SKILL_MARKERS prefix on disk (they predate every marker convention, or the
- * marker was edited away by hand). Extension-less, exactly like the keys of
- * LLM_COMMAND_DEPLOY_MAP — Claude matches `<name>.md` in `~/.claude/commands/`,
- * Copilot matches the `<name>` skill folder, so one list sweeps both surfaces.
- *
- * Cleanup of *current* deploy targets needs nothing: the deploy loop overwrites
- * them. Cleanup of *future* renames is handled by the LLM_SKILL_MARKERS content
- * scan. This list exists only for the gap between those two.
- *
- * MAINTENANCE RULE: **whenever a command is renamed or deleted, its old name
- * MUST be added here.** Forgetting leaves an orphan that still shows up in the
- * slash-command picker (or `copilot skill list`) with stale content.
- *
- * Entries stay long enough for every dev machine to have re-run at least once
- * after the rename, and each records WHEN it was retired so a future maintainer
- * can prune safely (rule of thumb: ~3+ months after the retirement commit, AND
- * all known dev machines have re-run). Removing an entry too early orphans
- * files; leaving it too long is harmless but noisy — prune periodically.
- *
- * @type {string[]} deployed command names, no extension
- */
-const LLM_COMMAND_RETIRED_NAMES = [
-  // 2026-10-29: PR creation now belongs to shared publication milestones.
-  "sy-create-pr",
-  "sy-draft-pr",
-  // 2026-10-29: unused merge, release, and stale-PR utility skills retired.
-  "sy-close-stale-prs",
-  "sy-merge",
-  "sy-release",
-  // 2026-10-29: unused maintenance, local squash, and repository-cleanup skills retired.
-  "sy-maintenance-day",
-  "sy-squash-unpushed",
-  "sy-sync-and-clean-repo",
-  "sy-sync-and-clean-repos",
-  // 2026-10-25: scheduler removed when restoring the pre-scheduler guidance.
-  "sy-pr-loop",
-  // Retire recurring PR dispatch and the dispatcher-only reset command.
-  "sy-babysit-prs",
-  "sy-review-prs",
-  "sy-clear-and-delete-and-reset-all-pr-ledgers",
-  // Keep until the 2026-08-26 rename has cleared the three-month and rollout window.
-  "sy-sync-and-groom-repo", // renamed to sy-sync-and-clean-repo (2026-08-26)
-  "sy-sync-and-groom-repos", // renamed to sy-sync-and-clean-repos (2026-08-26)
-];
 
 /**
  * Reads a command body from LLM_COMMAND_SOURCE_FOLDER, trailing whitespace
@@ -2224,11 +2177,9 @@ function _readSkillBodyFirstLine(content) {
 /**
  * Removes shared skills that fell out of {@link LLM_COMMAND_DEPLOY_MAP}.
  *
- * A folder is ours to delete when its name is in
- * {@link LLM_COMMAND_RETIRED_NAMES} (an explicit retirement) or when its
- * SKILL.md body still carries a {@link LLM_SKILL_MARKERS} prefix (any future
- * rename, with no list to maintain). A user-authored skill dropped into the
- * shared folder matches neither and survives.
+ * A folder is ours to delete only when its SKILL.md body carries a
+ * {@link LLM_SKILL_MARKERS} prefix. User-authored skills without that marker
+ * survive.
  *
  * @returns {number} Count of skill folders removed.
  */
@@ -2247,20 +2198,13 @@ function _pruneStaleSharedSkills() {
     const skillFile = path.join(LLM_SHARED_SKILLS_FOLDER, entry, "SKILL.md");
     if (!fs.existsSync(skillFile)) continue;
 
-    /** @type {string} Reason label printed in the log line — only set when we decide to remove. */
-    let reason = "";
-    if (LLM_COMMAND_RETIRED_NAMES.includes(entry)) {
-      reason = "retired";
-    } else {
-      /** @type {string} First body line, checked against every LLM_SKILL_MARKERS entry. */
-      const firstLine = _readSkillBodyFirstLine(fs.readFileSync(skillFile, "utf-8"));
-      if (LLM_SKILL_MARKERS.some((m) => firstLine.startsWith(m))) reason = "marker";
-    }
-    if (!reason) continue;
+    /** @type {string} First body line, checked against every LLM_SKILL_MARKERS entry. */
+    const firstLine = _readSkillBodyFirstLine(fs.readFileSync(skillFile, "utf-8"));
+    if (!LLM_SKILL_MARKERS.some((marker) => firstLine.startsWith(marker))) continue;
 
     fs.rmSync(path.join(LLM_SHARED_SKILLS_FOLDER, entry), { recursive: true, force: true });
     removed++;
-    log(`>> shared skills: removed prior Sy skill (${reason}): ${entry}`);
+    log(`>> shared skills: removed prior Sy skill (marker): ${entry}`);
   }
 
   return removed;
@@ -2466,7 +2410,7 @@ const LLM_AGENT_DEPLOY_MAP = {};
 
 /**
  * Agent names we used to deploy but no longer do. Same contract and same
- * maintenance rule as {@link LLM_COMMAND_RETIRED_NAMES}: whenever an agent is
+ * cleanup rule as the shared skill marker scan: whenever an agent is
  * renamed or deleted, its OLD name goes here in the same commit, or every dev
  * machine keeps an orphan the harness still offers.
  *
