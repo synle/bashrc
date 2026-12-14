@@ -66,13 +66,21 @@ describe("sy-commands dispatch modes", () => {
   it("honors an explicit inline override for OpenCode", () => {
     writeCommand("foo", "the body");
     const out = runBash("SY_SKILL_INLINE=1 opencode_skill_foo 2>/dev/null");
-    expect(out).toMatchInlineSnapshot(`"opencode [--prompt] [the body]"`);
+    expect(out).toMatchInlineSnapshot(`"opencode [--prompt=the body]"`);
+  });
+
+  it("binds YAML frontmatter to the interactive OpenCode prompt option", () => {
+    const body = "---\nname: sy-foo\n---\n\nReview $ARGUMENTS";
+    writeCommand("foo", body);
+    expect(runBash("SY_SKILL_INLINE=1 opencode_skill_foo target 2>/dev/null")).toBe(
+      `opencode [--prompt=${body.replace("$ARGUMENTS", "target")}]`,
+    );
   });
 
   it("keeps a literal & in $ARGUMENTS under bash 5.2+ patsub_replacement", () => {
     writeCommand("foo", "Open $ARGUMENTS now");
     const out = runBash('SY_SKILL_INLINE=1 opencode_skill_foo "https://x.test/?a=1&b=2" 2>/dev/null');
-    expect(out).toMatchInlineSnapshot(`"opencode [--prompt] [Open https://x.test/?a=1&b=2 now]"`);
+    expect(out).toMatchInlineSnapshot(`"opencode [--prompt=Open https://x.test/?a=1&b=2 now]"`);
   });
 
   it("forwards OpenCode args inside the interactive slash prompt", () => {
@@ -103,7 +111,7 @@ describe("sy-commands dispatch modes", () => {
 
   it("honors both boolean controls on the call-time sy-<name> family", () => {
     writeCommand("foo", "the body");
-    expect(runBash("SY_SKILL_INLINE=1 sy-foo opencode 2>/dev/null")).toMatchInlineSnapshot(`"opencode [--prompt] [the body]"`);
+    expect(runBash("SY_SKILL_INLINE=1 sy-foo opencode 2>/dev/null")).toMatchInlineSnapshot(`"opencode [--prompt=the body]"`);
     expect(runBash("SY_LLM_NON_INTERACTIVE=1 sy-foo opencode 2>/dev/null")).toMatchInlineSnapshot(`"opencode [run] [--] [the body]"`);
   });
 
@@ -150,7 +158,7 @@ describe("sy-commands raw-prompt inline wrappers", () => {
 
   it("registers the inline family even when no skill is deployed", () => {
     // No writeCommand() at all — the glob expands to nothing.
-    expect(runBash('opencode_skill_inline "free text" 2>/dev/null')).toMatchInlineSnapshot(`"opencode [--prompt] [free text]"`);
+    expect(runBash('opencode_skill_inline "free text" 2>/dev/null')).toMatchInlineSnapshot(`"opencode [--prompt=free text]"`);
   });
 
   it("sends the arguments verbatim as the prompt, joined with spaces", () => {
@@ -160,7 +168,7 @@ describe("sy-commands raw-prompt inline wrappers", () => {
 
   it("honors the inline boolean for pinned skill wrappers", () => {
     writeCommand("foo", "the body");
-    expect(runBash("SY_SKILL_INLINE=yes opencode_skill_foo 2>/dev/null")).toMatchInlineSnapshot(`"opencode [--prompt] [the body]"`);
+    expect(runBash("SY_SKILL_INLINE=yes opencode_skill_foo 2>/dev/null")).toMatchInlineSnapshot(`"opencode [--prompt=the body]"`);
   });
 
   it("forces print mode through the run wrapper family", () => {
@@ -180,7 +188,7 @@ describe("sy-commands raw-prompt inline wrappers", () => {
   });
 
   it("picks the CLI at call time on sy-inline, stripping the override token", () => {
-    expect(runBash("sy-inline opencode hello world 2>/dev/null")).toMatchInlineSnapshot(`"opencode [--prompt] [hello world]"`);
+    expect(runBash("sy-inline opencode hello world 2>/dev/null")).toMatchInlineSnapshot(`"opencode [--prompt=hello world]"`);
     expect(runBash("LLM=gemini sy-inline hello 2>/dev/null")).toMatchInlineSnapshot(`"gemini [-i] [hello]"`);
     expect(runBash("sy-inline hello 2>/dev/null")).toMatchInlineSnapshot(`"claude [hello]"`);
     expect(runBash("sy-run-inline gemini hello 2>/dev/null")).toMatchInlineSnapshot(`"gemini [-p] [hello]"`);
@@ -205,6 +213,6 @@ describe("sy-commands raw-prompt inline wrappers", () => {
   it("skips a deployed skill that would shadow the reserved inline name", () => {
     writeCommand("inline", "a body that must never be reachable");
     const out = runBash('opencode_skill_inline "free text" 2>/dev/null');
-    expect(out).toMatchInlineSnapshot(`"opencode [--prompt] [free text]"`);
+    expect(out).toMatchInlineSnapshot(`"opencode [--prompt=free text]"`);
   });
 });

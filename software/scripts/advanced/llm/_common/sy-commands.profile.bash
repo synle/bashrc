@@ -116,7 +116,7 @@ _SY_LLM_SPECS=(
   "claude||-p|slash||slash|-p"
   "copilot|-i|-p|slash|-i|slash|-p"
   "gemini|-i|-p|slash|-i||"
-  "opencode|--prompt|run --|slash|--prompt||"
+  "opencode|--prompt=|run --|slash|--prompt||"
   "pi||-p|skill||||"
 )
 
@@ -311,7 +311,7 @@ function _sy_apply_arguments() {
 #
 # Args:
 #   $1 = CLI name
-#   $2 = whitespace-separated fixed argv from the registry
+#   $2 = whitespace-separated fixed argv from the registry; a trailing = binds the prompt to that option
 #   $3 = prompt text
 function _sy_exec_prompt() {
   local llm="$1"
@@ -322,7 +322,11 @@ function _sy_exec_prompt() {
   for token in $fixed_args; do
     argv+=("$token")
   done
-  argv+=("$prompt")
+  local last_index=$((${#argv[@]} - 1))
+  case "${argv[$last_index]}" in
+    *=) argv[$last_index]="${argv[$last_index]}$prompt" ;;
+    *) argv+=("$prompt") ;;
+  esac
   "${argv[@]}"
 }
 
