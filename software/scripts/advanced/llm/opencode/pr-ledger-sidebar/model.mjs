@@ -4,7 +4,6 @@ import { realpathSync } from "node:fs";
 const SCHEMA_VERSION = 1;
 const WORKFLOWS = new Set(["review", "babysit"]);
 const ACTIVE_STATUSES = new Set([
-  "ranked",
   "reviewing",
   "babysitting",
   "repairing",

@@ -20,6 +20,7 @@ export default Plugin.define({
     const [message, setMessage] = createSignal("Loading PR ledger");
     const [expanded, setExpanded] = createSignal(false);
     const foreground = context.theme.text.base;
+    const linkForeground = context.theme.text.action;
     let disposed = false;
 
     async function refresh() {
@@ -65,23 +66,26 @@ export default Plugin.define({
         const currentRows = rows();
         const currentMessage = message();
         const isExpanded = expanded();
-        const label = (isExpanded ? "v" : ">") + " PR activity (" + currentRows.length + ") — /pr-ledger to toggle";
-        const children = isExpanded ? currentRows.slice(0, MAX_ROWS).map((row) => (
-          <box flexDirection="column">
-            <text fg={foreground}><a href={row.url}>{row.title}</a></text>
-            <text fg={foreground}>{"#" + row.number + " · " + row.author + " · " + row.workflow + ": " + row.status}</text>
-            {row.rankReason ? <text fg={foreground}>{row.rankReason}</text> : null}
-            <text fg={foreground}><a href={row.url}>{row.url}</a></text>
-          </box>
-        )) : [];
-        if (isExpanded && currentMessage) children.unshift(<text fg={foreground}>{currentMessage}</text>);
-        if (isExpanded && currentRows.length > MAX_ROWS) {
-          children.push(<text fg={foreground}>{"+" + (currentRows.length - MAX_ROWS) + " more PRs"}</text>);
-        }
+        const label = (isExpanded ? "▼" : "▶") + " PR activity (" + currentRows.length + ") — click or /pr-ledger to toggle";
         return (
           <box flexDirection="column">
-            <text fg={foreground}>{label}</text>
-            {children}
+            <box onMouseDown={() => setExpanded((value) => !value)}>
+              <text fg={foreground}>{label}</text>
+            </box>
+            {isExpanded ? (
+              <box flexDirection="column">
+                {currentMessage ? <text fg={foreground}>{currentMessage}</text> : null}
+                {currentRows.slice(0, MAX_ROWS).map((row) => (
+                  <box flexDirection="column">
+                    <text fg={linkForeground}><a href={row.url}>{row.title}</a></text>
+                    <text fg={foreground}>{"#" + row.number + " · " + row.author + " · " + row.workflow + ": " + row.status}</text>
+                    {row.rankReason ? <text fg={foreground}>{row.rankReason}</text> : null}
+                    <text fg={linkForeground}><a href={row.url}>{row.url}</a></text>
+                  </box>
+                ))}
+                {currentRows.length > MAX_ROWS ? <text fg={foreground}>{"+" + (currentRows.length - MAX_ROWS) + " more PRs"}</text> : null}
+              </box>
+            ) : null}
           </box>
         );
       },

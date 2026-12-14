@@ -45,7 +45,6 @@ export const TERMINAL_STATUSES = Object.freeze(["complete", "failed", "cancelled
 
 const PR_STATES = Object.freeze(["UNKNOWN", "OPEN", "CLOSED", "MERGED"]);
 const ACTIVE_STATUSES = Object.freeze([
-  "ranked",
   "reviewing",
   "babysitting",
   "repairing",

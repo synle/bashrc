@@ -324,10 +324,15 @@ async function _writeOpencodeCliConfig(configHome = getLLMConfigHome(), isWindow
   const theme = await _doOpencodeThemeWork(configHome, existing.theme?.name ?? legacyTheme);
   /** @type {Record<string, any>} */
   const keybinds = await _loadOpencodeKeybinds(isWindowsConfig);
+  const previousLedgerPluginPaths = new Set([
+    path.join(configHome, ".config/opencode/plugins/sy-pr-ledger-sidebar"),
+    path.join(LLM_SHARED_ROOT_FOLDER, "plugins/sy-pr-ledger-sidebar"),
+  ]);
+  const plugins = (existing.plugins ?? []).filter((entry) => {
+    const packagePath = typeof entry === "string" ? entry : entry?.package;
+    return !previousLedgerPluginPaths.has(packagePath);
+  });
   const ledgerPluginPath = path.join(LLM_SHARED_ROOT_FOLDER, "plugins/sy-pr-ledger-sidebar");
-  const plugins = (existing.plugins ?? []).filter((entry) =>
-    (typeof entry === "string" ? entry : entry?.package) !== ledgerPluginPath,
-  );
   plugins.push({
     package: ledgerPluginPath,
     options: {
