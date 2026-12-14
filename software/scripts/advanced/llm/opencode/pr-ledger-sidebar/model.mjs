@@ -1,16 +1,9 @@
 // Sy-managed PR ledger sidebar model.
-import { realpathSync } from "node:fs";
+import { realpathSync } from "fs";
 
 const SCHEMA_VERSION = 1;
 const WORKFLOWS = new Set(["review", "babysit"]);
-const ACTIVE_STATUSES = new Set([
-  "reviewing",
-  "babysitting",
-  "repairing",
-  "waiting_ci",
-  "needs_user",
-  "paused",
-]);
+const ACTIVE_STATUSES = new Set(["reviewing", "babysitting", "repairing", "waiting_ci", "needs_user", "paused"]);
 
 /** Validates CLI JSON and returns active PR rows for exactly one canonical PWD scope. */
 export function parseLedgerList(raw, scopePath) {
@@ -52,6 +45,10 @@ function validateRow(row) {
   }
   if (row.url.length > 512 || !Number.isSafeInteger(row.number) || row.number < 1) {
     throw new TypeError("Ledger row identity exceeds display limits");
+  }
+  const prPath = url.pathname.match(/^\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/([1-9][0-9]*)$/);
+  if (!prPath || prPath[1] !== row.repo || Number(prPath[2]) !== row.number) {
+    throw new TypeError("Ledger row URL is not an allowed GitHub PR link");
   }
   return {
     url: row.url,

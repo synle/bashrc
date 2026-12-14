@@ -2,7 +2,7 @@
 // @ts-nocheck
 // Sy-managed PR ledger sidebar.
 
-import { execFile } from "node:child_process";
+import { execFile } from "child_process";
 import { For, createSignal } from "solid-js";
 import { Plugin } from "@opencode/plugin/tui";
 import { parseLedgerList } from "./model.mjs";
@@ -78,14 +78,22 @@ export default Plugin.define({
                 <For each={currentRows.slice(0, MAX_ROWS)}>
                   {(row) => (
                     <box flexDirection="column">
-                      <text fg={linkForeground}>
-                        <a href={row.url}>{row.title}</a>
-                      </text>
+                      <box onMouseDown={() => openPrLink(row.url, () => setMessage("Could not open browser; use the PR link below"))}>
+                        <text>
+                          <a href={row.url} fg={linkForeground}>
+                            {row.title}
+                          </a>
+                        </text>
+                      </box>
                       <text fg={foreground}>{"#" + row.number + " · " + row.author + " · " + row.workflow + ": " + row.status}</text>
                       {row.rankReason ? <text fg={foreground}>{row.rankReason}</text> : null}
-                      <text fg={linkForeground}>
-                        <a href={row.url}>{row.url}</a>
-                      </text>
+                      <box onMouseDown={() => openPrLink(row.url, () => setMessage("Could not open browser; use the PR link above"))}>
+                        <text>
+                          <a href={row.url} fg={linkForeground}>
+                            {row.url}
+                          </a>
+                        </text>
+                      </box>
                     </box>
                   )}
                 </For>
@@ -129,5 +137,49 @@ function readLedger(options, scope) {
         resolve(stdout);
       },
     );
+  });
+}
+
+/**
+ * Opens a validated GitHub pull request in the host browser without a shell.
+ * @param {string} url - The GitHub pull request URL.
+ * @param {() => void} onFailure - Called when the URL is unsafe or browser launch fails.
+ * @returns {void} Starts the platform browser opener.
+ */
+function openPrLink(url, onFailure) {
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    onFailure();
+    return;
+  }
+  const prPath = parsedUrl.pathname.match(/^\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/[1-9][0-9]*$/);
+  if (
+    parsedUrl.protocol !== "https:" ||
+    parsedUrl.hostname !== "github.com" ||
+    parsedUrl.username ||
+    parsedUrl.password ||
+    parsedUrl.search ||
+    parsedUrl.hash ||
+    !prPath
+  ) {
+    onFailure();
+    return;
+  }
+  const options = { timeout: 10000, windowsHide: true };
+  if (process.platform === "win32") {
+    execFile("cmd.exe", ["/c", "start", "", url], options, (error) => {
+      if (error) onFailure();
+    });
+    return;
+  }
+  const command = process.platform === "darwin" ? "open" : process.platform === "linux" ? "xdg-open" : undefined;
+  if (!command) {
+    onFailure();
+    return;
+  }
+  execFile(command, [url], options, (error) => {
+    if (error) onFailure();
   });
 }

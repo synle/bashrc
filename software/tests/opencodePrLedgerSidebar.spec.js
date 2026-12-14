@@ -59,10 +59,16 @@ describe("OpenCode PR ledger sidebar model", () => {
     `);
   });
 
-  it("rejects malformed JSON and non-GitHub links", () => {
+  it("rejects malformed JSON and links that do not match a GitHub PR identity", () => {
     const scope = makeScope();
+    const canonicalScope = fs.realpathSync(scope);
     expect(() => parseLedgerList("not-json", scope)).toThrow("valid JSON");
-    const payload = { schemaVersion: 1, items: [row({ scope: fs.realpathSync(scope), url: "javascript:alert(1)" })] };
-    expect(() => parseLedgerList(JSON.stringify(payload), scope)).toThrow("allowed GitHub link");
+    const externalLink = { schemaVersion: 1, items: [row({ scope: canonicalScope, url: "javascript:alert(1)" })] };
+    expect(() => parseLedgerList(JSON.stringify(externalLink), scope)).toThrow("allowed GitHub link");
+    const mismatchedPr = {
+      schemaVersion: 1,
+      items: [row({ scope: canonicalScope, url: "https://github.com/acme/widget-store/pull/43" })],
+    };
+    expect(() => parseLedgerList(JSON.stringify(mismatchedPr), scope)).toThrow("allowed GitHub PR link");
   });
 });
