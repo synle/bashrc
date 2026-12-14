@@ -3,8 +3,7 @@
 // Sy-managed PR ledger sidebar.
 
 import { execFile } from "node:child_process";
-import { link, t } from "@opentui/core";
-import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
+import { createSignal } from "solid-js";
 import { Plugin } from "@opencode/plugin/tui";
 import { parseLedgerList } from "./model.mjs";
 
@@ -13,69 +12,94 @@ const LEDGER_TIMEOUT_MS = 8000;
 const LEDGER_MAX_OUTPUT_BYTES = 524288;
 const MAX_ROWS = 8;
 
-/** Displays active ledger rows for the current OpenCode location. */
-function LedgerSection(props) {
-  const [rows, setRows] = createSignal([]);
-  const [message, setMessage] = createSignal("Loading PR ledger");
-  let disposed = false;
-  let refreshTimer;
+/** Registers a collapsed-by-default PR accordion and refreshes it without blocking rendering. */
+export default Plugin.define({
+  id: "sy-pr-ledger-sidebar",
+  setup(context) {
+    const [rows, setRows] = createSignal([]);
+    const [message, setMessage] = createSignal("Loading PR ledger");
+    const [expanded, setExpanded] = createSignal(false);
+    const foreground = context.theme.text.base;
+    let disposed = false;
 
-  async function refresh() {
-    const directory = props.location?.directory;
-    if (!directory) {
-      setRows([]);
-      setMessage("Open a workspace to view its PR ledger");
-      return;
+    async function refresh() {
+      const location = context.location ?? context.data.location.default();
+      const scope = location?.directory;
+      if (!scope) {
+        setRows([]);
+        setMessage("Open a workspace to view its PR ledger");
+        return;
+      }
+      try {
+        const output = await readLedger(context.options, scope);
+        if (disposed) return;
+        const activeRows = parseLedgerList(output, scope);
+        setRows(activeRows);
+        setMessage(activeRows.length === 0 ? "No active PR work in this PWD scope" : "");
+      } catch {
+        if (!disposed) setMessage("Ledger unavailable; showing the last successful read");
+      }
     }
-    try {
-      const output = await readLedger(props.command, props.root, directory);
-      if (disposed) return;
-      const items = parseLedgerList(output, directory);
-      setRows(items);
-      setMessage(items.length === 0 ? "No active PR work in this PWD scope" : "");
-    } catch {
-      if (!disposed) setMessage("Ledger unavailable; showing the last successful read");
-    }
-  }
 
-  onMount(() => {
     void refresh();
-    refreshTimer = setInterval(() => void refresh(), REFRESH_INTERVAL_MS);
-  });
-  onCleanup(() => {
-    disposed = true;
-    if (refreshTimer) clearInterval(refreshTimer);
-  });
+    const timer = setInterval(() => void refresh(), REFRESH_INTERVAL_MS);
+    context.keymap.layer(() => ({
+      mode: "global",
+      priority: 10,
+      commands: [
+        {
+          id: "sy.pr-ledger.toggle",
+          title: "Toggle PR activity",
+          group: "PR ledger",
+          palette: true,
+          slash: { name: "pr-ledger" },
+          enabled: () => true,
+          run: () => setExpanded((value) => !value),
+        },
+      ],
+    }));
 
-  return (
-    <box flexDirection="column">
-      <text>PR activity</text>
-      <Show when={message()}>
-        <text>{message()}</text>
-      </Show>
-      <For each={rows().slice(0, MAX_ROWS)}>
-        {(row) => (
+    const unregister = context.ui.slot({
+      append: "sidebar.content",
+      render: () => {
+        const currentRows = rows();
+        const currentMessage = message();
+        const isExpanded = expanded();
+        const label = (isExpanded ? "v" : ">") + " PR activity (" + currentRows.length + ") — /pr-ledger to toggle";
+        const children = isExpanded ? currentRows.slice(0, MAX_ROWS).map((row) => (
           <box flexDirection="column">
-            <text content={t`${link(row.url)(row.title)}`} />
-            <text>{"#" + row.number + " · " + row.author + " · " + row.workflow + ": " + row.status}</text>
-            <Show when={row.rankReason}>
-              <text>{row.rankReason}</text>
-            </Show>
+            <text fg={foreground}><a href={row.url}>{row.title}</a></text>
+            <text fg={foreground}>{"#" + row.number + " · " + row.author + " · " + row.workflow + ": " + row.status}</text>
+            {row.rankReason ? <text fg={foreground}>{row.rankReason}</text> : null}
+            <text fg={foreground}><a href={row.url}>{row.url}</a></text>
           </box>
-        )}
-      </For>
-      <Show when={rows().length > MAX_ROWS}>
-        <text>{"+" + (rows().length - MAX_ROWS) + " more PRs"}</text>
-      </Show>
-    </box>
-  );
-}
+        )) : [];
+        if (isExpanded && currentMessage) children.unshift(<text fg={foreground}>{currentMessage}</text>);
+        if (isExpanded && currentRows.length > MAX_ROWS) {
+          children.push(<text fg={foreground}>{"+" + (currentRows.length - MAX_ROWS) + " more PRs"}</text>);
+        }
+        return (
+          <box flexDirection="column">
+            <text fg={foreground}>{label}</text>
+            {children}
+          </box>
+        );
+      },
+    });
+
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      unregister();
+    };
+  },
+});
 
 /** Reads active scoped rows through the single SQLite-owning CLI. */
-function readLedger(command, root, scope) {
-  if (typeof command !== "string" || command.length === 0 || typeof root !== "string" || root.length === 0) {
-    return Promise.reject(new TypeError("Ledger plugin settings are missing"));
-  }
+function readLedger(options, scope) {
+  const command = options?.ledgerCommand ?? "pr_ledger";
+  const root = options?.ledgerRoot ?? process.env.LLM_ROOT_FOLDER;
+  if (typeof root !== "string" || root.length === 0) return Promise.reject(new Error("LLM_ROOT_FOLDER is not set"));
   return new Promise((resolve, reject) => {
     execFile(
       command,
@@ -97,16 +121,3 @@ function readLedger(command, root, scope) {
     );
   });
 }
-
-export default Plugin.define({
-  id: "sy-pr-ledger-sidebar",
-  setup(context) {
-    const location = context.location ?? context.data.location.default();
-    const command = context.options.ledgerCommand;
-    const root = context.options.ledgerRoot;
-    return context.ui.slot({
-      append: "sidebar.content",
-      render: () => <LedgerSection command={command} root={root} location={location} />,
-    });
-  },
-});
