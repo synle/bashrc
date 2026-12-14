@@ -60,7 +60,15 @@ describe("sy-commands dispatch modes", () => {
 
   it("uses Copilot's native skill route by default", () => {
     writeCommand("list-prs", "the full list-prs body");
-    expect(runBash("copilot_skill_list_prs table pwd 2>/dev/null")).toMatchInlineSnapshot(`"copilot [-i] [/sy-list-prs table pwd]"`);
+    expect(runBash("copilot_skill_list_prs table pwd 2>/dev/null")).toMatchInlineSnapshot(`"copilot [--interactive=/sy-list-prs table pwd]"`);
+  });
+
+  it("binds dash-leading inline skill text to Copilot's interactive option", () => {
+    const body = "---\nname: sy-review-pr\n---\n\nReview $ARGUMENTS";
+    writeCommand("review-pr", body);
+    expect(runBash("SY_SKILL_INLINE=1 copilot_skill_review_pr target 2>/dev/null")).toBe(
+      `copilot [--interactive=${body.replace("$ARGUMENTS", "target")}]`,
+    );
   });
 
   it("honors an explicit inline override for OpenCode", () => {
@@ -91,7 +99,7 @@ describe("sy-commands dispatch modes", () => {
 
   it("sends `/<skill>` through each interactive native route", () => {
     writeCommand("foo", "the body");
-    expect(runBash("copilot_skill_foo 2>/dev/null")).toMatchInlineSnapshot(`"copilot [-i] [/sy-foo]"`);
+    expect(runBash("copilot_skill_foo 2>/dev/null")).toMatchInlineSnapshot(`"copilot [--interactive=/sy-foo]"`);
     expect(runBash("claude_skill_foo 2>/dev/null")).toMatchInlineSnapshot(`"claude [/sy-foo]"`);
     expect(runBash("gemini_skill_foo 2>/dev/null")).toMatchInlineSnapshot(`"gemini [-i] [/sy-foo]"`);
     expect(runBash("pi_skill_foo 2>/dev/null")).toMatchInlineSnapshot(`"pi [/skill:sy-foo]"`);

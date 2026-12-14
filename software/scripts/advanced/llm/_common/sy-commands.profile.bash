@@ -114,7 +114,7 @@
 # the first record is the default CLI (see _SY_DEFAULT_LLM below).
 _SY_LLM_SPECS=(
   "claude||-p|slash||slash|-p"
-  "copilot|-i|-p|slash|-i|slash|-p"
+  "copilot|--interactive=|-p|slash|--interactive=|slash|-p"
   "gemini|-i|-p|slash|-i||"
   "opencode|--prompt=|run --|slash|--prompt||"
   "pi||-p|skill||||"
@@ -330,13 +330,13 @@ function _sy_exec_prompt() {
   "${argv[@]}"
 }
 
-# _sy_exec_native: invoke a native prompt or named command with fixed argv.
+# _sy_exec_native: invoke a named command with fixed argv and forwarded arguments.
 #
 # Args:
 #   $1 = CLI name
 #   $2 = whitespace-separated fixed argv from the registry
-#   $3 = native skill prompt or full skill name
-#   $4..$N = forwarded arguments for the `command` kind only
+#   $3 = full skill name
+#   $4..$N = forwarded skill arguments
 function _sy_exec_native() {
   local llm="$1"
   local fixed_args="$2"
@@ -497,8 +497,10 @@ function _sy_run() {
     if [ $# -gt 0 ]; then
       slash="$slash $*"
     fi
-    _sy_announce_launch "$llm${native_args:+ $native_args} $slash" 0 "$non_interactive"
-    _sy_exec_native "$llm" "$native_args" "$slash"
+    local separator=" "
+    [[ "$native_args" == *= ]] && separator=""
+    _sy_announce_launch "$llm${native_args:+ $native_args}$separator$slash" 0 "$non_interactive"
+    _sy_exec_prompt "$llm" "$native_args" "$slash"
     return $?
   fi
   local body
