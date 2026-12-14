@@ -6,8 +6,8 @@ import path from "path";
 /** Git helper profile loaded without the user's interactive shell. */
 const PROFILE = path.resolve("software/scripts/bash-git-helpers.profile.bash");
 
-/** Run the public patch command with isolated clipboard, Git, and apply adapters. */
-function runTransfer({ clipboardHasPatch, upstreamAhead, promptStatus = 0 }) {
+/** Run the public patch command with isolated adapters and optional leading mode flags. */
+function runTransfer({ clipboardHasPatch, upstreamAhead, promptStatus = 0, options = [] }) {
   return spawnSync(
     "/bin/bash",
     [
@@ -30,6 +30,7 @@ function runTransfer({ clipboardHasPatch, upstreamAhead, promptStatus = 0 }) {
           esac
         }
         function _git_patch_clipboard_file() {
+          printf 'ACTION:clipboard\\n'
           if [ "$CLIPBOARD_HAS_PATCH" = "1" ]; then
             _GIT_PATCH_CLIPBOARD_FILE=/tmp/incoming.patch
             return 0
@@ -47,8 +48,10 @@ function runTransfer({ clipboardHasPatch, upstreamAhead, promptStatus = 0 }) {
         function _git_patch_commit_applied() { printf 'ACTION:commit\\n'; }
         function _git_patch_create_unpushed() { printf 'ACTION:create\\n'; }
         function _git_patch_outcome_line() { printf 'OUTCOME:%s\\n' "$1"; }
-        patch_plain_str
+        patch_plain_str "$@"
       `,
+      "bash",
+      ...options,
     ],
     {
       encoding: "utf8",
@@ -68,6 +71,41 @@ function runTransfer({ clipboardHasPatch, upstreamAhead, promptStatus = 0 }) {
 }
 
 describe("Git patch transfer routing", () => {
+  it.each(["-y", "--yes", "--apply", "-apply", "-a"])("%s applies a matching clipboard patch without asking", (option) => {
+    const result = runTransfer({ clipboardHasPatch: true, upstreamAhead: "1", options: [option] });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("ACTION:apply");
+    expect(result.stdout).not.toContain("PROMPT:");
+    expect(result.stdout).not.toContain("ACTION:create");
+  });
+
+  it.each(["-n", "--no", "--get", "-get", "-g", "--generate"])("%s generates from history without checking the clipboard", (option) => {
+    const result = runTransfer({ clipboardHasPatch: true, upstreamAhead: "1", options: [option] });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("ACTION:create");
+    expect(result.stdout).not.toContain("ACTION:clipboard");
+    expect(result.stdout).not.toContain("ACTION:apply");
+  });
+
+  it("does nothing when forced to generate without unpushed commits", () => {
+    const result = runTransfer({ clipboardHasPatch: true, upstreamAhead: "0", options: ["--generate"] });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("no unpushed commits");
+    expect(result.stdout).not.toContain("ACTION:clipboard");
+    expect(result.stdout).not.toContain("ACTION:create");
+  });
+
+  it("rejects combined apply and generate options", () => {
+    const result = runTransfer({ clipboardHasPatch: true, upstreamAhead: "1", options: ["-a", "-g"] });
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("use only one apply or generate option");
+    expect(result.stdout).not.toContain("ACTION:clipboard");
+  });
+
   it("defaults to creating when unpushed commits and a clipboard patch both exist", () => {
     const result = runTransfer({ clipboardHasPatch: true, upstreamAhead: "1", promptStatus: 1 });
 

@@ -1953,7 +1953,7 @@ function patch_85() {
 alias patch='patch_85'
 
 # _git_patch_transfer: shared selection, generation, application, and commit workflow.
-# $1 is plain, base64, or base85; remaining args are [-y] [count | patch_file].
+# $1 is plain, base64, or base85; remaining args are [apply | generate] [count | patch_file].
 # Returns the selected operation's status, including commit failure; rejects damaged input.
 # Explicit clipboard acceptance also confirms a single patch, but never bypasses repository checks.
 # No patch and zero commits ahead is a successful no-op; clipboard default follows ahead count.
@@ -1963,20 +1963,23 @@ function _git_patch_transfer() {
   shift
   if is_help_arg "${1:-}"; then
     printf '%s\n' "$name: apply a patch when one is at hand, otherwise cut a new one
-  Usage: $name [-y] [count | patch_file]
+  Usage: $name [apply-option | generate-option] [count | patch_file]
   Format: $format. patch aliases patch_85; use patch_64 for Base64 or patch_plain_str for plain diffs.
   Encoded formats wrap version + SHA-256 + original patch bytes; verification precedes apply.
   All formats label each patch with its repository and commit subject.
   Apply accepts complete marked blocks; patch_64 also accepts legacy bare Base64.
   Base64 and Base85 are not encryption or authentication. Plain input is not accepted by encoded modes.
   Options:
-    -y, --yes  skip only the clipboard apply prompt; patch and repository prompts remain
+    -y, --yes, --apply, -apply, -a  apply a matching clipboard patch without asking
+    -n, --no, --get, -get, -g, --generate  generate from history without checking clipboard
+    Use only one apply or generate option. Patch and repository prompts remain.
   Resolution order:
     1. positive count -> export last N commits, oldest first, with commit boundaries
     2. file -> apply it in this command's format
-    3. matching clipboard -> apply by default when synced; otherwise create, unless -y
-    4. declined or unrelated clipboard -> export commits ahead of upstream, when any exist
-    5. no clipboard patch and zero commits ahead -> do nothing
+    3. generate option -> export commits ahead of upstream, when any exist
+    4. matching clipboard -> apply by default when synced; otherwise create, unless apply option
+    5. declined or unrelated clipboard -> export commits ahead of upstream, when any exist
+    6. no clipboard patch and zero commits ahead -> do nothing
   Recognized damaged envelopes fail without applying or replacing the clipboard.
   Creation exports committed changes only; staged, unstaged, and untracked work
   stays untouched. Without an upstream, only the latest commit is exported.
@@ -1984,7 +1987,7 @@ function _git_patch_transfer() {
   Framed patches ask [quit/cancel/n/Y]: Yes applies and stages this patch, No skips it,
   and Quit or Cancel stops the whole operation without committing.
   A single patch reuses an accepted clipboard prompt; repository checks still ask when needed.
-  Files and -y retain per-patch choices. Earlier accepted patches remain staged on quit.
+  Files and apply options retain per-patch choices. Earlier accepted patches remain staged on quit.
   After apply, copy the first applied commit message (minus Co-authored-by), then run
   'git c'; paste it into the editor. Existing staged work is included in that commit.
   Unrelated unstaged and untracked work stays untouched; git c's hook behavior is unchanged.
@@ -1992,17 +1995,29 @@ function _git_patch_transfer() {
   Examples:
     $name                    offer clipboard apply, else export unpushed commits
     $name -y                 apply matching clipboard without asking
+    $name --generate         export commits ahead of upstream without checking clipboard
     $name 3                  export the last 3 commits
     $name /tmp/transfer.patch apply an existing file in $format format
   patch shadows /usr/bin/patch — reach the binary with 'command patch'."
     return 1
   fi
 
-  local assume_yes=0 status patch_file confirmation=prompt unpushed_count apply_default apply_prompt
+  local _force_apply_patch=0 _force_generate_patch=0 status patch_file confirmation=prompt unpushed_count apply_default apply_prompt
   case "${1:-}" in
-  -y | --yes)
-    assume_yes=1
+  -y | --yes | --apply | -apply | -a)
+    _force_apply_patch=1
     shift
+    ;;
+  -n | --no | --get | -get | -g | --generate)
+    _force_generate_patch=1
+    shift
+    ;;
+  esac
+
+  case "${1:-}" in
+  -y | --yes | --apply | -apply | -a | -n | --no | --get | -get | -g | --generate)
+    printf '%s\n' "$name: use only one apply or generate option" >&2
+    return 2
     ;;
   esac
 
@@ -2031,23 +2046,27 @@ function _git_patch_transfer() {
       unpushed_count=1
     fi
 
-    _git_patch_clipboard_file "$format"
-    status=$?
-    if [ "$status" -eq 1 ]; then
-      return 1
-    fi
-    if [ "$status" -eq 0 ]; then
-      apply_default=N
-      [ "$unpushed_count" -eq 0 ] && apply_default=Y
-      apply_prompt=$(printf '\033[0;33mClipboard holds a patch that has not been applied here — apply it now?\033[0m')
-      if ((assume_yes)) || prompt_yes_no "$apply_prompt" "$apply_default"; then
-        patch_file="$_GIT_PATCH_CLIPBOARD_FILE"
-        ((assume_yes)) || confirmation=clipboard-confirmed
-      else
-        printf '%s\n' ">>> leaving the clipboard patch alone — creating patches from unpushed commits instead"
-      fi
+    if ((_force_generate_patch)); then
+      status=0
     else
-      printf '%s\n' ">>> clipboard holds no patch — creating patches from unpushed commits instead"
+      _git_patch_clipboard_file "$format"
+      status=$?
+      if [ "$status" -eq 1 ]; then
+        return 1
+      fi
+      if [ "$status" -eq 0 ]; then
+        apply_default=N
+        [ "$unpushed_count" -eq 0 ] && apply_default=Y
+        apply_prompt=$(printf '\033[0;33mClipboard holds a patch that has not been applied here — apply it now?\033[0m')
+        if ((_force_apply_patch)) || prompt_yes_no "$apply_prompt" "$apply_default"; then
+          patch_file="$_GIT_PATCH_CLIPBOARD_FILE"
+          ((_force_apply_patch)) || confirmation=clipboard-confirmed
+        else
+          printf '%s\n' ">>> leaving the clipboard patch alone — creating patches from unpushed commits instead"
+        fi
+      else
+        printf '%s\n' ">>> clipboard holds no patch — creating patches from unpushed commits instead"
+      fi
     fi
   fi
 
@@ -2063,7 +2082,9 @@ function _git_patch_transfer() {
   fi
 
   if [ "${unpushed_count:-1}" -eq 0 ]; then
-    if [ "$status" -eq 2 ]; then
+    if ((_force_generate_patch)); then
+      printf '%s\n' ">>> no unpushed commits — nothing to create"
+    elif [ "$status" -eq 2 ]; then
       printf '%s\n' ">>> no clipboard patch and no unpushed commits — nothing to do"
     else
       printf '%s\n' ">>> no unpushed commits — nothing to create"
