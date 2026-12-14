@@ -324,7 +324,7 @@ async function _writeOpencodeCliConfig(configHome = getLLMConfigHome(), isWindow
   const theme = await _doOpencodeThemeWork(configHome, existing.theme?.name ?? legacyTheme);
   /** @type {Record<string, any>} */
   const keybinds = await _loadOpencodeKeybinds(isWindowsConfig);
-  const ledgerPluginPath = path.join(configHome, ".config/opencode/plugins/sy-pr-ledger-sidebar");
+  const ledgerPluginPath = path.join(LLM_SHARED_ROOT_FOLDER, "plugins/sy-pr-ledger-sidebar");
   const plugins = (existing.plugins ?? []).filter((entry) =>
     (typeof entry === "string" ? entry : entry?.package) !== ledgerPluginPath,
   );
@@ -332,7 +332,7 @@ async function _writeOpencodeCliConfig(configHome = getLLMConfigHome(), isWindow
     package: ledgerPluginPath,
     options: {
       ledgerCommand: path.join(BASE_HOMEDIR_LINUX, ".local/bin/pr_ledger"),
-      ledgerRoot: process.env.LLM_ROOT_FOLDER,
+      ledgerRoot: LLM_SHARED_ROOT_FOLDER,
     },
   });
   /** @type {Record<string, any>} */
@@ -850,7 +850,7 @@ export default Plugin.define({
  * @throws {Error} If an unowned file blocks a managed plugin target.
  */
 async function _doOpencodePrLedgerPluginWork() {
-  const pluginFolder = path.join(getLLMConfigHome(), ".config/opencode/plugins/sy-pr-ledger-sidebar");
+  const pluginFolder = path.join(LLM_SHARED_ROOT_FOLDER, "plugins/sy-pr-ledger-sidebar");
   const sourceFolder = path.resolve("software/scripts/advanced/llm/opencode/pr-ledger-sidebar");
   const files = [
     { name: "package.json", marker: '"name": "sy-pr-ledger-sidebar"' },

@@ -10,6 +10,8 @@ const HOME = "/mock/home with spaces";
 const CLI_PATH = `${HOME}/.config/opencode/cli.json`;
 /** V1 terminal-client file used only for one-time preference migration. */
 const LEGACY_PATH = `${HOME}/.config/opencode/tui.json`;
+/** Shared LLM root fixture used by the installed PR ledger. */
+const LLM_ROOT = "/mock/home/_extra/ai_llm";
 
 beforeAll(() => {
   loadScriptHelpers("software/scripts/advanced/llm/opencode/setup.js");
@@ -34,7 +36,7 @@ describe("OpenCode 2 CLI settings", () => {
       paste: config.prompt.paste,
       imagePreview: config.prompt.image_preview,
       sidebar: config.session.sidebar,
-      managedLedgerPlugin: config.plugins.find((entry) => entry?.package === `${HOME}/.config/opencode/plugins/sy-pr-ledger-sidebar`),
+      managedLedgerPlugin: config.plugins.find((entry) => entry?.package === path.join(LLM_ROOT, "plugins/sy-pr-ledger-sidebar")),
       scrollbar: config.session.scrollbar,
       transcriptImagePreview: config.session.image_preview,
       thinking: config.session.thinking,
@@ -61,7 +63,7 @@ describe("OpenCode 2 CLI settings", () => {
             "ledgerCommand": "/mock/home/.local/bin/pr_ledger",
             "ledgerRoot": "/mock/home/_extra/ai_llm",
           },
-          "package": "/mock/home with spaces/.config/opencode/plugins/sy-pr-ledger-sidebar",
+          "package": "/mock/home/_extra/ai_llm/plugins/sy-pr-ledger-sidebar",
         },
         "markdown": "rendered",
         "paste": "compact",
