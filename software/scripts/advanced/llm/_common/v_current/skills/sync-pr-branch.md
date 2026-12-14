@@ -13,11 +13,11 @@ Native-tool discovery and the mandatory identity and secret-scan gates remain un
 ## When to use
 
 - A PR is behind its base branch and CI requires "up to date with base" before merging.
-- `gh pr merge` reports `MERGEABLE: BEHIND` and you don't want the full `/sy-babysit-pr` loop.
+- `gh pr merge` reports `MERGEABLE: BEHIND` and you don't want the full `/sy-pr-babysit` loop.
 - A stacked PR needs its parent's (and grandparent's) latest commits, not just main's.
-- **Any Sy command that needs a branch synced.** `/sy-babysit-pr` uses this procedure for branch sync. Do not re-implement the merge, the ancestor walk, or the conflict resolver anywhere else — call this and consume its result block.
+- **Any Sy command that needs a branch synced.** `/sy-pr-babysit` uses this procedure for branch sync. Do not re-implement the merge, the ancestor walk, or the conflict resolver anywhere else — call this and consume its result block.
 
-For address-comments + drive-CI-green work, use `/sy-babysit-pr`. This command syncs and stops.
+For address-comments + drive-CI-green work, use `/sy-pr-babysit`. This command syncs and stops.
 
 ## Invocation contract
 
@@ -97,7 +97,7 @@ A delegated run never creates or removes a worktree, never touches the caller's 
    - Detect the tool (first match wins): Alembic (`alembic.ini`, `alembic/`, `migrations/versions/`), Django (`*/migrations/0*.py` + `manage.py`), Rails (`db/migrate/` + `db/schema.rb` / `structure.sql`), Knex (`migrations/[0-9]*_*.{js,ts}`), golang-migrate / sql-migrate (`migrations/[0-9]*_*.{up,down}.sql`), Prisma (`prisma/migrations/`), Flyway (`V*__*.sql`), Liquibase (a changelog), TypeORM (`*/migration/[0-9]*-*.{ts,js}`), generic SQL (timestamp/sequence-prefixed `.sql` under `migrations/` or `schema/`).
    - Check with the tool's native command: `alembic heads` prints exactly one; `python manage.py makemigrations --check --dry-run` is clean; Rails' `schema.rb` version is not lower or duplicated after the merge; for the rest, no two siblings share a sequence number / parent.
    - Diverged → **re-parent, don't merge-revision.** Re-stamp this branch's new revision(s) onto the floor's current head: Alembic → set `down_revision` to the floor's head, **not** `alembic merge` (that injects a merge revision and permanently forks the DAG; fall back to it only when re-parenting is genuinely unsafe, and flag it). Django → `makemigrations --merge` is idiomatic, or renumber onto the latest base migration, then re-run `--check`. Rails → bump the timestamp above base's latest and regenerate `schema.rb`. Knex / golang-migrate / sql-migrate / Prisma / Flyway / Liquibase / TypeORM / generic SQL → renumber strictly after base's highest version and regenerate any checksum/lock file.
-   - **Never re-parent or edit a migration that belongs to an ancestor PR** (Step 6, downhill only). An ancestor and this branch adding sibling migrations is the cross-PR case `/sy-review-pr` flags — re-parent **this** branch's migration onto the ancestor's and say so in the report.
+   - **Never re-parent or edit a migration that belongs to an ancestor PR** (Step 6, downhill only). An ancestor and this branch adding sibling migrations is the cross-PR case `/sy-pr-review` flags — re-parent **this** branch's migration onto the ancestor's and say so in the report.
    - Re-verify (single head descending from the floor), commit the re-parented migration. Needs judgment you don't have → stop and ask, same escape hatch as the conflict resolver.
 
 8. **Pre-push gate, push, and report.**
@@ -128,7 +128,7 @@ A delegated run never creates or removes a worktree, never touches the caller's 
 - **A stacked branch syncs from its whole ancestor chain, floor first, immediate parent last (Steps 3 / 6).** Merging only the default branch leaves a child missing everything its parent pushed; merging only the parent leaves the stack behind the default branch. Re-resolve the chain on every invocation. Depth cap 10 hops; a repeat is a cycle and stops the walk.
 - **The floor is whatever the walk stops on — not always the default branch.** A long-lived non-default line (release / integration branch) with no open PR is itself the floor, and the default branch is **not** merged into it. A deleted base means the parent landed and GitHub retargeted; a parent PR closed without merging is an orphaned base — flag it, skip it as a source, keep going.
 - **Merges flow downhill only.** Never push an ancestor branch, never merge a branch into its parent, never merge or retarget an ancestor's PR to unblock a child, never edit an ancestor's migration. Cross-stack ordering is the caller's polling loop, not a wait — never block on, message, or poll a sibling job.
-- **Never touch comment threads, CI, or the merge button.** This command syncs and exits, whatever CI says. Addressing comments and driving CI green is `/sy-babysit-pr`; landing the PR is the human's.
+- **Never touch comment threads, CI, or the merge button.** This command syncs and exits, whatever CI says. Addressing comments and driving CI green is `/sy-pr-babysit`; landing the PR is the human's.
 - **Use shared Worktrees and Fast-track PRs for workspace selection.** A caller-supplied `workspace=` may be a safe existing task checkout; use it as-is and never clean it up. Otherwise use `worktree_create` at the canonical path and remove only a workspace this run created.
 - **Resume an interrupted run, never discard it (Step 5).** Follow the ownership and recovery checks there. Never force a clean tree or replace a branch with unpushed work.
 - **Migration head stays single (Step 7)** — one head descending from the floor, re-parented rather than merge-revisioned, and never re-parenting an ancestor PR's migration.

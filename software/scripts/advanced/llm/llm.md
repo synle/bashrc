@@ -275,7 +275,7 @@ Do not invoke MCP rebuild or mutation tools merely to test connectivity.
 
 ### Explicit pull request work
 
-Use `sy-babysit-pr` for owned PRs and `sy-review-pr` for other authors' PRs. Both rank explicit lists once and run in the foreground.
+Use `sy-pr-babysit` for owned PRs and `sy-pr-review` for other authors' PRs. Both rank explicit lists once and run in the foreground.
 Review visits each target once. Babysitting shares one deadline and checkpoints eligible work at expiry.
 Deployment removes managed copies of retired skills. Implementation work still follows the separate publication reconciliation checkpoint.
 
@@ -463,7 +463,7 @@ user can see which one fired, which route runs, and both boolean controls.
 
 The pinned families ignore `$LLM`; every arg goes to the workflow. Hyphens in
 the skill name flatten to underscores to match the prefix
-(`sy-review-pr` → `opencode_skill_review_pr`), which also makes
+(`sy-pr-review` → `opencode_skill_review_pr`), which also makes
 `opencode_skill_<TAB>` complete every skill that CLI can run.
 
 #### Raw prompts

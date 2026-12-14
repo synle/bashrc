@@ -18,7 +18,7 @@ Shared repository rules and Execution routing govern workspace selection when th
 - A release or publish workflow failed after a merge.
 - CI is red on a branch nobody has opened a PR for yet.
 
-For a red PR, use `/sy-babysit-pr` — it owns the address-comments + drive-CI-green loop. This command covers the gap where no PR exists, so there is nothing to babysit.
+For a red PR, use `/sy-pr-babysit` — it owns the address-comments + drive-CI-green loop. This command covers the gap where no PR exists, so there is nothing to babysit.
 
 ## Priority rule
 

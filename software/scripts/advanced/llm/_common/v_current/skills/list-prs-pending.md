@@ -1,12 +1,12 @@
 [Sy] List my pending pull requests under the current folder, grouped by feature and numbered `pr1`, `pr2`, …; exclude fully clear PRs and placeholder drafts.
 
-Argument: none. Scope is always PWD, author is always `@me`, format is always `clusters`. For anything else, call `/sy-list-prs` directly.
+Argument: none. Scope is always PWD, author is always `@me`, format is always `clusters`. For anything else, call `/sy-pr-list` directly.
 
 **Pending = still needs something.** Keep open `@me` PRs except fully clear ones (passing CI, approved, no conflicts, zero unresolved threads) and placeholder drafts (`isDraft == true`, title contains `Placeholder`). Babysitting still enrolls fully clear PRs for watching; this pending view deliberately filters them.
 
 ## Steps
 
-1. Run `/sy-list-prs clusters pwd` for the current folder's owned PRs.
+1. Run `/sy-pr-list clusters pwd` for the current folder's owned PRs.
 
 2. **Drop group 5, `READY TO MERGE`, and drop placeholder drafts** — the fully-clear one (CI passing + approved + no conflicts + zero unresolved threads), plus any PR where `isDraft` is true and the title contains `Placeholder`. Keep the other four groups, including the separate `READY TO MERGE (with comments)` group, which still has threads to resolve and so is still pending. Drop them **before** clustering, so a cluster's rank and repo list describe only the work that is actually left; a cluster whose every member was green or placeholder-only disappears with them.
 
@@ -25,7 +25,7 @@ Argument: none. Scope is always PWD, author is always `@me`, format is always `c
 
 ## Rules
 
-- **Thin wrapper — `/sy-list-prs` owns everything** (discovery, fetch, classification, clustering, sort, `clusters` layout). This command adds only the fixed scope and the pending filter, including dropping placeholder drafts. Layout and clustering-signal changes go in `/sy-list-prs`.
+- **Thin wrapper — `/sy-pr-list` owns everything** (discovery, fetch, classification, clustering, sort, `clusters` layout). This command adds only the fixed scope and the pending filter, including dropping placeholder drafts. Layout and clustering-signal changes go in `/sy-pr-list`.
 - **Never re-implement repo discovery here.** Copy the resulting URLs into the single-command review or babysit workflow as explicit targets.
 - **Grouping is the value; ranking is the order.** The same feature landing in three repos is three PRs one merge order applies to, so they print together with their repo list, and the cluster carrying the most urgent PR prints first. Never re-sort by repo after clustering.
 - **`pr<N>` handles are per-render pointers, not identifiers.** They exist so the next message can say "babysit pr2 and pr4"; they change on every run and are never stored, quoted back later, or written into a PR body.

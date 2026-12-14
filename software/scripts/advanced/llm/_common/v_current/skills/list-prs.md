@@ -4,7 +4,7 @@
 
 `$ARGUMENTS` is a free-form string that may carry three independent dimensions: a **format keyword**, a **scope**, and an **author**.
 
-- **Format keyword** (one of, case-insensitive): `short`, `long`, `table`, `links`, `clusters`. Defaults to `short` if absent. `links` (alias `link`) prints bare PR URLs with no headings at all. `clusters` (aliases `cluster`, `grouped`, `feature`) prints the same URLs bucketed by **feature cluster** — one feature that spans several repos reads as one block — with a running `pr<N>` handle on every line; it is what `/sy-list-prs-pending` renders.
+- **Format keyword** (one of, case-insensitive): `short`, `long`, `table`, `links`, `clusters`. Defaults to `short` if absent. `links` (alias `link`) prints bare PR URLs with no headings at all. `clusters` (aliases `cluster`, `grouped`, `feature`) prints the same URLs bucketed by **feature cluster** — one feature that spans several repos reads as one block — with a running `pr<N>` handle on every line; it is what `/sy-pr-list-pending` renders.
 - **Scope** — pick exactly one (first match wins):
   - **PWD** (default, no scope token present) — scan for git repos at or below cwd, two levels deep (depth chosen because PRs often live in nested repo folders), and list `@me` open PRs in those repos only. PWD scope forces author = `@me` (ignores any author token).
   - **All** — one of: `all`, `every`, `global` (case-insensitive). Every open PR for the resolved author across all repos.
@@ -16,22 +16,22 @@
 
 Examples:
 
-- `/sy-list-prs` → short format, `@me` PRs in repos under cwd (default)
-- `/sy-list-prs short` → short format, `@me` PRs in repos under cwd
-- `/sy-list-prs all` → short format, all `@me` PRs across all repos
-- `/sy-list-prs long all` → long format, all `@me` PRs across all repos
-- `/sy-list-prs table` → table format, `@me` PRs in repos under cwd
-- `/sy-list-prs alice` → short format, author `alice` (scope = all, since alice is an author token)
-- `/sy-list-prs long alice` → long format, author `alice`
-- `/sy-list-prs alice table` → table format, author `alice`
-- `/sy-list-prs pwd` → short format, `@me` PRs in repos under cwd (2 levels)
-- `/sy-list-prs table here` → table format, `@me` PRs in repos under cwd
-- `/sy-list-prs long https://github.com/acme/widget-store/pull/42 acme/api#7` → long format, those two PRs only
-- `/sy-list-prs #42` → short format, PR #42 in cwd's repo (cwd must be a git repo)
-- `/sy-list-prs links` → bullet list of PR URLs (`- <url>` per line) — `@me` PRs in repos under cwd
-- `/sy-list-prs links all` → bullet list of every `@me` PR URL across all repos
-- `/sy-list-prs clusters` → `@me` PRs under cwd, bucketed by feature cluster, numbered `pr1`, `pr2`, …
-- `/sy-list-prs clusters all` → same clustering across every repo
+- `/sy-pr-list` → short format, `@me` PRs in repos under cwd (default)
+- `/sy-pr-list short` → short format, `@me` PRs in repos under cwd
+- `/sy-pr-list all` → short format, all `@me` PRs across all repos
+- `/sy-pr-list long all` → long format, all `@me` PRs across all repos
+- `/sy-pr-list table` → table format, `@me` PRs in repos under cwd
+- `/sy-pr-list alice` → short format, author `alice` (scope = all, since alice is an author token)
+- `/sy-pr-list long alice` → long format, author `alice`
+- `/sy-pr-list alice table` → table format, author `alice`
+- `/sy-pr-list pwd` → short format, `@me` PRs in repos under cwd (2 levels)
+- `/sy-pr-list table here` → table format, `@me` PRs in repos under cwd
+- `/sy-pr-list long https://github.com/acme/widget-store/pull/42 acme/api#7` → long format, those two PRs only
+- `/sy-pr-list #42` → short format, PR #42 in cwd's repo (cwd must be a git repo)
+- `/sy-pr-list links` → bullet list of PR URLs (`- <url>` per line) — `@me` PRs in repos under cwd
+- `/sy-pr-list links all` → bullet list of every `@me` PR URL across all repos
+- `/sy-pr-list clusters` → `@me` PRs under cwd, bucketed by feature cluster, numbered `pr1`, `pr2`, …
+- `/sy-pr-list clusters all` → same clustering across every repo
 
 ## Parsing $ARGUMENTS
 
@@ -67,7 +67,7 @@ pr_list_my_open --json --author=<handle>                # same scopes, one named
 pr_list_other_open --json --cwd                         # everyone else's PRs in the repos below cwd
 ```
 
-`pr_list_my_open` is `list_prs --all --me=1` — every open PR, ready-to-merge ones included. Use it here: the sibling `pr_list_my_need_attention` (`list_prs --me=1`) applies a pending filter that drops the fully-green PRs `short` / `long` / `table` / `links` / `clusters` still have to render. `/sy-list-prs-pending` is the one caller that wants the filter, so it may call `pr_list_my_need_attention` instead and skip its own Step 2. Repo scope is a flag, not a positional: with no repo argument and no `--cwd` a mine-only search is **global** (every repo you have an open PR in); pass `--cwd` to scope it to the git repos at or below the current folder. Audience is `--me=1` (yours) / `--me=0` (everyone but you) / omitted (everyone), and anything wider than yourself implies `--cwd`, since an unscoped search of everyone's PRs is all of GitHub. `--json` output is always plain (no ANSI); the default text render is two lines per PR (colored title, then URL), `--verbose` adds a third metadata line, `--links` prints only the URLs, and color is emitted only for an interactive terminal.
+`pr_list_my_open` is `list_prs --all --me=1` — every open PR, ready-to-merge ones included. Use it here: the sibling `pr_list_my_need_attention` (`list_prs --me=1`) applies a pending filter that drops the fully-green PRs `short` / `long` / `table` / `links` / `clusters` still have to render. `/sy-pr-list-pending` is the one caller that wants the filter, so it may call `pr_list_my_need_attention` instead and skip its own Step 2. Repo scope is a flag, not a positional: with no repo argument and no `--cwd` a mine-only search is **global** (every repo you have an open PR in); pass `--cwd` to scope it to the git repos at or below the current folder. Audience is `--me=1` (yours) / `--me=0` (everyone but you) / omitted (everyone), and anything wider than yourself implies `--cwd`, since an unscoped search of everyone's PRs is all of GitHub. `--json` output is always plain (no ANSI); the default text render is two lines per PR (colored title, then URL), `--verbose` adds a third metadata line, `--links` prints only the URLs, and color is emitted only for an interactive terminal.
 
 Each JSON row normally carries `url repo number title author createdAt updatedAt ageDays headRefName baseRefName isDraft isWip group signal color reasonIcon reasonTag autoMerge autoMergeMethod ci review failedCheck runningChecks approvalGates mergeable mergeStateStatus openThreads openHumanThreads openBotThreads resolvedThreads status`. With opt-in `--activity`, it additionally carries `activityAt` (the newest observed PR, commit, issue-comment, review, review-thread-comment, or CI timestamp). The default row shape, GraphQL query, and wrapper behavior stay unchanged. `headRefName` / `baseRefName` (which `gh search prs` cannot return) and the unresolved / bot-vs-human thread split (which `gh pr view --json` cannot return) are already present on the normal fast path. `group` is already this file's Classification; `signal` (aliased as `color`) is its roll-up emoji, computed with the same rules; `approvalGates` counts the pending human gates the CI status already excluded.
 
@@ -190,7 +190,7 @@ For the standalone `list_prs` CLI, flattening preserves this oldest-first order 
 
 ## Feature clustering
 
-One feature routinely needs a PR in several repos — the API change, the client change, the docs change — and those PRs are one unit of work even though nothing in GitHub says so. Clustering recovers that grouping so the set reads side by side instead of scattered across five repo-sorted rows. It is computed for **every** scope and format, and rendered by `clusters` (and by `/sy-list-prs-pending`, which delegates here). `short`, `long`, `table`, and `links` keep their existing repo-then-date sort untouched, because `/sy-babysit-prs` parses those line-by-line.
+One feature routinely needs a PR in several repos — the API change, the client change, the docs change — and those PRs are one unit of work even though nothing in GitHub says so. Clustering recovers that grouping so the set reads side by side instead of scattered across five repo-sorted rows. It is computed for **every** scope and format, and rendered by `clusters` (and by `/sy-pr-list-pending`, which delegates here). `short`, `long`, `table`, and `links` keep their existing repo-then-date sort untouched, because `/sy-babysit-prs` parses those line-by-line.
 
 **Cluster key — take the first signal that fires, strongest first.** Signals 1–3 are declarations by the author and are trusted alone; 4–5 are inference and need the whole normalized phrase to match, not one shared word.
 

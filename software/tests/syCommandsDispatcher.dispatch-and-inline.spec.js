@@ -59,14 +59,14 @@ describe("sy-commands dispatch modes", () => {
   });
 
   it("uses Copilot's native skill route by default", () => {
-    writeCommand("list-prs", "the full list-prs body");
-    expect(runBash("copilot_skill_list_prs table pwd 2>/dev/null")).toMatchInlineSnapshot(`"copilot [--interactive=/sy-list-prs table pwd]"`);
+    writeCommand("pr-list", "the full PR list body");
+    expect(runBash("copilot_skill_pr_list table pwd 2>/dev/null")).toMatchInlineSnapshot(`"copilot [--interactive=/sy-pr-list table pwd]"`);
   });
 
   it("binds dash-leading inline skill text to Copilot's interactive option", () => {
-    const body = "---\nname: sy-review-pr\n---\n\nReview $ARGUMENTS";
-    writeCommand("review-pr", body);
-    expect(runBash("SY_SKILL_INLINE=1 copilot_skill_review_pr target 2>/dev/null")).toBe(
+    const body = "---\nname: sy-pr-review\n---\n\nReview $ARGUMENTS";
+    writeCommand("pr-review", body);
+    expect(runBash("SY_SKILL_INLINE=1 copilot_skill_pr_review target 2>/dev/null")).toBe(
       `copilot [--interactive=${body.replace("$ARGUMENTS", "target")}]`,
     );
   });
@@ -160,12 +160,12 @@ describe("explicit LLM launcher names", () => {
   });
 
   it("preserves hyphenated skill names in both launcher modes and help", () => {
-    writeCommand("review-pr", "Review $ARGUMENTS");
-    expect(runBash("SY_LLM_NON_INTERACTIVE=1 sy_llm_run_interactive__review-pr pi target 2>/dev/null")).toBe(
-      "pi [/skill:sy-review-pr target]",
+    writeCommand("pr-review", "Review $ARGUMENTS");
+    expect(runBash("SY_LLM_NON_INTERACTIVE=1 sy_llm_run_interactive__pr-review pi target 2>/dev/null")).toBe(
+      "pi [/skill:sy-pr-review target]",
     );
-    expect(runBash("sy_llm_run_print__review-pr pi target 2>/dev/null")).toBe("pi [-p] [Review target]");
-    expect(runBash("sy_llm_run_print__review-pr --help")).toContain("Usage: sy_llm_run_print__review-pr");
+    expect(runBash("sy_llm_run_print__pr-review pi target 2>/dev/null")).toBe("pi [-p] [Review target]");
+    expect(runBash("sy_llm_run_print__pr-review --help")).toContain("Usage: sy_llm_run_print__pr-review");
   });
 });
 

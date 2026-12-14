@@ -135,6 +135,18 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
     ).toMatchInlineSnapshot(`[]`);
   });
 
+  it("registers the renamed PR skills without keeping old command aliases", () => {
+    expect({
+      babysit: DEPLOY_MAP["sy-pr-babysit"],
+      list: DEPLOY_MAP["sy-pr-list"],
+      pending: DEPLOY_MAP["sy-pr-list-pending"],
+      review: DEPLOY_MAP["sy-pr-review"],
+    }).toEqual({ babysit: "babysit-pr", list: "list-prs", pending: "list-prs-pending", review: "review-pr" });
+    expect(Object.keys(DEPLOY_MAP)).not.toEqual(
+      expect.arrayContaining(["sy-babysit-pr", "sy-list-prs", "sy-list-prs-pending", "sy-review-pr"]),
+    );
+  });
+
   it("routes both PR workflows through the shared reconciliation pass", () => {
     const instructionsPath = path.join(ROOT, "software/scripts/advanced/llm/_common/v_current/instructions-pr-workflow.md");
     const instructions = fs.readFileSync(instructionsPath, "utf-8");

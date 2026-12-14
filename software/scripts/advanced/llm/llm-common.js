@@ -1985,7 +1985,7 @@ const LLM_COMMAND_SOURCE_FOLDER = "software/scripts/advanced/llm/_common/v_curre
 /**
  * The one registry of Sy-managed commands, shared by every LLM CLI setup.
  *
- * Key   = deployed command name, **without** any extension (e.g. `sy-list-prs`).
+ * Key   = deployed command name, **without** any extension (e.g. `sy-pr-list`).
  *         Claude writes `<key>.md` into `~/.claude/commands/`; Copilot creates
  *         `~/.copilot/skills/<key>/SKILL.md`. Keeping the key extension-less is
  *         what lets one map serve a file-based CLI and a folder-based one.
@@ -2011,19 +2011,19 @@ const LLM_COMMAND_SOURCE_FOLDER = "software/scripts/advanced/llm/_common/v_curre
  * @type {Record<string, string>}
  */
 const LLM_COMMAND_DEPLOY_MAP = {
-  "sy-babysit-pr": "babysit-pr",
   "sy-clean-instructions": "clean-instructions",
   "sy-debug": "debug",
   "sy-dep-bump": "dep-bump",
   "sy-execute-plan": "execute-plan",
-  "sy-list-prs": "list-prs",
-  "sy-list-prs-pending": "list-prs-pending",
   "sy-loop": "loop",
   "sy-migrate-cross-agent-skills-and-context": "migrate-cross-agent-skills-and-context",
   "sy-onboard-repo": "onboard-repo",
   "sy-plan-grill-me": "plan-grill-me",
+  "sy-pr-babysit": "babysit-pr",
+  "sy-pr-list": "list-prs",
+  "sy-pr-list-pending": "list-prs-pending",
   "sy-pr-reconciliation-pass": "pr-reconciliation-pass",
-  "sy-review-pr": "review-pr",
+  "sy-pr-review": "review-pr",
   "sy-rfc": "rfc",
   "sy-slack-prs": "slack-prs",
   "sy-standup": "standup",

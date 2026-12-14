@@ -206,11 +206,11 @@ describe("sy-commands pinned <cli>_skill_<name> wrappers", () => {
   });
 
   it("flattens hyphens in the skill name to underscores", () => {
-    writeCommand("review-pr", "body");
+    writeCommand("pr-review", "body");
     const fns = runBash("compgen -A function | grep review").split(/\s+/).filter(Boolean);
-    expect(fns).toContain("opencode_skill_review_pr");
-    // The call-time family keeps the hyphenated name it always had.
-    expect(fns).toContain("sy-review-pr");
+    expect(fns).toContain("opencode_skill_pr_review");
+    // The call-time family uses the deployed skill name.
+    expect(fns).toContain("sy-pr-review");
   });
 
   it("pins its CLI instead of reading the leading positional override", () => {

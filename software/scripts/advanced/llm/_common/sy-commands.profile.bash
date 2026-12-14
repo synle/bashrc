@@ -631,7 +631,7 @@ function _sy_register_dispatchers() {
       continue
     fi
     # Hyphens can't follow the `<cli>_skill_` prefix without reading as a typo,
-    # so the pinned family flattens them: sy-review-pr -> claude_skill_review_pr.
+    # so the pinned family flattens them: sy-pr-review -> claude_skill_review_pr.
     case "$name" in '' | *[!a-z0-9-]*) continue ;; esac
     flat="${name//-/_}"
     # One `eval` per skill defines both call-time wrappers and both pinned

@@ -180,7 +180,7 @@ describe("retired PR guidance deployment", () => {
 
     await common.deploySharedLLMSkills();
     expect(common.LLM_COMMAND_DEPLOY_MAP["sy-execute-plan"]).toMatchInlineSnapshot(`"execute-plan"`);
-    const reviewer = path.join(common.LLM_SHARED_SKILLS_FOLDER, "sy-review-pr", "SKILL.md");
+    const reviewer = path.join(common.LLM_SHARED_SKILLS_FOLDER, "sy-pr-review", "SKILL.md");
     const firstContent = fs.readFileSync(reviewer, "utf-8");
     const firstFile = fs.statSync(reviewer);
     /** @type {string} Restored command's canonical deployed file. */
@@ -202,7 +202,7 @@ describe("retired PR guidance deployment", () => {
     expect(fs.readFileSync(executor, "utf-8")).toBe(executorContent);
     expect(fs.statSync(executor).ino).toBe(executorFile.ino);
     expect(fs.statSync(executor).mtimeMs).toBe(executorFile.mtimeMs);
-    expect(firstContent).toContain("name: sy-review-pr\n");
+    expect(firstContent).toContain("name: sy-pr-review\n");
     expect(firstContent).not.toMatch(/<<[A-Z_]+>>/);
     expect(fs.readFileSync(reviewer, "utf-8")).toBe(firstContent);
     expect(fs.statSync(reviewer).ino).toBe(firstFile.ino);
@@ -210,7 +210,7 @@ describe("retired PR guidance deployment", () => {
     for (const folder of common.LLM_SKILL_LINK_FOLDERS) {
       expect(fs.existsSync(path.join(folder, "sy-pr-loop"))).toMatchInlineSnapshot(`false`);
       expect(fs.readlinkSync(path.join(folder, "sy-execute-plan"))).toBe(path.dirname(executor));
-      expect(fs.readlinkSync(path.join(folder, "sy-review-pr"))).toBe(path.dirname(reviewer));
+      expect(fs.readlinkSync(path.join(folder, "sy-pr-review"))).toBe(path.dirname(reviewer));
     }
   });
 
