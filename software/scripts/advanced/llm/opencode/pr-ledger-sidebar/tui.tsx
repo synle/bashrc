@@ -6,7 +6,14 @@ import { execFile } from "child_process";
 import path from "path";
 import { For, createSignal } from "solid-js";
 import { Plugin } from "@opencode/plugin/tui";
-import { formatHomePath, parseGithubRepoRemote, parseRepoFolders, parseWorktreeRepos, splitPrListing } from "./model.mjs";
+import {
+  formatHomePath,
+  getRepositoryPullsUrl,
+  parseGithubRepoRemote,
+  parseRepoFolders,
+  parseWorktreeRepos,
+  splitPrListing,
+} from "./model.mjs";
 
 const REFRESH_INTERVAL_MS = 15000;
 const LEDGER_TIMEOUT_MS = 8000;
@@ -17,6 +24,8 @@ const LEDGER_MAX_OUTPUT_BYTES = 524288;
 const MAX_VISIBLE_PRS = 8;
 /** Divider displayed around the expandable PR count. */
 const MORE_PR_DIVIDER = "==============";
+/** Bounds browser and file-manager launch processes. */
+const OPEN_TARGET_TIMEOUT_MS = 10000;
 
 /** Registers a collapsed-by-default PR accordion and refreshes it without blocking rendering. */
 export default Plugin.define({
@@ -136,8 +145,7 @@ export default Plugin.define({
         const currentScope = ledgerScope();
         const homeFolder = process.env.HOME || process.env.USERPROFILE || "";
         const repoCount = currentScope.registrations.length;
-        const ledgerCount = repoCount === 0 ? "" : " (" + repoCount + " repo" + (repoCount === 1 ? "" : "s") + ")";
-        const ledgerLabel = (ledgerExpanded() ? "▼ " : "▶ ") + "PR Ledger" + ledgerCount;
+        const ledgerLabel = (ledgerExpanded() ? "▼ " : "▶ ") + "PR Ledger";
         const renderLedgerSection = () => (
           <box flexDirection="column">
             <box onMouseDown={() => setLedgerExpanded((value) => !value)}>
@@ -234,25 +242,21 @@ async function readWorkspaceRepoFolders(options, directory) {
     runLedger(options, directory, ["repo_search", "--path", directory, "--json"]),
     execFileText(options?.worktreeListCommand ?? "worktree_list", ["--raw"], { cwd: directory, timeout: LEDGER_TIMEOUT_MS }),
   ]);
-  const registered = parseRepoFolders(registryRaw).map((entry) => ({ ...entry, registered: true, detected: false }));
-  const detected =
-    worktreeRaw === undefined
-      ? []
-      : parseWorktreeRepos(worktreeRaw, directory).map((entry) => ({ ...entry, registered: false, detected: true }));
+  const registered = parseRepoFolders(registryRaw);
+  const detected = worktreeRaw === undefined ? [] : parseWorktreeRepos(worktreeRaw, directory);
   const entries = [...registered, ...detected];
   const root = await execFileText("git", ["-C", directory, "rev-parse", "--show-toplevel"], { cwd: directory });
   if (root) {
     const exact = parseRepoFolders(await runLedger(options, directory, ["repos", "--path", root, "--json"]));
-    entries.push(...exact.map((entry) => ({ ...entry, registered: true, detected: false })));
+    entries.push(...exact);
     if (exact.length === 0) {
       const remote = await execFileText("git", ["-C", root, "remote", "get-url", "origin"], { cwd: directory });
       const repo = remote ? parseGithubRepoRemote(remote) : undefined;
-      if (repo) entries.push({ path: root, repo, registered: false, detected: true });
+      if (repo) entries.push({ path: root, repo });
     }
   }
-  const lookupMode = worktreeRaw === undefined ? "Registry + active Git root" : "Registry + workspace scan + active Git root";
   const scanWarning = worktreeRaw === undefined ? "worktree_list unavailable; using registered and active-root mappings" : "";
-  return { registrations: groupRepositoryFolders(entries), lookupPath: directory, lookupMode, scanWarning };
+  return { registrations: groupRepositoryFolders(entries), scanWarning };
 }
 
 /** Groups discovered checkout paths by their full GitHub repository identity. */
@@ -261,16 +265,70 @@ function groupRepositoryFolders(entries) {
   for (const entry of entries) {
     let group = groups.get(entry.repo);
     if (!group) {
-      group = { repo: entry.repo, paths: [], registered: false, detected: false };
+      group = { repo: entry.repo, paths: [] };
       groups.set(entry.repo, group);
     }
     if (!group.paths.includes(entry.path)) group.paths.push(entry.path);
-    group.registered ||= entry.registered === true;
-    group.detected ||= entry.detected === true;
   }
   return [...groups.values()]
     .map((group) => ({ ...group, paths: group.paths.sort() }))
     .sort((left, right) => (left.repo < right.repo ? -1 : left.repo > right.repo ? 1 : 0));
+}
+
+/** Opens the pull-request list for one validated GitHub repository.
+ * @param {string} repo GitHub OWNER/REPO identity.
+ * @param {() => void} onFailure Called when the repository is invalid or launch fails.
+ * @returns {void} Starts the platform browser opener.
+ */
+function openRepositoryPulls(repo, onFailure) {
+  let url;
+  try {
+    url = getRepositoryPullsUrl(repo);
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    onFailure();
+    return;
+  }
+  openHostTarget(url, "url", onFailure);
+}
+
+/** Opens one validated checkout path in the host file manager.
+ * @param {string} folder Absolute local checkout path.
+ * @param {() => void} onFailure Called when the path is invalid or launch fails.
+ * @returns {void} Starts the platform file manager.
+ */
+function openRepositoryFolder(folder, onFailure) {
+  if (typeof folder !== "string" || !path.isAbsolute(folder)) {
+    onFailure();
+    return;
+  }
+  openHostTarget(folder, "folder", onFailure);
+}
+
+/** Opens a GitHub URL or local folder with the platform's native handler.
+ * @param {string} target Validated URL or absolute folder path.
+ * @param {"url"|"folder"} targetType Selects the native launch route.
+ * @param {() => void} onFailure Called when no platform handler exists or launch fails.
+ * @returns {void} Starts the native handler.
+ */
+function openHostTarget(target, targetType, onFailure) {
+  const options = { timeout: OPEN_TARGET_TIMEOUT_MS, windowsHide: true };
+  if (process.platform === "win32") {
+    const command = targetType === "folder" ? "explorer.exe" : "cmd.exe";
+    const args = targetType === "folder" ? [target] : ["/c", "start", "", target];
+    execFile(command, args, options, (error) => {
+      if (error) onFailure();
+    });
+    return;
+  }
+  const command = process.platform === "darwin" ? "open" : process.platform === "linux" ? "xdg-open" : undefined;
+  if (!command) {
+    onFailure();
+    return;
+  }
+  execFile(command, [target], options, (error) => {
+    if (error) onFailure();
+  });
 }
 
 /** Runs one bounded process and returns trimmed stdout or undefined on failure. */

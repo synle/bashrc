@@ -25,6 +25,18 @@ export function splitPrListing(output) {
   return trimmedOutput.length === 0 ? [] : trimmedOutput.split(/\r?\n\s*\r?\n/);
 }
 
+/** Builds the GitHub pull-request list URL for one repository identity.
+ * @param {string} repo GitHub OWNER/REPO identity.
+ * @returns {string} URL for the repository's open pull requests.
+ * @throws {TypeError} If `repo` is not a valid GitHub OWNER/REPO identity.
+ */
+export function getRepositoryPullsUrl(repo) {
+  if (typeof repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+    throw new TypeError("Repository must use OWNER/REPO identity");
+  }
+  return `https://github.com/${repo}/pulls`;
+}
+
 /** Replaces an absolute home prefix with `~` for compact sidebar display.
  * @param {string} folder Absolute path to format.
  * @param {string} home Absolute user home folder.

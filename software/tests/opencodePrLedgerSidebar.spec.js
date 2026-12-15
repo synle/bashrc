@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatHomePath,
+  getRepositoryPullsUrl,
   parseGithubRepoRemote,
   parseRepoFolders,
   parseWorktreeRepos,
@@ -20,6 +22,27 @@ describe("OpenCode PR ledger sidebar model", () => {
   it("returns no entries for empty output and rejects non-string input", () => {
     expect(splitPrListing(" \n ")).toEqual([]);
     expect(() => splitPrListing(null)).toThrow("must be a string");
+  });
+
+  it("formats paths under home with a tilde and leaves other paths unchanged", () => {
+    expect([
+      formatHomePath("/Users/example/git/project", "/Users/example"),
+      formatHomePath("/Users/example", "/Users/example"),
+      formatHomePath("/Users/other/project", "/Users/example"),
+      formatHomePath("relative", "/Users/example"),
+    ]).toMatchInlineSnapshot(`
+      [
+        "~/git/project",
+        "~",
+        "/Users/other/project",
+        "relative",
+      ]
+    `);
+  });
+
+  it("builds pull-request list URLs from valid repository identities", () => {
+    expect(getRepositoryPullsUrl("acme/widget-store")).toBe("https://github.com/acme/widget-store/pulls");
+    expect(() => getRepositoryPullsUrl("invalid/repo/name")).toThrow("OWNER/REPO");
   });
 
   it("parses supported GitHub remotes into normalized repository identities", () => {
