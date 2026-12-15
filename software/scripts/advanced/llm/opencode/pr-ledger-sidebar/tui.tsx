@@ -12,6 +12,27 @@ const LEDGER_TIMEOUT_MS = 8000;
 const LEDGER_MAX_OUTPUT_BYTES = 524288;
 const MAX_ROWS = 8;
 
+function _getCleanPrTitle(rawTitle = "", repoName = "") {
+  let title = String(rawTitle ?? "");
+
+  if (repoName) {
+    const escapedRepo = String(repoName).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    title = title.replace(new RegExp(escapedRepo, "gi"), "");
+  }
+
+  let seenWip = false;
+  return title
+    .replace(/DO NOT MERGE/gi, "wip")
+    .replace(/\bwip\b/gi, () => (seenWip ? "" : ((seenWip = true), "wip")))
+    .replace(/\[\s*\]/g, "")
+    .replace(/["']+/g, "")
+    .replace(/[-–—]+/g, "-")
+    .replace(/\s*-\s*/g, " - ")
+    .replace(/^(?:\s*-\s*)+|(?:\s*-\s*)+$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 /** Registers a collapsed-by-default PR accordion and refreshes it without blocking rendering. */
 export default Plugin.define({
   id: "sy-pr-ledger-sidebar",
@@ -75,8 +96,9 @@ export default Plugin.define({
                   <For each={sectionRows.slice(0, MAX_ROWS)}>
                     {(row) => {
                       const login = currentUser();
-                      const author = login && row.author.toLowerCase() === login.toLowerCase() ? "ME" : row.author;
+                      const author = login && row.author.toLowerCase() === login.toLowerCase() ? "" : row.author + " · ";
                       const repoName = row.repo.slice(row.repo.indexOf("/") + 1);
+                      let cleanedPrTitle = _getCleanPrTitle(row.title, repoName);
                       return (
                         <box flexDirection="column">
                           <box>
@@ -86,16 +108,16 @@ export default Plugin.define({
                             >
                               {repoName + "#" + row.number}
                               {" · "}
-                              {row.title}
+                              {cleanedPrTitle}
                             </text>
                           </box>
                           <box>
-                            <text fg={foreground}>{author + " · " + row.workflow + ": " + row.status}</text>
+                            <text fg={foreground}>{author + "status=" + row.status}</text>
                           </box>
                           <box>{row.rankReason ? <text fg={mutedForeground}>{row.rankReason}</text> : null}</box>
 
                           <box>
-                            <text fg={mutedForeground}>####===========================###</text>
+                            <text fg={mutedForeground}>###===========================###</text>
                           </box>
                         </box>
                       );
