@@ -68,10 +68,10 @@ _adb_shell() {
   adb shell "$@" < /dev/null
 }
 
-# Push local files into a named folder under the connected device's Downloads collection.
+# Push local files or folders into a named folder under the connected device's Downloads collection.
 _adb_push_to_downloads() {
   if [ "$#" -lt 2 ]; then
-    _log_error ">>> usage: _adb_push_to_downloads <folder-name> <local-file> [local-file ...]"
+    _log_error ">>> usage: _adb_push_to_downloads <folder-name> <local-file-or-folder> [local-file-or-folder ...]"
     return 2
   fi
 
