@@ -48,7 +48,7 @@ See [SteamOS setup](docs/steamos-setup.md#steamos-manual-setup) for commands, pr
 
 ### USB wake-up
 
-Read [USB wake-up](docs/steamos-setup.md#usb-wake-up) for the opt-in service, accidental-resume warning, disable command, and hardware limitations.
+Read [USB wake-up](docs/steamos-setup.md#usb-wake-up) for the hardware-based prompt default, persistent service, accidental-resume warning, disable command, and hardware limitations.
 
 ## Running a Subset
 

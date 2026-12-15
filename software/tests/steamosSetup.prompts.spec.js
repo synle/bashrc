@@ -84,11 +84,12 @@ print(json.dumps({"status": os.waitstatus_to_exitcode(status), "output": output.
  * @param {number} sudoStatus Exit status returned by the sudo boundary.
  * @param {number} [dependencyStatus=0] Exit status returned by required installation.
  * @param {string} [packageCommand="pacman"] Fixture command name; another name simulates missing pacman.
+ * @param {string} [systemDesktop="0"] Shared desktop classification passed to the fixture.
  * @returns {import("child_process").SpawnSyncReturns<string>} Captured shell result.
  * @throws {Error} If creating the test-owned workspace fails.
  * @description Creates temporary fixture files; afterEach removes them.
  */
-function runChoices(sudoStatus, dependencyStatus = 0, packageCommand = "pacman") {
+function runChoices(sudoStatus, dependencyStatus = 0, packageCommand = "pacman", systemDesktop = "0") {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "steamos-prompts-"));
   workspaces.push(folder);
   const binFolder = path.join(folder, "bin");
@@ -100,7 +101,11 @@ function runChoices(sudoStatus, dependencyStatus = 0, packageCommand = "pacman")
     [
       "-c",
       `function pgrep() { return 1; }
-function _prompt() { printf 'choice:%s\\n' "$1"; [ "$1" = 'Run Flatpak update (flatpak update)?' ] && [ "\${2:-N}" = Y ]; }
+function _prompt() {
+  printf 'choice:%s\\n' "$1"
+  [ "$1" = 'Enable wake-up for all supported USB devices (may cause accidental wake-ups)?' ] && printf 'usb default:%s\\n' "\${2:-N}"
+  [ "$1" = 'Run Flatpak update (flatpak update)?' ] && [ "\${2:-N}" = Y ]
+}
 function sudo() { printf 'sudo:%s\\n' "$*"; return ${sudoStatus}; }
 function mkdir() { echo 'folders created'; }
 function _start_steamos_setup_log() { printf '%s\\n' 'account verified'; }
@@ -114,7 +119,7 @@ echo 'ready for installation'`,
       encoding: "utf8",
       timeout: 5000,
       cwd: folder,
-      env: { HOME: folder, PATH: binFolder, BASH_ENV: "", ENV: "" },
+      env: { HOME: folder, PATH: binFolder, BASH_ENV: "", ENV: "", is_system_desktop: systemDesktop },
     },
   );
 }
@@ -213,11 +218,24 @@ describe("SteamOS startup prompts (subprocess)", () => {
       "choice:Run system upgrade (sudo pacman -Syu / paru -Syu)?",
       "choice:Run Flatpak update (flatpak update)?",
       "choice:Enable wake-up for all supported USB devices (may cause accidental wake-ups)?",
+      "usb default:N",
       "folders created",
       "upgrade flags:0:1",
       "ready for installation",
       "",
     ]);
+  });
+
+  it.each([
+    ["detected desktop", "1", "Y"],
+    ["battery-powered system", "0", "N"],
+    ["missing detection", "", "N"],
+    ["invalid detection", "yes", "N"],
+  ])("defaults USB wake to %s hardware state", (_label, systemDesktop, expectedDefault) => {
+    const result = runChoices(0, 0, "pacman", systemDesktop);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain(`usb default:${expectedDefault}\n`);
   });
 
   it("aborts before application setup when sudo authentication fails", () => {

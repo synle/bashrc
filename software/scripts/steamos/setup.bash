@@ -217,8 +217,12 @@ else
   DO_FLATPAK_UPGRADE=0
 fi
 
-# Collect the late USB choice before optional upgrades or application installation.
-if _prompt "Enable wake-up for all supported USB devices (may cause accidental wake-ups)?" Y; then # --- prompt - USB wake-up ---
+# Use the shared hardware classification; unknown hosts keep the safer No default.
+USB_WAKE_PROMPT_DEFAULT=N
+if [ "${is_system_desktop:-0}" = "1" ]; then
+  USB_WAKE_PROMPT_DEFAULT=Y
+fi
+if _prompt "Enable wake-up for all supported USB devices (may cause accidental wake-ups)?" "$USB_WAKE_PROMPT_DEFAULT"; then # --- prompt - USB wake-up ---
   DO_USB_WAKE_SETUP=1
 else
   DO_USB_WAKE_SETUP=0
@@ -1401,9 +1405,9 @@ fi
 # --- END - Optional AUR upgrades ---
 
 # --- BEGIN - USB wake-up ---
-# Install a boot-time service enabling wake-up on USB devices that expose power/wakeup.
-# No arguments. Returns nonzero on backup, write, reload, or enable failure.
-# Backs up an existing unit, writes /etc/systemd/system/usb-wake-all.service, and starts it.
+# Install or refresh the USB wake unit and reload systemd without changing its enabled state.
+# No arguments. Returns nonzero on missing prerequisites, backup, write, or reload failure.
+# Backs up an existing unit before replacing /etc/systemd/system/usb-wake-all.service.
 function _install_usb_wake_service() {
   local service_file="/etc/systemd/system/usb-wake-all.service"
   printf '%s\n' ">>> USB wake: checking systemd and the Linux USB device tree."
@@ -1420,9 +1424,9 @@ function _install_usb_wake_service() {
     printf '%s\n' ">>> USB wake: saving the current unit to ${service_file}.bak_latest."
     sudo cp -p "$service_file" "${service_file}.bak_latest" || return 1
   fi
-  printf '%s\n' ">>> USB wake: writing $service_file; the service applies wake settings now and at boot."
+  printf '%s\n' ">>> USB wake: writing $service_file; the service applies wake settings when started."
   # systemd needs $$ to pass literal dollar signs through to the shell.
-  # Boot-time only: unsupported devices are skipped; later hotplug needs a service restart.
+  # The oneshot skips unsupported devices; later hotplug needs a service restart.
   if ! sudo tee "$service_file" > /dev/null << 'USB_WAKE_SERVICE'
 [Unit]
 Description=Enable wake-up for supported USB devices
@@ -1431,7 +1435,7 @@ After=systemd-udev-trigger.service
 [Service]
 Type=oneshot
 # Only kernel-exposed wake controls are writable; log each attempted device for journalctl.
-ExecStart=/bin/sh -c 'status=0; for device in /sys/bus/usb/devices/*/power/wakeup; do [ -e "$$device" ] || continue; echo "USB wake: enabling $$device"; if ! echo enabled > "$$device"; then echo "USB wake: failed to enable $$device" >&2; status=1; fi; done; exit "$$status"'
+ExecStart=/bin/sh -c 'status=0; for device in /sys/bus/usb/devices/*/power/wakeup; do [ -e "$$device" ] || continue; printf "USB wake: enabling %s\\n" "$$device"; if ! printf "enabled\\n" > "$$device"; then printf "USB wake: failed to enable %s\\n" "$$device" >&2; status=1; fi; done; exit "$$status"'
 
 [Install]
 WantedBy=multi-user.target
@@ -1441,19 +1445,28 @@ USB_WAKE_SERVICE
   fi
   printf '%s\n' ">>> USB wake: reloading systemd to pick up the unit."
   sudo systemctl daemon-reload || return 1
-  printf '%s\n' ">>> USB wake: enabling usb-wake-all.service for future boots and starting it now."
-  sudo systemctl enable --now usb-wake-all.service
 }
 
-# Apply the startup choice without another late prompt; declining preserves existing configuration.
-if [ "$DO_USB_WAKE_SETUP" -eq 1 ]; then
-  if _install_usb_wake_service; then
-    printf '%s\n' ">>> USB wake: enabled now and at boot for devices exposing power/wakeup."
+# Keep the unit installed while applying the user's enable/disable choice.
+if _install_usb_wake_service; then
+  if [ "$DO_USB_WAKE_SETUP" -eq 1 ]; then
+    printf '%s\n' ">>> USB wake: enabling the service now and at boot."
+    USB_WAKE_SYSTEMD_ACTION=enable
   else
-    printf '%s\n' ">>> USB wake setup failed; review the output above. Continuing setup." >&2
+    printf '%s\n' ">>> USB wake: disabling the service now and at boot."
+    USB_WAKE_SYSTEMD_ACTION=disable
+  fi
+  if sudo systemctl "$USB_WAKE_SYSTEMD_ACTION" --now usb-wake-all.service; then
+    if [ "$DO_USB_WAKE_SETUP" -eq 1 ]; then
+      printf '%s\n' ">>> USB wake: enabled now and at boot for devices exposing power/wakeup."
+    else
+      printf '%s\n' ">>> USB wake: disabled; the service file remains installed."
+    fi
+  else
+    printf '%s\n' ">>> USB wake service $USB_WAKE_SYSTEMD_ACTION failed; review the output above. Continuing setup." >&2
   fi
 else
-  printf '%s\n' ">>> USB wake: skipped by choice; existing wake configuration is unchanged."
+  printf '%s\n' ">>> USB wake setup failed; review the output above. Continuing setup." >&2
 fi
 
 # --- END - USB wake-up ---

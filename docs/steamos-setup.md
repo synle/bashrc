@@ -156,10 +156,11 @@ The subprocess specs exercise isolated fixtures, not live Steam/Brave playback. 
 
 ### USB wake-up
 
-The USB wake-up prompt defaults to Yes. Choosing No skips installation and leaves existing wake settings unchanged.
-Setup writes `/etc/systemd/system/usb-wake-all.service`, reloads systemd, and enables and starts the oneshot service.
+The prompt defaults to Yes only when shared hardware detection sets `is_system_desktop=1`; otherwise it defaults to No. The user can override either default.
+Setup writes or refreshes `/etc/systemd/system/usb-wake-all.service` on every run, then reloads systemd.
+A Yes answer enables and starts the oneshot service; a No answer disables and stops it. The unit file remains installed either way.
 An existing unit receives `.bak_original` and `.bak_latest` backups before replacement; the original backup is never overwritten.
-The service enables wake-up only for USB devices exposing `power/wakeup`; hardware, firmware, and suspend mode still determine actual wake capability.
+When started, the service enables wake-up only for USB devices exposing `power/wakeup`; hardware, firmware, and suspend mode still determine actual wake capability.
 Enabling every supported USB device can cause accidental resumes. No actual wake behavior has been verified on the target host.
 The boot-time service does not handle later hotplug automatically; restart it after connecting new devices:
 
@@ -167,7 +168,7 @@ The boot-time service does not handle later hotplug automatically; restart it af
 sudo systemctl restart usb-wake-all.service
 ```
 
-To stop future boot-time application without deleting the unit:
+To stop future boot-time application without deleting the unit, answer No at the prompt or run:
 
 ```bash
 sudo systemctl disable --now usb-wake-all.service
