@@ -73,7 +73,7 @@ describe("explicit PR workflow contracts", () => {
   it("uses one babysit deadline and visits actionable targets before waiting", () => {
     const body = fs.readFileSync(path.join(SOURCE_FOLDER, "skills/babysit-pr.md"), "utf8");
     expect(body).toContain("before waiting on any build");
-    expect(body).toContain("never reset it");
+    expect(body).toContain("never reset the deadline");
     expect(body).toContain("Do not wait for CI after the final push");
   });
 

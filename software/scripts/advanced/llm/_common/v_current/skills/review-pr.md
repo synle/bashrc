@@ -126,7 +126,7 @@ With `parallel=off`, the parent reviews eligible PRs sequentially in ranked orde
 
 9a. **Update review memory.** Rewrite the short snapshot after a meaningful finding, posted verdict/flag, stop-and-ask, head change, or terminal state. `## Progress` keeps only non-obvious conclusions and writes that affect later work; omit comments already self-explanatory on the PR, duplicate suppression, unchanged polls, and routine commands. `## Open Items` holds unresolved risks or `None`. `## State` carries the verified fingerprint and outstanding decisions. `## Final Snapshot` states the latest verified verdict/status, head SHA, checks, and remaining owner. Keep the file after merge or close.
 
-10. **Return after this pass.** Report the head, verdict or no-write result, coverage, and any approval blockers. Never wait for new feedback or CI. Record the evidence snapshot only after a complete review or a verified verdict-only refresh.
+10. **Return after this pass.** Report the head, verdict or no-write result, coverage, and any approval blockers. Format the final report under `instructions-pr-workflow.md` → **Final pass reports**. Never wait for new feedback or CI. Record the evidence snapshot only after a complete review or a verified verdict-only refresh.
 
 ## Dry-run mode
 

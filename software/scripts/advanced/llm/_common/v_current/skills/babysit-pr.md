@@ -34,7 +34,7 @@ At the deadline, stop repair work at a safe checkpoint, optional validation, and
 - Commit with a WIP subject and explicit Completed, In progress, and Validation sections. State which checks passed, failed, were interrupted, were skipped, or remain pending.
 - Use /sy-sync-pr-branch to fetch and merge the actual latest default branch or verified ancestor chain when applicable. Do not force-push. Push only when authorized; never bypass required hooks, secret checks, or repository-mandated gates. Preserve local work if sync or publication is blocked.
 - Account for every open thread. Reply `Fixed in <SHA>` with a linked pushed commit only for a verified fix; then resolve it. Reply with evidence for rejections and resolve them if no question remains. For incomplete work, post the status, link the checkpoint when relevant, and leave the thread open. Do not repeat an unchanged reply.
-- Report each PR's disposition, pushed SHA, latest known CI status, open threads, and any unpushed workspace. Name any target not started. Do not wait for CI after the final push.
+- Report each PR's disposition, pushed SHA, latest known CI status, open threads, and any unpushed workspace. Name any target not started. Format the final report under `instructions-pr-workflow.md` → **Final pass reports**. Do not wait for CI after the final push.
 
 ## Workspace safety
 
