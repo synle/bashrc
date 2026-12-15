@@ -241,7 +241,7 @@ describe("list_prs — output shape", () => {
     const lines = stdout.split("\n").filter(Boolean);
     expect(lines[0]).toMatchInlineSnapshot(`"⏳ syle/retry-token-refresh · Retry token refresh on 401"`);
     expect(lines[1]).toMatchInlineSnapshot(`"https://github.com/acme/api/pull/1"`);
-    expect((lines).length).toMatchInlineSnapshot(`2`);
+    expect(lines.length).toMatchInlineSnapshot(`2`);
     expect(stdout).not.toContain(">>>");
     expect(stderr).toContain(">>>"); // the scan/footer lines live on stderr
   });

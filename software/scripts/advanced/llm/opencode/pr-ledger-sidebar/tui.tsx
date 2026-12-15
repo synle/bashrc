@@ -173,14 +173,22 @@ export default Plugin.define({
                   {(registration) => (
                     <box flexDirection="row">
                       <text fg={mutedForeground}>- </text>
-                      <text fg={linkForeground} onMouseDown={() => openRepositoryPulls(registration.repo, () => setMessage("Could not open repository pull requests"))}>
+                      <text
+                        fg={linkForeground}
+                        onMouseDown={() =>
+                          openRepositoryPulls(registration.repo, () => setMessage("Could not open repository pull requests"))
+                        }
+                      >
                         {registration.repo}
                       </text>
                       <For each={registration.paths}>
                         {(folder, index) => (
                           <>
                             <text fg={mutedForeground}>{index() === 0 ? " · " : " | "}</text>
-                            <text fg={linkForeground} onMouseDown={() => openRepositoryFolder(folder, () => setMessage("Could not open repository folder"))}>
+                            <text
+                              fg={linkForeground}
+                              onMouseDown={() => openRepositoryFolder(folder, () => setMessage("Could not open repository folder"))}
+                            >
                               {formatHomePath(folder, homeFolder)}
                             </text>
                           </>
@@ -197,8 +205,7 @@ export default Plugin.define({
           const entries = splitPrListing(listing);
           const hasMore = entries.length > MAX_VISIBLE_PRS;
           const visibleEntries = showAll ? entries : entries.slice(0, MAX_VISIBLE_PRS);
-          const label =
-            (sectionExpanded ? "▼ " : "▶ ") + title + " (" + entries.length + " PR" + (entries.length === 1 ? "" : "s") + ")";
+          const label = (sectionExpanded ? "▼ " : "▶ ") + title + " (" + entries.length + " PR" + (entries.length === 1 ? "" : "s") + ")";
           return (
             <box flexDirection="column">
               <box onMouseDown={() => setSectionExpanded((value) => !value)}>
@@ -231,7 +238,14 @@ export default Plugin.define({
             {currentMessage ? <text fg={foreground}>{currentMessage}</text> : null}
             <box flexDirection="column">
               {renderSection("PR Review", currentReviewOutput, reviewExpanded(), setReviewExpanded, reviewShowAll(), setReviewShowAll)}
-              {renderSection("PR Babysit", currentBabysitOutput, babysitExpanded(), setBabysitExpanded, babysitShowAll(), setBabysitShowAll)}
+              {renderSection(
+                "PR Babysit",
+                currentBabysitOutput,
+                babysitExpanded(),
+                setBabysitExpanded,
+                babysitShowAll(),
+                setBabysitShowAll,
+              )}
             </box>
           </box>
         );
@@ -415,4 +429,3 @@ function runLedger(options, directory, args) {
     );
   });
 }
-

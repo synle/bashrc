@@ -111,5 +111,3 @@ export function parseWorktreeRepos(raw, workspacePath) {
   }
   return [...found.values()].sort((left, right) => left.repo.localeCompare(right.repo) || left.path.localeCompare(right.path));
 }
-
-

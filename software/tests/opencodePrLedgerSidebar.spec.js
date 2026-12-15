@@ -112,8 +112,6 @@ describe("OpenCode PR ledger sidebar model", () => {
     expect(() => parseWorktreeRepos("not-json", "/workspace")).toThrow("valid JSON");
     expect(() => parseWorktreeRepos("{}", "/workspace")).toThrow("must be an array");
     expect(() => parseWorktreeRepos("[]", "workspace")).toThrow("must be absolute");
-    expect(() => parseWorktreeRepos(JSON.stringify([{ worktree_path: "relative" }]), "/workspace")).toThrow(
-      "invalid worktree_path",
-    );
+    expect(() => parseWorktreeRepos(JSON.stringify([{ worktree_path: "relative" }]), "/workspace")).toThrow("invalid worktree_path");
   });
 });
