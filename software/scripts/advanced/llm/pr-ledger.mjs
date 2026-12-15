@@ -740,6 +740,7 @@ export function runCli(args, context = {}) {
       "folders",
       "repos",
       "repo_search",
+      "repo_list",
       "unregister",
       "snapshot",
     ].includes(command)
@@ -759,6 +760,10 @@ export function runCli(args, context = {}) {
     if (command === "folders") return listRepoFolders(database);
     if (command === "repos") return findRepoFolder(database, parsed);
     if (command === "repo_search") return searchRepoFolders(database, parsed);
+    if (command === "repo_list") {
+      const result = searchRepoFolders(database, parsed);
+      return { schemaVersion: result.schemaVersion, items: result.items.map(({ path, repo }) => ({ path, repo })) };
+    }
     if (command === "unregister") return { schemaVersion: SCHEMA_VERSION, item: unregisterRepoFolder(database, parsed) };
     if (command === "snapshot") return { schemaVersion: SCHEMA_VERSION, item: savePrSnapshot(database, parsed, context.now) };
     if (command === "list") return listRuns(database, parsed);
@@ -1074,6 +1079,7 @@ export const HELP_TEXT = [
   "pr_ledger folders",
   "pr_ledger repos --path GIT_ROOT",
   "pr_ledger repo_search --path WORKSPACE_ROOT",
+  "pr_ledger repo_list --path WORKSPACE_ROOT",
   "pr_ledger unregister --path GIT_ROOT",
   "pr_ledger snapshot --pr-url URL --head-sha SHA --review-decision APPROVED|CHANGES_REQUESTED|REVIEW_REQUIRED|UNKNOWN --ci-state PASSING|FAILING|PENDING|UNKNOWN --mergeable MERGEABLE|CONFLICTING|UNKNOWN --unresolved-threads N [--draft]",
   "pr_ledger get --pr-url URL [--workflow review|babysit]",

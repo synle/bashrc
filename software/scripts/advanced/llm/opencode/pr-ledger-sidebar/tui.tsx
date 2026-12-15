@@ -17,8 +17,15 @@ import {
 
 const REFRESH_INTERVAL_MS = 15000;
 const LEDGER_TIMEOUT_MS = 8000;
+/** Existing shell API used by each sidebar PR section. */
+const PR_LIST_COMMANDS = Object.freeze({
+  review: "pr_list_other_need_attention",
+  babysit: "pr_list_my_need_attention",
+});
 /** Bounds the runtime of GitHub searches and PR enrichment. */
 const PR_LIST_TIMEOUT_MS = 30000;
+/** Rolling 28-day window for showing repositories with recently updated open PRs. */
+const FOUR_WEEKS_IN_MS = 28 * 24 * 60 * 60 * 1000;
 const LEDGER_MAX_OUTPUT_BYTES = 524288;
 /** Maximum PR entries shown before the expand link appears. */
 const MAX_VISIBLE_PRS = 10;
@@ -33,15 +40,10 @@ export default Plugin.define({
   setup(context) {
     const [reviewOutput, setReviewOutput] = createSignal("");
     const [babysitOutput, setBabysitOutput] = createSignal("");
-    const [message, setMessage] = createSignal("Loading PR listings");
+    const [message, setMessage] = createSignal("");
+    const [isLoading, setIsLoading] = createSignal(true);
     const [ledgerExpanded, setLedgerExpanded] = createSignal(true);
-    const [ledgerScope, setLedgerScope] = createSignal({
-      pwd: "",
-      registrations: [],
-      scanWarning: "",
-      scanPending: false,
-      error: "",
-    });
+    const [ledgerScope, setLedgerScope] = createSignal({ pwd: "", registrations: [] });
     const [reviewExpanded, setReviewExpanded] = createSignal(false);
     const [reviewShowAll, setReviewShowAll] = createSignal(false);
     const [babysitExpanded, setBabysitExpanded] = createSignal(false);
@@ -59,14 +61,16 @@ export default Plugin.define({
       setBabysitShowAll(false);
     }
 
-    /** Skips overlapping repository scans while keeping the sidebar refresh interval. */
+    /** Skips overlapping refreshes and marks the full workspace read as loading. */
     async function refresh() {
       if (refreshInFlight) return;
       refreshInFlight = true;
+      setIsLoading(true);
       try {
         await refreshWorkspace();
       } finally {
         refreshInFlight = false;
+        setIsLoading(false);
       }
     }
 
@@ -76,64 +80,32 @@ export default Plugin.define({
       const directory = location?.directory;
       if (!directory) {
         resetPrViews();
-        setMessage("Open a GitHub repository to view its PR listings");
-        setLedgerScope({
-          pwd: "unavailable",
-          registrations: [],
-          scanWarning: "",
-          scanPending: false,
-          error: "",
-        });
+        setLedgerScope({ pwd: "unavailable", registrations: [] });
         return;
       }
       const previousScope = ledgerScope();
       const retainPrevious = previousScope.pwd === directory && previousScope.registrations.length > 0;
-      if (!retainPrevious) {
-        resetPrViews();
-        setMessage("Scanning repositories for this workspace");
-      }
+      if (!retainPrevious) resetPrViews();
       setLedgerScope({
         pwd: directory,
         registrations: retainPrevious ? previousScope.registrations : [],
-        scanWarning: retainPrevious ? previousScope.scanWarning : "",
-        scanPending: true,
-        error: "",
       });
       try {
-        const discovery = await readWorkspaceRepoFolders(context.options, directory);
-        if (disposed) return;
-        const stableDiscovery =
-          discovery.scanWarning && retainPrevious
-            ? {
-                ...discovery,
-                registrations: previousScope.registrations,
-                scanWarning: "worktree_list unavailable; retaining last successful scan",
-              }
-            : discovery;
-        setLedgerScope({ pwd: directory, ...stableDiscovery, scanPending: false, error: "" });
-        const repos = stableDiscovery.registrations.map((registration) => registration.repo);
-        if (repos.length === 0) {
-          resetPrViews();
-          setMessage("No GitHub repositories detected under this workspace");
-          return;
-        }
-        const [reviewListing, babysitListing] = await Promise.all([
-          readPrList(context.options, directory, ["--no-url", "--me=0", ...repos]),
-          readPrList(context.options, directory, ["--no-url", "--me=1", "--all", ...repos]),
+        const [discovery, recentPrListing, reviewListing, babysitListing] = await Promise.all([
+          readWorkspaceRepoFolders(context.options, directory),
+          readRecentPrListing(context.options, directory),
+          readPrList(directory, "review"),
+          readPrList(directory, "babysit"),
         ]);
         if (disposed) return;
+        const recentRepos = getRecentlyUpdatedRepos(recentPrListing);
+        const registrations = discovery.registrations.filter((registration) => recentRepos.has(registration.repo));
+        setLedgerScope({ pwd: directory, registrations });
         setReviewOutput(reviewListing);
         setBabysitOutput(babysitListing);
         setMessage("");
       } catch {
-        if (!disposed) {
-          setMessage("PR listing unavailable; showing the last successful read");
-          setLedgerScope((current) => ({
-            ...current,
-            scanPending: false,
-            error: "Repository lookup or PR listing failed; showing last successful scope",
-          }));
-        }
+        if (!disposed) process.stderr.write("OpenCode PR sidebar refresh failed\n");
       }
     }
 
@@ -151,8 +123,7 @@ export default Plugin.define({
         const mutedForeground = context.themeMode === "dark" ? "#333" : "#999";
         const currentScope = ledgerScope();
         const homeFolder = process.env.HOME || process.env.USERPROFILE || "";
-        const repoCount = currentScope.registrations.length;
-        const ledgerLabel = (ledgerExpanded() ? "▼ " : "▶ ") + "PR Ledger";
+        const ledgerLabel = (ledgerExpanded() ? "▼ " : "▶ ") + "PR Ledger" + (isLoading() ? "..." : "");
         const renderLedgerSection = () => (
           <box flexDirection="column">
             <box onMouseDown={() => setLedgerExpanded((value) => !value)}>
@@ -160,15 +131,6 @@ export default Plugin.define({
             </box>
             {ledgerExpanded() ? (
               <box flexDirection="column">
-                <text fg={foreground}>{"PWD: " + formatHomePath(currentScope.pwd || "unavailable", homeFolder)}</text>
-                <text fg={foreground}>{"Results: (" + repoCount + " Repos)"}</text>
-                {currentScope.scanWarning ? <text fg={mutedForeground}>{currentScope.scanWarning}</text> : null}
-                {currentScope.error ? <text fg={mutedForeground}>{currentScope.error}</text> : null}
-                {currentScope.scanPending ? (
-                  <text fg={mutedForeground}>
-                    {currentScope.registrations.length > 0 ? "Refreshing repository list..." : "Scanning repository list..."}
-                  </text>
-                ) : null}
                 <For each={currentScope.registrations}>
                   {(registration) => (
                     <box flexDirection="row">
@@ -181,19 +143,15 @@ export default Plugin.define({
                       >
                         {registration.repo}
                       </text>
-                      <For each={registration.paths}>
-                        {(folder, index) => (
-                          <>
-                            <text fg={mutedForeground}>{index() === 0 ? " · " : " | "}</text>
-                            <text
-                              fg={linkForeground}
-                              onMouseDown={() => openRepositoryFolder(folder, () => setMessage("Could not open repository folder"))}
-                            >
-                              {formatHomePath(folder, homeFolder)}
-                            </text>
-                          </>
-                        )}
-                      </For>
+                      <text fg={mutedForeground}> · </text>
+                      <text
+                        fg={linkForeground}
+                        onMouseDown={() =>
+                          openRepositoryFolder(registration.path, () => setMessage("Could not open repository folder"))
+                        }
+                      >
+                        {formatHomePath(registration.path, homeFolder)}
+                      </text>
                     </box>
                   )}
                 </For>
@@ -202,7 +160,7 @@ export default Plugin.define({
           </box>
         );
         const renderSection = (title, listing, sectionExpanded, setSectionExpanded, showAll, setShowAll) => {
-          const entries = splitPrListing(listing);
+          const entries = splitPrListing(listing).map(parsePrListingEntry);
           const hasMore = entries.length > MAX_VISIBLE_PRS;
           const visibleEntries = showAll ? entries : entries.slice(0, MAX_VISIBLE_PRS);
           const label = (sectionExpanded ? "▼ " : "▶ ") + title + " (" + entries.length + " PR" + (entries.length === 1 ? "" : "s") + ")";
@@ -214,15 +172,27 @@ export default Plugin.define({
               {sectionExpanded ? (
                 <box flexDirection="column">
                   {visibleEntries.length > 0 ? (
-                    <text fg={foreground}>{visibleEntries.join("\n\n")}</text>
-                  ) : (
-                    <text fg={mutedForeground}>No matching PRs</text>
-                  )}
+                    <For each={visibleEntries}>
+                      {(entry) => (
+                        <box flexDirection="column">
+                          {entry.url ? (
+                            <text
+                              fg={linkForeground}
+                              onMouseDown={() => openHostTarget(entry.url, "url", () => setMessage("Could not open pull request"))}
+                            >
+                              {"- " + entry.linkLabel}
+                            </text>
+                          ) : null}
+                          <text fg={foreground}>{entry.title}</text>
+                        </box>
+                      )}
+                    </For>
+                  ) : null}
                   {hasMore ? (
                     <box flexDirection="column">
                       <text fg={mutedForeground}>{MORE_PR_DIVIDER}</text>
                       <text fg={linkForeground} onMouseDown={() => setShowAll((value) => !value)}>
-                        {showAll ? "Show fewer PRs <=" : "+" + (entries.length - MAX_VISIBLE_PRS) + " more PRs =>"}
+                        | {showAll ? "Show fewer PRs <=" : "+" + (entries.length - MAX_VISIBLE_PRS) + " more PRs =>"} |
                       </text>
                       <text fg={mutedForeground}>{MORE_PR_DIVIDER}</text>
                     </box>
@@ -260,10 +230,14 @@ export default Plugin.define({
   },
 });
 
-/** Resolves registered and locally detected GitHub repositories inside one workspace. */
+/** Resolves distinct repository/path rows from the ledger, local worktrees, and the active Git root.
+ * @param {Object} options Plugin command configuration.
+ * @param {string} directory Active workspace path.
+ * @returns {Promise<{registrations: Array<{repo: string, path: string}>}>} Sorted repository/path rows.
+ */
 async function readWorkspaceRepoFolders(options, directory) {
   const [registryRaw, worktreeRaw] = await Promise.all([
-    runLedger(options, directory, ["repo_search", "--path", directory, "--json"]),
+    runLedger(options, directory, ["repo_list", "--path", directory, "--json"]),
     execFileText(options?.worktreeListCommand ?? "worktree_list", ["--raw"], { cwd: directory, timeout: LEDGER_TIMEOUT_MS }),
   ]);
   const registered = parseRepoFolders(registryRaw);
@@ -279,24 +253,79 @@ async function readWorkspaceRepoFolders(options, directory) {
       if (repo) entries.push({ path: root, repo });
     }
   }
-  const scanWarning = worktreeRaw === undefined ? "worktree_list unavailable; using registered and active-root mappings" : "";
-  return { registrations: groupRepositoryFolders(entries), scanWarning };
+  return { registrations: uniqueRepositoryFolders(entries) };
 }
 
-/** Groups discovered checkout paths by their full GitHub repository identity. */
-function groupRepositoryFolders(entries) {
-  const groups = new Map();
-  for (const entry of entries) {
-    let group = groups.get(entry.repo);
-    if (!group) {
-      group = { repo: entry.repo, paths: [] };
-      groups.set(entry.repo, group);
-    }
-    if (!group.paths.includes(entry.path)) group.paths.push(entry.path);
+/** Reads all open PRs as JSON for recent-repository filtering.
+ * @param {Object} options Plugin command configuration.
+ * @param {string} directory Active workspace path.
+ * @returns {Promise<string>} JSON rows from `list_prs --all --json --cwd`.
+ * @throws {Error} If the command fails or exceeds its timeout.
+ */
+function readRecentPrListing(options, directory) {
+  const command = options?.listPrsCommand ?? "list_prs";
+  return new Promise((resolve, reject) => {
+    execFile(
+      command,
+      ["--all", "--json", "--cwd"],
+      {
+        cwd: directory,
+        encoding: "utf8",
+        env: { ...process.env, NO_COLOR: "1" },
+        maxBuffer: LEDGER_MAX_OUTPUT_BYTES,
+        timeout: PR_LIST_TIMEOUT_MS,
+      },
+      (error, stdout) => {
+        if (error) {
+          reject(new Error("Recent PR listing command failed"));
+          return;
+        }
+        resolve(stdout);
+      },
+    );
+  });
+}
+
+/** Returns repos with an open PR updated during the rolling four-week window.
+ * @param {string} rawJson JSON rows from `list_prs --all --json --cwd`.
+ * @param {number} [now] Current time in milliseconds since the Unix epoch.
+ * @returns {Set<string>} Lowercase repository identities updated within the window.
+ * @throws {TypeError} If the command output is not a JSON array.
+ */
+function getRecentlyUpdatedRepos(rawJson, now = Date.now()) {
+  let rows;
+  try {
+    rows = JSON.parse(rawJson);
+  } catch {
+    throw new TypeError("Recent PR listing must contain valid JSON");
   }
-  return [...groups.values()]
-    .map((group) => ({ ...group, paths: group.paths.sort() }))
-    .sort((left, right) => (left.repo < right.repo ? -1 : left.repo > right.repo ? 1 : 0));
+  if (!Array.isArray(rows)) throw new TypeError("Recent PR listing must be a JSON array");
+
+  const cutoff = now - FOUR_WEEKS_IN_MS;
+  const repos = new Set();
+  for (const row of rows) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) continue;
+    if (typeof row.repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(row.repo)) continue;
+    if (typeof row.updatedAt !== "string") continue;
+    const updatedAt = Date.parse(row.updatedAt);
+    if (!Number.isFinite(updatedAt) || updatedAt < cutoff || updatedAt > now) continue;
+    repos.add(row.repo.toLowerCase());
+  }
+  return repos;
+}
+
+/** Deduplicates and sorts repository/path rows for the PR Ledger section.
+ * @param {Array<{repo: string, path: string}>} entries Repository/path records.
+ * @returns {Array<{repo: string, path: string}>} Unique rows sorted by repository and path.
+ */
+function uniqueRepositoryFolders(entries) {
+  const folders = new Map();
+  for (const entry of entries) folders.set(`${entry.repo}\0${entry.path}`, { repo: entry.repo, path: entry.path });
+  return [...folders.values()].sort((left, right) => {
+    const repoOrder = left.repo < right.repo ? -1 : left.repo > right.repo ? 1 : 0;
+    if (repoOrder !== 0) return repoOrder;
+    return left.path < right.path ? -1 : left.path > right.path ? 1 : 0;
+  });
 }
 
 /** Opens the pull-request list for one validated GitHub repository.
@@ -372,19 +401,51 @@ function execFileText(command, args, options = {}) {
   });
 }
 
-/** Reads a bounded, explicitly scoped PR listing from the shared CLI.
- * @param {Object} options Plugin command paths.
+/** Parses one human-readable PR entry and validates its GitHub pull-request URL.
+ * @param {string} entry One blank-line-delimited `list_prs` entry.
+ * @returns {{title: string, url: string, linkLabel: string}} Title and safe clickable target, or empty link fields.
+ */
+function parsePrListingEntry(entry) {
+  const lines = entry.split(/\r?\n/);
+  const urlIndex = lines.findIndex((line) => line.startsWith("https://github.com/"));
+  if (urlIndex === -1) return { title: entry, url: "", linkLabel: "" };
+
+  const title = lines.slice(0, urlIndex).join("\n");
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(lines[urlIndex].trim());
+  } catch {
+    return { title, url: "", linkLabel: "" };
+  }
+  const pullPath = /^\/([^/]+)\/([^/]+)\/pull\/([1-9][0-9]*)\/?$/.exec(parsedUrl.pathname);
+  if (
+    parsedUrl.protocol !== "https:" ||
+    parsedUrl.hostname !== "github.com" ||
+    parsedUrl.username !== "" ||
+    parsedUrl.password !== "" ||
+    parsedUrl.search !== "" ||
+    parsedUrl.hash !== "" ||
+    !pullPath
+  ) {
+    return { title, url: "", linkLabel: "" };
+  }
+  return { title, url: parsedUrl.href, linkLabel: `${pullPath[1]}/${pullPath[2]}#${pullPath[3]}` };
+}
+
+/** Reads one bounded PR listing through its existing shell workflow command.
  * @param {string} directory Active workspace path.
- * @param {string[]} args `list_prs` audience and repository arguments.
- * @returns {Promise<string>} Human-readable output from `list_prs` without URL lines.
+ * @param {"review"|"babysit"} workflow Sidebar workflow name.
+ * @returns {Promise<string>} Human-readable output with PR target URL lines, scoped to the current folder.
  * @throws {Error} If the command fails or exceeds its timeout.
  */
-function readPrList(options, directory, args) {
-  const command = options?.listPrsCommand ?? "list_prs";
+function readPrList(directory, workflow) {
+  if (!Object.hasOwn(PR_LIST_COMMANDS, workflow)) return Promise.reject(new TypeError("Unsupported PR listing workflow"));
+  const command = PR_LIST_COMMANDS[workflow];
+  const script = `${command} --cwd`;
   return new Promise((resolve, reject) => {
     execFile(
-      command,
-      args,
+      "bash",
+      ["-lc", script, "pr-ledger-sidebar"],
       {
         cwd: directory,
         encoding: "utf8",
@@ -394,7 +455,7 @@ function readPrList(options, directory, args) {
       },
       (error, stdout) => {
         if (error) {
-          reject(new Error("list_prs command failed"));
+          reject(new Error(`${command} command failed`));
           return;
         }
         resolve(stdout);
