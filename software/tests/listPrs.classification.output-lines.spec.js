@@ -264,6 +264,21 @@ describe("list_prs — output shape", () => {
     `);
   });
 
+  it("omits URL lines with --no-url without changing --links or JSON output", () => {
+    const human = runCli(["--me=1", "--no-url"], [pullRequest(AWAITING_REVIEW)]);
+    expect(human.status).toBe(0);
+    expect(human.stdout).toContain("Retry token refresh on 401");
+    expect(human.stdout).not.toContain("https://");
+
+    const links = runCli(["--me=1", "--no-url", "--links"], [pullRequest(AWAITING_REVIEW)]);
+    expect(links.status).toBe(0);
+    expect(links.stdout.trim()).toBe("https://github.com/acme/api/pull/1");
+
+    const json = runCli(["--me=1", "--no-url", "--json"], [pullRequest(AWAITING_REVIEW)]);
+    expect(json.status).toBe(0);
+    expect(JSON.parse(json.stdout)[0].title).toBe("Retry token refresh on 401");
+  });
+
   it("prints a [draft] tag on the title line", () => {
     const { stdout } = runCli(["--me=1"], [pullRequest({ isDraft: true, checks: [PASSING_CHECK] })]);
     expect(stdout).toContain("🛑 [draft] syle/retry-token-refresh · Retry token refresh on 401");

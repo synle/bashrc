@@ -1,131 +1,101 @@
 import { describe, expect, it } from "vitest";
 import {
-  getLedgerRepos,
   parseGithubRepoRemote,
-  parseLedgerList,
-  parseLedgerLists,
+  parseRepoFolders,
+  parseWorktreeRepos,
+  splitPrListing,
 } from "../scripts/advanced/llm/opencode/pr-ledger-sidebar/model.mjs";
 
-function row(overrides = {}) {
-  return {
-    workflow: "review",
-    runId: "run-1",
-    url: "https://github.com/acme/widget-store/pull/42",
-    title: "Example PR",
-    author: "alice",
-    repo: "acme/widget-store",
-    number: 42,
-    status: "reviewing",
-    rank: 1,
-    rankReason: "Review requested",
-    updatedAt: "2026-12-14T20:00:00.000Z",
-    ...overrides,
-  };
-}
-
 describe("OpenCode PR ledger sidebar model", () => {
-  it("keeps active rows for the exact repository and ignores other repositories", () => {
-    const payload = {
-      schemaVersion: 2,
-      items: [
-        row({ number: 43, rank: 2, url: "https://github.com/acme/widget-store/pull/43" }),
-        row({ number: 46, status: "ranked", url: "https://github.com/acme/widget-store/pull/46" }),
-        row({ repo: "acme/other-store", number: 44, url: "https://github.com/acme/other-store/pull/44" }),
-        row({ number: 45, status: "complete", url: "https://github.com/acme/widget-store/pull/45" }),
-      ],
-    };
-    const actual = parseLedgerList(JSON.stringify(payload), "ACME/WIDGET-STORE");
-    expect(actual.map(({ number, status }) => ({ number, status }))).toMatchInlineSnapshot(`
+  it("splits CLI-rendered output into pull-request entries without changing their text", () => {
+    const actual = splitPrListing("first PR\nstatus line\n\nsecond PR\r\nstatus line\r\n");
+    expect(actual).toMatchInlineSnapshot(`
       [
-        {
-          "number": 43,
-          "status": "reviewing",
-        },
+        "first PR\\nstatus line",
+        "second PR\\r\\nstatus line",
       ]
     `);
   });
 
-  it("uses the explicit TDE repository scope only for TDE checkouts", () => {
-    expect([getLedgerRepos("LINKEDIN-CONTEXT/TDE-TOOL"), getLedgerRepos("acme/widget-store")]).toMatchInlineSnapshot(`
-      [
-        [
-          "linkedin-context/tde-tool",
-          "linkedin-multiproduct/tde-tool-docs",
-          "linkedin-multiproduct/tde-tool-ui",
-          "linkedin-multiproduct/tde-tool-backend",
-          "linkedin-multiproduct/tde-agent",
-          "linkedin-multiproduct/tde-grpc-proto-api",
-        ],
-        [
-          "acme/widget-store",
-        ],
-      ]
-    `);
-    expect(getLedgerRepos("linkedin-multiproduct/tde-tool-backend")).toEqual(getLedgerRepos("linkedin-context/tde-tool"));
+  it("returns no entries for empty output and rejects non-string input", () => {
+    expect(splitPrListing(" \n ")).toEqual([]);
+    expect(() => splitPrListing(null)).toThrow("must be a string");
   });
 
-  it("combines active rows from scoped repository results by full identity", () => {
-    const tdeToolRepo = "linkedin-context/tde-tool";
-    const backendRepo = "linkedin-multiproduct/tde-tool-backend";
-    const tdeToolRow = row({
-      repo: tdeToolRepo,
-      number: 98,
-      rank: 2,
-      url: "https://github.com/linkedin-context/tde-tool/pull/98",
-    });
-    const backendRow = row({
-      repo: backendRepo,
-      number: 4023,
-      rank: 1,
-      url: "https://github.com/linkedin-multiproduct/tde-tool-backend/pull/4023",
-    });
-    const actual = parseLedgerLists([
-      { repo: tdeToolRepo, raw: JSON.stringify({ schemaVersion: 2, items: [tdeToolRow, backendRow] }) },
-      { repo: backendRepo, raw: JSON.stringify({ schemaVersion: 2, items: [backendRow] }) },
-    ]);
-    expect(actual.map(({ repo, number }) => ({ repo, number }))).toMatchInlineSnapshot(`
-      [
-        {
-          "number": 4023,
-          "repo": "linkedin-multiproduct/tde-tool-backend",
-        },
-        {
-          "number": 98,
-          "repo": "linkedin-context/tde-tool",
-        },
-      ]
-    `);
-  });
-
-  it("rejects malformed multi-repository response bundles", () => {
-    expect(() => parseLedgerLists(null)).toThrow("must be an array");
-    expect(() => parseLedgerLists([null])).toThrow("repo and raw JSON");
-  });
-
-  it("parses supported GitHub remotes into full repository identities", () => {
+  it("parses supported GitHub remotes into normalized repository identities", () => {
     expect([
       parseGithubRepoRemote("https://github.com/Acme/Widget-Store.git"),
       parseGithubRepoRemote("git@github.com:acme/widget-store.git"),
       parseGithubRepoRemote("ssh://git@github.com/acme/widget-store.git"),
-      parseGithubRepoRemote("ssh://org-127256988@github.com:linkedin-multiproduct/tde-insights.git"),
+      parseGithubRepoRemote("ssh://org-127256988@github.com:acme/widget-store.git"),
       parseGithubRepoRemote("https://example.com/acme/widget-store.git"),
     ]).toMatchInlineSnapshot(`
       [
         "acme/widget-store",
         "acme/widget-store",
         "acme/widget-store",
-        "linkedin-multiproduct/tde-insights",
+        "acme/widget-store",
         undefined,
       ]
     `);
   });
 
-  it("rejects malformed JSON and links that do not match a GitHub PR identity", () => {
-    const repo = "acme/widget-store";
-    expect(() => parseLedgerList("not-json", repo)).toThrow("valid JSON");
-    const externalLink = { schemaVersion: 2, items: [row({ url: "javascript:alert(1)" })] };
-    expect(() => parseLedgerList(JSON.stringify(externalLink), repo)).toThrow("allowed GitHub link");
-    const mismatchedPr = { schemaVersion: 2, items: [row({ url: "https://github.com/acme/widget-store/pull/43" })] };
-    expect(() => parseLedgerList(JSON.stringify(mismatchedPr), repo)).toThrow("allowed GitHub PR link");
+  it("normalizes repository registrations from the local ledger", () => {
+    const actual = parseRepoFolders(
+      JSON.stringify({
+        schemaVersion: 3,
+        items: [{ path: "/workspace/widget-store", repo: "Acme/Widget-Store" }],
+      }),
+    );
+    expect(actual).toMatchInlineSnapshot(`
+      [
+        {
+          "path": "/workspace/widget-store",
+          "repo": "acme/widget-store",
+        },
+      ]
+    `);
+  });
+
+  it("rejects malformed repository registrations", () => {
+    expect(() => parseRepoFolders("not-json")).toThrow("valid JSON");
+    expect(() => parseRepoFolders(JSON.stringify({ schemaVersion: 2, items: [] }))).toThrow("schemaVersion 3");
+    expect(() =>
+      parseRepoFolders(JSON.stringify({ schemaVersion: 3, items: [{ path: "../widget-store", repo: "acme/widget-store" }] })),
+    ).toThrow("invalid path or repository identity");
+  });
+
+  it("finds unique worktree repositories inside the active workspace", () => {
+    const actual = parseWorktreeRepos(
+      JSON.stringify([
+        { worktree_path: "/workspace/zeta", org: "Acme", repo: "Zeta" },
+        { worktree_path: "/outside/store", org: "acme", repo: "outside" },
+        { worktree_path: "/workspace/alpha", org: "Acme", repo: "Alpha" },
+        { worktree_path: "/workspace/alpha", org: "Acme", repo: "Alpha" },
+        { worktree_path: "/workspace/ignored", org: "invalid org", repo: "store" },
+      ]),
+      "/workspace",
+    );
+    expect(actual).toMatchInlineSnapshot(`
+      [
+        {
+          "path": "/workspace/alpha",
+          "repo": "acme/alpha",
+        },
+        {
+          "path": "/workspace/zeta",
+          "repo": "acme/zeta",
+        },
+      ]
+    `);
+  });
+
+  it("rejects malformed worktree inventories and relative workspace paths", () => {
+    expect(() => parseWorktreeRepos("not-json", "/workspace")).toThrow("valid JSON");
+    expect(() => parseWorktreeRepos("{}", "/workspace")).toThrow("must be an array");
+    expect(() => parseWorktreeRepos("[]", "workspace")).toThrow("must be absolute");
+    expect(() => parseWorktreeRepos(JSON.stringify([{ worktree_path: "relative" }]), "/workspace")).toThrow(
+      "invalid worktree_path",
+    );
   });
 });

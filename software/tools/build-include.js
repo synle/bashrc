@@ -6,9 +6,7 @@
  * New feature colors belong in both foundations and app marker bindings, never in a second script-local palette.
  * See theme/README.md for the authoritative workflow; baseline/audit evidence is not a regeneration target.
  *
- * Supports two modes:
- *
- * 1. Auto mode (file path markers) - no config needed:
+ * Supports file-path markers that load their source automatically:
  *    When the marker key looks like a file path (contains "/" or ends with a known extension),
  *    the content is read from that path automatically.
  *      # BEGIN path/to/file.sh
@@ -22,9 +20,6 @@
  *      // BEGIN path/to/file.js
 
 // END path/to/file.js
- *
- * 2. Config mode (INCLUSIONS array):
- *    For non-file-path keys or when transforms are needed.
  *
  * Comment prefix is auto-detected from the target file extension:
  *   .md   -> "<!--" (with " -->" suffix on END marker)
@@ -592,35 +587,9 @@ if (typeof module !== "undefined" && require.main !== module) {
   // ---- CLI entry point ----
   const { execFileSync } = require("child_process");
 
-  /**
-   * Explicit inclusions for keys that aren't file paths or need transforms.
-   * Each entry: { targets, key, source, transform?, commentPrefix?, commentSuffix? }
-   */
-  const INCLUSIONS = [
-    {
-      targets: ["software/scripts/advanced/llm/opencode/pr-ledger-sidebar/tui.tsx"],
-      key: "pr-ledger-status-inline",
-      source: "software/scripts/advanced/llm/opencode/pr-ledger-sidebar/status.common.cjs",
-      transform: (content) => {
-        const begin = "/* BEGIN CJS EXPORTS */";
-        const end = "/* END CJS EXPORTS */";
-        const beginIndex = content.indexOf(begin);
-        const endIndex = content.indexOf(end, beginIndex);
-        if (beginIndex === -1 || endIndex === -1) throw new Error("PR status helper is missing its CJS export boundaries");
-        return `${content.slice(0, beginIndex).trimEnd()}\n${content.slice(endIndex + end.length).trimStart()}`;
-      },
-    },
-  ];
-
   // Check for --clean mode
   const isCleanMode = process.argv.includes("--clean");
   const modeName = isCleanMode ? "clean-include" : "build-include";
-
-  // Build a lookup from key -> inclusion config
-  const inclusionsByKey = new Map();
-  for (const inc of INCLUSIONS) {
-    inclusionsByKey.set(inc.key, inc);
-  }
 
   // Determine target files: CLI args (excluding flags) or auto-scan git-tracked *.sh and *.md files
   const cliTargets = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
@@ -642,7 +611,6 @@ if (typeof module !== "undefined" && require.main !== module) {
       });
     }
   }
-  const inclusionTargets = INCLUSIONS.flatMap((inc) => inc.targets);
   // Active themes also participate before Git staging; foundation inputs and archived evidence never do.
   const themeTargets = fs
     .readdirSync(THEME_SOURCE_FOLDER)
@@ -652,16 +620,14 @@ if (typeof module !== "undefined" && require.main !== module) {
   const excludedTargetFolders = ["software/scripts/advanced/llm/_common/v1", "software/scripts/advanced/llm/_common/v2"].map(
     (folder) => path.resolve(__dirname, "../..", folder) + path.sep,
   );
-  const targetFiles = (cliTargets.length > 0 ? cliTargets : [...new Set([...themeTargets, ...trackedFiles, ...inclusionTargets])]).filter(
-    (target) => {
-      // Resolve filesystem aliases (including macOS /var -> /private/var) before matching folder boundaries.
-      const resolved = fs.existsSync(target) ? fs.realpathSync(target) : path.resolve(target);
-      const themeRoot = path.dirname(THEME_SOURCE_FOLDER) + path.sep;
-      if (resolved.startsWith(themeRoot) && !resolved.startsWith(THEME_SOURCE_FOLDER + path.sep)) return false;
-      if (path.dirname(resolved) === THEME_SOURCE_FOLDER && path.basename(resolved).startsWith("_")) return false;
-      return !excludedTargetFolders.some((folder) => resolved.startsWith(folder));
-    },
-  );
+  const targetFiles = (cliTargets.length > 0 ? cliTargets : [...new Set([...themeTargets, ...trackedFiles])]).filter((target) => {
+    // Resolve filesystem aliases (including macOS /var -> /private/var) before matching folder boundaries.
+    const resolved = fs.existsSync(target) ? fs.realpathSync(target) : path.resolve(target);
+    const themeRoot = path.dirname(THEME_SOURCE_FOLDER) + path.sep;
+    if (resolved.startsWith(themeRoot) && !resolved.startsWith(THEME_SOURCE_FOLDER + path.sep)) return false;
+    if (path.dirname(resolved) === THEME_SOURCE_FOLDER && path.basename(resolved).startsWith("_")) return false;
+    return !excludedTargetFolders.some((folder) => resolved.startsWith(folder));
+  });
   if (!isCleanMode) {
     // Validate every active template before any file is rewritten; unknown roles must never become silent omissions.
     for (const target of targetFiles.filter((file) => path.resolve(file).startsWith(THEME_SOURCE_FOLDER + path.sep))) {
@@ -693,33 +659,24 @@ if (typeof module !== "undefined" && require.main !== module) {
       } else {
         // Build mode: replace block content with source
         let sourceContent;
+        if (!isFilePath(key)) continue;
 
-        const inc = inclusionsByKey.get(key);
-        if (inc) {
-          // Config mode: use explicit inclusion
-          sourceContent = fs.readFileSync(inc.source, "utf8");
-          if (inc.transform) sourceContent = inc.transform(sourceContent);
-        } else if (isFilePath(key)) {
-          // Auto mode: key is the file path
-          if (!fs.existsSync(key)) {
-            // Fallback: render the raw content already between the markers
-            sourceContent = getRawBlockContent(content, key, commentPrefix, commentSuffix);
-            if (sourceContent === null) {
-              console.log(`>> Source file not found: ${key} (referenced in ${target}), skipping`);
-              continue;
-            }
-            console.log(`>> Source file not found: ${key} (referenced in ${target}), keeping raw content`);
-          } else {
-            sourceContent = autoTransform(fs.readFileSync(key, "utf8"), key, target);
-            // only add metadata header for shell targets (# comments are invalid in JS/TS)
-            if (/\.(sh|bash|zsh)$/.test(path.extname(target).toLowerCase())) {
-              const meta = sourceMetadataHeader(key, sourceContent);
-              if (meta) sourceContent = meta + "\n" + sourceContent.trim();
-            }
+        // Auto mode: key is the file path
+        if (!fs.existsSync(key)) {
+          // Fallback: render the raw content already between the markers
+          sourceContent = getRawBlockContent(content, key, commentPrefix, commentSuffix);
+          if (sourceContent === null) {
+            console.log(`>> Source file not found: ${key} (referenced in ${target}), skipping`);
+            continue;
           }
+          console.log(`>> Source file not found: ${key} (referenced in ${target}), keeping raw content`);
         } else {
-          // Unknown key, not a file path, no config — skip
-          continue;
+          sourceContent = autoTransform(fs.readFileSync(key, "utf8"), key, target);
+          // only add metadata header for shell targets (# comments are invalid in JS/TS)
+          if (/\.(sh|bash|zsh)$/.test(path.extname(target).toLowerCase())) {
+            const meta = sourceMetadataHeader(key, sourceContent);
+            if (meta) sourceContent = meta + "\n" + sourceContent.trim();
+          }
         }
 
         replaced = replaceBlock(content, key, sourceContent, commentPrefix, commentSuffix);

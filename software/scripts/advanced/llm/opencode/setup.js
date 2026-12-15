@@ -337,6 +337,7 @@ async function _writeOpencodeCliConfig(configHome = getLLMConfigHome(), isWindow
     package: ledgerPluginPath,
     options: {
       ledgerCommand: path.join(BASE_HOMEDIR_LINUX, ".local/bin/pr_ledger"),
+      listPrsCommand: path.join(BASE_HOMEDIR_LINUX, ".local/bin/list_prs"),
       ledgerRoot: LLM_SHARED_ROOT_FOLDER,
     },
   });

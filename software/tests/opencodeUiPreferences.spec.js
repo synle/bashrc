@@ -76,6 +76,7 @@ describe("OpenCode 2 CLI settings", () => {
           "options": {
             "ledgerCommand": "/mock/home/.local/bin/pr_ledger",
             "ledgerRoot": "/mock/home/_extra/ai_llm",
+            "listPrsCommand": "/mock/home/.local/bin/list_prs",
           },
           "package": "/mock/home/_extra/ai_llm/plugins/sy-pr-ledger-sidebar",
         },

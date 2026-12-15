@@ -5,111 +5,25 @@
 import { execFile } from "child_process";
 import { For, createSignal } from "solid-js";
 import { Plugin } from "@opencode/plugin/tui";
-import { parseGithubRepoRemote, parseLedgerLists, parseRepoFolders, parseWorktreeRepos, selectSidebarRows } from "./model.mjs";
-
-// BEGIN pr-ledger-status-inline
-// Shared PR status labels and logic, inlined into the OpenCode TUI.
-
-const REASON_ICONS = Object.freeze({
-  CHANGES_REQUESTED: "🗣️",
-  MERGE_CONFLICT: "⚔️",
-  CI_FAILED: "💥",
-  BUILD_RUNNING: "🔨",
-  AWAITING_REVIEW: "⏳",
-  BEHIND_BASE: "🔄",
-  READY: "🚀",
-  READY_WITH_COMMENTS: "💬",
-  PLACEHOLDER: "▫",
-  DRAFT: "🛑",
-  UNKNOWN: "❓",
-});
-const REASON_TAGS = Object.freeze({
-  CHANGES_REQUESTED: "[rejected]",
-  MERGE_CONFLICT: "[conflict]",
-  CI_FAILED: "[ci-failed]",
-  BEHIND_BASE: "[behind]",
-  PLACEHOLDER: "[placeholder]",
-  DRAFT: "[draft]",
-});
-const RUNNING_SUFFIX = "…";
-const AUTO_MERGE_TAG = "[auto-merge]";
-const BLOCKED_REASON_KEYS = Object.freeze(["CHANGES_REQUESTED", "MERGE_CONFLICT", "CI_FAILED"]);
-const BLOCKED_TAGS = new Set(BLOCKED_REASON_KEYS.map((key) => REASON_TAGS[key]));
-
-/** Selects the highest-priority reason for one classified pull request.
- * @param {Object} state Verified lifecycle, check, review, and thread facts.
- * @returns {string} The shared reason key.
- */
-function reasonKeyFor(state) {
-  if (state.placeholder) return "PLACEHOLDER";
-  if (state.draft) return "DRAFT";
-  if (state.changesRequested) return "CHANGES_REQUESTED";
-  if (state.conflicted) return "MERGE_CONFLICT";
-  if (state.ciFailed) return "CI_FAILED";
-  if (state.running > 0) return "BUILD_RUNNING";
-  if (!state.approved) return "AWAITING_REVIEW";
-  if (state.behind) return "BEHIND_BASE";
-  if (state.openThreads > 0) return "READY_WITH_COMMENTS";
-  return "READY";
-}
-
-/** Maps one ledger snapshot and PR title to the shared status reason.
- * @param {Object|null} snapshot Verified current-head metadata, when available.
- * @param {string} [title=""] PR title used to detect placeholders and WIP drafts.
- * @returns {{key: string, icon: string, tag: string}} The shared icon and tag.
- */
-function getPrStatus(snapshot, title = "") {
-  const placeholder = /\bplaceholder\b/i.test(title);
-  const draft = Boolean(snapshot?.isDraft) || /\b(?:wip|do not merge|dnm)\b/i.test(title);
-  if (!snapshot && !placeholder && !draft) return { key: "UNKNOWN", icon: REASON_ICONS.UNKNOWN, tag: "" };
-  const key = reasonKeyFor({
-    placeholder,
-    draft,
-    changesRequested: snapshot?.reviewDecision === "CHANGES_REQUESTED",
-    conflicted: snapshot?.mergeable === "CONFLICTING",
-    ciFailed: snapshot?.ciState === "FAILING",
-    running: snapshot?.ciState === "PENDING" ? 1 : 0,
-    approved: snapshot?.reviewDecision === "APPROVED",
-    behind: false,
-    openThreads: snapshot?.unresolvedThreads ?? 0,
-  });
-  return { key, icon: REASON_ICONS[key], tag: REASON_TAGS[key] ?? "" };
-}
-// END pr-ledger-status-inline
+import { parseGithubRepoRemote, parseRepoFolders, parseWorktreeRepos, splitPrListing } from "./model.mjs";
 
 const REFRESH_INTERVAL_MS = 15000;
 const LEDGER_TIMEOUT_MS = 8000;
+/** Bounds the runtime of GitHub searches and PR enrichment. */
+const PR_LIST_TIMEOUT_MS = 30000;
 const LEDGER_MAX_OUTPUT_BYTES = 524288;
-const MAX_ROWS = 8;
-
-function _getCleanPrTitle(rawTitle = "", repoName = "") {
-  let title = String(rawTitle ?? "");
-
-  if (repoName) {
-    const escapedRepo = String(repoName).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    title = title.replace(new RegExp(escapedRepo, "gi"), "");
-  }
-
-  let seenWip = false;
-  return title
-    .replace(/DO NOT MERGE/gi, "wip")
-    .replace(/\bwip\b/gi, () => (seenWip ? "" : ((seenWip = true), "wip")))
-    .replace(/\[\s*\]/g, "")
-    .replace(/["'\-·:]+/g, "-")
-    .replace(/[-–—]+/g, "-")
-    .replace(/\s*-\s*/g, " - ")
-    .replace(/[-][ ]+[-]/g, "-")
-    .replace(/^(?:\s*-\s*)+|(?:\s*-\s*)+$/g, "")
-    .replace(/\s{2,}/g, " ")
-    .trim();
-}
+/** Maximum PR entries shown before the expand link appears. */
+const MAX_VISIBLE_PRS = 8;
+/** Divider displayed around the expandable PR count. */
+const MORE_PR_DIVIDER = "==============";
 
 /** Registers a collapsed-by-default PR accordion and refreshes it without blocking rendering. */
 export default Plugin.define({
   id: "sy-pr-ledger-sidebar",
   setup(context) {
-    const [rows, setRows] = createSignal([]);
-    const [message, setMessage] = createSignal("Loading PR ledger");
+    const [reviewOutput, setReviewOutput] = createSignal("");
+    const [babysitOutput, setBabysitOutput] = createSignal("");
+    const [message, setMessage] = createSignal("Loading PR listings");
     const [ledgerExpanded, setLedgerExpanded] = createSignal(true);
     const [ledgerScope, setLedgerScope] = createSignal({
       pwd: "",
@@ -120,16 +34,10 @@ export default Plugin.define({
       scanPending: false,
       error: "",
     });
-    const [reviewDiagnostics, setReviewDiagnostics] = createSignal({ pwd: "", found: [], visible: [] });
     const [reviewExpanded, setReviewExpanded] = createSignal(false);
     const [babysitExpanded, setBabysitExpanded] = createSignal(false);
-    const [currentUser, setCurrentUser] = createSignal("");
     let disposed = false;
     let refreshInFlight = false;
-
-    void readCurrentGithubLogin().then((login) => {
-      if (!disposed) setCurrentUser(login);
-    });
 
     /** Skips overlapping repository scans while keeping the sidebar refresh interval. */
     async function refresh() {
@@ -147,8 +55,9 @@ export default Plugin.define({
       const location = context.location ?? context.data.location.default();
       const directory = location?.directory;
       if (!directory) {
-        setRows([]);
-        setMessage("Open a GitHub repository to view its PR ledger");
+        setReviewOutput("");
+        setBabysitOutput("");
+        setMessage("Open a GitHub repository to view its PR listings");
         setLedgerScope({
           pwd: "unavailable",
           lookupPath: "",
@@ -158,14 +67,13 @@ export default Plugin.define({
           scanPending: false,
           error: "",
         });
-        setReviewDiagnostics({ pwd: "", found: [], visible: [] });
         return;
       }
       const previousScope = ledgerScope();
       const retainPrevious = previousScope.pwd === directory && previousScope.registrations.length > 0;
       if (!retainPrevious) {
-        setRows([]);
-        setReviewDiagnostics({ pwd: directory, found: [], visible: [] });
+        setReviewOutput("");
+        setBabysitOutput("");
         setMessage("Scanning repositories for this workspace");
       }
       setLedgerScope({
@@ -191,35 +99,28 @@ export default Plugin.define({
         setLedgerScope({ pwd: directory, ...stableDiscovery, scanPending: false, error: "" });
         const repos = stableDiscovery.registrations.map((registration) => registration.repo);
         if (repos.length === 0) {
-          setRows([]);
+          setReviewOutput("");
+          setBabysitOutput("");
           setMessage("No GitHub repositories detected under this workspace");
           return;
         }
-        const [reviewRaw, babysitRaw] = await Promise.all([
-          readLedger(context.options, directory, repos, "review"),
-          readLedger(context.options, directory, repos, "babysit"),
+        const [reviewListing, babysitListing] = await Promise.all([
+          readPrList(context.options, directory, ["--no-url", "--me=0", ...repos]),
+          readPrList(context.options, directory, ["--no-url", "--me=1", "--all", ...repos]),
         ]);
         if (disposed) return;
-        const ledgerRows = parseLedgerLists(
-          [
-            { repo: repos, raw: reviewRaw },
-            { repo: repos, raw: babysitRaw },
-          ],
-          { includeInactive: true },
-        );
-        const visibleRows = selectSidebarRows(ledgerRows, currentUser());
-        const reviewIds = (items) => [...new Set(items.filter((row) => row.workflow === "review").map((row) => row.repo + "#" + row.number))].sort();
-        setReviewDiagnostics({ pwd: directory, found: reviewIds(ledgerRows), visible: reviewIds(visibleRows) });
-        setRows(visibleRows);
+        setReviewOutput(reviewListing);
+        setBabysitOutput(babysitListing);
         const scopeLabel = stableDiscovery.scanWarning ? "registered repositories" : "scanned repositories";
-        setMessage(visibleRows.length === 0 ? `No eligible PR work for ${scopeLabel}` : "");
+        const noListings = reviewListing.trim().length === 0 && babysitListing.trim().length === 0;
+        setMessage(noListings ? `No eligible PR work for ${scopeLabel}` : "");
       } catch {
         if (!disposed) {
-          setMessage("Ledger unavailable; showing the last successful read");
+          setMessage("PR listing unavailable; showing the last successful read");
           setLedgerScope((current) => ({
             ...current,
             scanPending: false,
-            error: "Repository lookup failed; showing last successful scope",
+            error: "Repository lookup or PR listing failed; showing last successful scope",
           }));
         }
       }
@@ -230,7 +131,8 @@ export default Plugin.define({
     const unregister = context.ui.slot({
       append: "sidebar.content",
       render: () => {
-        const currentRows = rows();
+        const currentReviewOutput = reviewOutput();
+        const currentBabysitOutput = babysitOutput();
         const currentMessage = message();
         const headerForeground = context.theme.text.base;
         const foreground = context.themeMode === "dark" ? "#ccc" : "#666";
@@ -240,8 +142,6 @@ export default Plugin.define({
         const repoCount = currentScope.registrations.length;
         const ledgerCount = repoCount === 0 ? "" : " (" + repoCount + " repo" + (repoCount === 1 ? "" : "s") + ")";
         const ledgerLabel = (ledgerExpanded() ? "▼ " : "▶ ") + "PR Ledger" + ledgerCount;
-        const reviewRows = currentRows.filter((row) => row.workflow === "review");
-        const babysitRows = currentRows.filter((row) => row.workflow === "babysit");
         const renderLedgerSection = () => (
           <box flexDirection="column">
             <box onMouseDown={() => setLedgerExpanded((value) => !value)}>
@@ -283,62 +183,32 @@ export default Plugin.define({
             ) : null}
           </box>
         );
-        const renderSection = (title, sectionRows, isExpanded, setIsExpanded) => {
-          const repoCount = new Set(sectionRows.map((row) => row.repo)).size;
-          const prLabel = sectionRows.length === 1 ? "PR" : "PRs";
-          const repoLabel = repoCount === 1 ? "repo" : "repos";
-          const counts =
-            sectionRows.length === 0 ? "" : " (" + sectionRows.length + " " + prLabel + ") (" + repoCount + " " + repoLabel + ")";
-          const label = (isExpanded ? "▼ " : "▶ ") + title + counts;
+        const renderSection = (title, listing, isExpanded, setIsExpanded) => {
+          const entries = splitPrListing(listing);
+          const hasMore = entries.length > MAX_VISIBLE_PRS;
+          const visibleEntries = isExpanded ? entries : entries.slice(0, MAX_VISIBLE_PRS);
+          const label = (isExpanded ? "▼ " : "▶ ") + title + " (" + entries.length + " PR" + (entries.length === 1 ? "" : "s") + ")";
           return (
             <box flexDirection="column">
               <box onMouseDown={() => setIsExpanded((value) => !value)}>
                 <text fg={headerForeground}>{label}</text>
               </box>
-              {isExpanded ? (
-                <box flexDirection="column">
-                  <For each={sectionRows.slice(0, MAX_ROWS)}>
-                    {(row) => {
-                      const login = currentUser();
-                      const author = login && row.author.toLowerCase() === login.toLowerCase() ? "" : row.author + " · ";
-                      const repoName = row.repo.slice(row.repo.indexOf("/") + 1);
-                      const cleanedPrTitle = _getCleanPrTitle(row.title, repoName);
-                      const status = getPrStatus(row.snapshot, row.title);
-                      const snapshotText = row.snapshot
-                        ? `${row.snapshot.reviewDecision} · CI ${row.snapshot.ciState} · ${row.snapshot.mergeable} · ${row.snapshot.unresolvedThreads} unresolved · ${row.snapshot.headSha.slice(0, 7)} · checked ${row.snapshot.checkedAt}`
-                        : "Feedback status unknown";
-                      return (
-                        <box flexDirection="column">
-                          <box>
-                            <text
-                              fg={linkForeground}
-                              onMouseDown={() => openPrLink(row.url, () => setMessage("Could not open browser; retry the PR number"))}
-                            >
-                              - {row.repo + "#" + row.number}
-                              {" · "}
-                              {cleanedPrTitle}
-                            </text>
-                          </box>
-                          <box>
-                            <text fg={foreground}>{author + row.status + " · " + status.icon + (status.tag ? " " + status.tag : "")}</text>
-                          </box>
-                          <box>
-                            <text fg={mutedForeground}>{snapshotText}</text>
-                          </box>
-                          <box>{row.rankReason ? <text fg={mutedForeground}>{row.rankReason}</text> : null}</box>
-
-                          <box>
-                            <text fg={mutedForeground}>###===========================###</text>
-                          </box>
-                        </box>
-                      );
-                    }}
-                  </For>
-                  {sectionRows.length > MAX_ROWS ? (
-                    <text fg={foreground}>{"+" + (sectionRows.length - MAX_ROWS) + " more PRs"}</text>
-                  ) : null}
-                </box>
-              ) : null}
+              <box flexDirection="column">
+                {visibleEntries.length > 0 ? (
+                  <text fg={foreground}>{visibleEntries.join("\n\n")}</text>
+                ) : (
+                  <text fg={mutedForeground}>No matching PRs</text>
+                )}
+                {hasMore ? (
+                  <box flexDirection="column">
+                    <text fg={mutedForeground}>{MORE_PR_DIVIDER}</text>
+                    <text fg={linkForeground} onMouseDown={() => setIsExpanded((value) => !value)}>
+                      {isExpanded ? "Show fewer PRs <=" : "+" + (entries.length - MAX_VISIBLE_PRS) + " more PRs =>"}
+                    </text>
+                    <text fg={mutedForeground}>{MORE_PR_DIVIDER}</text>
+                  </box>
+                ) : null}
+              </box>
             </box>
           );
         };
@@ -346,12 +216,10 @@ export default Plugin.define({
           <box flexDirection="column">
             {renderLedgerSection()}
             {currentMessage ? <text fg={foreground}>{currentMessage}</text> : null}
-            {currentRows.length > 0 ? (
-              <box flexDirection="column">
-                {renderSection("PR Review", reviewRows, reviewExpanded(), setReviewExpanded)}
-                {renderSection("PR Babysit", babysitRows, babysitExpanded(), setBabysitExpanded)}
-              </box>
-            ) : null}
+            <box flexDirection="column">
+              {renderSection("PR Review", currentReviewOutput, reviewExpanded(), setReviewExpanded)}
+              {renderSection("PR Babysit", currentBabysitOutput, babysitExpanded(), setBabysitExpanded)}
+            </box>
           </box>
         );
       },
@@ -427,20 +295,35 @@ function execFileText(command, args, options = {}) {
   });
 }
 
-/** Reads the authenticated GitHub login for local author labeling. */
-function readCurrentGithubLogin() {
-  return new Promise((resolve) => {
-    execFile("gh", ["api", "user", "--jq", ".login"], { encoding: "utf8", maxBuffer: 16384, timeout: 5000 }, (error, stdout) =>
-      resolve(error ? "" : stdout.trim()),
+/** Reads a bounded, explicitly scoped PR listing from the shared CLI.
+ * @param {Object} options Plugin command paths.
+ * @param {string} directory Active workspace path.
+ * @param {string[]} args `list_prs` audience and repository arguments.
+ * @returns {Promise<string>} Human-readable output from `list_prs` without URL lines.
+ * @throws {Error} If the command fails or exceeds its timeout.
+ */
+function readPrList(options, directory, args) {
+  const command = options?.listPrsCommand ?? "list_prs";
+  return new Promise((resolve, reject) => {
+    execFile(
+      command,
+      args,
+      {
+        cwd: directory,
+        encoding: "utf8",
+        env: { ...process.env, NO_COLOR: "1" },
+        maxBuffer: LEDGER_MAX_OUTPUT_BYTES,
+        timeout: PR_LIST_TIMEOUT_MS,
+      },
+      (error, stdout) => {
+        if (error) {
+          reject(new Error("list_prs command failed"));
+          return;
+        }
+        resolve(stdout);
+      },
     );
   });
-}
-
-/** Reads a bounded workflow slice for every selected repository through the ledger CLI. */
-function readLedger(options, directory, repos, workflow) {
-  const filters = workflow === "review" ? ["--incomplete", "--recent-complete", "5"] : ["--incomplete"];
-  const repoOptions = repos.flatMap((repo) => ["--repo", repo]);
-  return runLedger(options, directory, ["list", ...repoOptions, "--workflow", workflow, ...filters, "--json"]);
 }
 
 /** Runs one local ledger command with bounded output and a timeout. */
@@ -470,46 +353,3 @@ function runLedger(options, directory, args) {
   });
 }
 
-/**
- * Opens a validated GitHub pull request in the host browser without a shell.
- * @param {string} url - The GitHub pull request URL.
- * @param {() => void} onFailure - Called when the URL is unsafe or browser launch fails.
- * @returns {void} Starts the platform browser opener.
- */
-function openPrLink(url, onFailure) {
-  let parsedUrl;
-  try {
-    parsedUrl = new URL(url);
-  } catch {
-    onFailure();
-    return;
-  }
-  const prPath = parsedUrl.pathname.match(/^\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/[1-9][0-9]*$/);
-  if (
-    parsedUrl.protocol !== "https:" ||
-    parsedUrl.hostname !== "github.com" ||
-    parsedUrl.username ||
-    parsedUrl.password ||
-    parsedUrl.search ||
-    parsedUrl.hash ||
-    !prPath
-  ) {
-    onFailure();
-    return;
-  }
-  const options = { timeout: 10000, windowsHide: true };
-  if (process.platform === "win32") {
-    execFile("cmd.exe", ["/c", "start", "", url], options, (error) => {
-      if (error) onFailure();
-    });
-    return;
-  }
-  const command = process.platform === "darwin" ? "open" : process.platform === "linux" ? "xdg-open" : undefined;
-  if (!command) {
-    onFailure();
-    return;
-  }
-  execFile(command, [url], options, (error) => {
-    if (error) onFailure();
-  });
-}

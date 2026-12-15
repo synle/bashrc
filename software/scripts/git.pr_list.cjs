@@ -53,7 +53,7 @@
  *   `<branch> · <title>` — the
  *   handle every local command takes, and render-only (JSON keeps `title`
  *   clean and carries `headRefName` on its own).
- *   The URL line stays bare — callers parse it.
+ *   The URL line stays bare — callers parse it. `--no-url` omits it from human output.
  *   `--verbose`    : adds a third metadata line (timestamp · signal · status).
  *   `--links`      : just the URLs, one per line — paste-clean for other tools.
  *   `--json`       : the full enriched rows as JSON.
@@ -68,6 +68,7 @@
  *   --cwd               scope to git repos at/below the current folder
  *   --verbose, -v       add the per-PR metadata line
  *   --links             print only URLs (implies no color)
+ *   --no-url            omit URL lines from human output
  *   --json              print the enriched rows as JSON
  *   --me=<0|1>          1 = only your PRs, 0 = everyone but you, omitted = everyone
  *   --author=<login>    whose PRs to list (wins over --me)
@@ -144,6 +145,7 @@ function isTruthy(value) {
  * @property {boolean} useCwd      Scope to repos at/below the current folder.
  * @property {boolean} asJson      Emit JSON instead of the human layout.
  * @property {boolean} linksOnly   Emit only URLs.
+ * @property {boolean} omitUrl     Omit URL lines from human output.
  * @property {boolean} verbose     Add the per-PR metadata line.
  * @property {boolean} activity    Include activity timestamps for scheduler consumers.
  * @property {boolean|null} mine   True = only mine, false = everyone but me, null = everyone.
@@ -168,6 +170,7 @@ function parseArgs(argv) {
     useCwd: false,
     asJson: false,
     linksOnly: false,
+    omitUrl: false,
     verbose: false,
     activity: false,
     mine: null,
@@ -195,6 +198,8 @@ function parseArgs(argv) {
       opts.asJson = true;
     } else if (lower === `--links`) {
       opts.linksOnly = true;
+    } else if (lower === `--no-url`) {
+      opts.omitUrl = true;
     } else if (lower === `--verbose` || lower === `-v`) {
       opts.verbose = true;
     } else if (lower === `--activity`) {
@@ -991,7 +996,8 @@ function render(rows, opts, color, showAuthors = false, me = ``) {
     const body = parts.join(` `);
     const title = color ? `${titleColorFor(row.signal, row.isPlaceholder)}${body}${ANSI.reset}${running}` : `${body}${running}`;
 
-    const lines = [title, formatLink(row.url, color)];
+    const lines = [title];
+    if (!opts.omitUrl) lines.push(formatLink(row.url, color));
     if (opts.verbose) {
       const when = `${row.createdAt.replace(`T`, ` `).replace(`Z`, ``).slice(0, 16)}`;
       lines.push(`${when} (${row.ageDays}d) · ${row.signal} ${row.status}`);
@@ -1075,6 +1081,7 @@ async function main() {
   const scanLines = [`>>> scanning ${scanScope} for open ${describeAudience(opts, author)} PRs:`];
   if (repos.length > 0) scanLines.push(``, ...repos.map((repo) => `- ${repo}`));
   infoBlock(scanLines, { trailingBlankLine: true });
+  info(LINE_BREAK_EQUAL);
 
   const hits = searchPrs(author, opts.limit, repos);
   if (hits.length === 0) {
