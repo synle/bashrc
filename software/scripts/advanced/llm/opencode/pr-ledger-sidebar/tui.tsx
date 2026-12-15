@@ -18,9 +18,9 @@ export default Plugin.define({
   setup(context) {
     const [rows, setRows] = createSignal([]);
     const [message, setMessage] = createSignal("Loading PR ledger");
-    const [expanded, setExpanded] = createSignal(false);
+    const [reviewExpanded, setReviewExpanded] = createSignal(false);
+    const [babysitExpanded, setBabysitExpanded] = createSignal(false);
     const [currentUser, setCurrentUser] = createSignal("");
-    const foreground = context.theme.text.base;
     let disposed = false;
 
     void readCurrentGithubLogin().then((login) => {
@@ -53,42 +53,59 @@ export default Plugin.define({
       render: () => {
         const currentRows = rows();
         const currentMessage = message();
-        const isExpanded = expanded();
-        const label = (isExpanded ? "▼" : "▶") + " PR Review / Babysit (" + currentRows.length + ")";
+        const foreground = context.theme.text.base;
+        const linkForeground = context.theme.text.action.primary.base;
+        const reviewRows = currentRows.filter((row) => row.workflow === "review");
+        const babysitRows = currentRows.filter((row) => row.workflow === "babysit");
+        const renderSection = (title, sectionRows, isExpanded, setIsExpanded) => {
+          const repoCount = new Set(sectionRows.map((row) => row.repo)).size;
+          const prLabel = sectionRows.length === 1 ? "PR" : "PRs";
+          const repoLabel = repoCount === 1 ? "Repo" : "Repos";
+          const label =
+            (isExpanded ? "▼ " : "▶ ") + title + " (" + sectionRows.length + " " + prLabel + ") (" + repoCount + " " + repoLabel + ")";
+          return (
+            <box flexDirection="column">
+              <box onMouseDown={() => setIsExpanded((value) => !value)}>
+                <text fg={foreground}>{label}</text>
+              </box>
+              {isExpanded ? (
+                <box flexDirection="column">
+                  <For each={sectionRows.slice(0, MAX_ROWS)}>
+                    {(row) => {
+                      const login = currentUser();
+                      const author = login && row.author.toLowerCase() === login.toLowerCase() ? "ME" : row.author;
+                      const repoName = row.repo.slice(row.repo.indexOf("/") + 1);
+                      return (
+                        <box flexDirection="column">
+                          <box flexDirection="row">
+                            <box onMouseDown={() => openPrLink(row.url, () => setMessage("Could not open browser; retry the PR number"))}>
+                              <text>
+                                <a href={row.url} fg={linkForeground}>
+                                  {"#" + row.number}
+                                </a>
+                              </text>
+                            </box>
+                            <text fg={foreground}>{" · " + repoName + " · " + author + " · " + row.workflow + ": " + row.status}</text>
+                          </box>
+                          <text fg={foreground}>{row.title}</text>
+                          {row.rankReason ? <text fg={foreground}>{row.rankReason}</text> : null}
+                        </box>
+                      );
+                    }}
+                  </For>
+                  {sectionRows.length > MAX_ROWS ? (
+                    <text fg={foreground}>{"+" + (sectionRows.length - MAX_ROWS) + " more PRs"}</text>
+                  ) : null}
+                </box>
+              ) : null}
+            </box>
+          );
+        };
         return (
           <box flexDirection="column">
-            <box onMouseDown={() => setExpanded((value) => !value)}>
-              <text fg={foreground}>{label}</text>
-            </box>
-            {isExpanded ? (
-              <box flexDirection="column">
-                {currentMessage ? <text fg={foreground}>{currentMessage}</text> : null}
-                <For each={currentRows.slice(0, MAX_ROWS)}>
-                  {(row) => {
-                    const login = currentUser();
-                    const author = login && row.author.toLowerCase() === login.toLowerCase() ? "ME" : row.author;
-                    const repoName = row.repo.slice(row.repo.indexOf("/") + 1);
-                    return (
-                      <box flexDirection="column">
-                        <box flexDirection="row">
-                          <box onMouseDown={() => openPrLink(row.url, () => setMessage("Could not open browser; retry the PR number"))}>
-                            <text>
-                              <a href={row.url} fg={foreground}>
-                                {"#" + row.number}
-                              </a>
-                            </text>
-                          </box>
-                          <text fg={foreground}>{" · " + repoName + " · " + author + " · " + row.workflow + ": " + row.status}</text>
-                        </box>
-                        <text fg={foreground}>{row.title}</text>
-                        {row.rankReason ? <text fg={foreground}>{row.rankReason}</text> : null}
-                      </box>
-                    );
-                  }}
-                </For>
-                {currentRows.length > MAX_ROWS ? <text fg={foreground}>{"+" + (currentRows.length - MAX_ROWS) + " more PRs"}</text> : null}
-              </box>
-            ) : null}
+            {currentMessage ? <text fg={foreground}>{currentMessage}</text> : null}
+            {renderSection("PR Review", reviewRows, reviewExpanded(), setReviewExpanded)}
+            {renderSection("PR Babysit", babysitRows, babysitExpanded(), setBabysitExpanded)}
           </box>
         );
       },
