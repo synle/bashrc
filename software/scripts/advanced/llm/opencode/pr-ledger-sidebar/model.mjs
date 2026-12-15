@@ -25,6 +25,19 @@ export function splitPrListing(output) {
   return trimmedOutput.length === 0 ? [] : trimmedOutput.split(/\r?\n\s*\r?\n/);
 }
 
+/** Replaces an absolute home prefix with `~` for compact sidebar display.
+ * @param {string} folder Absolute path to format.
+ * @param {string} home Absolute user home folder.
+ * @returns {string} Tilde-prefixed path when `folder` is under `home`; otherwise the input path.
+ */
+export function formatHomePath(folder, home) {
+  if (typeof folder !== "string" || typeof home !== "string" || !path.isAbsolute(folder) || !path.isAbsolute(home)) return folder;
+  const relative = path.relative(home, folder);
+  if (relative === "") return "~";
+  if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return folder;
+  return "~/" + relative.split(path.sep).join("/");
+}
+
 /** Parses path-to-repository registrations returned by the local ledger CLI. */
 export function parseRepoFolders(raw) {
   let payload;

@@ -3,9 +3,10 @@
 // Sy-managed PR ledger sidebar.
 
 import { execFile } from "child_process";
+import path from "path";
 import { For, createSignal } from "solid-js";
 import { Plugin } from "@opencode/plugin/tui";
-import { parseGithubRepoRemote, parseRepoFolders, parseWorktreeRepos, splitPrListing } from "./model.mjs";
+import { formatHomePath, parseGithubRepoRemote, parseRepoFolders, parseWorktreeRepos, splitPrListing } from "./model.mjs";
 
 const REFRESH_INTERVAL_MS = 15000;
 const LEDGER_TIMEOUT_MS = 8000;
@@ -27,8 +28,6 @@ export default Plugin.define({
     const [ledgerExpanded, setLedgerExpanded] = createSignal(true);
     const [ledgerScope, setLedgerScope] = createSignal({
       pwd: "",
-      lookupPath: "",
-      lookupMode: "Waiting for workspace",
       registrations: [],
       scanWarning: "",
       scanPending: false,
@@ -60,8 +59,6 @@ export default Plugin.define({
         setMessage("Open a GitHub repository to view its PR listings");
         setLedgerScope({
           pwd: "unavailable",
-          lookupPath: "",
-          lookupMode: "No active workspace",
           registrations: [],
           scanWarning: "",
           scanPending: false,
@@ -78,8 +75,6 @@ export default Plugin.define({
       }
       setLedgerScope({
         pwd: directory,
-        lookupPath: retainPrevious ? previousScope.lookupPath : directory,
-        lookupMode: retainPrevious ? "Refreshing repository scan" : "Scanning registered and workspace repositories",
         registrations: retainPrevious ? previousScope.registrations : [],
         scanWarning: retainPrevious ? previousScope.scanWarning : "",
         scanPending: true,
@@ -139,6 +134,7 @@ export default Plugin.define({
         const linkForeground = context.themeMode === "dark" ? "#93c5fd" : "#1e3a8a";
         const mutedForeground = context.themeMode === "dark" ? "#333" : "#999";
         const currentScope = ledgerScope();
+        const homeFolder = process.env.HOME || process.env.USERPROFILE || "";
         const repoCount = currentScope.registrations.length;
         const ledgerCount = repoCount === 0 ? "" : " (" + repoCount + " repo" + (repoCount === 1 ? "" : "s") + ")";
         const ledgerLabel = (ledgerExpanded() ? "▼ " : "▶ ") + "PR Ledger" + ledgerCount;
@@ -149,11 +145,8 @@ export default Plugin.define({
             </box>
             {ledgerExpanded() ? (
               <box flexDirection="column">
-                <text fg={foreground}>{"PWD: " + (currentScope.pwd || "unavailable")}</text>
-                <text fg={mutedForeground}>
-                  {"Lookup: " + currentScope.lookupMode + (currentScope.lookupPath ? " · " + currentScope.lookupPath : "")}
-                </text>
-                <text fg={foreground}>Scanned Repos:</text>
+                <text fg={foreground}>{"PWD: " + formatHomePath(currentScope.pwd || "unavailable", homeFolder)}</text>
+                <text fg={foreground}>{"Results: (" + repoCount + " Repos)"}</text>
                 {currentScope.scanWarning ? <text fg={mutedForeground}>{currentScope.scanWarning}</text> : null}
                 {currentScope.error ? <text fg={mutedForeground}>{currentScope.error}</text> : null}
                 {currentScope.scanPending ? (
@@ -161,24 +154,26 @@ export default Plugin.define({
                     {currentScope.registrations.length > 0 ? "Refreshing repository list..." : "Scanning repository list..."}
                   </text>
                 ) : null}
-                {currentScope.registrations.length > 0 && (
-                  <For each={currentScope.registrations}>
-                    {(registration) => {
-                      const sources = [];
-                      if (registration.registered) sources.push("registered");
-                      if (registration.detected) sources.push("detected");
-                      return (
-                        <box flexDirection="column">
-                          <text fg={mutedForeground}>{"- " + registration.repo + " · " + sources.join(" + ")}</text>
-                          <For each={registration.paths}>{(folder) => <text fg={mutedForeground}>{"  " + folder}</text>}</For>
-                        </box>
-                      );
-                    }}
-                  </For>
-                )}
-                {currentScope.registrations.length === 0 && !currentScope.scanPending ? (
-                  <text fg={mutedForeground}>- none detected</text>
-                ) : null}
+                <For each={currentScope.registrations}>
+                  {(registration) => (
+                    <box flexDirection="row">
+                      <text fg={mutedForeground}>- </text>
+                      <text fg={linkForeground} onMouseDown={() => openRepositoryPulls(registration.repo, () => setMessage("Could not open repository pull requests"))}>
+                        {registration.repo}
+                      </text>
+                      <For each={registration.paths}>
+                        {(folder, index) => (
+                          <>
+                            <text fg={mutedForeground}>{index() === 0 ? " · " : " | "}</text>
+                            <text fg={linkForeground} onMouseDown={() => openRepositoryFolder(folder, () => setMessage("Could not open repository folder"))}>
+                              {formatHomePath(folder, homeFolder)}
+                            </text>
+                          </>
+                        )}
+                      </For>
+                    </box>
+                  )}
+                </For>
               </box>
             ) : null}
           </box>

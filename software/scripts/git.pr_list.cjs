@@ -54,7 +54,7 @@
  *   handle every local command takes, and render-only (JSON keeps `title`
  *   clean and carries `headRefName` on its own).
  *   The URL line stays bare — callers parse it. `--no-url` omits it from human output.
- *   `--verbose`    : adds a third metadata line (timestamp · signal · status).
+ *   `--verbose`    : adds a metadata line (timestamp · signal · status).
  *   `--links`      : just the URLs, one per line — paste-clean for other tools.
  *   `--json`       : the full enriched rows as JSON.
  *   `--activity`   : opt in to activity timestamps for scheduler consumers; default output is unchanged.
