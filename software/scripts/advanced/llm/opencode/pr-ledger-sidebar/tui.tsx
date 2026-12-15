@@ -124,9 +124,7 @@ export default Plugin.define({
         if (disposed) return;
         setReviewOutput(reviewListing);
         setBabysitOutput(babysitListing);
-        const scopeLabel = stableDiscovery.scanWarning ? "registered repositories" : "scanned repositories";
-        const noListings = reviewListing.trim().length === 0 && babysitListing.trim().length === 0;
-        setMessage(noListings ? `No eligible PR work for ${scopeLabel}` : "");
+        setMessage("");
       } catch {
         if (!disposed) {
           setMessage("PR listing unavailable; showing the last successful read");
