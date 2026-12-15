@@ -597,13 +597,19 @@ if (typeof module !== "undefined" && require.main !== module) {
    * Each entry: { targets, key, source, transform?, commentPrefix?, commentSuffix? }
    */
   const INCLUSIONS = [
-    // Example:
-    // {
-    //   targets: ['README.md'],
-    //   key: 'some-key',
-    //   source: 'path/to/source.sh',
-    //   transform: (content) => content.trim(),
-    // },
+    {
+      targets: ["software/scripts/advanced/llm/opencode/pr-ledger-sidebar/tui.tsx"],
+      key: "pr-ledger-status-inline",
+      source: "software/scripts/advanced/llm/opencode/pr-ledger-sidebar/status.common.cjs",
+      transform: (content) => {
+        const begin = "/* BEGIN CJS EXPORTS */";
+        const end = "/* END CJS EXPORTS */";
+        const beginIndex = content.indexOf(begin);
+        const endIndex = content.indexOf(end, beginIndex);
+        if (beginIndex === -1 || endIndex === -1) throw new Error("PR status helper is missing its CJS export boundaries");
+        return `${content.slice(0, beginIndex).trimEnd()}\n${content.slice(endIndex + end.length).trimStart()}`;
+      },
+    },
   ];
 
   // Check for --clean mode
