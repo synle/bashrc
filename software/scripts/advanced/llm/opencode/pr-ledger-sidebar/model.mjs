@@ -1,5 +1,7 @@
 // Sy-managed PR ledger sidebar model.
 
+import path from "path";
+
 const SCHEMA_VERSION = 3;
 const WORKFLOWS = new Set(["review", "babysit"]);
 const ACTIVE_STATUSES = new Set(["reviewing", "babysitting", "repairing", "waiting_ci", "needs_user", "paused"]);
@@ -25,10 +27,14 @@ export function parseGithubRepoRemote(remote) {
 
 /** Validates CLI JSON and returns active PR rows for one GitHub repository. */
 export function parseLedgerList(raw, repo, options = {}) {
-  if (typeof repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
-    throw new TypeError("OpenCode repository must use OWNER/REPO");
+  const requestedRepos = Array.isArray(repo) ? repo : [repo];
+  if (
+    requestedRepos.length === 0 ||
+    requestedRepos.some((item) => typeof item !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(item))
+  ) {
+    throw new TypeError("OpenCode repositories must use OWNER/REPO identities");
   }
-  const expectedRepo = repo.toLowerCase();
+  const expectedRepos = new Set(requestedRepos.map((item) => item.toLowerCase()));
   let payload;
   try {
     payload = JSON.parse(raw);
@@ -41,7 +47,7 @@ export function parseLedgerList(raw, repo, options = {}) {
   return payload.items
     .filter(
       (row) =>
-        row.repo?.toLowerCase() === expectedRepo &&
+        expectedRepos.has(row.repo?.toLowerCase()) &&
         WORKFLOWS.has(row.workflow) &&
         (options.includeInactive === true || ACTIVE_STATUSES.has(row.status)),
     )
@@ -74,6 +80,43 @@ export function parseRepoFolders(raw) {
   });
 }
 
+/** Parses bounded worktree inventory into GitHub repositories located under a workspace.
+ * @param {string} raw JSON from `worktree_list --raw`.
+ * @param {string} workspacePath Absolute workspace folder.
+ * @returns {Array<{path: string, repo: string}>} Unique repository paths found inside the workspace.
+ * @throws {TypeError} If the inventory or workspace path is invalid.
+ */
+export function parseWorktreeRepos(raw, workspacePath) {
+  if (typeof workspacePath !== "string" || !path.isAbsolute(workspacePath)) {
+    throw new TypeError("Workspace path must be absolute");
+  }
+  let payload;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    throw new TypeError("Worktree inventory must contain valid JSON");
+  }
+  if (!Array.isArray(payload)) throw new TypeError("Worktree inventory must be an array");
+
+  const workspace = path.resolve(workspacePath);
+  const found = new Map();
+  for (const row of payload) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) throw new TypeError("Worktree inventory row must be an object");
+    if (typeof row.worktree_path !== "string" || !path.isAbsolute(row.worktree_path)) {
+      throw new TypeError("Worktree inventory row has an invalid worktree_path");
+    }
+    if (typeof row.org !== "string" || typeof row.repo !== "string") continue;
+    if (!/^[A-Za-z0-9_.-]+$/.test(row.org) || !/^[A-Za-z0-9_.-]+$/.test(row.repo)) continue;
+
+    const folder = path.resolve(row.worktree_path);
+    const relative = path.relative(workspace, folder);
+    if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) continue;
+    const repo = `${row.org}/${row.repo}`.toLowerCase();
+    found.set(`${repo}\0${folder}`, { path: folder, repo });
+  }
+  return [...found.values()].sort((left, right) => left.repo.localeCompare(right.repo) || left.path.localeCompare(right.path));
+}
+
 /** Returns all six TDE repositories for a TDE checkout, or only the supplied repository. */
 export function getLedgerRepos(repo) {
   if (typeof repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
@@ -92,7 +135,7 @@ export function parseLedgerLists(responses, options = {}) {
         !response ||
         typeof response !== "object" ||
         Array.isArray(response) ||
-        typeof response.repo !== "string" ||
+        (typeof response.repo !== "string" && !Array.isArray(response.repo)) ||
         typeof response.raw !== "string"
       ) {
         throw new TypeError("Ledger response must contain repo and raw JSON");

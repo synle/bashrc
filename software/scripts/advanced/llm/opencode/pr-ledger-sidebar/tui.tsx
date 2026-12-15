@@ -5,7 +5,7 @@
 import { execFile } from "child_process";
 import { For, createSignal } from "solid-js";
 import { Plugin } from "@opencode/plugin/tui";
-import { parseLedgerLists, parseRepoFolders, selectSidebarRows } from "./model.mjs";
+import { parseGithubRepoRemote, parseLedgerLists, parseRepoFolders, parseWorktreeRepos, selectSidebarRows } from "./model.mjs";
 
 // BEGIN pr-ledger-status-inline
 // Shared PR status labels and logic, inlined into the OpenCode TUI.
@@ -95,9 +95,10 @@ function _getCleanPrTitle(rawTitle = "", repoName = "") {
     .replace(/DO NOT MERGE/gi, "wip")
     .replace(/\bwip\b/gi, () => (seenWip ? "" : ((seenWip = true), "wip")))
     .replace(/\[\s*\]/g, "")
-    .replace(/["']+/g, "")
+    .replace(/["'\-·:]+/g, "-")
     .replace(/[-–—]+/g, "-")
     .replace(/\s*-\s*/g, " - ")
+    .replace(/[-][ ]+[-]/g, "-")
     .replace(/^(?:\s*-\s*)+|(?:\s*-\s*)+$/g, "")
     .replace(/\s{2,}/g, " ")
     .trim();
@@ -109,6 +110,15 @@ export default Plugin.define({
   setup(context) {
     const [rows, setRows] = createSignal([]);
     const [message, setMessage] = createSignal("Loading PR ledger");
+    const [ledgerExpanded, setLedgerExpanded] = createSignal(true);
+    const [ledgerScope, setLedgerScope] = createSignal({
+      pwd: "",
+      lookupPath: "",
+      lookupMode: "Waiting for workspace",
+      registrations: [],
+      scanWarning: "",
+      error: "",
+    });
     const [reviewExpanded, setReviewExpanded] = createSignal(false);
     const [babysitExpanded, setBabysitExpanded] = createSignal(false);
     const [currentUser, setCurrentUser] = createSignal("");
@@ -124,32 +134,55 @@ export default Plugin.define({
       if (!directory) {
         setRows([]);
         setMessage("Open a GitHub repository to view its PR ledger");
+        setLedgerScope({
+          pwd: "unavailable",
+          lookupPath: "",
+          lookupMode: "No active workspace",
+          registrations: [],
+          scanWarning: "",
+          error: "",
+        });
         return;
       }
+      setLedgerScope({
+        pwd: directory,
+        lookupPath: directory,
+        lookupMode: "Scanning registered and workspace repositories",
+        registrations: [],
+        scanWarning: "",
+        error: "",
+      });
       try {
-        const registrations = await readWorkspaceRepoFolders(context.options, directory);
+        const discovery = await readWorkspaceRepoFolders(context.options, directory);
         if (disposed) return;
-        const repos = [...new Set(registrations.map((registration) => registration.repo))];
+        setLedgerScope({ pwd: directory, ...discovery, error: "" });
+        const repos = discovery.registrations.map((registration) => registration.repo);
         if (repos.length === 0) {
           setRows([]);
-          setMessage("No registered repositories found for this workspace");
+          setMessage("No GitHub repositories detected under this workspace");
           return;
         }
-        const responses = await Promise.all(
-          repos.flatMap((repo) =>
-            ["review", "babysit"].map(async (workflow) => ({
-              repo,
-              raw: await readLedger(context.options, directory, repo, workflow),
-            })),
-          ),
-        );
+        const [reviewRaw, babysitRaw] = await Promise.all([
+          readLedger(context.options, directory, repos, "review"),
+          readLedger(context.options, directory, repos, "babysit"),
+        ]);
         if (disposed) return;
-        const ledgerRows = parseLedgerLists(responses, { includeInactive: true });
+        const ledgerRows = parseLedgerLists(
+          [
+            { repo: repos, raw: reviewRaw },
+            { repo: repos, raw: babysitRaw },
+          ],
+          { includeInactive: true },
+        );
         const visibleRows = selectSidebarRows(ledgerRows, currentUser());
         setRows(visibleRows);
-        setMessage(visibleRows.length === 0 ? "No eligible PR work for registered repositories" : "");
+        const scopeLabel = discovery.scanWarning ? "registered repositories" : "scanned repositories";
+        setMessage(visibleRows.length === 0 ? `No eligible PR work for ${scopeLabel}` : "");
       } catch {
-        if (!disposed) setMessage("Ledger unavailable; showing the last successful read");
+        if (!disposed) {
+          setMessage("Ledger unavailable; showing the last successful read");
+          setLedgerScope((current) => ({ ...current, error: "Repository lookup failed; showing last successful scope" }));
+        }
       }
     }
 
@@ -164,14 +197,54 @@ export default Plugin.define({
         const foreground = context.themeMode === "dark" ? "#ccc" : "#666";
         const linkForeground = context.themeMode === "dark" ? "#93c5fd" : "#1e3a8a";
         const mutedForeground = context.themeMode === "dark" ? "#333" : "#999";
+        const currentScope = ledgerScope();
+        const repoCount = currentScope.registrations.length;
+        const ledgerCount = repoCount === 0 ? "" : " (" + repoCount + " repo" + (repoCount === 1 ? "" : "s") + ")";
+        const ledgerLabel = (ledgerExpanded() ? "▼ " : "▶ ") + "PR Ledger" + ledgerCount;
         const reviewRows = currentRows.filter((row) => row.workflow === "review");
         const babysitRows = currentRows.filter((row) => row.workflow === "babysit");
+        const renderLedgerSection = () => (
+          <box flexDirection="column">
+            <box onMouseDown={() => setLedgerExpanded((value) => !value)}>
+              <text fg={headerForeground}>{ledgerLabel}</text>
+            </box>
+            {ledgerExpanded() ? (
+              <box flexDirection="column">
+                <text fg={foreground}>{"PWD: " + (currentScope.pwd || "unavailable")}</text>
+                <text fg={mutedForeground}>
+                  {"Lookup: " + currentScope.lookupMode + (currentScope.lookupPath ? " · " + currentScope.lookupPath : "")}
+                </text>
+                <text fg={foreground}>Scanned Repos:</text>
+                {currentScope.scanWarning ? <text fg={mutedForeground}>{currentScope.scanWarning}</text> : null}
+                {currentScope.error ? <text fg={mutedForeground}>{currentScope.error}</text> : null}
+                {currentScope.registrations.length > 0 ? (
+                  <For each={currentScope.registrations}>
+                    {(registration) => {
+                      const sources = [];
+                      if (registration.registered) sources.push("registered");
+                      if (registration.detected) sources.push("detected");
+                      return (
+                        <box flexDirection="column">
+                          <text fg={mutedForeground}>{"- " + registration.repo + " · " + sources.join(" + ")}</text>
+                          <For each={registration.paths}>{(folder) => <text fg={mutedForeground}>{"  " + folder}</text>}</For>
+                        </box>
+                      );
+                    }}
+                  </For>
+                ) : (
+                  <text fg={mutedForeground}>- none detected</text>
+                )}
+              </box>
+            ) : null}
+          </box>
+        );
         const renderSection = (title, sectionRows, isExpanded, setIsExpanded) => {
           const repoCount = new Set(sectionRows.map((row) => row.repo)).size;
           const prLabel = sectionRows.length === 1 ? "PR" : "PRs";
-          const repoLabel = repoCount === 1 ? "Repo" : "Repos";
-          const label =
-            (isExpanded ? "▼ " : "▶ ") + title + " (" + sectionRows.length + " " + prLabel + ") (" + repoCount + " " + repoLabel + ")";
+          const repoLabel = repoCount === 1 ? "repo" : "repos";
+          const counts =
+            sectionRows.length === 0 ? "" : " (" + sectionRows.length + " " + prLabel + ") (" + repoCount + " " + repoLabel + ")";
+          const label = (isExpanded ? "▼ " : "▶ ") + title + counts;
           return (
             <box flexDirection="column">
               <box onMouseDown={() => setIsExpanded((value) => !value)}>
@@ -196,7 +269,7 @@ export default Plugin.define({
                               fg={linkForeground}
                               onMouseDown={() => openPrLink(row.url, () => setMessage("Could not open browser; retry the PR number"))}
                             >
-                              {row.repo + "#" + row.number}
+                              - {row.repo + "#" + row.number}
                               {" · "}
                               {cleanedPrTitle}
                             </text>
@@ -226,9 +299,14 @@ export default Plugin.define({
         };
         return (
           <box flexDirection="column">
+            {renderLedgerSection()}
             {currentMessage ? <text fg={foreground}>{currentMessage}</text> : null}
-            {renderSection("PR Review", reviewRows, reviewExpanded(), setReviewExpanded)}
-            {renderSection("PR Babysit", babysitRows, babysitExpanded(), setBabysitExpanded)}
+            {currentRows.length > 0 ? (
+              <box flexDirection="column">
+                {renderSection("PR Review", reviewRows, reviewExpanded(), setReviewExpanded)}
+                {renderSection("PR Babysit", babysitRows, babysitExpanded(), setBabysitExpanded)}
+              </box>
+            ) : null}
           </box>
         );
       },
@@ -242,21 +320,64 @@ export default Plugin.define({
   },
 });
 
-/** Resolves registered repositories from the active workspace, then its Git root. */
+/** Resolves registered and locally detected GitHub repositories inside one workspace. */
 async function readWorkspaceRepoFolders(options, directory) {
-  const workspaceRaw = await runLedger(options, directory, ["repo_search", "--path", directory, "--json"]);
-  const workspaceRegistrations = parseRepoFolders(workspaceRaw);
-  if (workspaceRegistrations.length > 0) return workspaceRegistrations;
-  const root = await execFileText("git", ["-C", directory, "rev-parse", "--show-toplevel"]);
-  if (!root) return [];
-  return parseRepoFolders(await runLedger(options, directory, ["repos", "--path", root, "--json"]));
+  const [registryRaw, worktreeRaw] = await Promise.all([
+    runLedger(options, directory, ["repo_search", "--path", directory, "--json"]),
+    execFileText(options?.worktreeListCommand ?? "worktree_list", ["--raw"], { cwd: directory, timeout: LEDGER_TIMEOUT_MS }),
+  ]);
+  const registered = parseRepoFolders(registryRaw).map((entry) => ({ ...entry, registered: true, detected: false }));
+  const detected =
+    worktreeRaw === undefined
+      ? []
+      : parseWorktreeRepos(worktreeRaw, directory).map((entry) => ({ ...entry, registered: false, detected: true }));
+  const entries = [...registered, ...detected];
+  const root = await execFileText("git", ["-C", directory, "rev-parse", "--show-toplevel"], { cwd: directory });
+  if (root) {
+    const exact = parseRepoFolders(await runLedger(options, directory, ["repos", "--path", root, "--json"]));
+    entries.push(...exact.map((entry) => ({ ...entry, registered: true, detected: false })));
+    if (exact.length === 0) {
+      const remote = await execFileText("git", ["-C", root, "remote", "get-url", "origin"], { cwd: directory });
+      const repo = remote ? parseGithubRepoRemote(remote) : undefined;
+      if (repo) entries.push({ path: root, repo, registered: false, detected: true });
+    }
+  }
+  const lookupMode = worktreeRaw === undefined ? "Registry + active Git root" : "Registry + workspace scan + active Git root";
+  const scanWarning = worktreeRaw === undefined ? "worktree_list unavailable; using registered and active-root mappings" : "";
+  return { registrations: groupRepositoryFolders(entries), lookupPath: directory, lookupMode, scanWarning };
+}
+
+/** Groups discovered checkout paths by their full GitHub repository identity. */
+function groupRepositoryFolders(entries) {
+  const groups = new Map();
+  for (const entry of entries) {
+    let group = groups.get(entry.repo);
+    if (!group) {
+      group = { repo: entry.repo, paths: [], registered: false, detected: false };
+      groups.set(entry.repo, group);
+    }
+    if (!group.paths.includes(entry.path)) group.paths.push(entry.path);
+    group.registered ||= entry.registered === true;
+    group.detected ||= entry.detected === true;
+  }
+  return [...groups.values()]
+    .map((group) => ({ ...group, paths: group.paths.sort() }))
+    .sort((left, right) => (left.repo < right.repo ? -1 : left.repo > right.repo ? 1 : 0));
 }
 
 /** Runs one bounded process and returns trimmed stdout or undefined on failure. */
-function execFileText(command, args) {
+function execFileText(command, args, options = {}) {
   return new Promise((resolve) => {
-    execFile(command, args, { encoding: "utf8", maxBuffer: 16384, timeout: 5000 }, (error, stdout) =>
-      resolve(error ? undefined : stdout.trim()),
+    execFile(
+      command,
+      args,
+      {
+        cwd: options.cwd,
+        encoding: "utf8",
+        maxBuffer: options.maxBuffer ?? LEDGER_MAX_OUTPUT_BYTES,
+        timeout: options.timeout ?? 5000,
+      },
+      (error, stdout) => resolve(error ? undefined : stdout.trim()),
     );
   });
 }
@@ -270,10 +391,11 @@ function readCurrentGithubLogin() {
   });
 }
 
-/** Reads a bounded workflow slice for one repository through the ledger CLI. */
-function readLedger(options, directory, repo, workflow) {
+/** Reads a bounded workflow slice for every selected repository through the ledger CLI. */
+function readLedger(options, directory, repos, workflow) {
   const filters = workflow === "review" ? ["--incomplete", "--recent-complete", "5"] : ["--incomplete"];
-  return runLedger(options, directory, ["list", "--repo", repo, "--workflow", workflow, ...filters, "--json"]);
+  const repoOptions = repos.flatMap((repo) => ["--repo", repo]);
+  return runLedger(options, directory, ["list", ...repoOptions, "--workflow", workflow, ...filters, "--json"]);
 }
 
 /** Runs one local ledger command with bounded output and a timeout. */

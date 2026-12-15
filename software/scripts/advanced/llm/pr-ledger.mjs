@@ -646,7 +646,9 @@ export function addNote(database, input, now = new Date()) {
 
 /** Lists repo-keyed ledger runs with optional repository and workflow filters. */
 export function listRuns(database, options = {}) {
-  const repo = options.repo === undefined ? undefined : validateRepo(options.repo);
+  const repoList =
+    options.repo === undefined ? undefined : [...new Set((Array.isArray(options.repo) ? options.repo : [options.repo]).map(validateRepo))];
+  if (repoList && repoList.length > MAX_REPO_SEARCH_RESULTS) throw new RangeError("--repo accepts at most 100 repositories");
   const workflow = options.workflow === undefined ? undefined : validateWorkflow(options.workflow);
   const selectedWorkflows = workflow ? [workflow] : WORKFLOWS;
   const recentComplete = options["recent-complete"] === undefined ? undefined : parseBoundedCount(options["recent-complete"]);
@@ -660,9 +662,9 @@ export function listRuns(database, options = {}) {
     const table = WORKFLOW_TABLES[selectedWorkflow];
     const conditions = [];
     const values = [];
-    if (repo !== undefined) {
-      conditions.push("lower(p.repo) = ?");
-      values.push(repo);
+    if (repoList !== undefined) {
+      conditions.push(`lower(p.repo) IN (${repoList.map(() => "?").join(", ")})`);
+      values.push(...repoList);
     }
     if (options.active === true) {
       conditions.push(`r.status IN (${ACTIVE_STATUSES.map(() => "?").join(", ")})`);
@@ -808,7 +810,7 @@ export function parseOptions(args) {
     const key = token.slice(2, equals === -1 ? undefined : equals);
     if (key === "json") continue;
     if (!allowed.has(key)) throw new TypeError(`Unknown option '--${key}'`);
-    if (Object.hasOwn(values, key)) throw new TypeError(`Option '--${key}' was provided more than once`);
+    if (Object.hasOwn(values, key) && key !== "repo") throw new TypeError(`Option '--${key}' was provided more than once`);
     if (["active", "incomplete", "draft"].includes(key)) {
       values[key] = true;
       continue;
@@ -817,7 +819,12 @@ export function parseOptions(args) {
     if (value === undefined || (equals === -1 && value.startsWith("--"))) {
       throw new TypeError(`Option '--${key}' requires a value`);
     }
-    values[key] = value;
+    if (key === "repo" && Object.hasOwn(values, key)) {
+      const previous = values.repo;
+      values.repo = Array.isArray(previous) ? [...previous, value] : [previous, value];
+    } else {
+      values[key] = value;
+    }
   }
   return values;
 }
@@ -1062,7 +1069,7 @@ function writeError(error) {
 
 /** Human-readable command contract. */
 export const HELP_TEXT = [
-  "pr_ledger list [--repo OWNER/REPO] [--workflow review|babysit] [--active] [--incomplete] [--recent-complete N]",
+  "pr_ledger list [--repo OWNER/REPO ...] [--workflow review|babysit] [--active] [--incomplete] [--recent-complete N]",
   "pr_ledger register --path GIT_ROOT --repo OWNER/REPO",
   "pr_ledger folders",
   "pr_ledger repos --path GIT_ROOT",
