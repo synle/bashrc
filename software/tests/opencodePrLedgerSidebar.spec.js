@@ -11,12 +11,7 @@ import {
 describe("OpenCode PR ledger sidebar model", () => {
   it("splits CLI-rendered output into pull-request entries without changing their text", () => {
     const actual = splitPrListing("first PR\nstatus line\n\nsecond PR\r\nstatus line\r\n");
-    expect(actual).toMatchInlineSnapshot(`
-      [
-        "first PR\\nstatus line",
-        "second PR\\r\\nstatus line",
-      ]
-    `);
+    expect(actual).toEqual(["first PR\nstatus line", "second PR\r\nstatus line"]);
   });
 
   it("returns no entries for empty output and rejects non-string input", () => {

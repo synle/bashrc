@@ -2140,7 +2140,7 @@ function _pr_list_run() {
 
   if is_help_arg "${1:-}"; then
     printf '%s\n' "$name: list $who open PRs, oldest first
-  Usage: $name [--cwd] [--verbose] [--links] [--json] [--limit=<n>] [repo ...]
+  Usage: $name [--cwd] [--verbose] [--links] [--no-url] [--json] [--limit=<n>] [repo ...]
   Lists $completeness.
   $scope_hint
   Pass --me=0 or --me=1 to override whose PRs this wrapper asks for.

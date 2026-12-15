@@ -268,6 +268,14 @@ describe("list_prs — shell wrappers", () => {
     `);
   });
 
+  it("forwards --no-url through the audience wrappers", () => {
+    expect(runWrapper("pr_list_other_need_attention --no-url").forwarded).toMatchInlineSnapshot(`
+      [
+        "--me=0 --no-url",
+      ]
+    `);
+  });
+
   it("puts --me first so a caller can still override it", () => {
     // list_prs is last-wins on --me, so the wrapper's default must lead.
     expect(runWrapper("pr_list_my_open --me=0").forwarded).toMatchInlineSnapshot(`

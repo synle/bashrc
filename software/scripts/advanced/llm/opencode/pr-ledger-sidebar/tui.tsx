@@ -21,7 +21,7 @@ const LEDGER_TIMEOUT_MS = 8000;
 const PR_LIST_TIMEOUT_MS = 30000;
 const LEDGER_MAX_OUTPUT_BYTES = 524288;
 /** Maximum PR entries shown before the expand link appears. */
-const MAX_VISIBLE_PRS = 8;
+const MAX_VISIBLE_PRS = 10;
 /** Divider displayed around the expandable PR count. */
 const MORE_PR_DIVIDER = "==============";
 /** Bounds browser and file-manager launch processes. */
@@ -43,9 +43,21 @@ export default Plugin.define({
       error: "",
     });
     const [reviewExpanded, setReviewExpanded] = createSignal(false);
+    const [reviewShowAll, setReviewShowAll] = createSignal(false);
     const [babysitExpanded, setBabysitExpanded] = createSignal(false);
+    const [babysitShowAll, setBabysitShowAll] = createSignal(false);
     let disposed = false;
     let refreshInFlight = false;
+
+    /** Resets both PR sections when the active repository scope changes. */
+    function resetPrViews() {
+      setReviewOutput("");
+      setBabysitOutput("");
+      setReviewExpanded(false);
+      setReviewShowAll(false);
+      setBabysitExpanded(false);
+      setBabysitShowAll(false);
+    }
 
     /** Skips overlapping repository scans while keeping the sidebar refresh interval. */
     async function refresh() {
@@ -63,8 +75,7 @@ export default Plugin.define({
       const location = context.location ?? context.data.location.default();
       const directory = location?.directory;
       if (!directory) {
-        setReviewOutput("");
-        setBabysitOutput("");
+        resetPrViews();
         setMessage("Open a GitHub repository to view its PR listings");
         setLedgerScope({
           pwd: "unavailable",
@@ -78,8 +89,7 @@ export default Plugin.define({
       const previousScope = ledgerScope();
       const retainPrevious = previousScope.pwd === directory && previousScope.registrations.length > 0;
       if (!retainPrevious) {
-        setReviewOutput("");
-        setBabysitOutput("");
+        resetPrViews();
         setMessage("Scanning repositories for this workspace");
       }
       setLedgerScope({
@@ -103,8 +113,7 @@ export default Plugin.define({
         setLedgerScope({ pwd: directory, ...stableDiscovery, scanPending: false, error: "" });
         const repos = stableDiscovery.registrations.map((registration) => registration.repo);
         if (repos.length === 0) {
-          setReviewOutput("");
-          setBabysitOutput("");
+          resetPrViews();
           setMessage("No GitHub repositories detected under this workspace");
           return;
         }
@@ -186,32 +195,35 @@ export default Plugin.define({
             ) : null}
           </box>
         );
-        const renderSection = (title, listing, isExpanded, setIsExpanded) => {
+        const renderSection = (title, listing, sectionExpanded, setSectionExpanded, showAll, setShowAll) => {
           const entries = splitPrListing(listing);
           const hasMore = entries.length > MAX_VISIBLE_PRS;
-          const visibleEntries = isExpanded ? entries : entries.slice(0, MAX_VISIBLE_PRS);
-          const label = (isExpanded ? "▼ " : "▶ ") + title + " (" + entries.length + " PR" + (entries.length === 1 ? "" : "s") + ")";
+          const visibleEntries = showAll ? entries : entries.slice(0, MAX_VISIBLE_PRS);
+          const label =
+            (sectionExpanded ? "▼ " : "▶ ") + title + " (" + entries.length + " PR" + (entries.length === 1 ? "" : "s") + ")";
           return (
             <box flexDirection="column">
-              <box onMouseDown={() => setIsExpanded((value) => !value)}>
+              <box onMouseDown={() => setSectionExpanded((value) => !value)}>
                 <text fg={headerForeground}>{label}</text>
               </box>
-              <box flexDirection="column">
-                {visibleEntries.length > 0 ? (
-                  <text fg={foreground}>{visibleEntries.join("\n\n")}</text>
-                ) : (
-                  <text fg={mutedForeground}>No matching PRs</text>
-                )}
-                {hasMore ? (
-                  <box flexDirection="column">
-                    <text fg={mutedForeground}>{MORE_PR_DIVIDER}</text>
-                    <text fg={linkForeground} onMouseDown={() => setIsExpanded((value) => !value)}>
-                      {isExpanded ? "Show fewer PRs <=" : "+" + (entries.length - MAX_VISIBLE_PRS) + " more PRs =>"}
-                    </text>
-                    <text fg={mutedForeground}>{MORE_PR_DIVIDER}</text>
-                  </box>
-                ) : null}
-              </box>
+              {sectionExpanded ? (
+                <box flexDirection="column">
+                  {visibleEntries.length > 0 ? (
+                    <text fg={foreground}>{visibleEntries.join("\n\n")}</text>
+                  ) : (
+                    <text fg={mutedForeground}>No matching PRs</text>
+                  )}
+                  {hasMore ? (
+                    <box flexDirection="column">
+                      <text fg={mutedForeground}>{MORE_PR_DIVIDER}</text>
+                      <text fg={linkForeground} onMouseDown={() => setShowAll((value) => !value)}>
+                        {showAll ? "Show fewer PRs <=" : "+" + (entries.length - MAX_VISIBLE_PRS) + " more PRs =>"}
+                      </text>
+                      <text fg={mutedForeground}>{MORE_PR_DIVIDER}</text>
+                    </box>
+                  ) : null}
+                </box>
+              ) : null}
             </box>
           );
         };
@@ -220,8 +232,8 @@ export default Plugin.define({
             {renderLedgerSection()}
             {currentMessage ? <text fg={foreground}>{currentMessage}</text> : null}
             <box flexDirection="column">
-              {renderSection("PR Review", currentReviewOutput, reviewExpanded(), setReviewExpanded)}
-              {renderSection("PR Babysit", currentBabysitOutput, babysitExpanded(), setBabysitExpanded)}
+              {renderSection("PR Review", currentReviewOutput, reviewExpanded(), setReviewExpanded, reviewShowAll(), setReviewShowAll)}
+              {renderSection("PR Babysit", currentBabysitOutput, babysitExpanded(), setBabysitExpanded, babysitShowAll(), setBabysitShowAll)}
             </box>
           </box>
         );
