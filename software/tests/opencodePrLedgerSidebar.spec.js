@@ -1,24 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { parseLedgerList } from "../scripts/advanced/llm/opencode/pr-ledger-sidebar/model.mjs";
-
-const temporaryFolders = [];
-
-function makeScope() {
-  const scope = fs.mkdtempSync(path.join(os.tmpdir(), "pr-ledger-sidebar-"));
-  temporaryFolders.push(scope);
-  return scope;
-}
-
-afterEach(() => {
-  for (const folder of temporaryFolders.splice(0)) fs.rmSync(folder, { recursive: true, force: true });
-});
+import { describe, expect, it } from "vitest";
+import { parseGithubRepoRemote, parseLedgerList } from "../scripts/advanced/llm/opencode/pr-ledger-sidebar/model.mjs";
 
 function row(overrides = {}) {
   return {
-    scope: "/workspace/project",
     workflow: "review",
     runId: "run-1",
     url: "https://github.com/acme/widget-store/pull/42",
@@ -35,20 +19,17 @@ function row(overrides = {}) {
 }
 
 describe("OpenCode PR ledger sidebar model", () => {
-  it("keeps only active rows for the current canonical PWD scope", () => {
-    const scope = makeScope();
-    const second = makeScope();
-    const canonicalScope = fs.realpathSync(scope);
+  it("keeps active rows for the exact repository and ignores other repositories", () => {
     const payload = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       items: [
-        row({ scope: canonicalScope, number: 43, rank: 2, url: "https://github.com/acme/widget-store/pull/43" }),
-        row({ scope: canonicalScope, number: 46, status: "ranked", url: "https://github.com/acme/widget-store/pull/46" }),
-        row({ scope: fs.realpathSync(second), number: 44, url: "https://github.com/acme/widget-store/pull/44" }),
-        row({ scope: canonicalScope, number: 45, status: "complete", url: "https://github.com/acme/widget-store/pull/45" }),
+        row({ number: 43, rank: 2, url: "https://github.com/acme/widget-store/pull/43" }),
+        row({ number: 46, status: "ranked", url: "https://github.com/acme/widget-store/pull/46" }),
+        row({ repo: "acme/other-store", number: 44, url: "https://github.com/acme/other-store/pull/44" }),
+        row({ number: 45, status: "complete", url: "https://github.com/acme/widget-store/pull/45" }),
       ],
     };
-    const actual = parseLedgerList(JSON.stringify(payload), scope);
+    const actual = parseLedgerList(JSON.stringify(payload), "ACME/WIDGET-STORE");
     expect(actual.map(({ number, status }) => ({ number, status }))).toMatchInlineSnapshot(`
       [
         {
@@ -59,16 +40,30 @@ describe("OpenCode PR ledger sidebar model", () => {
     `);
   });
 
+  it("parses supported GitHub remotes into full repository identities", () => {
+    expect([
+      parseGithubRepoRemote("https://github.com/Acme/Widget-Store.git"),
+      parseGithubRepoRemote("git@github.com:acme/widget-store.git"),
+      parseGithubRepoRemote("ssh://git@github.com/acme/widget-store.git"),
+      parseGithubRepoRemote("ssh://org-127256988@github.com:linkedin-multiproduct/tde-insights.git"),
+      parseGithubRepoRemote("https://example.com/acme/widget-store.git"),
+    ]).toMatchInlineSnapshot(`
+      [
+        "acme/widget-store",
+        "acme/widget-store",
+        "acme/widget-store",
+        "linkedin-multiproduct/tde-insights",
+        undefined,
+      ]
+    `);
+  });
+
   it("rejects malformed JSON and links that do not match a GitHub PR identity", () => {
-    const scope = makeScope();
-    const canonicalScope = fs.realpathSync(scope);
-    expect(() => parseLedgerList("not-json", scope)).toThrow("valid JSON");
-    const externalLink = { schemaVersion: 1, items: [row({ scope: canonicalScope, url: "javascript:alert(1)" })] };
-    expect(() => parseLedgerList(JSON.stringify(externalLink), scope)).toThrow("allowed GitHub link");
-    const mismatchedPr = {
-      schemaVersion: 1,
-      items: [row({ scope: canonicalScope, url: "https://github.com/acme/widget-store/pull/43" })],
-    };
-    expect(() => parseLedgerList(JSON.stringify(mismatchedPr), scope)).toThrow("allowed GitHub PR link");
+    const repo = "acme/widget-store";
+    expect(() => parseLedgerList("not-json", repo)).toThrow("valid JSON");
+    const externalLink = { schemaVersion: 2, items: [row({ url: "javascript:alert(1)" })] };
+    expect(() => parseLedgerList(JSON.stringify(externalLink), repo)).toThrow("allowed GitHub link");
+    const mismatchedPr = { schemaVersion: 2, items: [row({ url: "https://github.com/acme/widget-store/pull/43" })] };
+    expect(() => parseLedgerList(JSON.stringify(mismatchedPr), repo)).toThrow("allowed GitHub PR link");
   });
 });

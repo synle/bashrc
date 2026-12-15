@@ -4,7 +4,7 @@ Argument: `$ARGUMENTS` accepts one or more explicit PR references and the option
 
 ## PR ledger
 
-Only after confirming a review is owed, use `pr_ledger start` with `--workflow review`, `--scope current`, the full URL, actual title, author, current fingerprint, rank, `--pr-state OPEN`, and `--status reviewing`. Read its JSON `runId`. If ranking already created a `ranked` run, update that run to `reviewing`. Update the same run after each workflow-state change; use `needs_user` for a verified human blocker, `paused` for incomplete work, and `complete` only after this review pass finishes. Add concise durable notes with `pr_ledger note add`; keep detailed evidence in the per-PR memory. Never key the ledger by `pr<N>`.
+Only after confirming a review is owed, use `pr_ledger start` with `--workflow review`, the full URL, actual title, author, current fingerprint, rank, `--pr-state OPEN`, and `--status reviewing`. Read its JSON `runId`. If ranking already created a `ranked` run, update that run to `reviewing`. Update the same run after each workflow-state change; use `needs_user` for a verified human blocker, `paused` for incomplete work, and `complete` only after this review pass finishes. Add concise durable notes with `pr_ledger note add`; keep detailed evidence in the per-PR memory. Never key the ledger by `pr<N>`.
 
 ## Dispatch mode
 

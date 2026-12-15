@@ -5,7 +5,7 @@
 import { execFile } from "child_process";
 import { For, createSignal } from "solid-js";
 import { Plugin } from "@opencode/plugin/tui";
-import { parseLedgerList } from "./model.mjs";
+import { parseGithubRepoRemote, parseLedgerList } from "./model.mjs";
 
 const REFRESH_INTERVAL_MS = 15000;
 const LEDGER_TIMEOUT_MS = 8000;
@@ -50,18 +50,25 @@ export default Plugin.define({
 
     async function refresh() {
       const location = context.location ?? context.data.location.default();
-      const scope = location?.directory;
-      if (!scope) {
+      const directory = location?.directory;
+      if (!directory) {
         setRows([]);
-        setMessage("Open a workspace to view its PR ledger");
+        setMessage("Open a GitHub repository to view its PR ledger");
         return;
       }
       try {
-        const output = await readLedger(context.options, scope);
+        const repo = await readCurrentGithubRepo(directory);
         if (disposed) return;
-        const activeRows = parseLedgerList(output, scope);
+        if (!repo) {
+          setRows([]);
+          setMessage("Open a GitHub repository to view its PR ledger");
+          return;
+        }
+        const output = await readLedger(context.options, directory, repo);
+        if (disposed) return;
+        const activeRows = parseLedgerList(output, repo);
         setRows(activeRows);
-        setMessage(activeRows.length === 0 ? "No active PR work in this PWD scope" : "");
+        setMessage(activeRows.length === 0 ? "No active PR work for " + repo : "");
       } catch {
         if (!disposed) setMessage("Ledger unavailable; showing the last successful read");
       }
@@ -149,6 +156,24 @@ export default Plugin.define({
   },
 });
 
+/** Resolves the opened checkout's GitHub repository from its origin remote. */
+async function readCurrentGithubRepo(directory) {
+  const root = await execFileText("git", ["-C", directory, "rev-parse", "--show-toplevel"]);
+  if (!root) return undefined;
+  const remote = await execFileText("git", ["-C", root, "remote", "get-url", "origin"]);
+  if (!remote) return undefined;
+  return parseGithubRepoRemote(remote);
+}
+
+/** Runs one bounded process and returns trimmed stdout or undefined on failure. */
+function execFileText(command, args) {
+  return new Promise((resolve) => {
+    execFile(command, args, { encoding: "utf8", maxBuffer: 16384, timeout: 5000 }, (error, stdout) =>
+      resolve(error ? undefined : stdout.trim()),
+    );
+  });
+}
+
 /** Reads the authenticated GitHub login for local author labeling. */
 function readCurrentGithubLogin() {
   return new Promise((resolve) => {
@@ -158,17 +183,17 @@ function readCurrentGithubLogin() {
   });
 }
 
-/** Reads active scoped rows through the single SQLite-owning CLI. */
-function readLedger(options, scope) {
+/** Reads active rows for one repository through the single SQLite-owning CLI. */
+function readLedger(options, directory, repo) {
   const command = options?.ledgerCommand ?? "pr_ledger";
   const root = options?.ledgerRoot ?? process.env.LLM_ROOT_FOLDER;
   if (typeof root !== "string" || root.length === 0) return Promise.reject(new Error("LLM_ROOT_FOLDER is not set"));
   return new Promise((resolve, reject) => {
     execFile(
       command,
-      ["list", "--scope", scope, "--active", "--json"],
+      ["list", "--repo", repo, "--active", "--json"],
       {
-        cwd: scope,
+        cwd: directory,
         env: { ...process.env, LLM_ROOT_FOLDER: root },
         encoding: "utf8",
         maxBuffer: LEDGER_MAX_OUTPUT_BYTES,

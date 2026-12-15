@@ -19,9 +19,9 @@ Claude Code is the **base / foundation**. Every other CLI (Copilot, Gemini, Open
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `_common/v_current/instructions.md`                                | `~/.claude/CLAUDE.md`, `~/.copilot/copilot-instructions.md`, `~/.gemini/GEMINI.md`, `~/.config/opencode/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.config/zed/AGENTS.md` |
 | `_common/v_current/skills/*.md`                                    | One copy under `~/_extra/ai_llm/skills/sy-*/SKILL.md`; client discovery links come from `LLM_SKILL_LINK_FOLDERS`. OpenCode also receives its command mirror.           |
-| Review state                                                       | Per-PR memories under `~/_extra/ai_llm/pr_reviews/`                                                                             |
-| Babysit state                                                      | Per-PR memories under `~/_extra/ai_llm/pr_babysits/`                                                                            |
-| Shared PR activity                                                 | `ledger.sqlite` under `LLM_ROOT_FOLDER`; installed `pr_ledger` command writes and queries review and babysit runs.              |
+| Review state                                                       | Per-PR memories under `~/_extra/ai_llm/pr_reviews/`                                                                                                                    |
+| Babysit state                                                      | Per-PR memories under `~/_extra/ai_llm/pr_babysits/`                                                                                                                   |
+| Shared PR activity                                                 | `ledger.sqlite` under `LLM_ROOT_FOLDER`; installed `pr_ledger` command writes and queries review and babysit runs.                                                     |
 | `_common/mcp-servers.jsonc`                                        | MCP destinations in the surface matrix below, including Zed; shared selection and deployment preserve user-only entries.                                               |
 | `<cli>/<cli>-keys.common.jsonc` + `<cli>/<cli>-keys.windows.jsonc` | Per-client keybinding files, with `OS_KEY` substituted per platform.                                                                                                   |
 
@@ -43,7 +43,7 @@ The SQLite PR ledger and per-PR memories are runtime state. Client setup preserv
 
 `ledger.sqlite` lives at `path.join(process.env.LLM_ROOT_FOLDER, "ledger.sqlite")`. The `git-functions.js` installer places the standalone `pr_ledger` command beside `list_prs` in `~/.local/bin`. Run `./run --files="git-functions.js"` to install or refresh both commands.
 
-The schema uses `pwd_scopes`, `pull_requests`, `review_runs`, `babysit_runs`, and append-only `pr_notes` tables. `pr_ledger list` and `get` return every saved PWD scope and both workflows unless filters are supplied. Writes require a workflow and full PR URL. The OpenCode sidebar queries the active location's PWD scope and only renders active workflow states.
+The schema uses `pull_requests`, `review_runs`, `babysit_runs`, and append-only `pr_notes` tables. Repository identity comes from the full GitHub `owner/repo` in each PR URL; no working-directory path is stored. `pr_ledger list --repo <owner/repo>` filters by repository, while `get` uses the full PR URL. Reads include both workflows unless filtered. Writes require a workflow and full PR URL. The OpenCode sidebar resolves the current checkout's GitHub origin and shows only that repository's active workflow states.
 
 ### Shared PR creation pipeline
 
@@ -450,12 +450,12 @@ Four families are registered per skill, from one loop, on shell load — no
 per-command edits are ever needed (any CLI's setup.js creates the body and the
 next shell picks up every wrapper):
 
-| Family                   | Surface        | CLI chosen   | Example                                 |
-| ------------------------ | -------------- | ------------ | --------------------------------------- |
-| `sy_llm_run_interactive__<name>` | interactive | at call time | `sy_llm_run_interactive__review-pr opencode <pr-url>`        |
-| `sy_llm_run_print__<name>` | print and exit | at call time | `sy_llm_run_print__review-pr opencode <pr-url>`    |
-| `<cli>_skill_<name>`     | interactive    | pinned       | `opencode_skill_review_pr <pr-url>`     |
-| `<cli>_skill_run_<name>` | print and exit | pinned       | `opencode_skill_run_review_pr <pr-url>` |
+| Family                           | Surface        | CLI chosen   | Example                                               |
+| -------------------------------- | -------------- | ------------ | ----------------------------------------------------- |
+| `sy_llm_run_interactive__<name>` | interactive    | at call time | `sy_llm_run_interactive__review-pr opencode <pr-url>` |
+| `sy_llm_run_print__<name>`       | print and exit | at call time | `sy_llm_run_print__review-pr opencode <pr-url>`       |
+| `<cli>_skill_<name>`             | interactive    | pinned       | `opencode_skill_review_pr <pr-url>`                   |
+| `<cli>_skill_run_<name>`         | print and exit | pinned       | `opencode_skill_run_review_pr <pr-url>`               |
 
 CLI selection for the call-time launchers mirrors the `EDITOR` convention:
 

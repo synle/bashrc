@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /** Shared, local PR status ledger for review and babysit workflows. */
 
-import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, mkdirSync, realpathSync, statSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { chmodSync, mkdirSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 
 /** Current on-disk schema version. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 /** Database filename under the shared LLM root. */
 export const DATABASE_FILENAME = "ledger.sqlite";
 /** Maximum wait for another process to finish a SQLite write transaction. */
@@ -44,17 +44,9 @@ export const BABYSIT_STATUSES = Object.freeze([
 export const TERMINAL_STATUSES = Object.freeze(["complete", "failed", "cancelled"]);
 
 const PR_STATES = Object.freeze(["UNKNOWN", "OPEN", "CLOSED", "MERGED"]);
-const ACTIVE_STATUSES = Object.freeze([
-  "reviewing",
-  "babysitting",
-  "repairing",
-  "waiting_ci",
-  "needs_user",
-  "paused",
-]);
+const ACTIVE_STATUSES = Object.freeze(["reviewing", "babysitting", "repairing", "waiting_ci", "needs_user", "paused"]);
 const WORKFLOW_TABLES = Object.freeze({ review: "review_runs", babysit: "babysit_runs" });
 const OUTPUT_FIELDS = Object.freeze([
-  "scope",
   "workflow",
   "runId",
   "url",
@@ -97,7 +89,7 @@ export function openLedger(databasePath) {
   return database;
 }
 
-/** Creates the initial normalized schema or rejects a newer unsupported schema. */
+/** Creates or migrates the repo-keyed schema without dropping workflow history. */
 export function migrateSchema(database) {
   runTransaction(database, () => {
     const { user_version: userVersion } = database.prepare("PRAGMA user_version").get();
@@ -105,73 +97,126 @@ export function migrateSchema(database) {
       throw new Error(`Ledger schema ${userVersion} is newer than supported schema ${SCHEMA_VERSION}`);
     }
     if (userVersion === SCHEMA_VERSION) return;
-    database.exec(`
-      CREATE TABLE pwd_scopes (
-        scope_id TEXT PRIMARY KEY,
-        canonical_path TEXT NOT NULL UNIQUE,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      ) STRICT;
-
-      CREATE TABLE pull_requests (
-        pr_id INTEGER PRIMARY KEY,
-        repo TEXT NOT NULL,
-        number INTEGER NOT NULL CHECK (number > 0),
-        url TEXT NOT NULL UNIQUE,
-        title TEXT NOT NULL,
-        author TEXT NOT NULL,
-        pr_state TEXT NOT NULL CHECK (pr_state IN ('UNKNOWN', 'OPEN', 'CLOSED', 'MERGED')),
-        pr_created_at TEXT,
-        fingerprint TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL,
-        UNIQUE (repo, number)
-      ) STRICT;
-
-      CREATE TABLE review_runs (
-        run_id TEXT PRIMARY KEY,
-        scope_id TEXT NOT NULL REFERENCES pwd_scopes(scope_id),
-        pr_id INTEGER NOT NULL REFERENCES pull_requests(pr_id),
-        status TEXT NOT NULL CHECK (status IN (${REVIEW_STATUSES.map((status) => `'${status}'`).join(", ")})),
-        rank INTEGER CHECK (rank IS NULL OR rank > 0),
-        rank_reason TEXT NOT NULL,
-        fingerprint TEXT NOT NULL,
-        description TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL,
-        completed_at TEXT
-      ) STRICT;
-
-      CREATE TABLE babysit_runs (
-        run_id TEXT PRIMARY KEY,
-        scope_id TEXT NOT NULL REFERENCES pwd_scopes(scope_id),
-        pr_id INTEGER NOT NULL REFERENCES pull_requests(pr_id),
-        status TEXT NOT NULL CHECK (status IN (${BABYSIT_STATUSES.map((status) => `'${status}'`).join(", ")})),
-        rank INTEGER CHECK (rank IS NULL OR rank > 0),
-        rank_reason TEXT NOT NULL,
-        fingerprint TEXT NOT NULL,
-        description TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL,
-        completed_at TEXT
-      ) STRICT;
-
-      CREATE TABLE pr_notes (
-        note_id TEXT PRIMARY KEY,
-        scope_id TEXT NOT NULL REFERENCES pwd_scopes(scope_id),
-        pr_id INTEGER NOT NULL REFERENCES pull_requests(pr_id),
-        workflow TEXT NOT NULL CHECK (workflow IN ('review', 'babysit')),
-        run_id TEXT,
-        created_at TEXT NOT NULL,
-        note TEXT NOT NULL CHECK (length(note) <= ${MAX_NOTE_LENGTH})
-      ) STRICT;
-
-      CREATE INDEX review_runs_scope_status ON review_runs(scope_id, status, updated_at);
-      CREATE INDEX babysit_runs_scope_status ON babysit_runs(scope_id, status, updated_at);
-      CREATE INDEX pr_notes_pr_created ON pr_notes(pr_id, created_at, note_id);
-      PRAGMA user_version = ${SCHEMA_VERSION};
-    `);
+    if (userVersion === 1) {
+      migrateScopeSchema(database);
+      return;
+    }
+    createRepoSchema(database);
   });
+}
+
+/** Creates a fresh schema whose activity belongs to PR repositories, not folders. */
+function createRepoSchema(database) {
+  database.exec(`
+    CREATE TABLE pull_requests (
+      pr_id INTEGER PRIMARY KEY,
+      repo TEXT NOT NULL,
+      number INTEGER NOT NULL CHECK (number > 0),
+      url TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      author TEXT NOT NULL,
+      pr_state TEXT NOT NULL CHECK (pr_state IN ('UNKNOWN', 'OPEN', 'CLOSED', 'MERGED')),
+      pr_created_at TEXT,
+      fingerprint TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (repo, number)
+    ) STRICT;
+
+    CREATE TABLE review_runs (
+      run_id TEXT PRIMARY KEY,
+      pr_id INTEGER NOT NULL REFERENCES pull_requests(pr_id),
+      status TEXT NOT NULL CHECK (status IN (${REVIEW_STATUSES.map((status) => `'${status}'`).join(", ")})),
+      rank INTEGER CHECK (rank IS NULL OR rank > 0),
+      rank_reason TEXT NOT NULL,
+      fingerprint TEXT NOT NULL,
+      description TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      completed_at TEXT
+    ) STRICT;
+
+    CREATE TABLE babysit_runs (
+      run_id TEXT PRIMARY KEY,
+      pr_id INTEGER NOT NULL REFERENCES pull_requests(pr_id),
+      status TEXT NOT NULL CHECK (status IN (${BABYSIT_STATUSES.map((status) => `'${status}'`).join(", ")})),
+      rank INTEGER CHECK (rank IS NULL OR rank > 0),
+      rank_reason TEXT NOT NULL,
+      fingerprint TEXT NOT NULL,
+      description TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      completed_at TEXT
+    ) STRICT;
+
+    CREATE TABLE pr_notes (
+      note_id TEXT PRIMARY KEY,
+      pr_id INTEGER NOT NULL REFERENCES pull_requests(pr_id),
+      workflow TEXT NOT NULL CHECK (workflow IN ('review', 'babysit')),
+      run_id TEXT,
+      created_at TEXT NOT NULL,
+      note TEXT NOT NULL CHECK (length(note) <= ${MAX_NOTE_LENGTH})
+    ) STRICT;
+    CREATE INDEX review_runs_pr_status ON review_runs(pr_id, status, updated_at);
+    CREATE INDEX babysit_runs_pr_status ON babysit_runs(pr_id, status, updated_at);
+    CREATE INDEX pr_notes_pr_created ON pr_notes(pr_id, created_at, note_id);
+    PRAGMA user_version = ${SCHEMA_VERSION};
+  `);
+}
+
+/** Copies schema-version-1 rows before removing folder-based relationships. */
+function migrateScopeSchema(database) {
+  database.exec(`
+    CREATE TABLE review_runs_repo (
+      run_id TEXT PRIMARY KEY,
+      pr_id INTEGER NOT NULL REFERENCES pull_requests(pr_id),
+      status TEXT NOT NULL CHECK (status IN (${REVIEW_STATUSES.map((status) => `'${status}'`).join(", ")})),
+      rank INTEGER CHECK (rank IS NULL OR rank > 0),
+      rank_reason TEXT NOT NULL,
+      fingerprint TEXT NOT NULL,
+      description TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      completed_at TEXT
+    ) STRICT;
+    INSERT INTO review_runs_repo SELECT run_id, pr_id, status, rank, rank_reason, fingerprint, description, created_at, updated_at, completed_at FROM review_runs;
+    DROP TABLE review_runs;
+    ALTER TABLE review_runs_repo RENAME TO review_runs;
+
+    CREATE TABLE babysit_runs_repo (
+      run_id TEXT PRIMARY KEY,
+      pr_id INTEGER NOT NULL REFERENCES pull_requests(pr_id),
+      status TEXT NOT NULL CHECK (status IN (${BABYSIT_STATUSES.map((status) => `'${status}'`).join(", ")})),
+      rank INTEGER CHECK (rank IS NULL OR rank > 0),
+      rank_reason TEXT NOT NULL,
+      fingerprint TEXT NOT NULL,
+      description TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      completed_at TEXT
+    ) STRICT;
+    INSERT INTO babysit_runs_repo SELECT run_id, pr_id, status, rank, rank_reason, fingerprint, description, created_at, updated_at, completed_at FROM babysit_runs;
+    DROP TABLE babysit_runs;
+    ALTER TABLE babysit_runs_repo RENAME TO babysit_runs;
+
+    CREATE TABLE pr_notes_repo (
+      note_id TEXT PRIMARY KEY,
+      pr_id INTEGER NOT NULL REFERENCES pull_requests(pr_id),
+      workflow TEXT NOT NULL CHECK (workflow IN ('review', 'babysit')),
+      run_id TEXT,
+      created_at TEXT NOT NULL,
+      note TEXT NOT NULL CHECK (length(note) <= ${MAX_NOTE_LENGTH})
+    ) STRICT;
+    INSERT INTO pr_notes_repo SELECT note_id, pr_id, workflow, run_id, created_at, note FROM pr_notes;
+    DROP TABLE pr_notes;
+    ALTER TABLE pr_notes_repo RENAME TO pr_notes;
+
+    DROP TABLE pwd_scopes;
+    CREATE INDEX review_runs_pr_status ON review_runs(pr_id, status, updated_at);
+    CREATE INDEX babysit_runs_pr_status ON babysit_runs(pr_id, status, updated_at);
+    CREATE INDEX pr_notes_pr_created ON pr_notes(pr_id, created_at, note_id);
+    PRAGMA user_version = ${SCHEMA_VERSION};
+  `);
 }
 
 /** Runs a synchronous operation inside an immediate transaction and rolls back on failure. */
@@ -220,61 +265,45 @@ export function parsePrUrl(value) {
   };
 }
 
-/** Resolves an absolute PWD scope to its canonical existing directory. */
-export function canonicalizeScope(value, currentDirectory = process.cwd()) {
-  if (value === "current") value = currentDirectory;
-  if (typeof value !== "string" || !isAbsolute(value)) {
-    throw new TypeError("--scope must be 'current' or an absolute existing folder");
-  }
-  const canonicalPath = realpathSync(value);
-  if (!statSync(canonicalPath).isDirectory()) throw new TypeError("--scope must resolve to a folder");
-  return canonicalPath;
-}
-
 /** Starts one workflow run and returns its stable run record. */
 export function startRun(database, input, now = new Date()) {
   const normalized = normalizeRunInput(input);
   const timestamp = normalizeTimestamp(now);
-  const scopePath = canonicalizeScope(normalized.scope);
   const pr = parsePrUrl(normalized.prUrl);
   const runId = normalized.runId ?? randomUUID();
   const table = WORKFLOW_TABLES[normalized.workflow];
 
   return runTransaction(database, () => {
-    const scopeId = ensureScope(database, scopePath, timestamp);
     const prId = upsertPr(database, pr, normalized, timestamp);
     const activeRun = database
       .prepare(
         `SELECT run_id AS runId, status FROM ${table}
-         WHERE scope_id = ? AND pr_id = ? AND status NOT IN (?, ?, ?)
+         WHERE pr_id = ? AND status NOT IN (?, ?, ?)
          ORDER BY updated_at DESC, run_id ASC LIMIT 1`,
       )
-      .get(scopeId, prId, ...TERMINAL_STATUSES);
+      .get(prId, ...TERMINAL_STATUSES);
     if (activeRun) {
       if (normalized.runId !== undefined && normalized.runId !== activeRun.runId) {
-        throw new Error("An active run already owns this PR, scope, and workflow");
+        throw new Error("An active run already owns this PR and workflow");
       }
       if (activeRun.status === "ranked") {
         database
-          .prepare(
-            `UPDATE ${table} SET rank = ?, rank_reason = ?, fingerprint = ?, description = ?, updated_at = ? WHERE run_id = ?`,
-          )
+          .prepare(`UPDATE ${table} SET rank = ?, rank_reason = ?, fingerprint = ?, description = ?, updated_at = ? WHERE run_id = ?`)
           .run(normalized.rank, normalized.rankReason, normalized.fingerprint, normalized.description, timestamp, activeRun.runId);
       }
       return getRun(database, normalized.workflow, activeRun.runId);
     }
 
     const existingRun = normalized.runId
-      ? database.prepare(`SELECT scope_id, pr_id FROM ${table} WHERE run_id = ?`).get(normalized.runId)
+      ? database.prepare(`SELECT pr_id FROM ${table} WHERE run_id = ?`).get(normalized.runId)
       : undefined;
-    if (existingRun && (existingRun.scope_id !== scopeId || existingRun.pr_id !== prId)) {
-      throw new Error("--run-id already belongs to another PR, scope, or workflow");
+    if (existingRun && existingRun.pr_id !== prId) {
+      throw new Error("--run-id already belongs to another PR or workflow");
     }
     if (existingRun) return getRun(database, normalized.workflow, normalized.runId);
 
     const run = {
       runId,
-      scopeId,
       prId,
       status: normalized.status,
       rank: normalized.rank,
@@ -287,12 +316,11 @@ export function startRun(database, input, now = new Date()) {
     };
     database
       .prepare(
-        `INSERT INTO ${table} (run_id, scope_id, pr_id, status, rank, rank_reason, fingerprint, description, created_at, updated_at, completed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO ${table} (run_id, pr_id, status, rank, rank_reason, fingerprint, description, created_at, updated_at, completed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         run.runId,
-        run.scopeId,
         run.prId,
         run.status,
         run.rank,
@@ -353,7 +381,6 @@ export function updateRun(database, input, now = new Date()) {
 /** Adds one append-only note to the stable PR record and optional workflow run. */
 export function addNote(database, input, now = new Date()) {
   const workflow = validateWorkflow(input.workflow);
-  const scopePath = canonicalizeScope(input.scope);
   const pr = parsePrUrl(input.prUrl);
   const note = requireString(input.note, "--note", MAX_NOTE_LENGTH);
   const runId = input.runId === undefined ? null : requireString(input.runId, "--run-id", 128);
@@ -362,25 +389,24 @@ export function addNote(database, input, now = new Date()) {
   const table = WORKFLOW_TABLES[workflow];
 
   return runTransaction(database, () => {
-    const scopeId = ensureScope(database, scopePath, timestamp);
     const prRow = findPr(database, pr);
     if (!prRow) throw new RangeError("PR must have a ledger run before adding a note");
     if (runId) {
-      const run = database.prepare(`SELECT scope_id, pr_id FROM ${table} WHERE run_id = ?`).get(runId);
-      if (!run || run.scope_id !== scopeId || run.pr_id !== prRow.pr_id) {
-        throw new RangeError("--run-id does not match this PR, scope, and workflow");
+      const run = database.prepare(`SELECT pr_id FROM ${table} WHERE run_id = ?`).get(runId);
+      if (!run || run.pr_id !== prRow.pr_id) {
+        throw new RangeError("--run-id does not match this PR and workflow");
       }
     }
     database
-      .prepare("INSERT INTO pr_notes (note_id, scope_id, pr_id, workflow, run_id, created_at, note) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .run(noteId, scopeId, prRow.pr_id, workflow, runId, timestamp, note);
-    return { noteId, scope: scopePath, workflow, runId, url: pr.url, createdAt: timestamp, note };
+      .prepare("INSERT INTO pr_notes (note_id, pr_id, workflow, run_id, created_at, note) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(noteId, prRow.pr_id, workflow, runId, timestamp, note);
+    return { noteId, repo: pr.repo, workflow, runId, url: pr.url, createdAt: timestamp, note };
   });
 }
 
-/** Lists ledger runs across all PWD scopes unless a scope filter is supplied. */
+/** Lists repo-keyed ledger runs with optional repository and workflow filters. */
 export function listRuns(database, options = {}) {
-  const scopePath = options.scope === undefined ? undefined : canonicalizeScope(options.scope);
+  const repo = options.repo === undefined ? undefined : validateRepo(options.repo);
   const workflow = options.workflow === undefined ? undefined : validateWorkflow(options.workflow);
   const selectedWorkflows = workflow ? [workflow] : WORKFLOWS;
   const items = [];
@@ -388,9 +414,9 @@ export function listRuns(database, options = {}) {
     const table = WORKFLOW_TABLES[selectedWorkflow];
     const conditions = [];
     const values = [];
-    if (scopePath !== undefined) {
-      conditions.push("s.canonical_path = ?");
-      values.push(scopePath);
+    if (repo !== undefined) {
+      conditions.push("lower(p.repo) = ?");
+      values.push(repo);
     }
     if (options.active === true) {
       conditions.push(`r.status IN (${ACTIVE_STATUSES.map(() => "?").join(", ")})`);
@@ -399,12 +425,11 @@ export function listRuns(database, options = {}) {
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
     const rows = database
       .prepare(
-        `SELECT s.canonical_path AS scope, r.run_id AS runId, r.status, r.rank, r.rank_reason AS rankReason,
+        `SELECT r.run_id AS runId, r.status, r.rank, r.rank_reason AS rankReason,
                 r.fingerprint, r.description, r.created_at AS createdAt, r.updated_at AS updatedAt,
                 r.completed_at AS completedAt, p.url, p.title, p.author, p.repo, p.number,
                 p.pr_state AS prState, p.pr_created_at AS prCreatedAt
          FROM ${table} r
-         JOIN pwd_scopes s ON s.scope_id = r.scope_id
          JOIN pull_requests p ON p.pr_id = r.pr_id
          ${where}`,
       )
@@ -416,22 +441,21 @@ export function listRuns(database, options = {}) {
   return { schemaVersion: SCHEMA_VERSION, items: items.map(projectOutput) };
 }
 
-/** Gets every matching run for a PR, across all scopes and workflows unless filtered. */
+/** Gets every matching run for one PR URL, optionally filtered by workflow. */
 export function getRuns(database, options = {}) {
   const pr = parsePrUrl(options.prUrl);
   const result = listRuns(database, options);
   const notesQuery = database.prepare(
     `SELECT n.note_id AS noteId, n.workflow, n.run_id AS runId, n.created_at AS createdAt, n.note
      FROM pr_notes n JOIN pull_requests p ON p.pr_id = n.pr_id
-     JOIN pwd_scopes s ON s.scope_id = n.scope_id
-     WHERE p.url = ? AND s.canonical_path = ? AND n.workflow = ?
+     WHERE p.url = ? AND n.workflow = ?
      ORDER BY n.created_at ASC, n.note_id ASC`,
   );
   const items = result.items
     .filter((item) => item.url === pr.url)
     .map((item) => ({
       ...item,
-      notes: notesQuery.all(pr.url, item.scope, item.workflow),
+      notes: notesQuery.all(pr.url, item.workflow),
     }));
   return { schemaVersion: SCHEMA_VERSION, items };
 }
@@ -470,6 +494,7 @@ export function parseOptions(args) {
   const allowed = new Set([
     "active",
     "author",
+    "repo",
     "description",
     "fingerprint",
     "note",
@@ -480,7 +505,6 @@ export function parseOptions(args) {
     "rank",
     "rank-reason",
     "run-id",
-    "scope",
     "status",
     "title",
     "workflow",
@@ -514,10 +538,9 @@ function projectOutput(row) {
   return output;
 }
 
-/** Sorts runs deterministically by scope, workflow, rank, PR identity, and run ID. */
+/** Sorts runs deterministically by workflow, rank, repository identity, and run ID. */
 function compareRuns(left, right) {
   return (
-    compareText(left.scope, right.scope) ||
     compareText(left.workflow, right.workflow) ||
     compareNullableNumber(left.rank, right.rank) ||
     compareText(left.repo, right.repo) ||
@@ -537,18 +560,6 @@ function compareNullableNumber(left, right) {
   if (left === null || left === undefined) return right === null || right === undefined ? 0 : 1;
   if (right === null || right === undefined) return -1;
   return left - right;
-}
-
-/** Inserts or refreshes one normalized PWD scope. */
-function ensureScope(database, canonicalPath, timestamp) {
-  const scopeId = createHash("sha256").update(canonicalPath).digest("hex");
-  database
-    .prepare(
-      `INSERT INTO pwd_scopes (scope_id, canonical_path, created_at, updated_at) VALUES (?, ?, ?, ?)
-       ON CONFLICT(canonical_path) DO UPDATE SET updated_at = excluded.updated_at`,
-    )
-    .run(scopeId, canonicalPath, timestamp, timestamp);
-  return scopeId;
 }
 
 /** Upserts verified PR metadata and returns its database identity. */
@@ -594,12 +605,11 @@ function getRun(database, workflow, runId) {
   const table = WORKFLOW_TABLES[workflow];
   const row = database
     .prepare(
-      `SELECT s.canonical_path AS scope, r.run_id AS runId, r.status, r.rank, r.rank_reason AS rankReason,
+      `SELECT r.run_id AS runId, r.status, r.rank, r.rank_reason AS rankReason,
               r.fingerprint, r.description, r.created_at AS createdAt, r.updated_at AS updatedAt,
               r.completed_at AS completedAt, p.url, p.title, p.author, p.repo, p.number,
               p.pr_state AS prState, p.pr_created_at AS prCreatedAt
-       FROM ${table} r JOIN pwd_scopes s ON s.scope_id = r.scope_id
-       JOIN pull_requests p ON p.pr_id = r.pr_id WHERE r.run_id = ?`,
+       FROM ${table} r JOIN pull_requests p ON p.pr_id = r.pr_id WHERE r.run_id = ?`,
     )
     .get(runId);
   if (!row) throw new RangeError("Ledger run disappeared during the update");
@@ -611,7 +621,6 @@ function normalizeRunInput(input) {
   const workflow = validateWorkflow(input.workflow);
   return {
     workflow,
-    scope: requireString(input.scope, "--scope", 4096),
     prUrl: requireString(input.prUrl, "--pr-url", 2048),
     title: requireString(input.title, "--title", 1000),
     author: requireString(input.author, "--author", 256),
@@ -630,7 +639,6 @@ function normalizeRunInput(input) {
 function toRunInput(values) {
   return {
     workflow: values.workflow,
-    scope: values.scope,
     prUrl: values["pr-url"],
     title: values.title,
     author: values.author,
@@ -662,12 +670,19 @@ function toUpdateInput(values) {
 function toNoteInput(values) {
   return {
     workflow: values.workflow,
-    scope: values.scope,
     prUrl: values["pr-url"],
     runId: values["run-id"],
     noteId: values["note-id"],
     note: values.note,
   };
+}
+
+/** Validates a full GitHub repository identity. */
+function validateRepo(value) {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)) {
+    throw new TypeError("--repo must be OWNER/REPO");
+  }
+  return value.toLowerCase();
 }
 
 /** Validates a supported workflow name. */
@@ -725,13 +740,13 @@ function writeError(error) {
 
 /** Human-readable command contract. */
 export const HELP_TEXT = [
-  "pr_ledger list [--scope current|ABSOLUTE_FOLDER] [--workflow review|babysit] [--active]",
-  "pr_ledger get --pr-url URL [--scope current|ABSOLUTE_FOLDER] [--workflow review|babysit]",
-  "pr_ledger start --workflow review|babysit --scope FOLDER --pr-url URL --title TEXT --author NAME --status STATE [--rank N] [--rank-reason TEXT] [--fingerprint VALUE]",
+  "pr_ledger list [--repo OWNER/REPO] [--workflow review|babysit] [--active]",
+  "pr_ledger get --pr-url URL [--workflow review|babysit]",
+  "pr_ledger start --workflow review|babysit --pr-url URL --title TEXT --author NAME --status STATE [--rank N] [--rank-reason TEXT] [--fingerprint VALUE]",
   "pr_ledger update --workflow review|babysit --run-id ID --status STATE [--rank N] [--rank-reason TEXT] [--fingerprint VALUE] [--description TEXT]",
-  "pr_ledger note add --workflow review|babysit --scope FOLDER --pr-url URL --note TEXT [--run-id ID]",
+  "pr_ledger note add --workflow review|babysit --pr-url URL --note TEXT [--run-id ID]",
   "pr_ledger init",
-  "Read commands default to every saved PWD scope and both workflows. Writes require an explicit workflow.",
+  "Read commands default to every repository and both workflows. Writes require an explicit workflow.",
 ].join("\n");
 
 /** Executes the command-line interface without printing raw exception details. */

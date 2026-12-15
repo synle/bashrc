@@ -11,7 +11,7 @@ Argument: optional `mode=babysit|review`; default is `babysit`. Reject duplicate
 2. Keep `READY TO MERGE (with comments)` because unresolved threads still need attention. Apply filters before clustering, so cluster rank and repo lists describe only work that remains.
 
 3. Persist ranked candidates before printing.
-   - For each PR line, call `pr_ledger start --workflow <review|babysit> --scope current --pr-url <URL> --title <title> --author <author> --pr-state OPEN --status ranked --rank <rank> --rank-reason <status> --description <description>`.
+   - For each PR line, call `pr_ledger start --workflow <review|babysit> --pr-url <URL> --title <title> --author <author> --pr-state OPEN --status ranked --rank <rank> --rank-reason <status> --description <description>`. The PR URL supplies the repository identity.
    - Capture the returned JSON `runId` for later updates. If any ledger write fails, report the failed URL and do not claim the inventory was saved.
    - Use the `pr<N>` handle only as rank. Never store it as PR identity.
 4. **Print the `clusters` render and nothing else** — feature clusters first (most urgent cluster on top), each with its repo list, then the standalone block, numbered `pr1`…`pr<N>` straight through. Every line carries the same fields in the same order: URL, handle, author, title, what the PR does, status.

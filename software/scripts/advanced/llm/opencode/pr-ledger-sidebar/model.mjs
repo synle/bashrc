@@ -1,18 +1,25 @@
 // Sy-managed PR ledger sidebar model.
-import { realpathSync } from "fs";
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const WORKFLOWS = new Set(["review", "babysit"]);
 const ACTIVE_STATUSES = new Set(["reviewing", "babysitting", "repairing", "waiting_ci", "needs_user", "paused"]);
 
-/** Validates CLI JSON and returns active PR rows for exactly one canonical PWD scope. */
-export function parseLedgerList(raw, scopePath) {
-  let expectedScope;
-  try {
-    expectedScope = realpathSync(scopePath);
-  } catch {
-    throw new TypeError("OpenCode location must resolve to an existing folder");
+/** Parses a supported GitHub origin URL into a normalized owner/repository identity. */
+export function parseGithubRepoRemote(remote) {
+  if (typeof remote !== "string") return undefined;
+  const match =
+    /^(?:https:\/\/github\.com\/|ssh:\/\/[^@/]+@github\.com[/:]|(?:[^@/]+@)?github\.com:)([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?$/i.exec(
+      remote.trim(),
+    );
+  return match ? match[1].toLowerCase() : undefined;
+}
+
+/** Validates CLI JSON and returns active PR rows for one GitHub repository. */
+export function parseLedgerList(raw, repo) {
+  if (typeof repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+    throw new TypeError("OpenCode repository must use OWNER/REPO");
   }
+  const expectedRepo = repo.toLowerCase();
   let payload;
   try {
     payload = JSON.parse(raw);
@@ -20,10 +27,10 @@ export function parseLedgerList(raw, scopePath) {
     throw new TypeError("Ledger response must contain valid JSON");
   }
   if (!payload || payload.schemaVersion !== SCHEMA_VERSION || !Array.isArray(payload.items)) {
-    throw new TypeError("Ledger response must use schemaVersion 1 and contain items");
+    throw new TypeError("Ledger response must use schemaVersion 2 and contain items");
   }
   return payload.items
-    .filter((row) => row.scope === expectedScope && WORKFLOWS.has(row.workflow) && ACTIVE_STATUSES.has(row.status))
+    .filter((row) => row.repo?.toLowerCase() === expectedRepo && WORKFLOWS.has(row.workflow) && ACTIVE_STATUSES.has(row.status))
     .map(validateRow)
     .sort(compareRows);
 }
@@ -47,7 +54,7 @@ function validateRow(row) {
     throw new TypeError("Ledger row identity exceeds display limits");
   }
   const prPath = url.pathname.match(/^\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/([1-9][0-9]*)$/);
-  if (!prPath || prPath[1] !== row.repo || Number(prPath[2]) !== row.number) {
+  if (!prPath || prPath[1].toLowerCase() !== row.repo.toLowerCase() || Number(prPath[2]) !== row.number) {
     throw new TypeError("Ledger row URL is not an allowed GitHub PR link");
   }
   return {
