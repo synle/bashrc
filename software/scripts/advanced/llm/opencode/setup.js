@@ -860,6 +860,7 @@ async function _doOpencodePrLedgerPluginWork() {
   const files = [
     { name: "package.json", marker: '"name": "sy-pr-ledger-sidebar"' },
     { name: "model.mjs", marker: "Sy-managed PR ledger sidebar model" },
+    { name: "status.cjs", marker: "Shared PR status labels" },
     { name: "tui.tsx", marker: "Sy-managed PR ledger sidebar" },
   ];
   await mkdir(pluginFolder);

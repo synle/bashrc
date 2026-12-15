@@ -2,19 +2,24 @@
 /** Shared, local PR status ledger for review and babysit workflows. */
 
 import { randomUUID } from "node:crypto";
-import { chmodSync, mkdirSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { chmodSync, mkdirSync, realpathSync, statSync } from "node:fs";
+import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 
 /** Current on-disk schema version. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 /** Database filename under the shared LLM root. */
 export const DATABASE_FILENAME = "ledger.sqlite";
 /** Maximum wait for another process to finish a SQLite write transaction. */
 export const SQLITE_BUSY_TIMEOUT_MS = 5000;
 /** Maximum accepted note size, in Unicode code units. */
 export const MAX_NOTE_LENGTH = 20000;
+/** Maximum rows returned by one filtered repository query. */
+const MAX_LIST_RESULTS = 500;
+/** Maximum repositories returned from one workspace search. */
+const MAX_REPO_SEARCH_RESULTS = 100;
 /** Workflows supported by the ledger. */
 export const WORKFLOWS = Object.freeze(["review", "babysit"]);
 /** Run states accepted by review runs. */
@@ -64,6 +69,7 @@ const OUTPUT_FIELDS = Object.freeze([
   "createdAt",
   "updatedAt",
   "completedAt",
+  "snapshot",
 ]);
 
 /** Resolves the shared database path from the declared LLM root. */
@@ -97,11 +103,9 @@ export function migrateSchema(database) {
       throw new Error(`Ledger schema ${userVersion} is newer than supported schema ${SCHEMA_VERSION}`);
     }
     if (userVersion === SCHEMA_VERSION) return;
-    if (userVersion === 1) {
-      migrateScopeSchema(database);
-      return;
-    }
-    createRepoSchema(database);
+    if (userVersion === 0) createRepoSchema(database);
+    if (userVersion === 1) migrateScopeSchema(database);
+    migratePathRegistrySchema(database);
   });
 }
 
@@ -217,6 +221,242 @@ function migrateScopeSchema(database) {
     CREATE INDEX pr_notes_pr_created ON pr_notes(pr_id, created_at, note_id);
     PRAGMA user_version = ${SCHEMA_VERSION};
   `);
+}
+
+/** Adds local checkout registrations and current-head PR snapshots without changing run history. */
+function migratePathRegistrySchema(database) {
+  database.exec(`
+    CREATE TABLE repo_folders (
+      canonical_path TEXT PRIMARY KEY,
+      repo TEXT NOT NULL CHECK (repo GLOB '*/*'),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX repo_folders_repo ON repo_folders(repo, canonical_path);
+
+    CREATE TABLE pr_snapshots (
+      pr_id INTEGER PRIMARY KEY REFERENCES pull_requests(pr_id),
+      head_sha TEXT NOT NULL,
+      review_decision TEXT NOT NULL CHECK (review_decision IN ('APPROVED', 'CHANGES_REQUESTED', 'REVIEW_REQUIRED', 'UNKNOWN')),
+      ci_state TEXT NOT NULL CHECK (ci_state IN ('PASSING', 'FAILING', 'PENDING', 'UNKNOWN')),
+      mergeable TEXT NOT NULL CHECK (mergeable IN ('MERGEABLE', 'CONFLICTING', 'UNKNOWN')),
+      is_draft INTEGER NOT NULL CHECK (is_draft IN (0, 1)),
+      unresolved_threads INTEGER NOT NULL CHECK (unresolved_threads >= 0),
+      checked_at TEXT NOT NULL
+    ) STRICT;
+    PRAGMA user_version = ${SCHEMA_VERSION};
+  `);
+}
+
+/** Registers a verified Git repository root under its canonical local path.
+ * @param {DatabaseSync} database Open ledger connection.
+ * @param {{path: string, repo: string}} input Absolute Git root and expected OWNER/REPO.
+ * @param {Date|string} [now] Timestamp for deterministic persistence.
+ * @returns {{path: string, repo: string, createdAt: string, updatedAt: string}} The saved mapping.
+ * @throws {TypeError|Error} If the path, origin, or repository identity is invalid.
+ * @sideEffects Runs bounded Git subprocesses and writes the local registry.
+ */
+export function registerRepoFolder(database, input, now = new Date()) {
+  const canonicalPath = resolveGitRoot(input.path);
+  const repo = validateRepo(input.repo);
+  if (readGitHubRepo(canonicalPath) !== repo) throw new Error("--repo does not match the repository origin");
+  const timestamp = normalizeTimestamp(now);
+  return runTransaction(database, () => {
+    const existing = database.prepare("SELECT repo, created_at AS createdAt FROM repo_folders WHERE canonical_path = ?").get(canonicalPath);
+    if (existing && existing.repo !== repo) throw new Error("Registered path already maps to another repository");
+    database
+      .prepare(
+        `INSERT INTO repo_folders (canonical_path, repo, created_at, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(canonical_path) DO UPDATE SET updated_at = excluded.updated_at`,
+      )
+      .run(canonicalPath, repo, existing?.createdAt ?? timestamp, timestamp);
+    return { path: canonicalPath, repo, createdAt: existing?.createdAt ?? timestamp, updatedAt: timestamp };
+  });
+}
+
+/** Lists registered checkout paths in stable canonical-path order.
+ * @param {DatabaseSync} database Open ledger connection.
+ * @returns {{schemaVersion: number, items: Array<{path: string, repo: string, createdAt: string, updatedAt: string}>}} The local mappings.
+ */
+export function listRepoFolders(database) {
+  const items = database
+    .prepare(
+      "SELECT canonical_path AS path, repo, created_at AS createdAt, updated_at AS updatedAt FROM repo_folders ORDER BY canonical_path",
+    )
+    .all();
+  return { schemaVersion: SCHEMA_VERSION, items };
+}
+
+/** Looks up one exact canonical checkout path.
+ * @param {DatabaseSync} database Open ledger connection.
+ * @param {{path: string}} input Absolute existing folder to resolve.
+ * @returns {{schemaVersion: number, items: Array<Object>}} Zero or one matching mapping.
+ * @throws {TypeError|Error} If the path is not an existing absolute folder.
+ */
+export function findRepoFolder(database, input) {
+  const canonicalPath = resolveExistingFolder(input.path);
+  const item = database
+    .prepare(
+      "SELECT canonical_path AS path, repo, created_at AS createdAt, updated_at AS updatedAt FROM repo_folders WHERE canonical_path = ?",
+    )
+    .get(canonicalPath);
+  return { schemaVersion: SCHEMA_VERSION, items: item ? [item] : [] };
+}
+
+/** Finds registrations equal to or below one canonical workspace path.
+ * @param {DatabaseSync} database Open ledger connection.
+ * @param {{path: string}} input Absolute existing workspace folder.
+ * @returns {{schemaVersion: number, items: Array<Object>}} Up to 100 matching mappings.
+ * @throws {TypeError|RangeError|Error} If the path is invalid or exceeds the result cap.
+ */
+export function searchRepoFolders(database, input) {
+  const workspace = normalizePathForCompare(resolveExistingFolder(input.path));
+  const folderPrefix = workspace.endsWith(sep) ? workspace : workspace + sep;
+  const pathColumn = process.platform === "win32" ? "lower(canonical_path)" : "canonical_path";
+  const items = database
+    .prepare(
+      `SELECT canonical_path AS path, repo, created_at AS createdAt, updated_at AS updatedAt
+     FROM repo_folders
+     WHERE ${pathColumn} = ? OR substr(${pathColumn}, 1, length(?)) = ?
+     ORDER BY canonical_path LIMIT ?`,
+    )
+    .all(workspace, folderPrefix, folderPrefix, MAX_REPO_SEARCH_RESULTS + 1);
+  if (items.length > MAX_REPO_SEARCH_RESULTS) throw new RangeError("Workspace search exceeds 100 registered repositories");
+  return { schemaVersion: SCHEMA_VERSION, items };
+}
+
+/** Removes one exact registered checkout path, including a deleted checkout.
+ * @param {DatabaseSync} database Open ledger connection.
+ * @param {{path: string}} input Absolute registered path.
+ * @returns {{path: string, removed: boolean}} Whether a mapping was removed.
+ * @throws {TypeError} If the path is not absolute.
+ * @sideEffects Deletes one local registry row.
+ */
+export function unregisterRepoFolder(database, input) {
+  const canonicalPath = resolveRegisteredFolder(input.path);
+  return runTransaction(database, () => {
+    const result = database.prepare("DELETE FROM repo_folders WHERE canonical_path = ?").run(canonicalPath);
+    return { path: canonicalPath, removed: result.changes === 1 };
+  });
+}
+
+/** Stores verified current-head PR metadata without review or comment bodies.
+ * @param {DatabaseSync} database Open ledger connection.
+ * @param {Record<string, string|boolean>} input Parsed snapshot CLI fields.
+ * @param {Date|string} [now] Verification timestamp.
+ * @returns {Object} The saved snapshot without private review content.
+ * @throws {TypeError|RangeError} If snapshot values or the existing PR identity are invalid.
+ * @sideEffects Writes one current-head snapshot row.
+ */
+export function savePrSnapshot(database, input, now = new Date()) {
+  const pr = parsePrUrl(input["pr-url"]);
+  const headSha = requireString(input["head-sha"], "--head-sha", 64);
+  if (!/^[a-f0-9]{7,64}$/i.test(headSha)) throw new TypeError("--head-sha must be a hexadecimal Git commit ID");
+  const reviewDecision = validateSnapshotValue(
+    input["review-decision"],
+    ["APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED", "UNKNOWN"],
+    "--review-decision",
+  );
+  const ciState = validateSnapshotValue(input["ci-state"], ["PASSING", "FAILING", "PENDING", "UNKNOWN"], "--ci-state");
+  const mergeable = validateSnapshotValue(input.mergeable, ["MERGEABLE", "CONFLICTING", "UNKNOWN"], "--mergeable");
+  const unresolvedThreads = Number(input["unresolved-threads"]);
+  if (!Number.isSafeInteger(unresolvedThreads) || unresolvedThreads < 0 || unresolvedThreads > 100000) {
+    throw new TypeError("--unresolved-threads must be an integer from 0 to 100000");
+  }
+  const timestamp = normalizeTimestamp(now);
+  return runTransaction(database, () => {
+    const prRow = findPr(database, pr);
+    if (!prRow) throw new RangeError("PR must have a ledger run before saving a snapshot");
+    const result = database
+      .prepare(
+        `INSERT INTO pr_snapshots (pr_id, head_sha, review_decision, ci_state, mergeable, is_draft, unresolved_threads, checked_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(pr_id) DO UPDATE SET head_sha = excluded.head_sha, review_decision = excluded.review_decision,
+         ci_state = excluded.ci_state, mergeable = excluded.mergeable, is_draft = excluded.is_draft,
+         unresolved_threads = excluded.unresolved_threads, checked_at = excluded.checked_at
+       WHERE excluded.checked_at > pr_snapshots.checked_at`,
+      )
+      .run(prRow.pr_id, headSha, reviewDecision, ciState, mergeable, input.draft === true ? 1 : 0, unresolvedThreads, timestamp);
+    if (result.changes !== 1) throw new Error("A newer PR snapshot already exists");
+    return {
+      url: pr.url,
+      repo: pr.repo,
+      number: pr.number,
+      headSha,
+      reviewDecision,
+      ciState,
+      mergeable,
+      isDraft: input.draft === true,
+      unresolvedThreads,
+      checkedAt: timestamp,
+    };
+  });
+}
+
+/** Resolves an absolute registry path even when its checkout no longer exists.
+ * @param {string} value Registered absolute path.
+ * @returns {string} Canonical path or normalized missing path.
+ * @throws {TypeError|Error} If the path is relative or fails for another filesystem reason.
+ */
+function resolveRegisteredFolder(value) {
+  if (typeof value !== "string" || !isAbsolute(value)) throw new TypeError("--path must be an absolute path");
+  try {
+    return realpathSync(value);
+  } catch (error) {
+    if (error?.code === "ENOENT") return resolve(value);
+    throw error;
+  }
+}
+
+/** Resolves an absolute path and verifies it is an existing directory. */
+function resolveExistingFolder(value) {
+  if (typeof value !== "string" || !isAbsolute(value)) throw new TypeError("--path must be an absolute path");
+  const canonicalPath = realpathSync(value);
+  if (!statSync(canonicalPath).isDirectory()) throw new TypeError("--path must be an existing folder");
+  return canonicalPath;
+}
+
+/** Requires a registered path to be its actual Git root. */
+function resolveGitRoot(value) {
+  const canonicalPath = resolveExistingFolder(value);
+  let gitRoot;
+  try {
+    gitRoot = execFileSync("git", ["-C", canonicalPath, "rev-parse", "--show-toplevel"], { encoding: "utf8", timeout: 5000 }).trim();
+  } catch {
+    throw new TypeError("--path must be an existing Git repository root");
+  }
+  if (normalizePathForCompare(realpathSync(gitRoot)) !== normalizePathForCompare(canonicalPath)) {
+    throw new TypeError("--path must be the Git repository root");
+  }
+  return canonicalPath;
+}
+
+/** Validates the GitHub identity exposed by the repository's origin remote. */
+function readGitHubRepo(folder) {
+  let remote;
+  try {
+    remote = execFileSync("git", ["-C", folder, "remote", "get-url", "origin"], { encoding: "utf8", timeout: 5000 }).trim();
+  } catch {
+    throw new TypeError("Repository must have a GitHub origin remote");
+  }
+  const match =
+    /^(?:https:\/\/github\.com\/|ssh:\/\/[^@/]+@github\.com[/:]|(?:[^@/]+@)?github\.com:)([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?$/i.exec(
+      remote,
+    );
+  if (!match) throw new TypeError("Repository origin must identify github.com OWNER/REPO");
+  return validateRepo(match[1]);
+}
+
+/** Normalizes local path comparison on Windows. */
+function normalizePathForCompare(value) {
+  const normalized = resolve(value);
+  return process.platform === "win32" ? normalized.toLowerCase() : normalized;
+}
+
+/** Validates one allowed snapshot enum value. */
+function validateSnapshotValue(value, allowed, option) {
+  if (!allowed.includes(value)) throw new TypeError(`${option} must be one of ${allowed.join(", ")}`);
+  return value;
 }
 
 /** Runs a synchronous operation inside an immediate transaction and rolls back on failure. */
@@ -409,6 +649,12 @@ export function listRuns(database, options = {}) {
   const repo = options.repo === undefined ? undefined : validateRepo(options.repo);
   const workflow = options.workflow === undefined ? undefined : validateWorkflow(options.workflow);
   const selectedWorkflows = workflow ? [workflow] : WORKFLOWS;
+  const recentComplete = options["recent-complete"] === undefined ? undefined : parseBoundedCount(options["recent-complete"]);
+  const hasBoundedFilter = options.active === true || options.incomplete === true || recentComplete !== undefined;
+  const recentOnly = recentComplete !== undefined && options.incomplete !== true && options.active !== true;
+  let limitClause = "";
+  if (recentOnly) limitClause = `ORDER BY r.updated_at DESC, r.run_id ASC LIMIT ${recentComplete}`;
+  else if (hasBoundedFilter) limitClause = `LIMIT ${MAX_LIST_RESULTS + 1}`;
   const items = [];
   for (const selectedWorkflow of selectedWorkflows) {
     const table = WORKFLOW_TABLES[selectedWorkflow];
@@ -422,23 +668,38 @@ export function listRuns(database, options = {}) {
       conditions.push(`r.status IN (${ACTIVE_STATUSES.map(() => "?").join(", ")})`);
       values.push(...ACTIVE_STATUSES);
     }
+    if (recentOnly) conditions.push("r.status = 'complete'");
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
     const rows = database
       .prepare(
         `SELECT r.run_id AS runId, r.status, r.rank, r.rank_reason AS rankReason,
                 r.fingerprint, r.description, r.created_at AS createdAt, r.updated_at AS updatedAt,
                 r.completed_at AS completedAt, p.url, p.title, p.author, p.repo, p.number,
-                p.pr_state AS prState, p.pr_created_at AS prCreatedAt
+                p.pr_state AS prState, p.pr_created_at AS prCreatedAt,
+                s.head_sha AS headSha, s.review_decision AS reviewDecision, s.ci_state AS ciState,
+                s.mergeable AS mergeable, s.is_draft AS isDraft, s.unresolved_threads AS unresolvedThreads,
+                s.checked_at AS checkedAt
          FROM ${table} r
          JOIN pull_requests p ON p.pr_id = r.pr_id
-         ${where}`,
+         LEFT JOIN pr_snapshots s ON s.pr_id = p.pr_id
+         ${where}
+         ${limitClause}`,
       )
-      .all(...values)
-      .map((row) => ({ workflow: selectedWorkflow, ...row }));
-    items.push(...rows);
+      .all(...values);
+    if (hasBoundedFilter && rows.length > MAX_LIST_RESULTS) throw new RangeError("Filtered repository list exceeds 500 rows");
+    items.push(...rows.map((row) => ({ workflow: selectedWorkflow, ...row, snapshot: projectSnapshot(row) })));
   }
-  items.sort(compareRuns);
-  return { schemaVersion: SCHEMA_VERSION, items: items.map(projectOutput) };
+  let filteredItems = items;
+  if (options.incomplete === true) filteredItems = filteredItems.filter((item) => !TERMINAL_STATUSES.includes(item.status));
+  if (recentComplete !== undefined) {
+    const complete = filteredItems
+      .filter((item) => item.status === "complete")
+      .sort((left, right) => compareText(right.updatedAt, left.updatedAt))
+      .slice(0, recentComplete);
+    filteredItems = [...filteredItems.filter((item) => item.status !== "complete"), ...complete];
+  }
+  filteredItems.sort(compareRuns);
+  return { schemaVersion: SCHEMA_VERSION, items: filteredItems.map(projectOutput) };
 }
 
 /** Gets every matching run for one PR URL, optionally filtered by workflow. */
@@ -464,7 +725,23 @@ export function getRuns(database, options = {}) {
 export function runCli(args, context = {}) {
   if (args.length === 0 || args[0] === "--help" || args[0] === "-h") return { help: HELP_TEXT };
   const [command, ...remaining] = args;
-  if (!["init", "list", "get", "start", "update", "set", "note"].includes(command)) {
+  if (
+    ![
+      "init",
+      "list",
+      "get",
+      "start",
+      "update",
+      "set",
+      "note",
+      "register",
+      "folders",
+      "repos",
+      "repo_search",
+      "unregister",
+      "snapshot",
+    ].includes(command)
+  ) {
     throw new TypeError(`Unknown command '${command}'. Use --help for usage.`);
   }
   const commandArgs = [...remaining];
@@ -476,6 +753,12 @@ export function runCli(args, context = {}) {
   const database = openLedger(databasePath);
   try {
     if (command === "init") return { schemaVersion: SCHEMA_VERSION, databasePath };
+    if (command === "register") return { schemaVersion: SCHEMA_VERSION, item: registerRepoFolder(database, parsed, context.now) };
+    if (command === "folders") return listRepoFolders(database);
+    if (command === "repos") return findRepoFolder(database, parsed);
+    if (command === "repo_search") return searchRepoFolders(database, parsed);
+    if (command === "unregister") return { schemaVersion: SCHEMA_VERSION, item: unregisterRepoFolder(database, parsed) };
+    if (command === "snapshot") return { schemaVersion: SCHEMA_VERSION, item: savePrSnapshot(database, parsed, context.now) };
     if (command === "list") return listRuns(database, parsed);
     if (command === "get") return getRuns(database, { ...parsed, prUrl: parsed["pr-url"] });
     if (command === "start") return { schemaVersion: SCHEMA_VERSION, item: startRun(database, toRunInput(parsed), context.now) };
@@ -493,8 +776,17 @@ export function parseOptions(args) {
   const values = {};
   const allowed = new Set([
     "active",
+    "incomplete",
+    "recent-complete",
     "author",
     "repo",
+    "path",
+    "head-sha",
+    "review-decision",
+    "ci-state",
+    "mergeable",
+    "draft",
+    "unresolved-threads",
     "description",
     "fingerprint",
     "note",
@@ -517,7 +809,7 @@ export function parseOptions(args) {
     if (key === "json") continue;
     if (!allowed.has(key)) throw new TypeError(`Unknown option '--${key}'`);
     if (Object.hasOwn(values, key)) throw new TypeError(`Option '--${key}' was provided more than once`);
-    if (key === "active") {
+    if (["active", "incomplete", "draft"].includes(key)) {
       values[key] = true;
       continue;
     }
@@ -552,12 +844,17 @@ function compareRuns(left, right) {
 
 /** Compares strings by code-unit order so locale settings cannot change JSON order. */
 function compareText(left, right) {
-  return left < right ? -1 : left > right ? 1 : 0;
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
 }
 
 /** Sorts null ranks after numeric ranks. */
 function compareNullableNumber(left, right) {
-  if (left === null || left === undefined) return right === null || right === undefined ? 0 : 1;
+  if (left === null || left === undefined) {
+    if (right === null || right === undefined) return 0;
+    return 1;
+  }
   if (right === null || right === undefined) return -1;
   return left - right;
 }
@@ -608,12 +905,37 @@ function getRun(database, workflow, runId) {
       `SELECT r.run_id AS runId, r.status, r.rank, r.rank_reason AS rankReason,
               r.fingerprint, r.description, r.created_at AS createdAt, r.updated_at AS updatedAt,
               r.completed_at AS completedAt, p.url, p.title, p.author, p.repo, p.number,
-              p.pr_state AS prState, p.pr_created_at AS prCreatedAt
-       FROM ${table} r JOIN pull_requests p ON p.pr_id = r.pr_id WHERE r.run_id = ?`,
+              p.pr_state AS prState, p.pr_created_at AS prCreatedAt,
+              s.head_sha AS headSha, s.review_decision AS reviewDecision, s.ci_state AS ciState,
+              s.mergeable AS mergeable, s.is_draft AS isDraft, s.unresolved_threads AS unresolvedThreads,
+              s.checked_at AS checkedAt
+       FROM ${table} r JOIN pull_requests p ON p.pr_id = r.pr_id
+       LEFT JOIN pr_snapshots s ON s.pr_id = p.pr_id WHERE r.run_id = ?`,
     )
     .get(runId);
   if (!row) throw new RangeError("Ledger run disappeared during the update");
-  return projectOutput({ workflow, ...row });
+  return projectOutput({ workflow, ...row, snapshot: projectSnapshot(row) });
+}
+
+/** Projects available snapshot columns without exposing internal SQLite naming. */
+function projectSnapshot(row) {
+  if (row.headSha == null) return null;
+  return {
+    headSha: row.headSha,
+    reviewDecision: row.reviewDecision,
+    ciState: row.ciState,
+    mergeable: row.mergeable,
+    isDraft: row.isDraft === 1,
+    unresolvedThreads: row.unresolvedThreads,
+    checkedAt: row.checkedAt,
+  };
+}
+
+/** Parses a bounded non-negative result limit. */
+function parseBoundedCount(value) {
+  const count = Number(value);
+  if (!Number.isSafeInteger(count) || count < 0 || count > 100) throw new TypeError("--recent-complete must be an integer from 0 to 100");
+  return count;
 }
 
 /** Validates and normalizes new run input. */
@@ -740,7 +1062,13 @@ function writeError(error) {
 
 /** Human-readable command contract. */
 export const HELP_TEXT = [
-  "pr_ledger list [--repo OWNER/REPO] [--workflow review|babysit] [--active]",
+  "pr_ledger list [--repo OWNER/REPO] [--workflow review|babysit] [--active] [--incomplete] [--recent-complete N]",
+  "pr_ledger register --path GIT_ROOT --repo OWNER/REPO",
+  "pr_ledger folders",
+  "pr_ledger repos --path GIT_ROOT",
+  "pr_ledger repo_search --path WORKSPACE_ROOT",
+  "pr_ledger unregister --path GIT_ROOT",
+  "pr_ledger snapshot --pr-url URL --head-sha SHA --review-decision APPROVED|CHANGES_REQUESTED|REVIEW_REQUIRED|UNKNOWN --ci-state PASSING|FAILING|PENDING|UNKNOWN --mergeable MERGEABLE|CONFLICTING|UNKNOWN --unresolved-threads N [--draft]",
   "pr_ledger get --pr-url URL [--workflow review|babysit]",
   "pr_ledger start --workflow review|babysit --pr-url URL --title TEXT --author NAME --status STATE [--rank N] [--rank-reason TEXT] [--fingerprint VALUE]",
   "pr_ledger update --workflow review|babysit --run-id ID --status STATE [--rank N] [--rank-reason TEXT] [--fingerprint VALUE] [--description TEXT]",

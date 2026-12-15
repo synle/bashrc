@@ -10,6 +10,8 @@ Record the invocation start and one deadline of <<SY_PR_BABYSIT_BUDGET_MINUTES>>
 
 When this workflow takes ownership of a selected PR, reuse its active `babysit` run from `pr_ledger get`; start one only when no active run exists. Update that run after every status change, including `babysitting`, `waiting_ci`, `needs_user`, `paused`, `complete`, or `failed`. Keep the `runId` in the per-PR memory. Add only concise, durable notes with `pr_ledger note add`; the Markdown memory remains the detailed journal. If a ledger write fails, report it and do not claim that status was saved.
 
+Before the first ledger write in a checkout, register its Git root with `pr_ledger register --path "$(git rev-parse --show-toplevel)" --repo <owner/repo>`. Registration verifies the origin and stores the path locally. After complete current-head evidence is collected, save a `snapshot` with the head SHA, review decision, CI state, mergeability, draft state, unresolved-thread count, and check time. Store no comment bodies.
+
 ## Dispatch mode
 
 With `parallel=on`, dispatch one subagent per eligible PR, up to the harness concurrency limit. Dispatch ranked batches when the list exceeds that limit. Each subagent handles only its assigned PR, follows this complete skill, and does not delegate further. Pass the same invocation deadline and only the publication authority already granted by the caller. Use isolated worktrees for concurrent branch changes.

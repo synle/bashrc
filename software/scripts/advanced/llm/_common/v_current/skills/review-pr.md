@@ -6,6 +6,8 @@ Argument: `$ARGUMENTS` accepts one or more explicit PR references and the option
 
 Only after confirming a review is owed, use `pr_ledger start` with `--workflow review`, the full URL, actual title, author, current fingerprint, rank, `--pr-state OPEN`, and `--status reviewing`. Read its JSON `runId`. If ranking already created a `ranked` run, update that run to `reviewing`. Update the same run after each workflow-state change; use `needs_user` for a verified human blocker, `paused` for incomplete work, and `complete` only after this review pass finishes. Add concise durable notes with `pr_ledger note add`; keep detailed evidence in the per-PR memory. Never key the ledger by `pr<N>`.
 
+Before the first ledger write in a checkout, register its Git root with `pr_ledger register --path "$(git rev-parse --show-toplevel)" --repo <owner/repo>`. Registration verifies the origin and stores the path locally. After complete current-head evidence is collected, save a `snapshot` with the head SHA, review decision, CI state, mergeability, draft state, unresolved-thread count, and check time. Store no comment bodies.
+
 ## Dispatch mode
 
 With `parallel=on`, dispatch one subagent per eligible PR, up to the harness concurrency limit. Dispatch ranked batches when the list exceeds that limit. Each subagent handles only its assigned PR, follows this complete skill, and does not delegate further. Pass through applicable review controls, including any explicit dry-run token. The parent owns target resolution, ranking, authority, and the final report; it waits for every assigned result and accounts for every PR.

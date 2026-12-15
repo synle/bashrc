@@ -5,7 +5,10 @@
 import { execFile } from "child_process";
 import { For, createSignal } from "solid-js";
 import { Plugin } from "@opencode/plugin/tui";
-import { getLedgerRepos, parseGithubRepoRemote, parseLedgerLists } from "./model.mjs";
+import { parseLedgerLists, parseRepoFolders, selectSidebarRows } from "./model.mjs";
+import statusHelper from "./status.cjs";
+
+const { getPrStatus } = statusHelper;
 
 const REFRESH_INTERVAL_MS = 15000;
 const LEDGER_TIMEOUT_MS = 8000;
@@ -57,25 +60,27 @@ export default Plugin.define({
         return;
       }
       try {
-        const repo = await readCurrentGithubRepo(directory);
+        const registrations = await readWorkspaceRepoFolders(context.options, directory);
         if (disposed) return;
-        if (!repo) {
+        const repos = [...new Set(registrations.map((registration) => registration.repo))];
+        if (repos.length === 0) {
           setRows([]);
-          setMessage("Open a GitHub repository to view its PR ledger");
+          setMessage("No registered repositories found for this workspace");
           return;
         }
-        const repos = getLedgerRepos(repo);
         const responses = await Promise.all(
-          repos.map(async (ledgerRepo) => ({
-            repo: ledgerRepo,
-            raw: await readLedger(context.options, directory, ledgerRepo),
-          })),
+          repos.flatMap((repo) =>
+            ["review", "babysit"].map(async (workflow) => ({
+              repo,
+              raw: await readLedger(context.options, directory, repo, workflow),
+            })),
+          ),
         );
         if (disposed) return;
-        const activeRows = parseLedgerLists(responses);
-        setRows(activeRows);
-        const emptyMessage = repos.length > 1 ? "No active PR work across TDE repositories" : "No active PR work for " + repo;
-        setMessage(activeRows.length === 0 ? emptyMessage : "");
+        const ledgerRows = parseLedgerLists(responses, { includeInactive: true });
+        const visibleRows = selectSidebarRows(ledgerRows, currentUser());
+        setRows(visibleRows);
+        setMessage(visibleRows.length === 0 ? "No eligible PR work for registered repositories" : "");
       } catch {
         if (!disposed) setMessage("Ledger unavailable; showing the last successful read");
       }
@@ -112,7 +117,11 @@ export default Plugin.define({
                       const login = currentUser();
                       const author = login && row.author.toLowerCase() === login.toLowerCase() ? "" : row.author + " · ";
                       const repoName = row.repo.slice(row.repo.indexOf("/") + 1);
-                      let cleanedPrTitle = _getCleanPrTitle(row.title, repoName);
+                      const cleanedPrTitle = _getCleanPrTitle(row.title, repoName);
+                      const status = getPrStatus(row.snapshot, row.title);
+                      const snapshotText = row.snapshot
+                        ? `${row.snapshot.reviewDecision} · CI ${row.snapshot.ciState} · ${row.snapshot.mergeable} · ${row.snapshot.unresolvedThreads} unresolved · ${row.snapshot.headSha.slice(0, 7)} · checked ${row.snapshot.checkedAt}`
+                        : "Feedback status unknown";
                       return (
                         <box flexDirection="column">
                           <box>
@@ -126,7 +135,10 @@ export default Plugin.define({
                             </text>
                           </box>
                           <box>
-                            <text fg={foreground}>{author + "status=" + row.status}</text>
+                            <text fg={foreground}>{author + row.status + " · " + status.icon + (status.tag ? " " + status.tag : "")}</text>
+                          </box>
+                          <box>
+                            <text fg={mutedForeground}>{snapshotText}</text>
                           </box>
                           <box>{row.rankReason ? <text fg={mutedForeground}>{row.rankReason}</text> : null}</box>
 
@@ -163,13 +175,14 @@ export default Plugin.define({
   },
 });
 
-/** Resolves the opened checkout's GitHub repository from its origin remote. */
-async function readCurrentGithubRepo(directory) {
+/** Resolves registered repositories from the active workspace, then its Git root. */
+async function readWorkspaceRepoFolders(options, directory) {
+  const workspaceRaw = await runLedger(options, directory, ["repo_search", "--path", directory, "--json"]);
+  const workspaceRegistrations = parseRepoFolders(workspaceRaw);
+  if (workspaceRegistrations.length > 0) return workspaceRegistrations;
   const root = await execFileText("git", ["-C", directory, "rev-parse", "--show-toplevel"]);
-  if (!root) return undefined;
-  const remote = await execFileText("git", ["-C", root, "remote", "get-url", "origin"]);
-  if (!remote) return undefined;
-  return parseGithubRepoRemote(remote);
+  if (!root) return [];
+  return parseRepoFolders(await runLedger(options, directory, ["repos", "--path", root, "--json"]));
 }
 
 /** Runs one bounded process and returns trimmed stdout or undefined on failure. */
@@ -190,15 +203,21 @@ function readCurrentGithubLogin() {
   });
 }
 
-/** Reads active rows for one repository through the single SQLite-owning CLI. */
-function readLedger(options, directory, repo) {
+/** Reads a bounded workflow slice for one repository through the ledger CLI. */
+function readLedger(options, directory, repo, workflow) {
+  const filters = workflow === "review" ? ["--incomplete", "--recent-complete", "5"] : ["--incomplete"];
+  return runLedger(options, directory, ["list", "--repo", repo, "--workflow", workflow, ...filters, "--json"]);
+}
+
+/** Runs one local ledger command with bounded output and a timeout. */
+function runLedger(options, directory, args) {
   const command = options?.ledgerCommand ?? "pr_ledger";
   const root = options?.ledgerRoot ?? process.env.LLM_ROOT_FOLDER;
   if (typeof root !== "string" || root.length === 0) return Promise.reject(new Error("LLM_ROOT_FOLDER is not set"));
   return new Promise((resolve, reject) => {
     execFile(
       command,
-      ["list", "--repo", repo, "--active", "--json"],
+      args,
       {
         cwd: directory,
         env: { ...process.env, LLM_ROOT_FOLDER: root },
@@ -208,7 +227,7 @@ function readLedger(options, directory, repo) {
       },
       (error, stdout) => {
         if (error) {
-          reject(new Error("pr_ledger list failed"));
+          reject(new Error("pr_ledger command failed"));
           return;
         }
         resolve(stdout);

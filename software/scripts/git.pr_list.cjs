@@ -84,6 +84,10 @@
 const { execSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
+const statusHelperPath = fs.existsSync(path.join(__dirname, "pr-ledger-status.cjs"))
+  ? path.join(__dirname, "pr-ledger-status.cjs")
+  : path.join(__dirname, "advanced/llm/opencode/pr-ledger-sidebar/status.cjs");
+const sharedStatus = require(statusHelperPath);
 
 // ---------------------------------------------------------------------------
 // Small logging helpers. STDOUT is reserved for PR data (so it can be piped);
@@ -459,27 +463,7 @@ function ageInDays(iso) {
  * moving on its own.
  * @type {Record<string, string>}
  */
-const REASON_ICONS = {
-  // Red — something is wrong, in Work-owed tier order (a blocked human outranks
-  // broken machinery, which outranks a stale branch).
-  CHANGES_REQUESTED: `🗣️`,
-  MERGE_CONFLICT: `⚔️`,
-  CI_FAILED: `💥`,
-  // Yellow — nothing wrong, not yet clear.
-  BUILD_RUNNING: `🔨`,
-  AWAITING_REVIEW: `⏳`,
-  BEHIND_BASE: `🔄`,
-  // Green — clear to merge.
-  READY: `🚀`,
-  READY_WITH_COMMENTS: `💬`,
-  // Not in play. Placeholder drafts are a stricter subset of draft: parked work that is
-  // intentionally pre-implementation, so it gets its own quieter marker and sort rank.
-  PLACEHOLDER: `▫`,
-  // Not in play. 🛑 rather than a construction glyph: a draft is not mid-build, it is
-  // explicitly "do not merge this", and that is the one thing a stop sign says.
-  DRAFT: `🛑`,
-  UNKNOWN: `❓`,
-};
+const REASON_ICONS = sharedStatus.REASON_ICONS;
 
 /**
  * The word form of {@link REASON_ICONS} — same keys, same first-match-wins precedence,
@@ -498,17 +482,7 @@ const REASON_ICONS = {
  * checklist, and the `status` field is where the full component list already lives.
  * @type {Record<string, string>}
  */
-const REASON_TAGS = {
-  // Blocked — one of these three, never two, in the same precedence as the icons.
-  CHANGES_REQUESTED: `[rejected]`,
-  MERGE_CONFLICT: `[conflict]`,
-  CI_FAILED: `[ci-failed]`,
-  // Out of date. Not blocked — nothing is wrong, the branch just needs a sync.
-  BEHIND_BASE: `[behind]`,
-  // Administrative.
-  PLACEHOLDER: `[placeholder]`,
-  DRAFT: `[draft]`,
-};
+const REASON_TAGS = sharedStatus.REASON_TAGS;
 
 /**
  * Trailing marker for a PR whose build is still running.
@@ -520,7 +494,7 @@ const REASON_TAGS = {
  * and blue is the URL line, so any of those would read as a status this is not.
  * @type {string}
  */
-const RUNNING_SUFFIX = `…`;
+const RUNNING_SUFFIX = sharedStatus.RUNNING_SUFFIX;
 
 /**
  * Marker for an armed auto-merge.
@@ -533,7 +507,7 @@ const RUNNING_SUFFIX = `…`;
  * pipe, `NO_COLOR`, and a redirect, where an escape-based treatment would vanish.
  * @type {string}
  */
-const AUTO_MERGE_TAG = `[auto-merge]`;
+const AUTO_MERGE_TAG = sharedStatus.AUTO_MERGE_TAG;
 
 /**
  * The three states that BLOCK a merge outright — a reviewer said no, the branches
@@ -545,10 +519,10 @@ const AUTO_MERGE_TAG = `[auto-merge]`;
  * red-on-red and disappear into it — bold + bright is what survives the collision.
  * @type {string[]}
  */
-const BLOCKED_REASON_KEYS = [`CHANGES_REQUESTED`, `MERGE_CONFLICT`, `CI_FAILED`];
+const BLOCKED_REASON_KEYS = sharedStatus.BLOCKED_REASON_KEYS;
 
 /** @type {Set<string>} The rendered tag text of {@link BLOCKED_REASON_KEYS}. */
-const BLOCKED_TAGS = new Set(BLOCKED_REASON_KEYS.map((key) => REASON_TAGS[key]));
+const BLOCKED_TAGS = sharedStatus.BLOCKED_TAGS;
 
 /**
  * Pick the single reason KEY for a classified PR — first match wins.
@@ -576,16 +550,7 @@ const BLOCKED_TAGS = new Set(BLOCKED_REASON_KEYS.map((key) => REASON_TAGS[key]))
  * @returns {string} A key of {@link REASON_ICONS}.
  */
 function reasonKeyFor(state) {
-  if (state.placeholder) return `PLACEHOLDER`;
-  if (state.draft) return `DRAFT`;
-  if (state.changesRequested) return `CHANGES_REQUESTED`;
-  if (state.conflicted) return `MERGE_CONFLICT`;
-  if (state.ciFailed) return `CI_FAILED`;
-  if (state.running > 0) return `BUILD_RUNNING`;
-  if (!state.approved) return `AWAITING_REVIEW`;
-  if (state.behind) return `BEHIND_BASE`;
-  if (state.openThreads > 0) return `READY_WITH_COMMENTS`;
-  return `READY`;
+  return sharedStatus.reasonKeyFor(state);
 }
 
 /**
