@@ -1951,6 +1951,8 @@ function patch_85() {
 
 # `patch` defaults to Base85; explicit Base64 and plain commands remain available.
 alias patch='patch_85'
+alias patchg='patch --generate'
+alias patcha='patch --apply'
 
 # _git_patch_transfer: shared selection, generation, application, and commit workflow.
 # $1 is plain, base64, or base85; remaining args are [apply | generate] [count | patch_file].

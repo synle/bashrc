@@ -73,6 +73,137 @@ _adb_shell() {
   adb shell "$@" < /dev/null
 }
 
+# Push local files into a named folder under the connected device's Downloads collection.
+_adb_push_to_downloads() {
+  if [ "$#" -lt 2 ]; then
+    _log_error ">>> usage: _adb_push_to_downloads <folder-name> <local-file> [local-file ...]"
+    return 2
+  fi
+
+  _download_subfolder=$1
+  shift
+  case "$_download_subfolder" in
+  "" | *[!A-Za-z0-9_-]*)
+    _log_error ">>> invalid Android Downloads folder name: $_download_subfolder"
+    return 2
+    ;;
+  esac
+
+  for _download_source in "$@"; do
+    if [ ! -f "$_download_source" ] && [ ! -d "$_download_source" ]; then
+      _log_error ">>> local file or folder not found: $_download_source"
+      return 1
+    fi
+  done
+
+  _external_storage_folder=$(_adb_shell 'printf "%s" "${EXTERNAL_STORAGE:-/sdcard}"' 2> /dev/null | command tr -d '\r')
+  case "$_external_storage_folder" in
+  /*) ;;
+  *) _external_storage_folder=/sdcard ;;
+  esac
+  case "$_external_storage_folder" in
+  *[!A-Za-z0-9_./-]* | *..*)
+    _log_error ">>> invalid Android external-storage folder: $_external_storage_folder"
+    return 1
+    ;;
+  esac
+
+  _android_download_folder="${_external_storage_folder%/}/Download/$_download_subfolder"
+  if ! _adb_shell mkdir -p "$_android_download_folder"; then
+    _log_error ">>> could not create Android Downloads folder: $_android_download_folder"
+    return 1
+  fi
+  if ! adb push "$@" "$_android_download_folder/"; then
+    _log_error ">>> could not push files to Android Downloads folder: $_android_download_folder"
+    return 1
+  fi
+}
+
+# Download the latest APK asset whose name starts with the supplied prefix from a GitHub repository.
+_download_latest_github_release_apk() {
+  if [ "$#" -ne 3 ]; then
+    _log_error ">>> usage: _download_latest_github_release_apk <owner/repo> <asset-prefix> <output-file>"
+    return 2
+  fi
+
+  _github_repository=$1
+  _apk_asset_prefix=$2
+  _apk_output_file=$3
+  case "$_github_repository" in
+  "" | *[!A-Za-z0-9._/-]* | */*/* | *..*)
+    _log_error ">>> invalid GitHub repository: $_github_repository"
+    return 2
+    ;;
+  esac
+  case "$_apk_asset_prefix" in
+  "" | *[!A-Za-z0-9._-]*)
+    _log_error ">>> invalid APK asset prefix: $_apk_asset_prefix"
+    return 2
+    ;;
+  esac
+  if [ ! -d "${_apk_output_file%/*}" ]; then
+    _log_error ">>> APK output folder does not exist: ${_apk_output_file%/*}"
+    return 1
+  fi
+  if ! command -v curl > /dev/null 2>&1 || ! command -v jq > /dev/null 2>&1; then
+    _log_error ">>> downloading a GitHub release APK requires curl and jq"
+    return 1
+  fi
+
+  _release_api_url="https://api.github.com/repos/$_github_repository/releases/latest"
+  if ! _apk_download_url=$(
+    set -o pipefail
+    curl -fsSL "$_release_api_url" \
+      | jq -er --arg prefix "$_apk_asset_prefix" '
+        .tag_name as $v
+        | [
+            .assets[]
+            | select(.name | endswith(".apk"))
+            | select(.name | startswith($prefix))
+          ]
+        | (map(select(.name == ($prefix + $v + ".apk")))[0] // .[0])
+        | .browser_download_url // empty
+      '
+  ); then
+    _log_error ">>> could not find a matching APK in the latest GitHub release: $_github_repository"
+    return 1
+  fi
+
+  case "$_apk_download_url" in
+  "https://github.com/$_github_repository/releases/download/"*) ;;
+  *)
+    _log_error ">>> rejected unexpected GitHub APK URL: $_apk_download_url"
+    return 1
+    ;;
+  esac
+  case "$_apk_download_url" in
+  *[!A-Za-z0-9._~:/-]* | *..*)
+    _log_error ">>> rejected unsafe GitHub APK URL: $_apk_download_url"
+    return 1
+    ;;
+  esac
+
+  _log_info ">>> downloading latest $_apk_asset_prefix APK from $_github_repository"
+  if ! curl -fsSL "$_apk_download_url" -o "$_apk_output_file"; then
+    _log_error ">>> APK download failed: $_apk_download_url"
+    return 1
+  fi
+}
+
+# Install or update one local APK on the connected Android device while retaining its app data.
+_adb_install_apk() {
+  if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+    _log_error ">>> usage: _adb_install_apk <local-apk-file>"
+    return 2
+  fi
+
+  _log_info ">>> installing APK: $1"
+  if ! adb install -r "$1"; then
+    _log_error ">>> APK installation failed: $1"
+    return 1
+  fi
+}
+
 _adb_users() {
   if [ -n "$ADB_USERS" ]; then
     printf '%s\n' "$ADB_USERS"
@@ -1088,7 +1219,144 @@ set_default_apps() {
 }
 
 _greet_and_connect_adb
-set_default_apps
+# --- Embedded RVX configs ---
+if ! _ANDROID_RVX_CONFIG_TEMP_FOLDER=$(command mktemp -d "/tmp/synle-bashrc-android.XXXXXX"); then
+  _log_error ">>> could not create temporary folder for RVX configs"
+  exit 1
+fi
+# Embedded source: docs/android/rvx-youtube-music.txt
+if ! command cat > "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/rvx-youtube-music.txt" <<'__SY_BASHRC_ANDROID_RVX_rvx_youtube_music_txt__'
+"custom_branding_icon": "original",
+"custom_branding_name": 2,
+"custom_branding_notification_icon": "original",
+"custom_font_type": "system",
+"disable_player_gesture": false,
+"enable_landscape_mode": true,
+"enable_zen_mode": true,
+"enable_zen_mode_podcast": true,
+"header_logo": "morphe",
+"hide_action_button_disabled": true,
+"hide_settings_menu_about": true,
+"hide_terms_container": true,
+"music_hide_new_from_shelf": true,
+"remember_playback_speed_last_selected": false,
+"remember_playback_speed_last_selected_toast": false,
+"remember_video_quality_last_selected_toast": false,
+"remove_viewer_discretion_dialog": true,
+"settings_name": "PREMIUM",
+"splash_screen_style": "disabled",
+"splash_screen_animation_style": "disabled",
+"theme_color_dark": "material_you_pure_black",
+"theme_color_light": "app_default"
+__SY_BASHRC_ANDROID_RVX_rvx_youtube_music_txt__
+then
+  _log_error ">>> could not stage RVX config: rvx-youtube-music.txt"
+  command rm -f -- "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/rvx-youtube-music.txt" "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/rvx-youtube-video.txt"
+  command rmdir -- "$_ANDROID_RVX_CONFIG_TEMP_FOLDER"
+  exit 1
+fi
+# Embedded source: docs/android/rvx-youtube-video.txt
+if ! command cat > "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/rvx-youtube-video.txt" <<'__SY_BASHRC_ANDROID_RVX_rvx_youtube_video_txt__'
+"custom_branding_icon": "original",
+"custom_branding_name": 2,
+"custom_branding_notification_icon": "original",
+"custom_font_type": "system",
+"dearrow_thumbnail_home": "dearrow",
+"dearrow_thumbnail_library": "dearrow",
+"dearrow_thumbnail_player": "dearrow",
+"dearrow_thumbnail_search": "dearrow",
+"dearrow_thumbnail_subscription": "dearrow",
+"default_video_quality_mobile": 240,
+"default_video_quality_wifi": 480,
+"disable_hdr_video": true,
+"disable_speed_overlay": true,
+"disable_splash_animation": true,
+"disable_translucent_navigation": true,
+"disable_translucent_status_bar": true,
+"force_animations": "always_off",
+"fullscreen_video_scale": "stretch",
+"header_logo": "premium",
+"hide_navigation_create_button": true,
+"music_hide_new_from_shelf": true,
+"navigation_bar_style": "opaque",
+"remember_video_quality_last_selected_toast": false,
+"remember_video_quality_shorts_last_selected_toast": false,
+"remove_viewer_discretion_dialog": true,
+"sanitize_video_subtitle": true,
+"skip_autoplay_countdown": true,
+"spoof_streaming_data_default_client": "android_vr",
+"spoof_streaming_data_reload_video_button": true,
+"splash_screen_animation_style": "disabled",
+"splash_screen_style": "disabled",
+"swipe_brightness": false,
+"swipe_brightness_value": 1,
+"swipe_volume": false,
+"sb_filler": "seekbar-only",
+"sb_filler_color": "#FFAAAAAA",
+"sb_highlight_color": "#FF00E676",
+"sb_hook": "seekbar-only",
+"sb_hook_color": "#FFAAAAAA",
+"sb_interaction": "skip",
+"sb_interaction_color": "#FFFF3B3B",
+"sb_intro": "skip",
+"sb_intro_color": "#FFFF3B3B",
+"sb_local_time_saved_milliseconds": 1355758,
+"sb_local_time_saved_number_segments": 32,
+"sb_music_offtopic": "skip",
+"sb_music_offtopic_color": "#FFFF3B3B",
+"sb_outro": "skip",
+"sb_outro_color": "#FFFF3B3B",
+"sb_preview": "seekbar-only",
+"sb_preview_color": "#FFAAAAAA",
+"sb_selfpromo": "skip",
+"sb_selfpromo_color": "#FFFF3B3B",
+"sb_sponsor": "skip",
+"sb_sponsor_color": "#FFFF3B3B",
+"sb_toast_on_connection_error": false,
+"sb_toast_on_skip_duration": "two_seconds",
+"sb_track_skip_count": false,
+"settings_name": "PREMIUM",
+"shorts_quality_default_mobile": 360,
+"shorts_quality_default_wifi": 480,
+"theme_color_dark": "material_you_pure_black",
+"theme_color_light": "app_default",
+"video_quality_default_mobile": 360,
+"video_quality_default_wifi": 480
+__SY_BASHRC_ANDROID_RVX_rvx_youtube_video_txt__
+then
+  _log_error ">>> could not stage RVX config: rvx-youtube-video.txt"
+  command rm -f -- "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/rvx-youtube-music.txt" "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/rvx-youtube-video.txt"
+  command rmdir -- "$_ANDROID_RVX_CONFIG_TEMP_FOLDER"
+  exit 1
+fi
+_ANDROID_RVX_PUSH_STATUS=0
+# --- Download and install latest MicroG, PixelBoard, and Morphe Manager APKs ---
+if _download_latest_github_release_apk "MorpheApp/MicroG-RE" "microg-" "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/microg.apk"; then
+  _adb_install_apk "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/microg.apk" || _ANDROID_RVX_PUSH_STATUS=1
+else
+  _ANDROID_RVX_PUSH_STATUS=1
+fi
+if _download_latest_github_release_apk "Akshayykadam/PixelBoard" "PixelBoard-" "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/PixelBoard.apk"; then
+  _adb_install_apk "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/PixelBoard.apk" || _ANDROID_RVX_PUSH_STATUS=1
+else
+  _ANDROID_RVX_PUSH_STATUS=1
+fi
+if _download_latest_github_release_apk "MorpheApp/morphe-manager" "morphe-manager-" "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/morphe-manager.apk"; then
+  _adb_install_apk "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/morphe-manager.apk" || _ANDROID_RVX_PUSH_STATUS=1
+else
+  _ANDROID_RVX_PUSH_STATUS=1
+fi
+# --- Install local Nova Google Companion APK ---
+_ANDROID_SOURCE_FOLDER=$(cd -- "$(command dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+_adb_install_apk "$_ANDROID_SOURCE_FOLDER/apk/NovaGoogleCompanion_1.1.apk" || _ANDROID_RVX_PUSH_STATUS=1
+if ! _adb_push_to_downloads "_synle-bashrc-android" "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/rvx-youtube-music.txt" "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/rvx-youtube-video.txt" "$_ANDROID_SOURCE_FOLDER/preference"; then
+  _ANDROID_RVX_PUSH_STATUS=1
+fi
+if ! command rm -f -- "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/rvx-youtube-music.txt" "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/rvx-youtube-video.txt" "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/microg.apk" "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/PixelBoard.apk" "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/morphe-manager.apk" || ! command rmdir -- "$_ANDROID_RVX_CONFIG_TEMP_FOLDER"; then
+  _log_error ">>> could not clean temporary Android config files"
+  _ANDROID_RVX_PUSH_STATUS=1
+fi
+[ "$_ANDROID_RVX_PUSH_STATUS" -eq 0 ] || exit "$_ANDROID_RVX_PUSH_STATUS"
 
 # --- source_file: docs/android/android-mobile.debloat.sh ---
 
@@ -1103,3 +1371,4 @@ restore_app_collection "$DEBLOAT_IGNORED" "DEBLOAT_IGNORED"
 enable_app_links "$APP_LINKS_PACKAGES" "APP_LINKS_PACKAGES"
 restrict_background_collection "$BACKGROUND_RESTRICTED_PACKAGES" "BACKGROUND_RESTRICTED_PACKAGES"
 restore_background_collection "$BACKGROUND_ALLOWED_PACKAGES" "BACKGROUND_ALLOWED_PACKAGES"
+set_default_apps

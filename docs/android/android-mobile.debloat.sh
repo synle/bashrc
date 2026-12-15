@@ -11,3 +11,4 @@ restore_app_collection "$DEBLOAT_IGNORED" "DEBLOAT_IGNORED"
 enable_app_links "$APP_LINKS_PACKAGES" "APP_LINKS_PACKAGES"
 restrict_background_collection "$BACKGROUND_RESTRICTED_PACKAGES" "BACKGROUND_RESTRICTED_PACKAGES"
 restore_background_collection "$BACKGROUND_ALLOWED_PACKAGES" "BACKGROUND_ALLOWED_PACKAGES"
+set_default_apps

@@ -439,4 +439,3 @@ set_default_apps() {
 }
 
 _greet_and_connect_adb
-set_default_apps

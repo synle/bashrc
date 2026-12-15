@@ -73,6 +73,137 @@ _adb_shell() {
   adb shell "$@" < /dev/null
 }
 
+# Push local files into a named folder under the connected device's Downloads collection.
+_adb_push_to_downloads() {
+  if [ "$#" -lt 2 ]; then
+    _log_error ">>> usage: _adb_push_to_downloads <folder-name> <local-file> [local-file ...]"
+    return 2
+  fi
+
+  _download_subfolder=$1
+  shift
+  case "$_download_subfolder" in
+  "" | *[!A-Za-z0-9_-]*)
+    _log_error ">>> invalid Android Downloads folder name: $_download_subfolder"
+    return 2
+    ;;
+  esac
+
+  for _download_source in "$@"; do
+    if [ ! -f "$_download_source" ] && [ ! -d "$_download_source" ]; then
+      _log_error ">>> local file or folder not found: $_download_source"
+      return 1
+    fi
+  done
+
+  _external_storage_folder=$(_adb_shell 'printf "%s" "${EXTERNAL_STORAGE:-/sdcard}"' 2> /dev/null | command tr -d '\r')
+  case "$_external_storage_folder" in
+  /*) ;;
+  *) _external_storage_folder=/sdcard ;;
+  esac
+  case "$_external_storage_folder" in
+  *[!A-Za-z0-9_./-]* | *..*)
+    _log_error ">>> invalid Android external-storage folder: $_external_storage_folder"
+    return 1
+    ;;
+  esac
+
+  _android_download_folder="${_external_storage_folder%/}/Download/$_download_subfolder"
+  if ! _adb_shell mkdir -p "$_android_download_folder"; then
+    _log_error ">>> could not create Android Downloads folder: $_android_download_folder"
+    return 1
+  fi
+  if ! adb push "$@" "$_android_download_folder/"; then
+    _log_error ">>> could not push files to Android Downloads folder: $_android_download_folder"
+    return 1
+  fi
+}
+
+# Download the latest APK asset whose name starts with the supplied prefix from a GitHub repository.
+_download_latest_github_release_apk() {
+  if [ "$#" -ne 3 ]; then
+    _log_error ">>> usage: _download_latest_github_release_apk <owner/repo> <asset-prefix> <output-file>"
+    return 2
+  fi
+
+  _github_repository=$1
+  _apk_asset_prefix=$2
+  _apk_output_file=$3
+  case "$_github_repository" in
+  "" | *[!A-Za-z0-9._/-]* | */*/* | *..*)
+    _log_error ">>> invalid GitHub repository: $_github_repository"
+    return 2
+    ;;
+  esac
+  case "$_apk_asset_prefix" in
+  "" | *[!A-Za-z0-9._-]*)
+    _log_error ">>> invalid APK asset prefix: $_apk_asset_prefix"
+    return 2
+    ;;
+  esac
+  if [ ! -d "${_apk_output_file%/*}" ]; then
+    _log_error ">>> APK output folder does not exist: ${_apk_output_file%/*}"
+    return 1
+  fi
+  if ! command -v curl > /dev/null 2>&1 || ! command -v jq > /dev/null 2>&1; then
+    _log_error ">>> downloading a GitHub release APK requires curl and jq"
+    return 1
+  fi
+
+  _release_api_url="https://api.github.com/repos/$_github_repository/releases/latest"
+  if ! _apk_download_url=$(
+    set -o pipefail
+    curl -fsSL "$_release_api_url" \
+      | jq -er --arg prefix "$_apk_asset_prefix" '
+        .tag_name as $v
+        | [
+            .assets[]
+            | select(.name | endswith(".apk"))
+            | select(.name | startswith($prefix))
+          ]
+        | (map(select(.name == ($prefix + $v + ".apk")))[0] // .[0])
+        | .browser_download_url // empty
+      '
+  ); then
+    _log_error ">>> could not find a matching APK in the latest GitHub release: $_github_repository"
+    return 1
+  fi
+
+  case "$_apk_download_url" in
+  "https://github.com/$_github_repository/releases/download/"*) ;;
+  *)
+    _log_error ">>> rejected unexpected GitHub APK URL: $_apk_download_url"
+    return 1
+    ;;
+  esac
+  case "$_apk_download_url" in
+  *[!A-Za-z0-9._~:/-]* | *..*)
+    _log_error ">>> rejected unsafe GitHub APK URL: $_apk_download_url"
+    return 1
+    ;;
+  esac
+
+  _log_info ">>> downloading latest $_apk_asset_prefix APK from $_github_repository"
+  if ! curl -fsSL "$_apk_download_url" -o "$_apk_output_file"; then
+    _log_error ">>> APK download failed: $_apk_download_url"
+    return 1
+  fi
+}
+
+# Install or update one local APK on the connected Android device while retaining its app data.
+_adb_install_apk() {
+  if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+    _log_error ">>> usage: _adb_install_apk <local-apk-file>"
+    return 2
+  fi
+
+  _log_info ">>> installing APK: $1"
+  if ! adb install -r "$1"; then
+    _log_error ">>> APK installation failed: $1"
+    return 1
+  fi
+}
+
 _adb_users() {
   if [ -n "$ADB_USERS" ]; then
     printf '%s\n' "$ADB_USERS"
