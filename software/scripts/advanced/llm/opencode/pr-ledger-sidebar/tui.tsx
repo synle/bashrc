@@ -117,18 +117,32 @@ export default Plugin.define({
       lookupMode: "Waiting for workspace",
       registrations: [],
       scanWarning: "",
+      scanPending: false,
       error: "",
     });
     const [reviewExpanded, setReviewExpanded] = createSignal(false);
     const [babysitExpanded, setBabysitExpanded] = createSignal(false);
     const [currentUser, setCurrentUser] = createSignal("");
     let disposed = false;
+    let refreshInFlight = false;
 
     void readCurrentGithubLogin().then((login) => {
       if (!disposed) setCurrentUser(login);
     });
 
+    /** Skips overlapping repository scans while keeping the sidebar refresh interval. */
     async function refresh() {
+      if (refreshInFlight) return;
+      refreshInFlight = true;
+      try {
+        await refreshWorkspace();
+      } finally {
+        refreshInFlight = false;
+      }
+    }
+
+    /** Refreshes the current workspace and its PR workflow rows. */
+    async function refreshWorkspace() {
       const location = context.location ?? context.data.location.default();
       const directory = location?.directory;
       if (!directory) {
@@ -140,23 +154,39 @@ export default Plugin.define({
           lookupMode: "No active workspace",
           registrations: [],
           scanWarning: "",
+          scanPending: false,
           error: "",
         });
         return;
       }
+      const previousScope = ledgerScope();
+      const retainPrevious = previousScope.pwd === directory && previousScope.registrations.length > 0;
+      if (!retainPrevious) {
+        setRows([]);
+        setMessage("Scanning repositories for this workspace");
+      }
       setLedgerScope({
         pwd: directory,
-        lookupPath: directory,
-        lookupMode: "Scanning registered and workspace repositories",
-        registrations: [],
-        scanWarning: "",
+        lookupPath: retainPrevious ? previousScope.lookupPath : directory,
+        lookupMode: retainPrevious ? "Refreshing repository scan" : "Scanning registered and workspace repositories",
+        registrations: retainPrevious ? previousScope.registrations : [],
+        scanWarning: retainPrevious ? previousScope.scanWarning : "",
+        scanPending: true,
         error: "",
       });
       try {
         const discovery = await readWorkspaceRepoFolders(context.options, directory);
         if (disposed) return;
-        setLedgerScope({ pwd: directory, ...discovery, error: "" });
-        const repos = discovery.registrations.map((registration) => registration.repo);
+        const stableDiscovery =
+          discovery.scanWarning && retainPrevious
+            ? {
+                ...discovery,
+                registrations: previousScope.registrations,
+                scanWarning: "worktree_list unavailable; retaining last successful scan",
+              }
+            : discovery;
+        setLedgerScope({ pwd: directory, ...stableDiscovery, scanPending: false, error: "" });
+        const repos = stableDiscovery.registrations.map((registration) => registration.repo);
         if (repos.length === 0) {
           setRows([]);
           setMessage("No GitHub repositories detected under this workspace");
@@ -176,12 +206,16 @@ export default Plugin.define({
         );
         const visibleRows = selectSidebarRows(ledgerRows, currentUser());
         setRows(visibleRows);
-        const scopeLabel = discovery.scanWarning ? "registered repositories" : "scanned repositories";
+        const scopeLabel = stableDiscovery.scanWarning ? "registered repositories" : "scanned repositories";
         setMessage(visibleRows.length === 0 ? `No eligible PR work for ${scopeLabel}` : "");
       } catch {
         if (!disposed) {
           setMessage("Ledger unavailable; showing the last successful read");
-          setLedgerScope((current) => ({ ...current, error: "Repository lookup failed; showing last successful scope" }));
+          setLedgerScope((current) => ({
+            ...current,
+            scanPending: false,
+            error: "Repository lookup failed; showing last successful scope",
+          }));
         }
       }
     }
@@ -217,7 +251,12 @@ export default Plugin.define({
                 <text fg={foreground}>Scanned Repos:</text>
                 {currentScope.scanWarning ? <text fg={mutedForeground}>{currentScope.scanWarning}</text> : null}
                 {currentScope.error ? <text fg={mutedForeground}>{currentScope.error}</text> : null}
-                {currentScope.registrations.length > 0 ? (
+                {currentScope.scanPending ? (
+                  <text fg={mutedForeground}>
+                    {currentScope.registrations.length > 0 ? "Refreshing repository list..." : "Scanning repository list..."}
+                  </text>
+                ) : null}
+                {currentScope.registrations.length > 0 && (
                   <For each={currentScope.registrations}>
                     {(registration) => {
                       const sources = [];
@@ -231,9 +270,10 @@ export default Plugin.define({
                       );
                     }}
                   </For>
-                ) : (
-                  <text fg={mutedForeground}>- none detected</text>
                 )}
+                {currentScope.registrations.length === 0 && !currentScope.scanPending ? (
+                  <text fg={mutedForeground}>- none detected</text>
+                ) : null}
               </box>
             ) : null}
           </box>
