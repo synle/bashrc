@@ -3,6 +3,15 @@
 const SCHEMA_VERSION = 2;
 const WORKFLOWS = new Set(["review", "babysit"]);
 const ACTIVE_STATUSES = new Set(["reviewing", "babysitting", "repairing", "waiting_ci", "needs_user", "paused"]);
+/** Full repository identities included in the TDE-wide sidebar scope. */
+const TDE_REPOSITORIES = Object.freeze([
+  "linkedin-context/tde-tool",
+  "linkedin-multiproduct/tde-tool-docs",
+  "linkedin-multiproduct/tde-tool-ui",
+  "linkedin-multiproduct/tde-tool-backend",
+  "linkedin-multiproduct/tde-agent",
+  "linkedin-multiproduct/tde-grpc-proto-api",
+]);
 
 /** Parses a supported GitHub origin URL into a normalized owner/repository identity. */
 export function parseGithubRepoRemote(remote) {
@@ -32,6 +41,34 @@ export function parseLedgerList(raw, repo) {
   return payload.items
     .filter((row) => row.repo?.toLowerCase() === expectedRepo && WORKFLOWS.has(row.workflow) && ACTIVE_STATUSES.has(row.status))
     .map(validateRow)
+    .sort(compareRows);
+}
+
+/** Returns all six TDE repositories for a TDE checkout, or only the supplied repository. */
+export function getLedgerRepos(repo) {
+  if (typeof repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+    throw new TypeError("OpenCode repository must use OWNER/REPO");
+  }
+  const normalizedRepo = repo.toLowerCase();
+  return TDE_REPOSITORIES.includes(normalizedRepo) ? [...TDE_REPOSITORIES] : [normalizedRepo];
+}
+
+/** Validates and merges repo-scoped CLI responses while preserving full repository identities. */
+export function parseLedgerLists(responses) {
+  if (!Array.isArray(responses)) throw new TypeError("Ledger responses must be an array");
+  return responses
+    .flatMap((response) => {
+      if (
+        !response ||
+        typeof response !== "object" ||
+        Array.isArray(response) ||
+        typeof response.repo !== "string" ||
+        typeof response.raw !== "string"
+      ) {
+        throw new TypeError("Ledger response must contain repo and raw JSON");
+      }
+      return parseLedgerList(response.raw, response.repo);
+    })
     .sort(compareRows);
 }
 

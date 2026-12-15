@@ -43,7 +43,9 @@ The SQLite PR ledger and per-PR memories are runtime state. Client setup preserv
 
 `ledger.sqlite` lives at `path.join(process.env.LLM_ROOT_FOLDER, "ledger.sqlite")`. The `git-functions.js` installer places the standalone `pr_ledger` command beside `list_prs` in `~/.local/bin`. Run `./run --files="git-functions.js"` to install or refresh both commands.
 
-The schema uses `pull_requests`, `review_runs`, `babysit_runs`, and append-only `pr_notes` tables. Repository identity comes from the full GitHub `owner/repo` in each PR URL; no working-directory path is stored. `pr_ledger list --repo <owner/repo>` filters by repository, while `get` uses the full PR URL. Reads include both workflows unless filtered. Writes require a workflow and full PR URL. The OpenCode sidebar resolves the current checkout's GitHub origin and shows only that repository's active workflow states.
+The schema uses `pull_requests`, `review_runs`, `babysit_runs`, and append-only `pr_notes` tables. Repository identity comes from the full GitHub `owner/repo` in each PR URL; no working-directory path is stored. `pr_ledger list --repo <owner/repo>` filters by repository, while `get` uses the full PR URL. Reads include both workflows unless filtered. Writes require a workflow and full PR URL. The OpenCode sidebar resolves the current checkout's GitHub origin and shows active workflow states for that repository.
+
+For TDE checkouts, the sidebar queries the explicit six-repository allowlist and combines rows by full `owner/repo` identity. It never stores checkout paths.
 
 ### Shared PR creation pipeline
 

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseGithubRepoRemote, parseLedgerList } from "../scripts/advanced/llm/opencode/pr-ledger-sidebar/model.mjs";
+import {
+  getLedgerRepos,
+  parseGithubRepoRemote,
+  parseLedgerList,
+  parseLedgerLists,
+} from "../scripts/advanced/llm/opencode/pr-ledger-sidebar/model.mjs";
 
 function row(overrides = {}) {
   return {
@@ -38,6 +43,63 @@ describe("OpenCode PR ledger sidebar model", () => {
         },
       ]
     `);
+  });
+
+  it("uses the explicit TDE repository scope only for TDE checkouts", () => {
+    expect([getLedgerRepos("LINKEDIN-CONTEXT/TDE-TOOL"), getLedgerRepos("acme/widget-store")]).toMatchInlineSnapshot(`
+      [
+        [
+          "linkedin-context/tde-tool",
+          "linkedin-multiproduct/tde-tool-docs",
+          "linkedin-multiproduct/tde-tool-ui",
+          "linkedin-multiproduct/tde-tool-backend",
+          "linkedin-multiproduct/tde-agent",
+          "linkedin-multiproduct/tde-grpc-proto-api",
+        ],
+        [
+          "acme/widget-store",
+        ],
+      ]
+    `);
+    expect(getLedgerRepos("linkedin-multiproduct/tde-tool-backend")).toEqual(getLedgerRepos("linkedin-context/tde-tool"));
+  });
+
+  it("combines active rows from scoped repository results by full identity", () => {
+    const tdeToolRepo = "linkedin-context/tde-tool";
+    const backendRepo = "linkedin-multiproduct/tde-tool-backend";
+    const tdeToolRow = row({
+      repo: tdeToolRepo,
+      number: 98,
+      rank: 2,
+      url: "https://github.com/linkedin-context/tde-tool/pull/98",
+    });
+    const backendRow = row({
+      repo: backendRepo,
+      number: 4023,
+      rank: 1,
+      url: "https://github.com/linkedin-multiproduct/tde-tool-backend/pull/4023",
+    });
+    const actual = parseLedgerLists([
+      { repo: tdeToolRepo, raw: JSON.stringify({ schemaVersion: 2, items: [tdeToolRow, backendRow] }) },
+      { repo: backendRepo, raw: JSON.stringify({ schemaVersion: 2, items: [backendRow] }) },
+    ]);
+    expect(actual.map(({ repo, number }) => ({ repo, number }))).toMatchInlineSnapshot(`
+      [
+        {
+          "number": 4023,
+          "repo": "linkedin-multiproduct/tde-tool-backend",
+        },
+        {
+          "number": 98,
+          "repo": "linkedin-context/tde-tool",
+        },
+      ]
+    `);
+  });
+
+  it("rejects malformed multi-repository response bundles", () => {
+    expect(() => parseLedgerLists(null)).toThrow("must be an array");
+    expect(() => parseLedgerLists([null])).toThrow("repo and raw JSON");
   });
 
   it("parses supported GitHub remotes into full repository identities", () => {

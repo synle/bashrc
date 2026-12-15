@@ -5,7 +5,7 @@
 import { execFile } from "child_process";
 import { For, createSignal } from "solid-js";
 import { Plugin } from "@opencode/plugin/tui";
-import { parseGithubRepoRemote, parseLedgerList } from "./model.mjs";
+import { getLedgerRepos, parseGithubRepoRemote, parseLedgerLists } from "./model.mjs";
 
 const REFRESH_INTERVAL_MS = 15000;
 const LEDGER_TIMEOUT_MS = 8000;
@@ -64,11 +64,18 @@ export default Plugin.define({
           setMessage("Open a GitHub repository to view its PR ledger");
           return;
         }
-        const output = await readLedger(context.options, directory, repo);
+        const repos = getLedgerRepos(repo);
+        const responses = await Promise.all(
+          repos.map(async (ledgerRepo) => ({
+            repo: ledgerRepo,
+            raw: await readLedger(context.options, directory, ledgerRepo),
+          })),
+        );
         if (disposed) return;
-        const activeRows = parseLedgerList(output, repo);
+        const activeRows = parseLedgerLists(responses);
         setRows(activeRows);
-        setMessage(activeRows.length === 0 ? "No active PR work for " + repo : "");
+        const emptyMessage = repos.length > 1 ? "No active PR work across TDE repositories" : "No active PR work for " + repo;
+        setMessage(activeRows.length === 0 ? emptyMessage : "");
       } catch {
         if (!disposed) setMessage("Ledger unavailable; showing the last successful read");
       }
@@ -113,7 +120,7 @@ export default Plugin.define({
                               fg={linkForeground}
                               onMouseDown={() => openPrLink(row.url, () => setMessage("Could not open browser; retry the PR number"))}
                             >
-                              {repoName + "#" + row.number}
+                              {row.repo + "#" + row.number}
                               {" · "}
                               {cleanedPrTitle}
                             </text>
