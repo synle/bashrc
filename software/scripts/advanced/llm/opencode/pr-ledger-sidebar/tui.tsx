@@ -19,9 +19,13 @@ export default Plugin.define({
     const [rows, setRows] = createSignal([]);
     const [message, setMessage] = createSignal("Loading PR ledger");
     const [expanded, setExpanded] = createSignal(false);
+    const [currentUser, setCurrentUser] = createSignal("");
     const foreground = context.theme.text.base;
-    const linkForeground = context.theme.text.action;
     let disposed = false;
+
+    void readCurrentGithubLogin().then((login) => {
+      if (!disposed) setCurrentUser(login);
+    });
 
     async function refresh() {
       const location = context.location ?? context.data.location.default();
@@ -44,29 +48,13 @@ export default Plugin.define({
 
     void refresh();
     const timer = setInterval(() => void refresh(), REFRESH_INTERVAL_MS);
-    context.keymap.layer(() => ({
-      mode: "global",
-      priority: 10,
-      commands: [
-        {
-          id: "sy.pr-ledger.toggle",
-          title: "Toggle PR activity",
-          group: "PR ledger",
-          palette: true,
-          slash: { name: "pr-ledger" },
-          enabled: () => true,
-          run: () => setExpanded((value) => !value),
-        },
-      ],
-    }));
-
     const unregister = context.ui.slot({
       append: "sidebar.content",
       render: () => {
         const currentRows = rows();
         const currentMessage = message();
         const isExpanded = expanded();
-        const label = (isExpanded ? "▼" : "▶") + " PR activity (" + currentRows.length + ") — click or /pr-ledger to toggle";
+        const label = (isExpanded ? "▼" : "▶") + " PR Review / Babysit (" + currentRows.length + ")";
         return (
           <box flexDirection="column">
             <box onMouseDown={() => setExpanded((value) => !value)}>
@@ -76,26 +64,27 @@ export default Plugin.define({
               <box flexDirection="column">
                 {currentMessage ? <text fg={foreground}>{currentMessage}</text> : null}
                 <For each={currentRows.slice(0, MAX_ROWS)}>
-                  {(row) => (
-                    <box flexDirection="column">
-                      <box onMouseDown={() => openPrLink(row.url, () => setMessage("Could not open browser; use the PR link below"))}>
-                        <text>
-                          <a href={row.url} fg={linkForeground}>
-                            {row.title}
-                          </a>
-                        </text>
+                  {(row) => {
+                    const login = currentUser();
+                    const author = login && row.author.toLowerCase() === login.toLowerCase() ? "ME" : row.author;
+                    const repoName = row.repo.slice(row.repo.indexOf("/") + 1);
+                    return (
+                      <box flexDirection="column">
+                        <box flexDirection="row">
+                          <box onMouseDown={() => openPrLink(row.url, () => setMessage("Could not open browser; retry the PR number"))}>
+                            <text>
+                              <a href={row.url} fg={foreground}>
+                                {"#" + row.number}
+                              </a>
+                            </text>
+                          </box>
+                          <text fg={foreground}>{" · " + repoName + " · " + author + " · " + row.workflow + ": " + row.status}</text>
+                        </box>
+                        <text fg={foreground}>{row.title}</text>
+                        {row.rankReason ? <text fg={foreground}>{row.rankReason}</text> : null}
                       </box>
-                      <text fg={foreground}>{"#" + row.number + " · " + row.author + " · " + row.workflow + ": " + row.status}</text>
-                      {row.rankReason ? <text fg={foreground}>{row.rankReason}</text> : null}
-                      <box onMouseDown={() => openPrLink(row.url, () => setMessage("Could not open browser; use the PR link above"))}>
-                        <text>
-                          <a href={row.url} fg={linkForeground}>
-                            {row.url}
-                          </a>
-                        </text>
-                      </box>
-                    </box>
-                  )}
+                    );
+                  }}
                 </For>
                 {currentRows.length > MAX_ROWS ? <text fg={foreground}>{"+" + (currentRows.length - MAX_ROWS) + " more PRs"}</text> : null}
               </box>
@@ -112,6 +101,15 @@ export default Plugin.define({
     };
   },
 });
+
+/** Reads the authenticated GitHub login for local author labeling. */
+function readCurrentGithubLogin() {
+  return new Promise((resolve) => {
+    execFile("gh", ["api", "user", "--jq", ".login"], { encoding: "utf8", maxBuffer: 16384, timeout: 5000 }, (error, stdout) =>
+      resolve(error ? "" : stdout.trim()),
+    );
+  });
+}
 
 /** Reads active scoped rows through the single SQLite-owning CLI. */
 function readLedger(options, scope) {
