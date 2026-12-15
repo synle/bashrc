@@ -120,6 +120,7 @@ export default Plugin.define({
       scanPending: false,
       error: "",
     });
+    const [reviewDiagnostics, setReviewDiagnostics] = createSignal({ pwd: "", found: [], visible: [] });
     const [reviewExpanded, setReviewExpanded] = createSignal(false);
     const [babysitExpanded, setBabysitExpanded] = createSignal(false);
     const [currentUser, setCurrentUser] = createSignal("");
@@ -157,12 +158,14 @@ export default Plugin.define({
           scanPending: false,
           error: "",
         });
+        setReviewDiagnostics({ pwd: "", found: [], visible: [] });
         return;
       }
       const previousScope = ledgerScope();
       const retainPrevious = previousScope.pwd === directory && previousScope.registrations.length > 0;
       if (!retainPrevious) {
         setRows([]);
+        setReviewDiagnostics({ pwd: directory, found: [], visible: [] });
         setMessage("Scanning repositories for this workspace");
       }
       setLedgerScope({
@@ -205,6 +208,8 @@ export default Plugin.define({
           { includeInactive: true },
         );
         const visibleRows = selectSidebarRows(ledgerRows, currentUser());
+        const reviewIds = (items) => [...new Set(items.filter((row) => row.workflow === "review").map((row) => row.repo + "#" + row.number))].sort();
+        setReviewDiagnostics({ pwd: directory, found: reviewIds(ledgerRows), visible: reviewIds(visibleRows) });
         setRows(visibleRows);
         const scopeLabel = stableDiscovery.scanWarning ? "registered repositories" : "scanned repositories";
         setMessage(visibleRows.length === 0 ? `No eligible PR work for ${scopeLabel}` : "");
