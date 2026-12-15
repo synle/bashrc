@@ -53,8 +53,10 @@ export default Plugin.define({
       render: () => {
         const currentRows = rows();
         const currentMessage = message();
-        const foreground = context.theme.text.base;
-        const linkForeground = context.theme.text.action.primary.base;
+        const headerForeground = context.theme.text.base;
+        const foreground = context.themeMode === "dark" ? "#ccc" : "#666";
+        const linkForeground = context.themeMode === "dark" ? "#93c5fd" : "#1e3a8a";
+        const mutedForeground = context.themeMode === "dark" ? "#333" : "#999";
         const reviewRows = currentRows.filter((row) => row.workflow === "review");
         const babysitRows = currentRows.filter((row) => row.workflow === "babysit");
         const renderSection = (title, sectionRows, isExpanded, setIsExpanded) => {
@@ -66,7 +68,7 @@ export default Plugin.define({
           return (
             <box flexDirection="column">
               <box onMouseDown={() => setIsExpanded((value) => !value)}>
-                <text fg={foreground}>{label}</text>
+                <text fg={headerForeground}>{label}</text>
               </box>
               {isExpanded ? (
                 <box flexDirection="column">
@@ -77,18 +79,24 @@ export default Plugin.define({
                       const repoName = row.repo.slice(row.repo.indexOf("/") + 1);
                       return (
                         <box flexDirection="column">
-                          <box flexDirection="row">
-                            <box onMouseDown={() => openPrLink(row.url, () => setMessage("Could not open browser; retry the PR number"))}>
-                              <text>
-                                <a href={row.url} fg={linkForeground}>
-                                  {"#" + row.number}
-                                </a>
-                              </text>
-                            </box>
-                            <text fg={foreground}>{" · " + repoName + " · " + author + " · " + row.workflow + ": " + row.status}</text>
+                          <box>
+                            <text
+                              fg={linkForeground}
+                              onMouseDown={() => openPrLink(row.url, () => setMessage("Could not open browser; retry the PR number"))}
+                            >
+                              {repoName + "#" + row.number}
+                              {" · "}
+                              {row.title}
+                            </text>
                           </box>
-                          <text fg={foreground}>{row.title}</text>
-                          {row.rankReason ? <text fg={foreground}>{row.rankReason}</text> : null}
+                          <box>
+                            <text fg={foreground}>{author + " · " + row.workflow + ": " + row.status}</text>
+                          </box>
+                          <box>{row.rankReason ? <text fg={mutedForeground}>{row.rankReason}</text> : null}</box>
+
+                          <box>
+                            <text fg={mutedForeground}>####===========================###</text>
+                          </box>
                         </box>
                       );
                     }}
