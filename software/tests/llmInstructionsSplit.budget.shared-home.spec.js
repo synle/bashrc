@@ -269,12 +269,10 @@ describe("deployed docs name folders by placeholder, never by hardcoded path", (
     expect(llm.LLM_DOC_TUNING_PLACEHOLDERS["<<SY_CI_RECONCILIATION_BUDGET_MINUTES>>"]).toMatchInlineSnapshot(`"120"`);
   });
 
-  it("resolves the independent babysit budget from shared tuning", () => {
-    const source = fs.readFileSync(path.join(ROOT, COMMON_FOLDER, "skills/babysit-pr.md"), "utf-8");
-    expect(llm.resolveLLMDocPlaceholders(source)).toContain("one deadline of 120 minutes");
-    const configured = loadLlmCommon();
-    configured.LLM_DOC_TUNING_PLACEHOLDERS["<<SY_PR_BABYSIT_BUDGET_MINUTES>>"] = "75";
-    expect(configured.resolveLLMDocPlaceholders(source)).toContain("one deadline of 75 minutes");
+  it("resolves the shared PR watch deadline from tuning", () => {
+    const source = fs.readFileSync(path.join(ROOT, COMMON_FOLDER, "instructions-pr-workflow.md"), "utf-8");
+    expect(llm.LLM_DOC_TUNING_PLACEHOLDERS["<<SY_PR_WATCH_BUDGET_HOURS>>"]).toMatchInlineSnapshot(`"8"`);
+    expect(llm.resolveLLMDocPlaceholders(source)).toContain("one absolute deadline of `8` hours");
   });
 
   it("should route every deployed doc through the one reader that resolves placeholders", () => {

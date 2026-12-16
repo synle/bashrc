@@ -70,17 +70,24 @@ describe("restored guidance integrity", () => {
 });
 
 describe("explicit PR workflow contracts", () => {
-  it("uses one babysit deadline and visits actionable targets before waiting", () => {
-    const body = fs.readFileSync(path.join(SOURCE_FOLDER, "skills/babysit-pr.md"), "utf8");
-    expect(body).toContain("before waiting on any build");
-    expect(body).toContain("never reset the deadline");
-    expect(body).toContain("Do not wait for CI after the final push");
+  it("shares one capped watch loop across every selected review and babysit target", () => {
+    const workflow = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-pr-workflow.md"), "utf8");
+    const babysit = fs.readFileSync(path.join(SOURCE_FOLDER, "skills/babysit-pr.md"), "utf8");
+    const review = fs.readFileSync(path.join(SOURCE_FOLDER, "skills/review-pr.md"), "utf8");
+
+    expect(workflow).toContain("## PR watch loop");
+    expect(workflow).toContain("one absolute deadline of `<<SY_PR_WATCH_BUDGET_HOURS>>` hours");
+    expect(workflow).toContain("20-minute quiet interval");
+    expect(workflow).toContain("every explicitly selected PR");
+    expect(review).toContain("**PR watch loop**");
+    expect(review).toContain("Base freshness is not a review completion condition");
+    expect(babysit).toContain("**PR watch loop**");
+    expect(babysit).toContain("floor/default branch and every open ancestor");
   });
 
-  it("takes the review fast exit only after a completed review with complete evidence", () => {
-    const body = fs.readFileSync(path.join(SOURCE_FOLDER, "skills/review-pr.md"), "utf8");
-    expect(body).toContain("A completed prior review and unchanged, complete evidence");
-    expect(body).toContain("Do not stop because of a conflict, CI issue");
-    expect(body).toContain("Do not post or react without a new finding");
+  it("requires all initial PR visits before either workflow starts watching", () => {
+    const workflow = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-pr-workflow.md"), "utf8");
+    expect(workflow).toContain("Before polling, complete the initial visit for every target.");
+    expect(workflow).toContain("Mark unfinished targets `paused`, not `complete`.");
   });
 });

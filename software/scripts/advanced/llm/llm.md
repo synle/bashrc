@@ -294,7 +294,7 @@ Use `sy-pr-babysit` for owned PRs and `sy-pr-review` for other authors' PRs. Bot
 
 `sy-pr-list-pending` accepts `mode=babysit|review`, defaulting to `babysit`. Review mode lists pending PRs by other authors and excludes drafts or WIP. `sy-pr-list-pending-refresh-and-start-over` refreshes either list once, reuses only workers matched by PR identity and evidence fingerprint, and dispatches new or changed work. It does not schedule another pass or persist a separate worker ledger.
 
-Review visits each target once. Babysitting shares one invocation deadline, completes every initial visit before CI waiting, and checkpoints eligible work at expiry. Deployment removes managed copies of retired skills. Implementation work still follows the separate publication reconciliation checkpoint.
+Review and babysit use the shared PR watch loop. Both complete every initial visit before polling and use its absolute deadline and quiet interval. Review does not wait for base synchronization; babysit checks and syncs its full floor/default and open-ancestor chain within existing authority. Deployment removes managed copies of retired skills. Implementation work still follows the separate publication reconciliation checkpoint.
 
 ### Execution routing and publication
 

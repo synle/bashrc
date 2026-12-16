@@ -19,8 +19,8 @@
 const LLM_DOC_TUNING_PLACEHOLDERS = {
   /** Maximum words per prose sentence when writing or revising guidance and replies. */
   "<<SY_PROSE_SENTENCE_MAX_WORDS>>": "30",
-  /** Total repair and CI wait time for one babysit invocation, before WIP wrap-up. */
-  "<<SY_PR_BABYSIT_BUDGET_MINUTES>>": "120",
+  /** Absolute maximum runtime for one shared PR review or babysit watch invocation, in hours. */
+  "<<SY_PR_WATCH_BUDGET_HOURS>>": "8",
   /** Maximum wait for one CI cycle during PR reconciliation. */
   "<<SY_CI_WAIT_MINUTES>>": "20",
   /** Maximum total runtime for PR feedback and CI reconciliation. */
