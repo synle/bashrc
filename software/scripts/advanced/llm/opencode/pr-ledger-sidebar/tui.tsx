@@ -29,8 +29,6 @@ const FOUR_WEEKS_IN_MS = 28 * 24 * 60 * 60 * 1000;
 const LEDGER_MAX_OUTPUT_BYTES = 524288;
 /** Maximum PR entries shown before the expand link appears. */
 const MAX_VISIBLE_PRS = 10;
-/** Divider displayed around the expandable PR count. */
-const MORE_PR_DIVIDER = "==============";
 /** Bounds browser and file-manager launch processes. */
 const OPEN_TARGET_TIMEOUT_MS = 10000;
 
@@ -41,7 +39,10 @@ export default Plugin.define({
     const [reviewOutput, setReviewOutput] = createSignal("");
     const [babysitOutput, setBabysitOutput] = createSignal("");
     const [message, setMessage] = createSignal("");
-    const [isLoading, setIsLoading] = createSignal(true);
+    const [isLoadingPrLedger, setIsLoadingPrLedger] = createSignal(true);
+    const [isLoadingPrReview, setIsLoadingPrReview] = createSignal(true);
+    const [isLoadingPrBabysit, setIsLoadingPrBabysit] = createSignal(true);
+    const isLoading = () => isLoadingPrLedger() || isLoadingPrReview() || isLoadingPrBabysit();
     const [ledgerExpanded, setLedgerExpanded] = createSignal(true);
     const [ledgerScope, setLedgerScope] = createSignal({ pwd: "", registrations: [] });
     const [reviewExpanded, setReviewExpanded] = createSignal(false);
@@ -61,26 +62,27 @@ export default Plugin.define({
       setBabysitShowAll(false);
     }
 
-    /** Skips overlapping refreshes and marks the full workspace read as loading. */
+    /** Skips overlapping refreshes without showing loading state after the first reads finish. */
     async function refresh() {
       if (refreshInFlight) return;
       refreshInFlight = true;
-      setIsLoading(true);
       try {
         await refreshWorkspace();
       } finally {
         refreshInFlight = false;
-        setIsLoading(false);
       }
     }
 
-    /** Refreshes the current workspace and its PR workflow rows. */
+    /** Refreshes the current workspace and starts its three independent data reads. */
     async function refreshWorkspace() {
       const location = context.location ?? context.data.location.default();
       const directory = location?.directory;
       if (!directory) {
         resetPrViews();
         setLedgerScope({ pwd: "unavailable", registrations: [] });
+        if (isLoadingPrLedger()) setIsLoadingPrLedger(false);
+        if (isLoadingPrReview()) setIsLoadingPrReview(false);
+        if (isLoadingPrBabysit()) setIsLoadingPrBabysit(false);
         return;
       }
       const previousScope = ledgerScope();
@@ -90,22 +92,53 @@ export default Plugin.define({
         pwd: directory,
         registrations: retainPrevious ? previousScope.registrations : [],
       });
+      await Promise.all([
+        refreshPrLedger(context.options, directory),
+        refreshPrListing(directory, "review", setReviewOutput, isLoadingPrReview, setIsLoadingPrReview),
+        refreshPrListing(directory, "babysit", setBabysitOutput, isLoadingPrBabysit, setIsLoadingPrBabysit),
+      ]);
+    }
+
+    /** Loads and filters repo/path rows by recent open-PR updates.
+     * @param {Object} options Plugin command configuration.
+     * @param {string} directory Active workspace path.
+     * @returns {Promise<void>} Resolves after repository discovery and recency lookup finish.
+     */
+    async function refreshPrLedger(options, directory) {
       try {
-        const [discovery, recentPrListing, reviewListing, babysitListing] = await Promise.all([
-          readWorkspaceRepoFolders(context.options, directory),
-          readRecentPrListing(context.options, directory),
-          readPrList(directory, "review"),
-          readPrList(directory, "babysit"),
+        const [discovery, recentPrListing] = await Promise.all([
+          readWorkspaceRepoFolders(options, directory),
+          readRecentPrListing(options, directory),
         ]);
         if (disposed) return;
         const recentRepos = getRecentlyUpdatedRepos(recentPrListing);
         const registrations = discovery.registrations.filter((registration) => recentRepos.has(registration.repo));
         setLedgerScope({ pwd: directory, registrations });
-        setReviewOutput(reviewListing);
-        setBabysitOutput(babysitListing);
+      } catch {
+        if (!disposed) process.stderr.write("OpenCode PR Ledger refresh failed\n");
+      } finally {
+        if (isLoadingPrLedger()) setIsLoadingPrLedger(false);
+      }
+    }
+
+    /** Loads one PR workflow listing and clears its first-load indicator.
+     * @param {string} directory Active workspace path.
+     * @param {"review"|"babysit"} workflow Sidebar workflow name.
+     * @param {(value: string) => void} setOutput Setter for that workflow's output.
+     * @param {() => boolean} isLoading Whether this workflow still needs its first read.
+     * @param {(value: boolean) => void} setLoading Setter for that workflow's loading state.
+     * @returns {Promise<void>} Resolves after the workflow listing finishes.
+     */
+    async function refreshPrListing(directory, workflow, setOutput, isLoading, setLoading) {
+      try {
+        const output = await readPrList(directory, workflow);
+        if (disposed) return;
+        setOutput(output);
         setMessage("");
       } catch {
-        if (!disposed) process.stderr.write("OpenCode PR sidebar refresh failed\n");
+        if (!disposed) process.stderr.write(`OpenCode ${workflow} PR refresh failed\n`);
+      } finally {
+        if (isLoading()) setLoading(false);
       }
     }
 
@@ -114,16 +147,18 @@ export default Plugin.define({
     const unregister = context.ui.slot({
       append: "sidebar.content",
       render: () => {
+        const mutedForeground = context.themeMode === "dark" ? "#333" : "#999";
+        if (isLoading()) return <text fg={mutedForeground}>Loading PR data…</text>;
+
         const currentReviewOutput = reviewOutput();
         const currentBabysitOutput = babysitOutput();
         const currentMessage = message();
         const headerForeground = context.theme.text.base;
         const foreground = context.themeMode === "dark" ? "#ccc" : "#666";
         const linkForeground = context.themeMode === "dark" ? "#93c5fd" : "#1e3a8a";
-        const mutedForeground = context.themeMode === "dark" ? "#333" : "#999";
         const currentScope = ledgerScope();
         const homeFolder = process.env.HOME || process.env.USERPROFILE || "";
-        const ledgerLabel = (ledgerExpanded() ? "▼ " : "▶ ") + "PR Ledger" + (isLoading() ? "..." : "");
+        const ledgerLabel = (ledgerExpanded() ? "▼ " : "▶ ") + "PR Ledger";
         const renderLedgerSection = () => (
           <box flexDirection="column">
             <box onMouseDown={() => setLedgerExpanded((value) => !value)}>
@@ -132,27 +167,27 @@ export default Plugin.define({
             {ledgerExpanded() ? (
               <box flexDirection="column">
                 <For each={currentScope.registrations}>
-                  {(registration) => (
-                    <box flexDirection="row">
-                      <text fg={mutedForeground}>- </text>
-                      <text
-                        fg={linkForeground}
-                        onMouseDown={() =>
-                          openRepositoryPulls(registration.repo, () => setMessage("Could not open repository pull requests"))
-                        }
-                      >
-                        {registration.repo}
-                      </text>
-                      <text fg={mutedForeground}> · </text>
-                      <text
-                        fg={linkForeground}
-                        onMouseDown={() =>
-                          openRepositoryFolder(registration.path, () => setMessage("Could not open repository folder"))
-                        }
-                      >
-                        {formatHomePath(registration.path, homeFolder)}
-                      </text>
-                    </box>
+                  {(registration, index) => (
+                    <>
+                      {index() > 0 ? <text fg={mutedForeground}> </text> : null}
+                      <box flexDirection="row">
+                        <text fg={mutedForeground}>- </text>
+                        <text
+                          fg={linkForeground}
+                          onMouseDown={() =>
+                            openRepositoryPulls(registration.repo, () => setMessage("Could not open repository pull requests"))
+                          }
+                        >
+                          {trimBeforeSlash(registration.repo, 20)}
+                        </text>
+                        <text
+                          fg={linkForeground}
+                          onMouseDown={() => openRepositoryFolder(registration.path, () => setMessage("Could not open repository folder"))}
+                        >
+                          {formatHomePath(registration.path, homeFolder)}
+                        </text>
+                      </box>
+                    </>
                   )}
                 </For>
               </box>
@@ -173,29 +208,28 @@ export default Plugin.define({
                 <box flexDirection="column">
                   {visibleEntries.length > 0 ? (
                     <For each={visibleEntries}>
-                      {(entry) => (
-                        <box flexDirection="column">
-                          {entry.url ? (
-                            <text
-                              fg={linkForeground}
-                              onMouseDown={() => openHostTarget(entry.url, "url", () => setMessage("Could not open pull request"))}
-                            >
-                              {"- " + entry.linkLabel}
-                            </text>
-                          ) : null}
-                          <text fg={foreground}>{entry.title}</text>
-                        </box>
+                      {(entry, index) => (
+                        <>
+                          {index() > 0 ? <text fg={foreground}> </text> : null}
+                          <box flexDirection="column">
+                            <text fg={foreground}>{entry.title}</text>
+                            {entry.url ? (
+                              <text
+                                fg={linkForeground}
+                                onMouseDown={() => openHostTarget(entry.url, "url", () => setMessage("Could not open pull request"))}
+                              >
+                                {trimBeforeSlash(entry.linkLabel)}
+                              </text>
+                            ) : null}
+                          </box>
+                        </>
                       )}
                     </For>
                   ) : null}
                   {hasMore ? (
-                    <box flexDirection="column">
-                      <text fg={mutedForeground}>{MORE_PR_DIVIDER}</text>
-                      <text fg={linkForeground} onMouseDown={() => setShowAll((value) => !value)}>
-                        | {showAll ? "Show fewer PRs <=" : "+" + (entries.length - MAX_VISIBLE_PRS) + " more PRs =>"} |
-                      </text>
-                      <text fg={mutedForeground}>{MORE_PR_DIVIDER}</text>
-                    </box>
+                    <text fg={linkForeground} onMouseDown={() => setShowAll((value) => !value)}>
+                      {showAll ? "Show fewer PRs" : "Show all " + entries.length + " PRs"}
+                    </text>
                   ) : null}
                 </box>
               ) : null}
@@ -430,6 +464,25 @@ function parsePrListingEntry(entry) {
     return { title, url: "", linkLabel: "" };
   }
   return { title, url: parsedUrl.href, linkLabel: `${pullPath[1]}/${pullPath[2]}#${pullPath[3]}` };
+}
+
+/** Shortens the repository owner while preserving the slash and full repo/PR suffix.
+ * @param {string} value Repository and pull-request identity.
+ * @param {number} [maxLen=30] Maximum output length.
+ * @returns {string} The original or shortened identity.
+ */
+function trimBeforeSlash(value, maxLen = 30) {
+  const ellipsis = "\u2026";
+  if (value.length <= maxLen) return value;
+
+  const slashIndex = value.indexOf("/");
+  if (slashIndex === -1) return value.slice(0, maxLen - ellipsis.length) + ellipsis;
+
+  const prefix = value.slice(0, slashIndex);
+  const suffix = value.slice(slashIndex);
+  const keepPrefixLen = maxLen - suffix.length - ellipsis.length;
+  if (keepPrefixLen <= 0) return ellipsis + suffix.slice(-(maxLen - ellipsis.length));
+  return prefix.slice(0, keepPrefixLen) + ellipsis + suffix;
 }
 
 /** Reads one bounded PR listing through its existing shell workflow command.

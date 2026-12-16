@@ -57,7 +57,7 @@ describe("pr_ledger SQLite contract", () => {
     expect(() => parseOptions(["--scope", "/workspace/project"])).toThrow("Unknown option '--scope'");
   });
 
-  it("migrates saved runs and notes without retaining folder tables", () => {
+  it("migrates saved runs and notes to schema version 3 without retaining folder tables", () => {
     const root = makeFolder();
     const databasePath = path.join(root, "ledger.sqlite");
     const legacy = new DatabaseSync(databasePath);
@@ -84,7 +84,7 @@ describe("pr_ledger SQLite contract", () => {
         "Keep this note",
       ]);
       expect(database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'pwd_scopes'").get()).toBeUndefined();
-      expect(database.prepare("PRAGMA user_version").get().user_version).toBe(2);
+      expect(database.prepare("PRAGMA user_version").get().user_version).toBe(3);
     } finally {
       database.close();
       fs.rmSync(root, { recursive: true, force: true });

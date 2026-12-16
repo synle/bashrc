@@ -34,6 +34,9 @@
  *   conflicts, no open threads) is hidden, because it needs nothing but a merge
  *   button. Pass `--all` to include it. Every other group is always shown,
  *   including `READY TO MERGE (with comments)` (still has threads to resolve).
+ *   Repositories listed in `~/.work*.git_ignored_repos` are also excluded.
+ *   These files use one case-insensitive `owner/repo` pattern per line; `*`
+ *   matches any characters, including `/`.
  *
  * OUTPUT
  *   Human (default): two lines per PR — colored title, then the URL. The title
@@ -84,6 +87,7 @@
 
 const { execSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const statusHelperPath = fs.existsSync(path.join(__dirname, "pr-ledger-status.cjs"))
   ? path.join(__dirname, "pr-ledger-status.cjs")
@@ -365,6 +369,79 @@ function resolveRepos(opts) {
     return [...findGitRepos(process.cwd(), new Set())];
   }
   return [];
+}
+
+/** Loads ignore patterns from every regular `~/.work*.git_ignored_repos` file.
+ * @returns {string[]} Patterns to match against full repository identities.
+ */
+function loadIgnoredRepoPatterns() {
+  const home = os.homedir();
+  if (home.includes(".secret.")) die("home folder is protected; repo-ignore files were not read");
+
+  let names;
+  try {
+    names = fs.readdirSync(home).filter((name) => name.startsWith(".work") && name.endsWith(".git_ignored_repos") && !name.includes(".secret.")).sort();
+  } catch {
+    die("could not read repo-ignore file names from the home folder");
+  }
+
+  const patterns = new Set();
+  for (const name of names) {
+    const filePath = path.join(home, name);
+    try {
+      if (!fs.lstatSync(filePath).isFile()) continue;
+      const lines = fs.readFileSync(filePath, "utf8").split("\n");
+      for (const line of lines) {
+        const pattern = line.trim();
+        if (pattern === "" || pattern.startsWith("#")) continue;
+        patterns.add(pattern);
+      }
+    } catch {
+      die("could not read a repo-ignore file");
+    }
+  }
+
+  return [...patterns];
+}
+
+/** Checks whether one resolved repository identity matches any ignore pattern.
+ * @param {string} repo Resolved `owner/repo` identity.
+ * @param {string[]} patterns Ignore patterns loaded from work files.
+ * @returns {boolean} Whether the repository must be excluded.
+ */
+function isIgnoredRepo(repo, patterns) {
+  const normalizedRepo = repo.toLowerCase();
+  return patterns.some((pattern) => repoMatchesPattern(normalizedRepo, pattern.toLowerCase()));
+}
+
+/** Matches exact, prefix, suffix, contains, or general `*` repo patterns.
+ * @param {string} repo Lowercase `owner/repo` identity.
+ * @param {string} pattern Lowercase pattern with optional `*` wildcards.
+ * @returns {boolean} Whether the pattern covers the full repo identity.
+ */
+function repoMatchesPattern(repo, pattern) {
+  const segments = pattern.split("*");
+  const startsWithWildcard = pattern.startsWith("*");
+  let cursor = 0;
+
+  if (!startsWithWildcard) {
+    if (!repo.startsWith(segments[0])) return false;
+    cursor = segments[0].length;
+  }
+
+  for (let index = 1; index < segments.length; index += 1) {
+    const segment = segments[index];
+    if (segment === "") continue;
+    const isFinalSegment = index === segments.length - 1;
+    if (isFinalSegment && !pattern.endsWith("*")) {
+      return repo.endsWith(segment) && repo.length - segment.length >= cursor;
+    }
+    const matchIndex = repo.indexOf(segment, cursor);
+    if (matchIndex === -1) return false;
+    cursor = matchIndex + segment.length;
+  }
+
+  return pattern.endsWith("*") || cursor === repo.length;
 }
 
 // ---------------------------------------------------------------------------
@@ -1062,14 +1139,22 @@ async function main() {
     info(`>>> no author filter given, so scoping to git repos at/below ${process.cwd()}`);
   }
 
-  const repos = resolveRepos(opts);
+  const resolvedRepos = resolveRepos(opts);
   const explicitScope = opts.repoSpecs.length > 0 || opts.useCwd;
 
   // --cwd (or explicit paths) that resolved to nothing: nudge toward a global run.
-  if (explicitScope && repos.length === 0) {
+  if (explicitScope && resolvedRepos.length === 0) {
     if (opts.useCwd)
       info(`list_prs: no git repos found at/below ${process.cwd()} — pass owner/repo, or --me=1 to search all your repos on GitHub.`);
     else die(`no repos resolved from the given arguments.`);
+    if (opts.asJson) process.stdout.write(`[]\n`);
+    return;
+  }
+
+  const ignoredRepoPatterns = loadIgnoredRepoPatterns();
+  const repos = resolvedRepos.filter((repo) => !isIgnoredRepo(repo, ignoredRepoPatterns));
+  if (explicitScope && repos.length === 0) {
+    info(`>>> every scoped repository matches a configured repo-ignore pattern.`);
     if (opts.asJson) process.stdout.write(`[]\n`);
     return;
   }
@@ -1083,7 +1168,7 @@ async function main() {
   infoBlock(scanLines, { trailingBlankLine: true });
   info(LINE_BREAK_EQUAL);
 
-  const hits = searchPrs(author, opts.limit, repos);
+  const hits = searchPrs(author, opts.limit, repos).filter((hit) => !isIgnoredRepo(hit?.repository?.nameWithOwner ?? ``, ignoredRepoPatterns));
   if (hits.length === 0) {
     info(`>>> no open ${describeAudience(opts, author)} PRs found in ${scopeLabel}.`);
     if (opts.asJson) process.stdout.write(`[]\n`);
