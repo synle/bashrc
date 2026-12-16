@@ -20,7 +20,7 @@ Preserve the initial-visit barrier: every eligible PR must complete its initial 
 
 With `parallel=off`, the parent babysits eligible PRs sequentially in ranked order. The parent remains in the foreground, owns the shared deadline, and reports every target's disposition.
 
-Each worker returns a concise completion brief at the initial-visit checkpoint and after meaningful changes. Include `Status` (`complete`, `need_attention`, `blocked`, `ineligible`, or `paused`), `Changes` (repairs and feedback dispositions, or `none`), `Checks` (verified pass/fail/pending/skipped results), `Evidence` (current head SHA, push or commit if any, and open-thread/approval state), `Summary` (current conclusion), and `Follow-up` (owner/action or `None`). Do not treat `complete` as approved or merged. Report writes and checks only after verifying their results.
+Each worker returns a concise completion brief at the initial-visit checkpoint and after meaningful changes. Include `Status`, `Changes`, `Checks`, `Evidence`, `Summary`, and `Follow-up` fields. `Status` uses `complete`, `need_attention`, `blocked`, `ineligible`, or `paused`. `Changes` lists repairs and feedback dispositions, or `none`. `Checks` lists verified pass/fail/pending/skipped results. `Evidence` gives the current head SHA, any push or commit, and open-thread/approval state. `Summary` states the current conclusion. `Follow-up` names the owner and action, or `None`. Do not treat `complete` as approved or merged. Report writes and checks only after verifying their results.
 
 ## Repair and CI
 
