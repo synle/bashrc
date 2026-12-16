@@ -16,7 +16,8 @@ import {
   splitPrListing,
 } from "./model.mjs";
 
-const REFRESH_INTERVAL_MS = 15000;
+/** Runs one shared workspace refresh every 5 minutes for the ledger, review, and babysit panels. */
+const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const LEDGER_TIMEOUT_MS = 8000;
 /** Existing shell API used by each sidebar PR section. */
 const PR_LIST_COMMANDS = Object.freeze({
