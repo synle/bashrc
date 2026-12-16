@@ -1,7 +1,9 @@
 // Sy-managed PR ledger sidebar model.
 
 import path from "path";
-import sharedStatus from "./status.cjs";
+
+/** Loads shared CommonJS status labels through OpenCode's async module loader. */
+const sharedStatus = (await import("./status.cjs")).default;
 
 /** Schema version emitted by the local repository registry. */
 const REPO_REGISTRY_SCHEMA_VERSION = 3;
