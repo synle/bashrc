@@ -11,8 +11,9 @@
  *   3. exec's `./run "$@"` so callers can pass any run.sh flag through.
  *
  * Because the extracted directory contains software/index.js, run.sh auto-detects
- * IS_LOCAL_REPO=1 and serves every script from disk — no GitHub raw fetches, no
- * rate-limit hits, fully offline-capable after the initial download.
+ * IS_LOCAL_REPO=1 and serves installer scripts from disk. Generated tool bundles
+ * stay outside the installer; setup fetches them through the repository raw-file helper
+ * when local `.build/` copies are absent.
  *
  * Usage:
  *   make build_installer

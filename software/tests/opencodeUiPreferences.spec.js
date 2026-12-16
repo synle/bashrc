@@ -2,7 +2,7 @@
 import fs from "fs";
 import path from "path";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { fileSystem, getIndexFunction, loadScriptHelpers, mockExecCommands, mockFsExistence } from "./setup.js";
+import { fetchResponses, fileSystem, getIndexFunction, loadScriptHelpers, mockExecCommands, mockFsExistence } from "./setup.js";
 
 /** Fixture configuration home with spaces to exercise path handling. */
 const HOME = "/mock/home with spaces";
@@ -29,6 +29,8 @@ describe("OpenCode 2 CLI settings", () => {
   it("deploys the PR ledger sidebar as one bundled module", async () => {
     const bundleSource = path.resolve(".build/pr-ledger-opencode-plugin.mjs");
     const manifestSource = path.resolve(".build/pr-ledger-opencode-plugin.package.json");
+    mockFsExistence[bundleSource] = true;
+    mockFsExistence[manifestSource] = true;
     fileSystem[bundleSource] = 'Plugin.define({ id: "sy-pr-ledger-sidebar" });';
     fileSystem[manifestSource] = JSON.stringify(
       {
@@ -55,9 +57,42 @@ describe("OpenCode 2 CLI settings", () => {
     `);
   });
 
+  it("downloads generated plugin files when local build outputs are absent", async () => {
+    const getRawUrl = getIndexFunction("getGitHubRawUrl");
+    const bundleSource = ".build/pr-ledger-opencode-plugin.mjs";
+    const manifestSource = ".build/pr-ledger-opencode-plugin.package.json";
+    fetchResponses[getRawUrl(bundleSource)] = 'Plugin.define({ id: "sy-pr-ledger-sidebar" });';
+    fetchResponses[getRawUrl(manifestSource)] = JSON.stringify(
+      {
+        name: "sy-pr-ledger-sidebar",
+        exports: { "./tui": "./pr-ledger-opencode-plugin.mjs" },
+      },
+      null,
+      2,
+    );
+
+    await getIndexFunction("_doOpencodePrLedgerPluginWork")();
+
+    const pluginFolder = path.join(LLM_ROOT, "plugins/sy-pr-ledger-sidebar");
+    expect(JSON.parse(fileSystem[path.join(pluginFolder, "package.json")]).exports["./tui"]).toBe("./pr-ledger-opencode-plugin.mjs");
+    expect(
+      Object.keys(fileSystem)
+        .filter((filePath) => filePath.startsWith(`${pluginFolder}${path.sep}`))
+        .map((filePath) => path.basename(filePath))
+        .sort(),
+    ).toMatchInlineSnapshot(`
+      [
+        "package.json",
+        "pr-ledger-opencode-plugin.mjs",
+      ]
+    `);
+  });
+
   it("removes only old managed sidebar source modules", async () => {
     const bundleSource = path.resolve(".build/pr-ledger-opencode-plugin.mjs");
     const manifestSource = path.resolve(".build/pr-ledger-opencode-plugin.package.json");
+    mockFsExistence[bundleSource] = true;
+    mockFsExistence[manifestSource] = true;
     fileSystem[bundleSource] = 'Plugin.define({ id: "sy-pr-ledger-sidebar" });';
     fileSystem[manifestSource] = JSON.stringify(
       {
@@ -96,6 +131,8 @@ describe("OpenCode 2 CLI settings", () => {
   it("keeps existing plugin files unchanged when an old target is unowned", async () => {
     const bundleSource = path.resolve(".build/pr-ledger-opencode-plugin.mjs");
     const manifestSource = path.resolve(".build/pr-ledger-opencode-plugin.package.json");
+    mockFsExistence[bundleSource] = true;
+    mockFsExistence[manifestSource] = true;
     fileSystem[bundleSource] = 'Plugin.define({ id: "sy-pr-ledger-sidebar" });';
     fileSystem[manifestSource] = JSON.stringify(
       {

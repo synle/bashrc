@@ -850,10 +850,10 @@ export default Plugin.define({
 }
 
 /**
- * Deploys the built OpenCode sidebar and its required package manifest.
+ * Deploys the OpenCode sidebar from local bundles or repository raw-file content.
  * Removes prior source modules only when their markers prove Sy ownership.
  * @returns {Promise<string>} The deployed plugin folder.
- * @throws {Error} If a build artifact is invalid or an existing file is unowned.
+ * @throws {Error} If an artifact is missing or an existing file is unowned.
  */
 async function _doOpencodePrLedgerPluginWork() {
   const pluginFolder = path.join(LLM_SHARED_ROOT_FOLDER, "plugins/sy-pr-ledger-sidebar");
@@ -875,11 +875,14 @@ async function _doOpencodePrLedgerPluginWork() {
     { name: "status.common.cjs", marker: "Shared PR status labels and logic" },
     { name: "tui.tsx", marker: "Sy-managed PR ledger sidebar" },
   ];
-  const builtFiles = files.map((file) => {
-    const content = fs.readFileSync(path.resolve(file.source), "utf8");
-    if (!content.includes(file.marker)) throw new Error(`Invalid OpenCode PR ledger build artifact: ${file.source}`);
-    return { ...file, content };
-  });
+  const builtFiles = await Promise.all(
+    files.map(async (file) => {
+      const sourcePath = path.resolve(file.source);
+      const content = fs.existsSync(sourcePath) ? fs.readFileSync(sourcePath, "utf8") : await readText`${getGitHubRawUrl(file.source)}`;
+      if (!content.includes(file.marker)) throw new Error(`OpenCode PR ledger build artifact is missing or invalid: ${file.source}`);
+      return { ...file, content };
+    }),
+  );
 
   for (const file of [...files, ...staleFiles]) {
     const targetPath = path.join(pluginFolder, file.name);

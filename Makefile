@@ -176,10 +176,9 @@ build_tool_bundles:
 
 # Build the self-extracting single-file installer (.build/install-bashrc.sh).
 # Bundles run + run.sh + software/{index.js,common.js,bootstrap,scripts,metadata}
-# into one bash script with a base64-encoded tarball payload. CI mirrors
-# the output to the binary-cache rolling release as
-# bashrc-installer__install-bashrc.sh — end users can curl|bash a single URL
-# with zero raw.githubusercontent.com fetches at runtime.
+# into one bash script with a base64-encoded tarball payload. Generated tool bundles stay
+# outside it and download from the repository raw-file helper when local copies are absent.
+# CI mirrors the installer to the binary-cache rolling release for curl|bash setup.
 build_installer:
 	node software/tools/build-installer.js
 
@@ -349,8 +348,8 @@ build_hosts: build_update_hosts
 # ---- CI ----
 ################################################################################
 
-# CI Phase 1: Format code, build autocomplete specs, build webapp, integration test local, dry-run test, build installer + text-server bundle, and download release binaries
-ci_prep: clean_artifacts clean_prebuilt_profiles format build_autocomplete_specs build_webapp ci_test_integration_local test_dryrun build_installer build_text_server ci_download_release_binaries
+# CI Phase 1: Format code, build autocomplete specs and tool bundles, build webapp, run local checks, then build installer + text-server.
+ci_prep: clean_artifacts clean_prebuilt_profiles format build_autocomplete_specs build_webapp build_tool_bundles ci_test_integration_local test_dryrun build_installer build_text_server ci_download_release_binaries
 
 # Mirror latest release binaries (url-porter, sqlui-native, display-dj, skiff-files, proxie)
 # into the binary-cache rolling release on synle/bashrc. No local files are written —
