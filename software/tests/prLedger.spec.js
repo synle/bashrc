@@ -6,7 +6,21 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { addNote, getRuns, listRuns, openLedger, parseOptions, startRun, updateRun } from "../scripts/advanced/llm/pr-ledger.mjs";
+import {
+  addNote,
+  downgradeSchema,
+  getActivitySession,
+  getRuns,
+  listActivitySessions,
+  listRuns,
+  openLedger,
+  parseOptions,
+  runCli,
+  startActivitySession,
+  startRun,
+  updateActivitySession,
+  updateRun,
+} from "../scripts/advanced/llm/pr-ledger.mjs";
 
 const execFileAsync = promisify(execFile);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -30,6 +44,23 @@ function runInput(number, workflow = "review", repo = "acme/widget-store") {
     fingerprint: `head-${number}`,
     prState: "OPEN",
     prCreatedAt: "2026-01-02T03:04:05Z",
+  };
+}
+
+function activityInput(overrides = {}) {
+  return {
+    workflow: "review",
+    status: "running",
+    passNumber: 1,
+    dryRun: false,
+    targetUrls: [
+      "https://github.com/acme/widget-store/pull/42",
+      "https://github.com/acme/widget-store/pull/43",
+    ],
+    deadlineAt: "2026-01-02T11:04:05.000Z",
+    nextPollAt: "2026-01-02T03:24:05.000Z",
+    reason: "Initial review visit",
+    ...overrides,
   };
 }
 
@@ -165,6 +196,144 @@ describe("pr_ledger SQLite contract", () => {
       });
       expect(JSON.parse(output).items.map((row) => row.number)).toEqual([11, 12, 13, 14]);
     } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("starts one fixed activity session and attaches matching invocations", () => {
+    const root = makeFolder();
+    const database = openLedger(path.join(root, "ledger.sqlite"));
+    const startedAt = new Date("2026-01-02T03:04:05.000Z");
+    try {
+      const started = startActivitySession(database, activityInput(), startedAt);
+      const attached = startActivitySession(
+        database,
+        activityInput({ targetUrls: [...activityInput().targetUrls].reverse() }),
+        new Date("2026-01-02T03:05:05.000Z"),
+      );
+      const dryRun = startActivitySession(database, activityInput({ dryRun: true }), startedAt);
+
+      expect(started.attached).toBe(false);
+      expect(started.item).toMatchObject({
+        workflow: "review",
+        status: "running",
+        passNumber: 1,
+        dryRun: false,
+        reason: "Initial review visit",
+        startedAt: startedAt.toISOString(),
+        updatedAt: startedAt.toISOString(),
+        nextPollAt: "2026-01-02T03:24:05.000Z",
+        deadlineAt: "2026-01-02T11:04:05.000Z",
+      });
+      expect(started.item.targets.map(({ url, rank }) => ({ url, rank }))).toMatchInlineSnapshot(`
+        [
+          {
+            "rank": 1,
+            "url": "https://github.com/acme/widget-store/pull/42",
+          },
+          {
+            "rank": 2,
+            "url": "https://github.com/acme/widget-store/pull/43",
+          },
+        ]
+      `);
+      expect(attached.attached).toBe(true);
+      expect(attached.item.sessionId).toBe(started.item.sessionId);
+      expect(attached.item.updatedAt).toBe(started.item.updatedAt);
+      expect(dryRun.attached).toBe(false);
+      expect(dryRun.item.sessionId).not.toBe(started.item.sessionId);
+    } finally {
+      database.close();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("updates activity pass and blocker, then lists the current session", () => {
+    const root = makeFolder();
+    const database = openLedger(path.join(root, "ledger.sqlite"));
+    try {
+      const started = startActivitySession(database, activityInput(), new Date("2026-01-02T03:04:05.000Z"));
+      const updated = updateActivitySession(
+        database,
+        {
+          sessionId: started.item.sessionId,
+          status: "parked",
+          passNumber: 2,
+          reason: "Waiting for user input",
+          nextPollAt: "2026-01-02T03:40:00.000Z",
+        },
+        new Date("2026-01-02T03:20:00.000Z"),
+      );
+      const listed = listActivitySessions(database, { workflow: "review" });
+
+      expect(updated).toMatchObject({
+        sessionId: started.item.sessionId,
+        status: "parked",
+        passNumber: 2,
+        reason: "Waiting for user input",
+        updatedAt: "2026-01-02T03:20:00.000Z",
+        nextPollAt: "2026-01-02T03:40:00.000Z",
+      });
+      expect(listed.items.map(({ sessionId, workflow, status, passNumber }) => ({ sessionId, workflow, status, passNumber }))).toEqual([
+        { sessionId: started.item.sessionId, workflow: "review", status: "parked", passNumber: 2 },
+      ]);
+      expect(getActivitySession(database, started.item.sessionId).reason).toBe("Waiting for user input");
+    } finally {
+      database.close();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("exposes activity lifecycle through the installed command API", () => {
+    const root = makeFolder();
+    const databasePath = path.join(root, "ledger.sqlite");
+    const started = runCli(
+      [
+        "activity",
+        "start",
+        "--workflow",
+        "babysit",
+        "--status",
+        "running",
+        "--pass-number",
+        "1",
+        "--deadline-at",
+        "2026-01-02T11:04:05.000Z",
+        "--target-url",
+        "https://github.com/acme/widget-store/pull/50",
+      ],
+      { databasePath, now: new Date("2026-01-02T03:04:05.000Z") },
+    );
+    const updated = runCli(
+      ["activity", "update", "--session-id", started.item.sessionId, "--status", "complete", "--reason", "Quiet interval passed"],
+      { databasePath, now: new Date("2026-01-02T03:30:00.000Z") },
+    );
+    const listed = runCli(["activity", "list", "--active"], { databasePath, now: new Date("2026-01-02T03:31:00.000Z") });
+
+    expect(started.attached).toBe(false);
+    expect(updated.item.status).toBe("complete");
+    expect(listed.items).toEqual([]);
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("downgrades activity metadata without removing PR run history", () => {
+    const root = makeFolder();
+    const databasePath = path.join(root, "ledger.sqlite");
+    const database = openLedger(databasePath);
+    try {
+      const run = startRun(database, { ...runInput(51), status: "reviewing" });
+      const session = startActivitySession(
+        database,
+        activityInput({ targetUrls: [run.url] }),
+        new Date("2026-01-02T03:04:05.000Z"),
+      );
+      updateActivitySession(database, { sessionId: session.item.sessionId, status: "complete" }, new Date("2026-01-02T03:30:00.000Z"));
+      expect(downgradeSchema(database, 3)).toMatchObject({ fromVersion: 4, toVersion: 3 });
+      expect(database.prepare("PRAGMA user_version").get().user_version).toBe(3);
+      expect(database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workflow_sessions'").get()).toBeUndefined();
+      expect(listRuns(database, { repo: "acme/widget-store" }).items.map(({ url }) => url)).toContain(run.url);
+    } finally {
+      database.close();
       fs.rmSync(root, { recursive: true, force: true });
     }
   });

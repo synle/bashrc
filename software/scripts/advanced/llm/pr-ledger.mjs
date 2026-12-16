@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Shared, local PR status ledger for review and babysit workflows. */
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
@@ -9,7 +9,18 @@ import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 
 /** Current on-disk schema version. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
+/** Repo-keyed schema version before checkout registries were added. */
+const REPO_SCHEMA_VERSION = 2;
+/** Schema version before workflow activity sessions were added. */
+const PATH_REGISTRY_SCHEMA_VERSION = 3;
+/** Workflow-level activity states that remain visible as current work. */
+const ACTIVITY_STATUSES = Object.freeze(["running", "waiting", "parked", "complete", "paused", "cancelled", "failed"]);
+const ACTIVE_ACTIVITY_STATUSES = Object.freeze(["running", "waiting", "parked"]);
+const TERMINAL_ACTIVITY_STATUSES = Object.freeze(["complete", "paused", "cancelled", "failed"]);
+const MAX_ACTIVITY_TARGETS = 500;
+const MAX_ACTIVITY_SESSIONS = 100;
+const MAX_ACTIVITY_REASON_LENGTH = 500;
 /** Database filename under the shared LLM root. */
 export const DATABASE_FILENAME = "ledger.sqlite";
 /** Maximum wait for another process to finish a SQLite write transaction. */
@@ -102,10 +113,20 @@ export function migrateSchema(database) {
     if (userVersion > SCHEMA_VERSION) {
       throw new Error(`Ledger schema ${userVersion} is newer than supported schema ${SCHEMA_VERSION}`);
     }
-    if (userVersion === SCHEMA_VERSION) return;
-    if (userVersion === 0) createRepoSchema(database);
-    if (userVersion === 1) migrateScopeSchema(database);
-    migratePathRegistrySchema(database);
+    let currentVersion = userVersion;
+    if (currentVersion === 0) {
+      createRepoSchema(database);
+      currentVersion = REPO_SCHEMA_VERSION;
+    }
+    if (currentVersion === 1) {
+      migrateScopeSchema(database);
+      currentVersion = REPO_SCHEMA_VERSION;
+    }
+    if (currentVersion === REPO_SCHEMA_VERSION) {
+      migratePathRegistrySchema(database);
+      currentVersion = PATH_REGISTRY_SCHEMA_VERSION;
+    }
+    if (currentVersion === PATH_REGISTRY_SCHEMA_VERSION) migrateActivitySchema(database);
   });
 }
 
@@ -164,7 +185,7 @@ function createRepoSchema(database) {
     CREATE INDEX review_runs_pr_status ON review_runs(pr_id, status, updated_at);
     CREATE INDEX babysit_runs_pr_status ON babysit_runs(pr_id, status, updated_at);
     CREATE INDEX pr_notes_pr_created ON pr_notes(pr_id, created_at, note_id);
-    PRAGMA user_version = ${SCHEMA_VERSION};
+    PRAGMA user_version = ${REPO_SCHEMA_VERSION};
   `);
 }
 
@@ -219,7 +240,7 @@ function migrateScopeSchema(database) {
     CREATE INDEX review_runs_pr_status ON review_runs(pr_id, status, updated_at);
     CREATE INDEX babysit_runs_pr_status ON babysit_runs(pr_id, status, updated_at);
     CREATE INDEX pr_notes_pr_created ON pr_notes(pr_id, created_at, note_id);
-    PRAGMA user_version = ${SCHEMA_VERSION};
+    PRAGMA user_version = ${REPO_SCHEMA_VERSION};
   `);
 }
 
@@ -244,8 +265,74 @@ function migratePathRegistrySchema(database) {
       unresolved_threads INTEGER NOT NULL CHECK (unresolved_threads >= 0),
       checked_at TEXT NOT NULL
     ) STRICT;
+    PRAGMA user_version = ${PATH_REGISTRY_SCHEMA_VERSION};
+  `);
+}
+
+/** Adds workflow-level activity sessions without changing per-PR history. */
+function migrateActivitySchema(database) {
+  database.exec(`
+    CREATE TABLE workflow_sessions (
+      session_id TEXT PRIMARY KEY,
+      workflow TEXT NOT NULL CHECK (workflow IN ('review', 'babysit')),
+      status TEXT NOT NULL CHECK (status IN (${ACTIVITY_STATUSES.map((status) => `'${status}'`).join(", ")})),
+      pass_number INTEGER NOT NULL CHECK (pass_number > 0),
+      dry_run INTEGER NOT NULL CHECK (dry_run IN (0, 1)),
+      scope_fingerprint TEXT NOT NULL CHECK (length(scope_fingerprint) = 64),
+      reason TEXT NOT NULL CHECK (length(reason) <= ${MAX_ACTIVITY_REASON_LENGTH}),
+      started_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      next_poll_at TEXT,
+      deadline_at TEXT NOT NULL,
+      completed_at TEXT
+    ) STRICT;
+    CREATE TABLE workflow_session_targets (
+      session_id TEXT NOT NULL REFERENCES workflow_sessions(session_id) ON DELETE CASCADE,
+      url TEXT NOT NULL,
+      repo TEXT NOT NULL CHECK (repo GLOB '*/*'),
+      number INTEGER NOT NULL CHECK (number > 0),
+      rank INTEGER NOT NULL CHECK (rank > 0),
+      PRIMARY KEY (session_id, url),
+      UNIQUE (session_id, rank)
+    ) STRICT;
+    CREATE INDEX workflow_sessions_status_updated ON workflow_sessions(status, updated_at, session_id);
+    CREATE INDEX workflow_session_targets_repo ON workflow_session_targets(repo, session_id, rank);
+    CREATE UNIQUE INDEX workflow_sessions_active_scope ON workflow_sessions(workflow, scope_fingerprint)
+      WHERE status IN ('running', 'waiting', 'parked');
     PRAGMA user_version = ${SCHEMA_VERSION};
   `);
+}
+
+/** Downgrades schema version 4 to 3 by removing only activity-session metadata.
+ * @param {DatabaseSync} database Open ledger connection.
+ * @param {number|string} targetVersion Required target schema version.
+ * @returns {{schemaVersion: number, fromVersion: number, toVersion: number, removedSessions: number}} Downgrade result.
+ * @throws {TypeError|Error} If the target version is unsupported or sessions remain active.
+ * @sideEffects Drops workflow-session tables but preserves per-PR review and babysit history.
+ */
+export function downgradeSchema(database, targetVersion) {
+  const parsedVersion = Number(targetVersion);
+  if (parsedVersion !== PATH_REGISTRY_SCHEMA_VERSION) {
+    throw new TypeError(`--to-version must be ${PATH_REGISTRY_SCHEMA_VERSION}`);
+  }
+  return runTransaction(database, () => {
+    const { user_version: currentVersion } = database.prepare("PRAGMA user_version").get();
+    if (currentVersion !== SCHEMA_VERSION) {
+      throw new Error(`Ledger schema ${currentVersion} cannot be downgraded to ${parsedVersion}`);
+    }
+    const active = database
+      .prepare(`SELECT COUNT(*) AS count FROM workflow_sessions WHERE status IN (${ACTIVE_ACTIVITY_STATUSES.map(() => "?").join(", ")})`)
+      .get(...ACTIVE_ACTIVITY_STATUSES).count;
+    if (active > 0) throw new Error("Cannot downgrade while workflow activity sessions are active");
+    const removedSessions = database.prepare("SELECT COUNT(*) AS count FROM workflow_sessions").get().count;
+    database.exec(`DROP TABLE workflow_session_targets; DROP TABLE workflow_sessions; PRAGMA user_version = ${PATH_REGISTRY_SCHEMA_VERSION};`);
+    return {
+      schemaVersion: PATH_REGISTRY_SCHEMA_VERSION,
+      fromVersion: currentVersion,
+      toVersion: PATH_REGISTRY_SCHEMA_VERSION,
+      removedSessions,
+    };
+  });
 }
 
 /** Registers a verified Git repository root under its canonical local path.

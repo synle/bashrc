@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatHomePath,
   getRepositoryPullsUrl,
+  parseActivitySessions,
   parseGithubRepoRemote,
   parseRepoFolders,
   parsePrTitleTokens,
@@ -95,6 +96,72 @@ describe("OpenCode PR ledger sidebar model", () => {
         undefined,
       ]
     `);
+  });
+
+  it("parses activity sessions with fixed PR targets and watch timing", () => {
+    const actual = parseActivitySessions(
+      JSON.stringify({
+        schemaVersion: 4,
+        items: [
+          {
+            sessionId: "session-1",
+            workflow: "review",
+            status: "parked",
+            passNumber: 2,
+            dryRun: false,
+            reason: "Waiting for user input",
+            startedAt: "2026-01-02T03:04:05.000Z",
+            updatedAt: "2026-01-02T03:20:00.000Z",
+            nextPollAt: "2026-01-02T03:40:00.000Z",
+            deadlineAt: "2026-01-02T11:04:05.000Z",
+            targets: [{ url: "https://github.com/acme/widget-store/pull/52", repo: "acme/widget-store", number: 52, rank: 1 }],
+          },
+        ],
+      }),
+    );
+
+    expect(actual).toMatchInlineSnapshot(`
+      [
+        {
+          "deadlineAt": "2026-01-02T11:04:05.000Z",
+          "dryRun": false,
+          "nextPollAt": "2026-01-02T03:40:00.000Z",
+          "passNumber": 2,
+          "reason": "Waiting for user input",
+          "sessionId": "session-1",
+          "startedAt": "2026-01-02T03:04:05.000Z",
+          "status": "parked",
+          "targets": [
+            {
+              "number": 52,
+              "rank": 1,
+              "repo": "acme/widget-store",
+              "url": "https://github.com/acme/widget-store/pull/52",
+            },
+          ],
+          "updatedAt": "2026-01-02T03:20:00.000Z",
+          "workflow": "review",
+        },
+      ]
+    `);
+  });
+
+  it("rejects malformed activity sessions and target links", () => {
+    const row = {
+      sessionId: "session-2",
+      workflow: "babysit",
+      status: "running",
+      passNumber: 1,
+      dryRun: false,
+      reason: "",
+      startedAt: "2026-01-02T03:04:05.000Z",
+      updatedAt: "2026-01-02T03:04:05.000Z",
+      nextPollAt: null,
+      deadlineAt: "2026-01-02T11:04:05.000Z",
+      targets: [{ url: "https://github.com/acme/widget-store/pull/53", repo: "acme/widget-store", number: 53, rank: 1 }],
+    };
+    expect(() => parseActivitySessions(JSON.stringify({ schemaVersion: 3, items: [row] }))).toThrow("schemaVersion 4");
+    expect(() => parseActivitySessions(JSON.stringify({ schemaVersion: 4, items: [{ ...row, targets: [{ ...row.targets[0], url: "https://example.com" }] }] }))).toThrow("invalid target");
   });
 
   it("normalizes repository registrations from the local ledger", () => {
