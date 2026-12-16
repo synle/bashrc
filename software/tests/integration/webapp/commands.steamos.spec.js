@@ -6,23 +6,14 @@ import { commandBrowser, selectCommand } from "./commands.helpers.js";
 /** Own source served from this checkout so unpublished edits cannot fingerprint a different remote revision. */
 const STEAMOS_SETUP_PATH = "software/scripts/steamos/setup.bash";
 
-/** A dedicated browser session prevents command state leaking across spec files. */
-const browser = commandBrowser();
+/** Pin the SteamOS command source to the checked-out revision. */
+const browser = commandBrowser([STEAMOS_SETUP_PATH]);
 
 describe("command snapshots", () => {
   it("Setup Steamos keeps its current block titles, content, links, and count", async () => {
     const source = readFileSync(STEAMOS_SETUP_PATH, "utf8");
-    const requestErrors = [];
-    await browser.page.setRequestInterception(true);
-    // Keep the real renderer and all other downloads; only this owned source comes from the checked-out revision.
-    browser.page.on("request", (request) => {
-      const response = request.url().endsWith(`/${STEAMOS_SETUP_PATH}`)
-        ? request.respond({ status: 200, contentType: "text/plain", headers: { "access-control-allow-origin": "*" }, body: source })
-        : request.continue();
-      response.catch((error) => requestErrors.push(error.message));
-    });
     const { blocks, errors } = await selectCommand(browser.page, "command-option-setup-steamos", [STEAMOS_SETUP_PATH]);
-    expect(requestErrors).toEqual([]);
+    expect(browser.requestErrors).toEqual([]);
     expect(blocks.slice(0, 2).map((block) => block.title)).toMatchInlineSnapshot(`
       [
         "software/scripts/steamos/setup.bash",

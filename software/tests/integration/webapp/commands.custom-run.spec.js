@@ -1,13 +1,14 @@
 /** Real browser fingerprints for the Test Custom Run command and every direct body child. */
 import { describe, expect, it } from "vitest";
-import { commandBrowser, selectCommand } from "./commands.helpers.js";
+import { APP_DATA_SOURCE_PATHS, commandBrowser, selectCommand } from "./commands.helpers.js";
 
 /** A dedicated browser session prevents command state leaking across spec files. */
-const browser = commandBrowser();
+const browser = commandBrowser(APP_DATA_SOURCE_PATHS);
 
 describe("command snapshots", () => {
   it("Test Custom Run keeps its current block titles, content, links, and count", async () => {
     const { blocks, errors } = await selectCommand(browser.page, "command-option-test-custom-run");
+    expect(browser.requestErrors).toEqual([]);
     expect(errors).toMatchInlineSnapshot(`[]`);
     expect(blocks).toMatchInlineSnapshot(`
       [

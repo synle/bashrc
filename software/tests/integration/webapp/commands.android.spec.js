@@ -1,15 +1,24 @@
 /** Real browser fingerprints for the Setup Android command and every direct body child. */
 import { describe, expect, it } from "vitest";
-import { commandBrowser, selectCommand } from "./commands.helpers.js";
+import { APP_DATA_SOURCE_PATHS, commandBrowser, selectCommand } from "./commands.helpers.js";
 
-/** A dedicated browser session prevents command state leaking across spec files. */
-const browser = commandBrowser();
+/** Pin Android command sources to the checked-out revision. */
+const browser = commandBrowser([
+  ...APP_DATA_SOURCE_PATHS,
+  "docs/android/android-mobile.debloat.sh",
+  "docs/android/android-mobile.restore.sh",
+  "docs/android/android-mobile.sh",
+  "docs/android/sponsorblock.json",
+  "docs/android/rvx-youtube-video.txt",
+  "docs/android/rvx-youtube-music.txt",
+]);
 
 describe("command snapshots", () => {
   it("Setup Android keeps its current block titles, content, links, and count", async () => {
     const { blocks, errors } = await selectCommand(browser.page, "command-option-setup-android");
+    expect(browser.requestErrors).toEqual([]);
     expect(errors).toMatchInlineSnapshot(`[]`);
-    // Hashes fingerprint live-fetched rendered source; legitimate source changes can make this snapshot stale.
+    // Hashes fingerprint checked-out rendered source; legitimate source changes can make this snapshot stale.
     // For hash-only failures, inspect the changed source first; do not accept unexpected content, links, or UI changes.
     // Refresh: npm run test:integration:local -- --update=all software/tests/integration/webapp/commands.android.spec.js
     // Verify: npm run test:integration:local -- software/tests/integration/webapp/commands.android.spec.js

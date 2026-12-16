@@ -1,26 +1,56 @@
 /** Real-browser command snapshots with deterministic platform and settled rendered content. */
 import { afterAll, beforeAll, expect } from "vitest";
+import { readFileSync } from "fs";
 import puppeteer from "puppeteer";
 import { createHash } from "crypto";
 import { WEBAPP_URL } from "./urls.js";
 
 /** Maximum time for navigation, asynchronous source downloads, and browser cleanup. */
 const BROWSER_TIMEOUT = 60000;
+/** App data used by command snapshots that must come from this checkout instead of mutable GitHub HEAD. */
+export const APP_DATA_SOURCE_PATHS = [
+  "software/bootstrap/setup.sh",
+  "software/metadata/script-list.config",
+  "package.json",
+  "software/metadata/presets.jsonc",
+];
 /** Top-level command controls; nested form buttons must not enter the command inventory. */
 export const COMMAND_SELECTOR = "#topNavigationContainer > .nav-radio-group > button[data-nav-idx]";
 
 /**
- * Register a private browser lifecycle for one integration spec, with a fixed Linux platform and viewport.
- * @returns {{page: import("puppeteer").Page | undefined}} Page populated before tests; browser closes after failures too.
+ * Register a private browser lifecycle with checkout-pinned data, a fixed Linux platform, and a fixed viewport.
+ * @param {string[]} [sourcePaths=[]] Additional repo-relative source files to serve from this checkout.
+ * @returns {{page: import("puppeteer").Page | undefined, requestErrors: string[]}} Page, plus request-interception errors.
+ * @throws {Error} When a selected source file cannot be read or Puppeteer setup fails.
+ * @sideEffects Launches a browser and intercepts selected raw GitHub requests.
  */
-export function commandBrowser() {
-  const state = { page: undefined };
+export function commandBrowser(sourcePaths = []) {
+  const state = { page: undefined, requestErrors: [] };
+  const localSources = new Map(sourcePaths.map((sourcePath) => [sourcePath, ""]));
   let browser;
   beforeAll(async () => {
+    for (const sourcePath of localSources.keys()) localSources.set(sourcePath, readFileSync(sourcePath, "utf8"));
     browser = await puppeteer.launch({ headless: "new", args: ["--no-sandbox"] });
     state.page = await browser.newPage();
     await state.page.setViewport({ width: 1280, height: 900 });
     await state.page.evaluateOnNewDocument(() => Object.defineProperty(navigator, "platform", { get: () => "Linux x86_64" }));
+    await state.page.setRequestInterception(true);
+    state.page.on("request", (request) => {
+      const requestUrl = new URL(request.url());
+      const sourcePath =
+        requestUrl.hostname === "raw.githubusercontent.com"
+          ? [...localSources.keys()].find((candidate) => requestUrl.pathname.endsWith(`/${candidate}`))
+          : undefined;
+      const response = sourcePath
+        ? request.respond({
+            status: 200,
+            contentType: "text/plain",
+            headers: { "access-control-allow-origin": "*" },
+            body: localSources.get(sourcePath),
+          })
+        : request.continue();
+      response.catch((error) => state.requestErrors.push(error.message));
+    });
     await state.page.goto(new URL("#command-option-setup-mac", WEBAPP_URL).href, { waitUntil: "networkidle0", timeout: BROWSER_TIMEOUT });
     await state.page.waitForSelector(COMMAND_SELECTOR, { timeout: BROWSER_TIMEOUT });
   }, BROWSER_TIMEOUT);
