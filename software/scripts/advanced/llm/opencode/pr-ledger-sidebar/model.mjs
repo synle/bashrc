@@ -1,6 +1,7 @@
 // Sy-managed PR ledger sidebar model.
 
 import path from "path";
+import sharedStatus from "./status.cjs";
 
 /** Schema version emitted by the local repository registry. */
 const REPO_REGISTRY_SCHEMA_VERSION = 3;
@@ -23,6 +24,31 @@ export function splitPrListing(output) {
   if (typeof output !== "string") throw new TypeError("PR listing output must be a string");
   const trimmedOutput = output.trim();
   return trimmedOutput.length === 0 ? [] : trimmedOutput.split(/\r?\n\s*\r?\n/);
+}
+
+/** Splits leading PR status tags from ordinary title text for semantic rendering.
+ * @param {string} title CLI-rendered PR title line.
+ * @returns {Array<{type: "text", value: string}|{type: "tag", value: string, displayValue: string, tone: string}>} Ordered title fragments.
+ */
+export function parsePrTitleTokens(title) {
+  if (typeof title !== "string") throw new TypeError("PR title must be a string");
+  const icon = Object.values(sharedStatus.REASON_ICONS).find((candidate) => title.startsWith(candidate));
+  const tokens = icon ? [{ type: "text", value: icon }] : [];
+  let cursor = icon ? icon.length : 0;
+  while (cursor < title.length) {
+    const whitespace = /^\s+/.exec(title.slice(cursor));
+    if (!whitespace) break;
+    const tagStart = cursor + whitespace[0].length;
+    const match = /^\[[A-Za-z0-9_-]+\]/.exec(title.slice(tagStart));
+    if (!match) break;
+    const tone = sharedStatus.getStatusTagTone(match[0]);
+    if (!tone) break;
+    tokens.push({ type: "text", value: whitespace[0] });
+    tokens.push({ type: "tag", value: match[0], displayValue: `${match[0].toUpperCase()}\u00b7`, tone });
+    cursor = tagStart + match[0].length;
+  }
+  if (cursor < title.length) tokens.push({ type: "text", value: title.slice(cursor) });
+  return tokens;
 }
 
 /** Builds the GitHub pull-request list URL for one repository identity.

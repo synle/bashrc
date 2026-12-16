@@ -4,6 +4,7 @@ import {
   getRepositoryPullsUrl,
   parseGithubRepoRemote,
   parseRepoFolders,
+  parsePrTitleTokens,
   parseWorktreeRepos,
   splitPrListing,
 } from "../scripts/advanced/llm/opencode/pr-ledger-sidebar/model.mjs";
@@ -17,6 +18,35 @@ describe("OpenCode PR ledger sidebar model", () => {
   it("returns no entries for empty output and rejects non-string input", () => {
     expect(splitPrListing(" \n ")).toEqual([]);
     expect(() => splitPrListing(null)).toThrow("must be a string");
+  });
+
+  it("marks leading status tags by severity and leaves later title tags unchanged", () => {
+    const title = String.fromCodePoint(0x1f680) + " [ci_failed] [pr_approved] [ci_wip] [automerged] [feature] Work [draft]";
+    const tokens = parsePrTitleTokens(title);
+    expect(tokens.slice(1).filter((token) => token.type === "tag").map(({ value, tone }) => ({ value, tone })))
+      .toMatchInlineSnapshot(`
+        [
+          {
+            "tone": "error",
+            "value": "[ci_failed]",
+          },
+          {
+            "tone": "success",
+            "value": "[pr_approved]",
+          },
+          {
+            "tone": "warning",
+            "value": "[ci_wip]",
+          },
+          {
+            "tone": "warning",
+            "value": "[automerged]",
+          },
+        ]
+      `);
+    expect(tokens.find((token) => token.type === "tag").displayValue).toBe("[CI_FAILED]\u00b7");
+    expect(tokens.at(-1).value).toBe(" [feature] Work [draft]");
+    expect(() => parsePrTitleTokens(null)).toThrow("must be a string");
   });
 
   it("formats paths under home with a tilde and leaves other paths unchanged", () => {

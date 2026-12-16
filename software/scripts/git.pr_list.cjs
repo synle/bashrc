@@ -44,16 +44,15 @@
  *   (🗣️ changes requested, ⚔️ conflict, 💥 CI failed, 🔨 build running,
  *   ⏳ awaiting review, 🔄 behind base, 💬 ready but threads open, 🚀 ready,
  *   🛑 draft/WIP, ▫ placeholder draft). Six of those states add a greppable word form after the
- *   icon: the three that BLOCK a merge print `[rejected]` / `[conflict]` /
- *   `[ci-failed]` in bold red, and the administrative two print `[behind]` /
- *   `[draft]` dim. Only ever ONE of them — "blocked" is a single answer, and
- *   `status` still lists every component. A running build also gets a magenta
- *   trailing … (the one state that resolves itself while you read), and an
- *   armed auto-merge a dim `[pr_automerged]` rather than a tenth glyph. Every
- *   text marker prints without color too, so a pipe loses tone, never a fact.
- *   Unresolved review threads print right after the icon as a bold red `[N]`
+ *   icon: blocked reasons print red, administrative reasons print yellow, and
+ *   only one reason tag appears. Independent CI/review tags use red, yellow, or
+ *   green by severity. `status` still lists every component. A running build also
+ *   gets a magenta trailing …, and armed auto-merge prints `[automerged]` in yellow.
+ *   Every text marker prints without color too, so a pipe loses tone, never a fact.
+ *   Unresolved review threads print right after the icon as a yellow `[N]`
  *   (omitted at 0). Human titles also label CI failures (`[ci_failed]`),
- *   approvals (`[pr_approved]`), and requested changes (`[pr_blocked]`). The head
+ *   in-progress checks (`[ci_wip]`), passed checks (`[ci_success]`), approvals
+ *   (`[pr_approved]`), and requested changes (`[pr_blocked]`). The head
  *   branch prefixes the title in cyan, as `<branch> · <title>` — the
  *   handle every local command takes, and render-only (JSON keeps `title`
  *   clean and carries `headRefName` on its own).
@@ -585,27 +584,16 @@ const RUNNING_SUFFIX = sharedStatus.RUNNING_SUFFIX;
  * Auto-merge is NOT an icon — GitHub landing the PR itself is a property of the row,
  * not a tenth reason it is stuck, and giving it a glyph made two unrelated facts
  * compete for the same glance in the reason column. It is a literal word instead, and a
- * dim one: it qualifies the title rather than announcing a finding, so it must sit
- * quieter than the text it prefixes. Being plain text it also survives `--links`, a
- * pipe, `NO_COLOR`, and a redirect, where an escape-based treatment would vanish.
+ * yellow one: it qualifies the title without reporting a failure. Being plain text it
+ * also survives `--links`, a pipe, `NO_COLOR`, and a redirect, where an escape-based
+ * treatment would vanish.
  * @type {string}
  */
 const AUTO_MERGE_TAG = sharedStatus.AUTO_MERGE_TAG;
 
 /**
- * The three states that BLOCK a merge outright — a reviewer said no, the branches
- * disagree, or the build broke. Kept as a key list rather than a list of tag strings so
- * the tag text can be renamed in {@link REASON_TAGS} alone; nothing here restates it.
- *
- * These read in bold red rather than the dim of every other tag. The title is already
- * red for all three (that is exactly the `red` roll-up), so a plain-red tag would be
- * red-on-red and disappear into it — bold + bright is what survives the collision.
- * @type {string[]}
- */
-const BLOCKED_REASON_KEYS = sharedStatus.BLOCKED_REASON_KEYS;
-
-/** @type {Set<string>} The rendered tag text of {@link BLOCKED_REASON_KEYS}. */
-const BLOCKED_TAGS = sharedStatus.BLOCKED_TAGS;
+/** ANSI styles for shared semantic status tones. */
+const STATUS_TAG_STYLES = Object.freeze({ error: ANSI.blockedTag, warning: ANSI.yellow, success: ANSI.green });
 
 /**
  * Pick the single reason KEY for a classified PR — first match wins.
@@ -1044,25 +1032,26 @@ function render(rows, opts, color, showAuthors = false, me = ``) {
     //
     // Three independent facts, three treatments, so none competes with another:
     //   reason icon  — WHICH state, one glyph, always present so the column stays flush
-    //   reason tag   — the same state as a greppable word; BOLD RED when it blocks the
-    //                  merge (a blocked title is already red, so weight is what reads),
-    //                  dim when it is merely administrative like [draft] / [behind]
-    //   [pr_automerged] — dim, because it qualifies the row rather than diagnosing it
-    //   trailing …   — magenta, only while a build is actually running
+    //   reason/status tags — greppable facts colored by their shared semantic tone
+    //   [automerged] — yellow, because auto-merge is informative rather than a failure
+    //   trailing … — magenta, only while a build is actually running
     // At most ONE reason tag ever appears: the key is chosen once, so "blocked" is a
     // single answer rather than a checklist. Only styling is conditional on color —
     // every text part prints either way, so a piped render loses tone, never a fact.
     const paint = (text, style) => (color ? `${style}${text}${ANSI.reset}${titleColorFor(row.signal, row.isPlaceholder)}` : text);
+    const paintStatusTag = (tag) => {
+      const tone = sharedStatus.getStatusTagTone(tag);
+      return paint(tag, STATUS_TAG_STYLES[tone] || ANSI.yellow);
+    };
     const parts = [row.reasonIcon];
-    // Unresolved review-thread count sits right after the icon as `[N]` in bold red, so
-    // comments still owed a reply are the first thing read, without --verbose. Bold
-    // bright red (not plain red) so it stays legible on an already-red blocked title.
-    if (row.openThreads > 0) parts.push(paint(`[${row.openThreads}]`, ANSI.blockedTag));
-    if (row.reasonTag) parts.push(paint(row.reasonTag, BLOCKED_TAGS.has(row.reasonTag) ? ANSI.blockedTag : ANSI.dim));
-    if (row.failedCheck) parts.push(paint(`[ci_failed]`, ANSI.blockedTag));
-    if (row.review === `APPROVED`) parts.push(paint(`[pr_approved]`, ANSI.green));
-    if (row.review === `CHANGES REQUESTED`) parts.push(paint(`[pr_blocked]`, ANSI.blockedTag));
-    if (row.autoMerge) parts.push(paint(AUTO_MERGE_TAG, ANSI.dim));
+    if (row.openThreads > 0) parts.push(paintStatusTag(`[${row.openThreads}]`));
+    if (row.reasonTag) parts.push(paintStatusTag(row.reasonTag));
+    if (row.failedCheck) parts.push(paintStatusTag(`[ci_failed]`));
+    if (row.runningChecks > 0) parts.push(paintStatusTag(`[ci_wip]`));
+    else if (row.ci === `CI PASSED`) parts.push(paintStatusTag(`[ci_success]`));
+    if (row.review === `APPROVED`) parts.push(paintStatusTag(`[pr_approved]`));
+    if (row.review === `CHANGES REQUESTED`) parts.push(paintStatusTag(`[pr_blocked]`));
+    if (row.autoMerge) parts.push(paintStatusTag(AUTO_MERGE_TAG));
     // Who wrote it, but only when the listing can hold more than one person — in a
     // mine-only run the answer is the same on every row and would be pure noise.
     if (showAuthors) parts.push(paint(authorLabel(row, me), ANSI.dim));

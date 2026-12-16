@@ -94,9 +94,9 @@ Each JSON row normally carries `url repo number title author createdAt updatedAt
 
 **The icon and the reason tag come from one key.** `reasonKeyFor` selects one reason; both values derive from it. The JSON row always carries `reasonTag`, with `""` when none applies.
 
-**Reason tags remain mutually exclusive.** `[rejected]`, `[conflict]`, and `[ci-failed]` identify the selected red reason. A PR with several blocking conditions gets only the highest-priority reason tag; `status` still lists all conditions. These reason tags render **bold red**. `[behind]` and `[draft]` remain dim.
+**Reason tags remain mutually exclusive.** `[rejected]`, `[conflict]`, and `[ci-failed]` identify the selected error reason in red. A PR with several blocking conditions gets only the highest-priority reason tag; `status` still lists all conditions. `[behind]`, `[draft]`, and `[placeholder]` use warning yellow.
 
-**PR status tags report separate facts.** `[ci_failed]` marks failed CI. `[pr_approved]` marks an approved review. `[pr_blocked]` marks requested changes. These tags can appear beside a reason tag, such as `[conflict] [pr_approved]`. A row can show multiple status tags.
+**PR status tags report separate facts.** `[ci_failed]` marks failed CI; `[ci_wip]` marks running CI; `[ci_success]` marks passed CI. `[pr_approved]` marks an approved review, and `[pr_blocked]` marks requested changes. Error tags are red, success tags are green, and warning or informational tags are yellow. These tags can appear beside a reason tag, such as `[conflict] [pr_approved]`. A row can show multiple status tags.
 
 **Four reason states carry no reason tag.** Awaiting review, building, ready, and ready-with-threads have no `reasonTag`. Independent status tags may still appear, such as `[pr_approved]` on a ready row.
 
@@ -106,7 +106,7 @@ Each JSON row normally carries `url repo number title author createdAt updatedAt
 
 **A running build also gets a trailing `…`, in magenta.** It is the one state on the list that resolves itself while you read the output — every other one waits on a person — so it earns a "still moving, come back" marker in punctuation every reader already knows. Magenta because red / yellow / green are all spoken for by the roll-up signal and blue is the URL line, so the marker would otherwise read as a severity it does not have. The suffix is render-only: `title` in JSON stays clean and `runningChecks` already carries the same fact, so nothing matching a PR by name ever sees it.
 
-**`autoMerge` says whether GitHub will merge it without you.** True when `autoMergeRequest.enabledAt` is set; `autoMergeMethod` carries `SQUASH` / `MERGE` / `REBASE`. The CLI renders an armed PR as the dim `[pr_automerged]` status tag, never an icon. GitHub landing the PR itself is a property of the row, not a reason it is stuck. `status` carries an `AUTO-MERGE (<method>)` token either way.
+**`autoMerge` says whether GitHub will merge it without you.** True when `autoMergeRequest.enabledAt` is set; `autoMergeMethod` carries `SQUASH` / `MERGE` / `REBASE`. The CLI renders an armed PR as the yellow `[automerged]` status tag, never an icon. GitHub landing the PR itself is a property of the row, not a reason it is stuck. `status` carries an `AUTO-MERGE (<method>)` token either way.
 
 **Every text marker survives losing color; only the tone is conditional.** Human-readable piped, redirected, and `NO_COLOR` output keeps tags and `…` without styling. URL-only `--links` output remains undecorated, as the next rule requires.
 

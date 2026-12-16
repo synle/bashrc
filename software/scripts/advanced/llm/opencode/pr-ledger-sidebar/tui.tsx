@@ -12,6 +12,7 @@ import {
   parseGithubRepoRemote,
   parseRepoFolders,
   parseWorktreeRepos,
+  parsePrTitleTokens,
   splitPrListing,
 } from "./model.mjs";
 
@@ -156,6 +157,11 @@ export default Plugin.define({
         const headerForeground = context.theme.text.base;
         const foreground = context.themeMode === "dark" ? "#ccc" : "#666";
         const linkForeground = context.themeMode === "dark" ? "#93c5fd" : "#1e3a8a";
+        const statusForeground = {
+          error: context.theme.text.feedback.error.base,
+          warning: context.theme.text.feedback.warning.base,
+          success: context.theme.text.feedback.success.base,
+        };
         const currentScope = ledgerScope();
         const homeFolder = process.env.HOME || process.env.USERPROFILE || "";
         const ledgerLabel = (ledgerExpanded() ? "▼ " : "▶ ") + "PR Ledger";
@@ -212,7 +218,19 @@ export default Plugin.define({
                         <>
                           {index() > 0 ? <text fg={foreground}> </text> : null}
                           <box flexDirection="column">
-                            <text fg={foreground}>{entry.title}</text>
+                            <box flexDirection="row">
+                              <For each={parsePrTitleTokens(entry.title)}>
+                                {(token) =>
+                                  token.type === "tag" ? (
+                                    <text fg={statusForeground[token.tone]}>
+                                      {token.displayValue}
+                                    </text>
+                                  ) : (
+                                    <text fg={foreground}>{token.value}</text>
+                                  )
+                                }
+                              </For>
+                            </box>
                             {entry.url ? (
                               <text
                                 fg={linkForeground}

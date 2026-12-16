@@ -108,6 +108,14 @@ Rank once and announce the order with reasons. For babysitting, prioritize verif
 
 Keep the dispatcher in the foreground. Both workflows accept `parallel=on|off`, defaulting to `on`. In parallel mode, dispatch one bounded subagent per eligible PR, within the harness concurrency limit; workers handle only their assigned PR and do not fan out. The parent retains target scope, existing authority, shared deadlines, and the final report. Use ranked batches when needed. In sequential mode, the parent handles each PR in ranked order. If delegation is unavailable, process targets sequentially and report reduced parallelism. Babysitting must complete every target's initial visit before any worker waits on CI, and all workers share one invocation deadline. Neither workflow enrolls new PRs, creates a dispatcher ledger, or resumes a scheduled job. Both update the shared `pr_ledger` state for explicitly selected PRs.
 
+## Intermediate review and babysit updates
+
+Keep the standard progress sentence first. At meaningful phase or batch boundaries, follow it with one Markdown table showing per-PR changes or verified state changes since the previous update. Do not repeat the full ranked inventory or show a rank column. Use `PR | Title | Author | Run delta and status` as the columns.
+
+Use the full verified PR URL, concise actual title, and GitHub author. Keep rows in ranked order without displaying ranks. In the last column, state what this run did or found, the current status, and the next action. Name required user input explicitly; keep the exact stop-and-ask details in the required `needs_user` block. For review, report review or comment outcomes against the verified head. For babysitting, report repairs, feedback dispositions, and actual check results. Distinguish changes made during this run from pre-existing changes, and never list an unrun check as passing.
+
+Include only PRs with a new action, finding, evidence, or status since the previous update. A dispatch update may show assigned PRs as underway. If no per-PR delta exists, omit the table and give one concise aggregate update. Do not report routine command or tool counts. Keep final reports in the format defined under **Final pass reports**; these intermediate tables do not replace them.
+
 ## No stacked PRs
 
 - **Every PR branches off the default branch and targets it — no stacked PRs, ever.** Pass `--base <default>` explicitly; cut the branch from an up-to-date default. Pre-flight: `git log --oneline origin/<default>..HEAD` must list only this PR's commits. If it lists a sibling's, re-cut from default and re-apply only this branch's work — never point `--base` at the sibling. A stacked child is unmergeable until its parent lands, shows a polluted diff, and breaks when the parent squash-merges under it.

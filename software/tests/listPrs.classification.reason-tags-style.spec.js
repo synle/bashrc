@@ -9,6 +9,7 @@ import os from "os";
 import path from "path";
 
 import { fileURLToPath } from "url";
+import sharedStatus from "../scripts/advanced/llm/opencode/pr-ledger-sidebar/status.cjs";
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -274,23 +275,22 @@ describe("list_prs — reason tags", () => {
     });
   }
 
-  it("styles a blocking tag bold-red and a non-blocking one dim", () => {
-    // A blocked PR's title is already red, so a plain-red tag would vanish into it.
-    const blocked = CLI_SOURCE.slice(CLI_SOURCE.indexOf("const BLOCKED_REASON_KEYS"));
-    expect(blocked).toContain("CHANGES_REQUESTED");
-    expect(blocked).toContain("MERGE_CONFLICT");
-    expect(blocked).toContain("CI_FAILED");
-    // [behind], [draft], and [placeholder] are deliberately NOT blocking — nothing is wrong with them.
-    expect(CLI_SOURCE.slice(CLI_SOURCE.indexOf("const BLOCKED_REASON_KEYS"), CLI_SOURCE.indexOf("BLOCKED_TAGS"))).not.toContain(
-      "BEHIND_BASE",
-    );
-    expect(CLI_SOURCE.slice(CLI_SOURCE.indexOf("const BLOCKED_REASON_KEYS"), CLI_SOURCE.indexOf("BLOCKED_TAGS"))).not.toContain(
-      "PLACEHOLDER",
-    );
-    // Bold + bright, not plain red — weight is what survives red-on-red.
-    expect(CLI_SOURCE).toContain("blockedTag: `\\x1b[1;91m`");
-    expect(CLI_SOURCE).toContain("dim: `\\x1b[2m`");
-    expect(CLI_SOURCE).toContain("placeholder: `\\x1b[2;37m`");
-    expect(CLI_SOURCE).toContain("if (isPlaceholder) return ANSI.placeholder;");
+  it.each([
+    ["[rejected]", "error"],
+    ["[conflict]", "error"],
+    ["[ci-failed]", "error"],
+    ["[ci_failed]", "error"],
+    ["[pr_blocked]", "error"],
+    ["[ci_success]", "success"],
+    ["[pr_approved]", "success"],
+    ["[behind]", "warning"],
+    ["[placeholder]", "warning"],
+    ["[draft]", "warning"],
+    ["[ci_wip]", "warning"],
+    ["[automerged]", "warning"],
+    ["[12]", "warning"],
+    ["[feature]", undefined],
+  ])("maps %s to the %s severity tone", (tag, tone) => {
+    expect(sharedStatus.getStatusTagTone(tag)).toBe(tone);
   });
 });

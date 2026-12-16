@@ -262,15 +262,15 @@ describe("list_prs — reason icons and auto-merge", () => {
       [pullRequest({ ...AWAITING_REVIEW, autoMergeRequest: { enabledAt: "2026-01-02T00:00:00Z", mergeMethod: "SQUASH" } })],
     );
     const lines = stdout.split("\n").filter(Boolean);
-    expect(lines[0]).toMatchInlineSnapshot(`"⏳ [pr_automerged] syle/retry-token-refresh · Retry token refresh on 401"`);
+    expect(lines[0]).toMatchInlineSnapshot(`"⏳ [ci_success] [automerged] syle/retry-token-refresh · Retry token refresh on 401"`);
   });
 
   it("leaves the auto-merge tag off a disarmed PR", () => {
-    const lines = runCli(["--me=1"], [pullRequest(AWAITING_REVIEW)])
+    const lines = runCli(["--me=1", "--all"], [pullRequest(AWAITING_REVIEW)])
       .stdout.split("\n")
       .filter(Boolean);
-    expect(lines[0]).toMatchInlineSnapshot(`"⏳ syle/retry-token-refresh · Retry token refresh on 401"`);
-    expect(lines[0]).not.toContain("pr_automerged");
+    expect(lines[0]).toMatchInlineSnapshot(`"⏳ [ci_success] syle/retry-token-refresh · Retry token refresh on 401"`);
+    expect(lines[0]).not.toContain("automerged");
   });
 
   it("spends no reason-column glyph on auto-merge", () => {
@@ -284,9 +284,17 @@ describe("list_prs — reason icons and auto-merge", () => {
     expect(rowFor(armed).status).not.toContain("🪄");
   });
 
-  it("prints a CI failure tag next to its reason tag", () => {
-    const title = runCli(["--me=1"], [pullRequest({ checks: [FAILING_CHECK], reviewDecision: "APPROVED" })]).stdout.split("\n")[0];
-    expect(title).toContain("[ci-failed] [ci_failed]");
+  it("prints CI failure and success tags with their reason and review tags", () => {
+    const failed = runCli(["--me=1"], [pullRequest({ checks: [FAILING_CHECK], reviewDecision: "APPROVED" })]).stdout.split("\n")[0];
+    expect(failed).toContain("[ci-failed] [ci_failed]");
+
+    const success = runCli(["--me=1", "--all"], [pullRequest(READY_TO_MERGE)]).stdout.split("\n")[0];
+    expect(success).toContain("[ci_success] [pr_approved]");
+  });
+
+  it("prints a CI in-progress tag while checks are running", () => {
+    const title = runCli(["--me=1"], [pullRequest({ checks: [RUNNING_CHECK], reviewDecision: "APPROVED" })]).stdout.split("\n")[0];
+    expect(title).toContain("[ci_wip] [pr_approved]");
   });
 
   it("prints an approval tag next to a conflict reason", () => {
@@ -294,11 +302,11 @@ describe("list_prs — reason icons and auto-merge", () => {
       ["--me=1"],
       [pullRequest({ checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeable: "CONFLICTING" })],
     ).stdout.split("\n")[0];
-    expect(title).toContain("[conflict] [pr_approved]");
+    expect(title).toContain("[conflict] [ci_success] [pr_approved]");
   });
 
   it("prints a blocked tag when changes are requested", () => {
     const title = runCli(["--me=1"], [pullRequest({ checks: [PASSING_CHECK], reviewDecision: "CHANGES_REQUESTED" })]).stdout.split("\n")[0];
-    expect(title).toContain("[rejected] [pr_blocked]");
+    expect(title).toContain("[rejected] [ci_success] [pr_blocked]");
   });
 });

@@ -22,9 +22,21 @@ const REASON_TAGS = Object.freeze({
   DRAFT: "[draft]",
 });
 const RUNNING_SUFFIX = "…";
-const AUTO_MERGE_TAG = "[pr_automerged]";
+const AUTO_MERGE_TAG = "[automerged]";
 const BLOCKED_REASON_KEYS = Object.freeze(["CHANGES_REQUESTED", "MERGE_CONFLICT", "CI_FAILED"]);
 const BLOCKED_TAGS = new Set(BLOCKED_REASON_KEYS.map((key) => REASON_TAGS[key]));
+/** Semantic tones shared by the CLI and OpenCode renderers for independent status tags. */
+const STATUS_TAG_TONES = Object.freeze({
+  "[ci_failed]": "error",
+  "[pr_blocked]": "error",
+  "[ci_success]": "success",
+  "[pr_approved]": "success",
+  "[behind]": "warning",
+  "[placeholder]": "warning",
+  "[draft]": "warning",
+  "[ci_wip]": "warning",
+  "[automerged]": "warning",
+});
 
 /** Selects the highest-priority reason for one classified pull request.
  * @param {Object} state Verified lifecycle, check, review, and thread facts.
@@ -41,6 +53,18 @@ function reasonKeyFor(state) {
   if (state.behind) return "BEHIND_BASE";
   if (state.openThreads > 0) return "READY_WITH_COMMENTS";
   return "READY";
+}
+
+/** Returns the semantic display tone for a recognized PR status tag.
+ * @param {string} tag Bracketed tag from the `list_prs` human output.
+ * @returns {"error"|"warning"|"success"|undefined} Semantic tone, or undefined for ordinary text.
+ */
+function getStatusTagTone(tag) {
+  if (typeof tag !== "string") return undefined;
+  const normalized = tag.toLowerCase();
+  if (BLOCKED_TAGS.has(normalized) || normalized === "[ci_failed]" || normalized === "[pr_blocked]") return "error";
+  if (Object.hasOwn(STATUS_TAG_TONES, normalized)) return STATUS_TAG_TONES[normalized];
+  return /^\[[1-9][0-9]*\]$/.test(tag) ? "warning" : undefined;
 }
 
 /** Maps one ledger snapshot and PR title to the shared status reason.
@@ -76,6 +100,7 @@ if (typeof module !== "undefined" && typeof __filename === "string") {
     REASON_TAGS,
     RUNNING_SUFFIX,
     getPrStatus,
+    getStatusTagTone,
     reasonKeyFor,
   };
 }
