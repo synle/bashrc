@@ -1040,7 +1040,16 @@ function render(rows, opts, color, showAuthors = false, me = ``) {
     // At most ONE reason tag ever appears: the key is chosen once, so "blocked" is a
     // single answer rather than a checklist. Only styling is conditional on color —
     // every text part prints either way, so a piped render loses tone, never a fact.
+    /** Applies a tag style and restores the row title color afterward.
+     * @param {string} text Text to render.
+     * @param {string} style ANSI style escape.
+     * @returns {string} Styled text when color is enabled, or plain text otherwise.
+     */
     const paint = (text, style) => (color ? `${style}${text}${ANSI.reset}${titleColorFor(row.signal, row.isPlaceholder)}` : text);
+    /** Applies the shared semantic tone to one PR status tag.
+     * @param {string} tag Bracketed status tag.
+     * @returns {string} Styled tag text.
+     */
     const paintStatusTag = (tag) => {
       const tone = sharedStatus.getStatusTagTone(tag);
       return paint(tag, STATUS_TAG_STYLES[tone] || ANSI.yellow);

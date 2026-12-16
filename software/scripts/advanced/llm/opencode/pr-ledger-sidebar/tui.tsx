@@ -157,6 +157,7 @@ export default Plugin.define({
         const headerForeground = context.theme.text.base;
         const foreground = context.themeMode === "dark" ? "#ccc" : "#666";
         const linkForeground = context.themeMode === "dark" ? "#93c5fd" : "#1e3a8a";
+        /** Theme foregrounds keyed by the shared semantic status-tag tones. */
         const statusForeground = {
           error: context.theme.text.feedback.error.base,
           warning: context.theme.text.feedback.warning.base,

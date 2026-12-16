@@ -9,6 +9,7 @@ import os from "os";
 import path from "path";
 
 import { fileURLToPath } from "url";
+import sharedStatus from "../scripts/advanced/llm/opencode/pr-ledger-sidebar/status.cjs";
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -264,28 +265,24 @@ describe("list_prs — reason icon encoding hygiene", () => {
     // 👀 said "look at me" on the one row that wants nothing from you (the REVIEWER is
     // the one being waited on), and 🐌 editorialized about a branch that is merely out
     // of date. Both survive only in the comment explaining why they went.
-    const iconTable = CLI_SOURCE.slice(CLI_SOURCE.indexOf("const REASON_ICONS"), CLI_SOURCE.indexOf("const REASON_TAGS"));
-    expect(iconTable).not.toContain("👀");
-    expect(iconTable).not.toContain("🐌");
+    const icons = Object.values(sharedStatus.REASON_ICONS).join("");
+    expect(icons).not.toContain("👀");
+    expect(icons).not.toContain("🐌");
   });
 
   it("no longer ships the VS16 building glyph or the E13.0 magic wand as icons", () => {
     // 🏗️ survives only inside the comment explaining why it was rejected, so assert
     // on the icon table itself rather than the whole file.
-    const iconTable = CLI_SOURCE.slice(CLI_SOURCE.indexOf("const REASON_ICONS"), CLI_SOURCE.indexOf("UNKNOWN:"));
-    expect(iconTable).not.toContain("🏗");
-    expect(iconTable).not.toContain("🪄");
+    const icons = Object.values(sharedStatus.REASON_ICONS).join("");
+    expect(icons).not.toContain("🏗");
+    expect(icons).not.toContain("🪄");
     expect(CLI_SOURCE).not.toContain("AUTO_MERGE_ICON");
   });
 
   it("keeps every reason icon distinct", () => {
     // The swap moved 🚧 from draft to build-in-progress; leaving it in both slots
     // would silently collapse two different states onto one glyph.
-    const table = CLI_SOURCE.slice(
-      CLI_SOURCE.indexOf("const REASON_ICONS"),
-      CLI_SOURCE.indexOf("};", CLI_SOURCE.indexOf("const REASON_ICONS")),
-    );
-    const glyphs = [...table.matchAll(/^\s*[A-Z_]+:\s*`(.+?)`,/gm)].map((m) => m[1]);
+    const glyphs = Object.values(sharedStatus.REASON_ICONS);
     expect(glyphs.length).toBeGreaterThanOrEqual(9);
     expect(new Set(glyphs).size).toBe(glyphs.length);
   });

@@ -239,7 +239,7 @@ describe("list_prs — output shape", () => {
   it("prints title then URL, two lines, and keeps STDOUT free of progress noise", () => {
     const { stdout, stderr } = runCli(["--me=1"], [pullRequest(AWAITING_REVIEW)]);
     const lines = stdout.split("\n").filter(Boolean);
-    expect(lines[0]).toMatchInlineSnapshot(`"⏳ syle/retry-token-refresh · Retry token refresh on 401"`);
+    expect(lines[0]).toMatchInlineSnapshot(`"⏳ [ci_success] syle/retry-token-refresh · Retry token refresh on 401"`);
     expect(lines[1]).toMatchInlineSnapshot(`"https://github.com/acme/api/pull/1"`);
     expect(lines.length).toMatchInlineSnapshot(`2`);
     expect(stdout).not.toContain(">>>");
@@ -281,7 +281,7 @@ describe("list_prs — output shape", () => {
 
   it("prints a [draft] tag on the title line", () => {
     const { stdout } = runCli(["--me=1"], [pullRequest({ isDraft: true, checks: [PASSING_CHECK] })]);
-    expect(stdout).toContain("🛑 [draft] syle/retry-token-refresh · Retry token refresh on 401");
+    expect(stdout).toContain("🛑 [draft] [ci_success] [pr_approved] syle/retry-token-refresh · Retry token refresh on 401");
   });
 
   it("prints the head branch between the tags and the title, and never on the URL line", () => {
@@ -290,7 +290,7 @@ describe("list_prs — output shape", () => {
     const lines = runCli(["--me=1"], [pullRequest(AWAITING_REVIEW)])
       .stdout.split("\n")
       .filter(Boolean);
-    expect(lines[0]).toMatchInlineSnapshot(`"⏳ syle/retry-token-refresh · Retry token refresh on 401"`);
+    expect(lines[0]).toMatchInlineSnapshot(`"⏳ [ci_success] syle/retry-token-refresh · Retry token refresh on 401"`);
     expect(lines[1]).toMatchInlineSnapshot(`"https://github.com/acme/api/pull/1"`);
     expect(runCli(["--me=1", "--links"], [pullRequest(AWAITING_REVIEW)]).stdout).not.toContain("syle/retry-token-refresh");
   });
