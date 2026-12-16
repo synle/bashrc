@@ -167,7 +167,7 @@ describe("OpenCode PR ledger sidebar model", () => {
   it("normalizes repository registrations from the local ledger", () => {
     const actual = parseRepoFolders(
       JSON.stringify({
-        schemaVersion: 3,
+        schemaVersion: 4,
         items: [{ path: "/workspace/widget-store", repo: "Acme/Widget-Store" }],
       }),
     );
@@ -183,9 +183,9 @@ describe("OpenCode PR ledger sidebar model", () => {
 
   it("rejects malformed repository registrations", () => {
     expect(() => parseRepoFolders("not-json")).toThrow("valid JSON");
-    expect(() => parseRepoFolders(JSON.stringify({ schemaVersion: 2, items: [] }))).toThrow("schemaVersion 3");
+    expect(() => parseRepoFolders(JSON.stringify({ schemaVersion: 3, items: [] }))).toThrow("schemaVersion 4");
     expect(() =>
-      parseRepoFolders(JSON.stringify({ schemaVersion: 3, items: [{ path: "../widget-store", repo: "acme/widget-store" }] })),
+      parseRepoFolders(JSON.stringify({ schemaVersion: 4, items: [{ path: "../widget-store", repo: "acme/widget-store" }] })),
     ).toThrow("invalid path or repository identity");
   });
 

@@ -6,8 +6,8 @@ import path from "path";
 const sharedStatusModule = await import("./status.cjs");
 const sharedStatus = sharedStatusModule.default ?? sharedStatusModule;
 
-/** Schema version emitted by the local repository registry. */
-const REPO_REGISTRY_SCHEMA_VERSION = 3;
+/** Schema version emitted by the local repository registry and activity ledger. */
+const REPO_REGISTRY_SCHEMA_VERSION = 4;
 
 /** Parses a supported GitHub origin URL into a normalized owner/repository identity. */
 export function parseGithubRepoRemote(remote) {
@@ -88,7 +88,7 @@ export function parseRepoFolders(raw) {
     throw new TypeError("Repository registry response must contain valid JSON");
   }
   if (!payload || payload.schemaVersion !== REPO_REGISTRY_SCHEMA_VERSION || !Array.isArray(payload.items)) {
-    throw new TypeError("Repository registry response must use schemaVersion 3 and contain items");
+    throw new TypeError("Repository registry response must use schemaVersion 4 and contain items");
   }
   return payload.items.map((item) => {
     if (
@@ -102,6 +102,94 @@ export function parseRepoFolders(raw) {
     }
     return { path: item.path, repo: item.repo.toLowerCase() };
   });
+}
+
+/** Parses bounded workflow activity sessions returned by `pr_ledger activity list`.
+ * @param {string} raw JSON from the local activity ledger.
+ * @returns {Array<object>} Validated sessions and ranked PR target rows.
+ * @throws {TypeError} If the payload, session metadata, or target URL is invalid.
+ */
+export function parseActivitySessions(raw) {
+  let payload;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    throw new TypeError("Activity session response must contain valid JSON");
+  }
+  if (!payload || payload.schemaVersion !== 4 || !Array.isArray(payload.items)) {
+    throw new TypeError("Activity session response must use schemaVersion 4 and contain items");
+  }
+  return payload.items.map((session) => {
+    if (
+      !session ||
+      typeof session !== "object" ||
+      Array.isArray(session) ||
+      typeof session.sessionId !== "string" ||
+      session.sessionId.length === 0 ||
+      !["review", "babysit"].includes(session.workflow) ||
+      !["running", "waiting", "parked", "complete", "paused", "cancelled", "failed"].includes(session.status) ||
+      !Number.isSafeInteger(session.passNumber) ||
+      session.passNumber < 1 ||
+      session.passNumber > 1000000 ||
+      typeof session.dryRun !== "boolean" ||
+      typeof session.reason !== "string" ||
+      session.reason.length > 500 ||
+      /[\u0000-\u001f\u007f]/.test(session.reason) ||
+      !isValidTimestamp(session.startedAt) ||
+      !isValidTimestamp(session.updatedAt) ||
+      !isValidTimestamp(session.deadlineAt) ||
+      (session.nextPollAt !== null && !isValidTimestamp(session.nextPollAt)) ||
+      (session.completedAt !== null && !isValidTimestamp(session.completedAt)) ||
+      !Array.isArray(session.targets) ||
+      session.targets.length === 0 ||
+      session.targets.length > 500
+    ) {
+      throw new TypeError("Activity session row is invalid");
+    }
+    const ranks = new Set();
+    const urls = new Set();
+    const targets = session.targets.map((target) => {
+      const match =
+        typeof target?.url === "string" &&
+        /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/([1-9][0-9]*)$/.exec(target.url);
+      if (
+        !match ||
+        typeof target.repo !== "string" ||
+        !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(target.repo) ||
+        `${match[1]}/${match[2]}`.toLowerCase() !== target.repo.toLowerCase() ||
+        !Number.isSafeInteger(target.number) ||
+        Number(match[3]) !== target.number ||
+        !Number.isSafeInteger(target.rank) ||
+        target.rank < 1 ||
+        ranks.has(target.rank) ||
+        urls.has(target.url)
+      ) {
+        throw new TypeError("Activity session target is invalid");
+      }
+      ranks.add(target.rank);
+      urls.add(target.url);
+      return { url: target.url, repo: target.repo.toLowerCase(), number: target.number, rank: target.rank };
+    });
+    return {
+      sessionId: session.sessionId,
+      workflow: session.workflow,
+      status: session.status,
+      passNumber: session.passNumber,
+      dryRun: session.dryRun,
+      reason: session.reason,
+      startedAt: session.startedAt,
+      updatedAt: session.updatedAt,
+      nextPollAt: session.nextPollAt,
+      deadlineAt: session.deadlineAt,
+      completedAt: session.completedAt,
+      targets,
+    };
+  });
+}
+
+/** Checks whether one string is a parseable timestamp. */
+function isValidTimestamp(value) {
+  return typeof value === "string" && !Number.isNaN(Date.parse(value));
 }
 
 /** Parses bounded worktree inventory into GitHub repositories located under a workspace.

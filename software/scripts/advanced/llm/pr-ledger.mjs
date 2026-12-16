@@ -810,7 +810,265 @@ export function getRuns(database, options = {}) {
   return { schemaVersion: SCHEMA_VERSION, items };
 }
 
-/** Parses the CLI, executes one command, and writes its stable JSON result. */
+/** Starts one activity session or attaches to an active session with the same workflow and exact target set.
+ * @param {DatabaseSync} database Open ledger connection.
+ * @param {{workflow: string, targetUrls: string[], deadlineAt: string, passNumber?: number, dryRun?: boolean, status?: string, reason?: string, nextPollAt?: string|null}} input Fixed scope and watch metadata.
+ * @param {Date|string} [now] Timestamp for deterministic persistence.
+ * @returns {{attached: boolean, item: object}} Session record and whether an exact active session already owned the scope.
+ * @throws {TypeError|RangeError|Error} If the session metadata or target scope is invalid.
+ * @sideEffects Writes or attaches to local workflow-session state.
+ */
+export function startActivitySession(database, input, now = new Date()) {
+  const normalized = normalizeActivityInput(input, now);
+  const timestamp = normalizeTimestamp(now);
+  return runTransaction(database, () => {
+    const expired = database
+      .prepare(
+        `SELECT session_id AS sessionId FROM workflow_sessions
+         WHERE workflow = ? AND scope_fingerprint = ? AND status IN (${ACTIVE_ACTIVITY_STATUSES.map(() => "?").join(", ")})
+           AND deadline_at <= ?`,
+      )
+      .all(normalized.workflow, normalized.scopeFingerprint, ...ACTIVE_ACTIVITY_STATUSES, timestamp);
+    for (const { sessionId } of expired) {
+      database
+        .prepare(
+          "UPDATE workflow_sessions SET status = 'paused', reason = ?, updated_at = ?, completed_at = ? WHERE session_id = ?",
+        )
+        .run("Deadline elapsed before the session recorded a terminal state.", timestamp, timestamp, sessionId);
+    }
+
+    const active = database
+      .prepare(
+        `SELECT session_id AS sessionId FROM workflow_sessions
+         WHERE workflow = ? AND scope_fingerprint = ? AND status IN (${ACTIVE_ACTIVITY_STATUSES.map(() => "?").join(", ")})
+         ORDER BY started_at ASC, session_id ASC LIMIT 1`,
+      )
+      .get(normalized.workflow, normalized.scopeFingerprint, ...ACTIVE_ACTIVITY_STATUSES);
+    if (active) return { attached: true, item: getActivitySession(database, active.sessionId) };
+
+    const sessionId = randomUUID();
+    database
+      .prepare(
+        `INSERT INTO workflow_sessions (
+           session_id, workflow, status, pass_number, dry_run, scope_fingerprint, reason,
+           started_at, updated_at, next_poll_at, deadline_at, completed_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+      )
+      .run(
+        sessionId,
+        normalized.workflow,
+        normalized.status,
+        normalized.passNumber,
+        normalized.dryRun ? 1 : 0,
+        normalized.scopeFingerprint,
+        normalized.reason,
+        timestamp,
+        timestamp,
+        normalized.nextPollAt,
+        normalized.deadlineAt,
+      );
+    const insertTarget = database.prepare(
+      "INSERT INTO workflow_session_targets (session_id, url, repo, number, rank) VALUES (?, ?, ?, ?, ?)",
+    );
+    for (const target of normalized.targets) {
+      insertTarget.run(sessionId, target.url, target.repo, target.number, target.rank);
+    }
+    return { attached: false, item: getActivitySession(database, sessionId) };
+  });
+}
+
+/** Updates one nonterminal session and refreshes its heartbeat timestamp.
+ * @param {DatabaseSync} database Open ledger connection.
+ * @param {{sessionId: string, status?: string, passNumber?: number, reason?: string, nextPollAt?: string|null}} input Session id and changed activity metadata.
+ * @param {Date|string} [now] Timestamp for deterministic persistence.
+ * @returns {object} The updated session and its fixed targets.
+ * @throws {TypeError|RangeError|Error} If the session is missing, terminal, or the update is invalid.
+ * @sideEffects Writes one activity-session heartbeat and any supplied metadata.
+ */
+export function updateActivitySession(database, input, now = new Date()) {
+  const sessionId = requireString(input.sessionId, "--session-id", 128);
+  const status = input.status === undefined ? undefined : validateActivityStatus(input.status);
+  const passNumber = input.passNumber === undefined ? undefined : parseActivityPass(input.passNumber);
+  const reason = input.reason === undefined ? undefined : normalizeActivityReason(input.reason);
+  const nextPollAt = input.nextPollAt === undefined ? undefined : normalizeOptionalTimestamp(input.nextPollAt, "--next-poll-at");
+  const timestamp = normalizeTimestamp(now);
+
+  return runTransaction(database, () => {
+    const current = database.prepare("SELECT status FROM workflow_sessions WHERE session_id = ?").get(sessionId);
+    if (!current) throw new RangeError("--session-id does not match an activity session");
+    if (TERMINAL_ACTIVITY_STATUSES.includes(current.status)) {
+      if (status === current.status && passNumber === undefined && reason === undefined && nextPollAt === undefined) {
+        return getActivitySession(database, sessionId);
+      }
+      throw new Error("A terminal activity session cannot change");
+    }
+
+    const updates = ["updated_at = ?"];
+    const values = [timestamp];
+    if (status !== undefined) {
+      updates.push("status = ?", "completed_at = ?");
+      values.push(status, TERMINAL_ACTIVITY_STATUSES.includes(status) ? timestamp : null);
+    }
+    if (passNumber !== undefined) {
+      updates.push("pass_number = ?");
+      values.push(passNumber);
+    }
+    if (reason !== undefined) {
+      updates.push("reason = ?");
+      values.push(reason);
+    }
+    if (nextPollAt !== undefined) {
+      updates.push("next_poll_at = ?");
+      values.push(nextPollAt);
+    }
+    values.push(sessionId);
+    database.prepare(`UPDATE workflow_sessions SET ${updates.join(", ")} WHERE session_id = ?`).run(...values);
+    return getActivitySession(database, sessionId);
+  });
+}
+
+/** Reads one activity session and its ranked target set.
+ * @param {DatabaseSync} database Open ledger connection.
+ * @param {string} sessionId Stable workflow-session identifier.
+ * @returns {object} Session metadata and target URLs.
+ * @throws {TypeError|RangeError} If the identifier is invalid or absent.
+ */
+export function getActivitySession(database, sessionId) {
+  const normalizedId = requireString(sessionId, "--session-id", 128);
+  const row = database
+    .prepare(
+      `SELECT session_id AS sessionId, workflow, status, pass_number AS passNumber, dry_run AS dryRun,
+              reason, started_at AS startedAt, updated_at AS updatedAt, next_poll_at AS nextPollAt,
+              deadline_at AS deadlineAt, completed_at AS completedAt
+       FROM workflow_sessions WHERE session_id = ?`,
+    )
+    .get(normalizedId);
+  if (!row) throw new RangeError("Activity session was not found");
+  const targets = database
+    .prepare(
+      `SELECT url, repo, number, rank FROM workflow_session_targets
+       WHERE session_id = ? ORDER BY rank ASC, url ASC`,
+    )
+    .all(normalizedId);
+  return { ...row, dryRun: row.dryRun === 1, targets };
+}
+
+/** Lists current activity sessions, optionally scoped by workflow and repository.
+ * @param {DatabaseSync} database Open ledger connection.
+ * @param {{workflow?: string, repo?: string|string[]}} [options] Active-session filters.
+ * @returns {{schemaVersion: number, items: object[]}} Sessions ordered by latest heartbeat.
+ * @throws {TypeError|RangeError} If a filter is invalid or the bounded result is exceeded.
+ */
+export function listActivitySessions(database, options = {}) {
+  const workflow = options.workflow === undefined ? undefined : validateWorkflow(options.workflow);
+  const repoList =
+    options.repo === undefined ? undefined : [...new Set((Array.isArray(options.repo) ? options.repo : [options.repo]).map(validateRepo))];
+  if (repoList && repoList.length > MAX_REPO_SEARCH_RESULTS) throw new RangeError("--repo accepts at most 100 repositories");
+  const conditions = [`status IN (${ACTIVE_ACTIVITY_STATUSES.map(() => "?").join(", ")})`];
+  const values = [...ACTIVE_ACTIVITY_STATUSES];
+  if (workflow !== undefined) {
+    conditions.push("workflow = ?");
+    values.push(workflow);
+  }
+  if (repoList !== undefined) {
+    conditions.push(
+      `EXISTS (SELECT 1 FROM workflow_session_targets t WHERE t.session_id = workflow_sessions.session_id AND lower(t.repo) IN (${repoList.map(() => "?").join(", ")}))`,
+    );
+    values.push(...repoList);
+  }
+  const rows = database
+    .prepare(
+      `SELECT session_id AS sessionId FROM workflow_sessions
+       WHERE ${conditions.join(" AND ")}
+       ORDER BY updated_at DESC, session_id ASC LIMIT ${MAX_ACTIVITY_SESSIONS + 1}`,
+    )
+    .all(...values);
+  if (rows.length > MAX_ACTIVITY_SESSIONS) throw new RangeError(`Activity session list exceeds ${MAX_ACTIVITY_SESSIONS} rows`);
+  return { schemaVersion: SCHEMA_VERSION, items: rows.map(({ sessionId }) => getActivitySession(database, sessionId)) };
+}
+
+/** Validates and normalizes a new workflow activity session.
+ * @param {object} input Raw session start values.
+ * @param {Date|string} now Session start time used for deadline validation.
+ * @returns {object} Normalized activity session fields.
+ * @throws {TypeError|RangeError} If workflow, targets, timing, or state is invalid.
+ */
+function normalizeActivityInput(input, now) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("Activity input must be an object");
+  const workflow = validateWorkflow(input.workflow);
+  if (!Array.isArray(input.targetUrls) || input.targetUrls.length === 0) {
+    throw new TypeError("--target-url requires at least one full GitHub PR URL");
+  }
+  if (input.targetUrls.length > MAX_ACTIVITY_TARGETS) {
+    throw new RangeError(`Activity scope exceeds ${MAX_ACTIVITY_TARGETS} targets`);
+  }
+  const targets = [];
+  const seenTargets = new Set();
+  for (const value of input.targetUrls) {
+    const parsed = parsePrUrl(value);
+    const identity = `${parsed.repo.toLowerCase()}/${parsed.number}`;
+    if (seenTargets.has(identity)) throw new TypeError("Activity target URLs must be unique");
+    seenTargets.add(identity);
+    targets.push({ url: parsed.url, repo: parsed.repo.toLowerCase(), number: parsed.number, rank: targets.length + 1 });
+  }
+
+  const status = validateActivityStatus(input.status ?? "running");
+  if (!ACTIVE_ACTIVITY_STATUSES.includes(status)) throw new TypeError("New activity sessions must start in an active state");
+  const passNumber = parseActivityPass(input.passNumber ?? 1);
+  const dryRun = input.dryRun ?? false;
+  if (typeof dryRun !== "boolean") throw new TypeError("--dry-run must be a boolean");
+  const startedAt = normalizeTimestamp(now);
+  const deadlineAt = normalizeTimestamp(input.deadlineAt);
+  if (Date.parse(deadlineAt) <= Date.parse(startedAt)) throw new TypeError("--deadline-at must be later than session start");
+  const nextPollAt = normalizeOptionalTimestamp(input.nextPollAt, "--next-poll-at") ?? null;
+  const reason = normalizeActivityReason(input.reason ?? "");
+  const targetIdentities = targets.map(({ repo, number }) => `${repo}/${number}`).sort(compareText);
+  const scopeFingerprint = createHash("sha256")
+    .update(`${workflow}\n${dryRun ? "dry-run" : "write"}\n${targetIdentities.join("\n")}`)
+    .digest("hex");
+  return { workflow, status, passNumber, dryRun, reason, startedAt, deadlineAt, nextPollAt, scopeFingerprint, targets };
+}
+
+/** Validates the bounded invocation-level pass counter. */
+function parseActivityPass(value) {
+  const passNumber = Number(value);
+  if (!Number.isSafeInteger(passNumber) || passNumber < 1 || passNumber > 1000000) {
+    throw new TypeError("--pass-number must be an integer from 1 to 1000000");
+  }
+  return passNumber;
+}
+
+/** Validates an activity status from the closed ledger state set. */
+function validateActivityStatus(value) {
+  if (!ACTIVITY_STATUSES.includes(value)) throw new TypeError(`--status must be one of ${ACTIVITY_STATUSES.join(", ")}`);
+  return value;
+}
+
+/** Normalizes an optional activity timestamp while preserving absence versus clearing. */
+function normalizeOptionalTimestamp(value, option) {
+  if (value === undefined) return undefined;
+  if (value === null || value === "") return null;
+  try {
+    return normalizeTimestamp(value);
+  } catch {
+    throw new TypeError(`${option} must be a valid ISO-8601 timestamp`);
+  }
+}
+
+/** Keeps the sidebar reason short and safe for one-line rendering. */
+function normalizeActivityReason(value) {
+  const reason = requireString(value, "--reason", MAX_ACTIVITY_REASON_LENGTH, true).trim();
+  if (/[\u0000-\u001f\u007f]/.test(reason)) throw new TypeError("--reason cannot contain control characters");
+  return reason;
+}
+
+/** Parses and executes one ledger command with stable JSON output.
+ * @param {string[]} args CLI arguments after the executable name.
+ * @param {{databasePath?: string, rootFolder?: string, now?: Date}} [context] Optional test seams for path and time.
+ * @returns {object} Command result, or the human-readable help text.
+ * @throws {TypeError|RangeError|Error} If an option, workflow, ledger state, or schema operation is invalid.
+ * @sideEffects Reads or writes the local SQLite ledger.
+ */
 export function runCli(args, context = {}) {
   if (args.length === 0 || args[0] === "--help" || args[0] === "-h") return { help: HELP_TEXT };
   const [command, ...remaining] = args;
@@ -830,13 +1088,27 @@ export function runCli(args, context = {}) {
       "repo_list",
       "unregister",
       "snapshot",
+      "activity",
+      "downgrade",
     ].includes(command)
   ) {
     throw new TypeError(`Unknown command '${command}'. Use --help for usage.`);
   }
+  if (command === "downgrade") return runDowngradeCommand(remaining, context);
+  if (command === "activity" && (remaining[0] === "--help" || remaining[0] === "-h")) {
+    return { help: ACTIVITY_HELP_TEXT };
+  }
+
   const commandArgs = [...remaining];
+  let activityAction;
   if (command === "note" && commandArgs.shift() !== "add") {
     throw new TypeError("Usage: pr_ledger note add --workflow ...");
+  }
+  if (command === "activity") {
+    activityAction = commandArgs.shift();
+    if (!["start", "update", "get", "list"].includes(activityAction)) {
+      throw new TypeError("Usage: pr_ledger activity {start|update|get|list} ...");
+    }
   }
   const parsed = parseOptions(commandArgs);
   const databasePath = context.databasePath ?? resolveDatabasePath(context.rootFolder);
@@ -860,12 +1132,56 @@ export function runCli(args, context = {}) {
       return { schemaVersion: SCHEMA_VERSION, item: updateRun(database, toUpdateInput(parsed), context.now) };
     }
     if (command === "note") return { schemaVersion: SCHEMA_VERSION, item: addNote(database, toNoteInput(parsed), context.now) };
+    if (command === "activity") {
+      if (activityAction === "start") {
+        const result = startActivitySession(database, toActivityInput(parsed), context.now);
+        return { schemaVersion: SCHEMA_VERSION, attached: result.attached, item: result.item };
+      }
+      if (activityAction === "update") {
+        return { schemaVersion: SCHEMA_VERSION, item: updateActivitySession(database, toActivityUpdateInput(parsed), context.now) };
+      }
+      if (activityAction === "get") return { schemaVersion: SCHEMA_VERSION, item: getActivitySession(database, parsed["session-id"]) };
+      return listActivitySessions(database, parsed);
+    }
   } finally {
     database.close();
   }
 }
 
-/** Parses long options, rejecting duplicates, missing values, and unknown names. */
+/** Downgrades the ledger without auto-migrating it back to the current schema.
+ * @param {string[]} args CLI arguments after the `downgrade` command.
+ * @param {{databasePath?: string, rootFolder?: string}} [context] Optional test path.
+ * @returns {{schemaVersion: number, fromVersion: number, toVersion: number, removedSessions: number}} Downgrade result.
+ * @throws {TypeError|RangeError|Error} If the target, database, or active session state is invalid.
+ * @sideEffects Drops workflow activity tables while preserving per-PR history.
+ */
+function runDowngradeCommand(args, context = {}) {
+  const parsed = parseOptions(args);
+  if (Object.keys(parsed).some((key) => key !== "to-version")) {
+    throw new TypeError("downgrade accepts only --to-version");
+  }
+  const databasePath = context.databasePath ?? resolveDatabasePath(context.rootFolder);
+  try {
+    statSync(databasePath);
+  } catch (error) {
+    if (error?.code === "ENOENT") throw new RangeError("Ledger database does not exist");
+    throw error;
+  }
+  const database = new DatabaseSync(databasePath);
+  database.exec("PRAGMA foreign_keys = ON");
+  database.exec(`PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT_MS}`);
+  try {
+    return downgradeSchema(database, parsed["to-version"]);
+  } finally {
+    database.close();
+  }
+}
+
+/** Parses long options, rejecting duplicates, missing values, and unknown names.
+ * @param {string[]} args Long-form CLI options.
+ * @returns {Record<string, string|boolean|string[]>} Parsed, duplicate-checked values.
+ * @throws {TypeError} If an option is unknown, duplicated, missing a value, or malformed.
+ */
 export function parseOptions(args) {
   const values = {};
   const allowed = new Set([
@@ -880,6 +1196,7 @@ export function parseOptions(args) {
     "ci-state",
     "mergeable",
     "draft",
+    "dry-run",
     "unresolved-threads",
     "description",
     "fingerprint",
@@ -888,6 +1205,13 @@ export function parseOptions(args) {
     "pr-created-at",
     "pr-state",
     "pr-url",
+    "target-url",
+    "deadline-at",
+    "next-poll-at",
+    "pass-number",
+    "reason",
+    "session-id",
+    "to-version",
     "rank",
     "rank-reason",
     "run-id",
@@ -902,8 +1226,9 @@ export function parseOptions(args) {
     const key = token.slice(2, equals === -1 ? undefined : equals);
     if (key === "json") continue;
     if (!allowed.has(key)) throw new TypeError(`Unknown option '--${key}'`);
-    if (Object.hasOwn(values, key) && key !== "repo") throw new TypeError(`Option '--${key}' was provided more than once`);
-    if (["active", "incomplete", "draft"].includes(key)) {
+    const repeatable = key === "repo" || key === "target-url";
+    if (Object.hasOwn(values, key) && !repeatable) throw new TypeError(`Option '--${key}' was provided more than once`);
+    if (["active", "incomplete", "draft", "dry-run"].includes(key)) {
       values[key] = true;
       continue;
     }
@@ -911,9 +1236,9 @@ export function parseOptions(args) {
     if (value === undefined || (equals === -1 && value.startsWith("--"))) {
       throw new TypeError(`Option '--${key}' requires a value`);
     }
-    if (key === "repo" && Object.hasOwn(values, key)) {
-      const previous = values.repo;
-      values.repo = Array.isArray(previous) ? [...previous, value] : [previous, value];
+    if (repeatable && Object.hasOwn(values, key)) {
+      const previous = values[key];
+      values[key] = Array.isArray(previous) ? [...previous, value] : [previous, value];
     } else {
       values[key] = value;
     }
@@ -1098,6 +1423,35 @@ function toNoteInput(values) {
   };
 }
 
+/** Converts parsed activity-start options into a normalized session input. */
+function toActivityInput(values) {
+  const targetOption = values["target-url"];
+  let targetUrls = [];
+  if (Array.isArray(targetOption)) targetUrls = targetOption;
+  else if (targetOption !== undefined) targetUrls = [targetOption];
+  return {
+    workflow: values.workflow,
+    status: values.status,
+    passNumber: values["pass-number"],
+    dryRun: values["dry-run"] ?? false,
+    targetUrls,
+    deadlineAt: values["deadline-at"],
+    nextPollAt: values["next-poll-at"],
+    reason: values.reason,
+  };
+}
+
+/** Converts parsed activity-update options into a normalized session update. */
+function toActivityUpdateInput(values) {
+  return {
+    sessionId: values["session-id"],
+    status: values.status,
+    passNumber: values["pass-number"],
+    reason: values.reason,
+    nextPollAt: values["next-poll-at"],
+  };
+}
+
 /** Validates a full GitHub repository identity. */
 function validateRepo(value) {
   if (typeof value !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)) {
@@ -1159,6 +1513,14 @@ function writeError(error) {
   process.stderr.write(`${JSON.stringify({ error: { code, message: error.message, retryable } })}\n`);
 }
 
+/** Human-readable activity-session command contract. */
+const ACTIVITY_HELP_TEXT = [
+  "pr_ledger activity start --workflow review|babysit --target-url URL ... --deadline-at ISO [--pass-number N] [--dry-run] [--reason TEXT]",
+  "pr_ledger activity update --session-id ID [--status running|waiting|parked|complete|paused|cancelled|failed] [--pass-number N] [--next-poll-at ISO] [--reason TEXT]",
+  "pr_ledger activity get --session-id ID",
+  "pr_ledger activity list [--workflow review|babysit] [--repo OWNER/REPO ...]",
+].join("\n");
+
 /** Human-readable command contract. */
 export const HELP_TEXT = [
   "pr_ledger list [--repo OWNER/REPO ...] [--workflow review|babysit] [--active] [--incomplete] [--recent-complete N]",
@@ -1173,8 +1535,12 @@ export const HELP_TEXT = [
   "pr_ledger start --workflow review|babysit --pr-url URL --title TEXT --author NAME --status STATE [--rank N] [--rank-reason TEXT] [--fingerprint VALUE]",
   "pr_ledger update --workflow review|babysit --run-id ID --status STATE [--rank N] [--rank-reason TEXT] [--fingerprint VALUE] [--description TEXT]",
   "pr_ledger note add --workflow review|babysit --pr-url URL --note TEXT [--run-id ID]",
+  "pr_ledger activity {start|update|get|list} ...",
+  "pr_ledger downgrade --to-version 3",
   "pr_ledger init",
   "Read commands default to every repository and both workflows. Writes require an explicit workflow.",
+  "Activity sessions group one fixed PR scope per review or babysit invocation.",
+  "Downgrade removes only activity-session metadata; back up the ledger first."
 ].join("\n");
 
 /** Executes the command-line interface without printing raw exception details. */
