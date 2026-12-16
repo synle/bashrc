@@ -114,7 +114,7 @@ Keep the standard progress sentence first. At meaningful phase or batch boundari
 
 Use the full verified PR URL, concise actual title, and GitHub author. Keep rows in ranked order without displaying ranks. In the last column, state what this run did or found, the current status, and the next action. Name required user input explicitly; keep the exact stop-and-ask details in the required `needs_user` block. For review, report review or comment outcomes against the verified head. For babysitting, report repairs, feedback dispositions, and actual check results. Distinguish changes made during this run from pre-existing changes, and never list an unrun check as passing.
 
-Include only PRs with a new action, finding, evidence, or status since the previous update. A dispatch update may show assigned PRs as underway. If no per-PR delta exists, omit the table and give one concise aggregate update. Do not report routine command or tool counts. Keep final reports in the format defined under **Final pass reports**; these intermediate tables do not replace them.
+Include only PRs with a new action, finding, evidence, or status since the previous update. A dispatch update may show assigned PRs as underway. Treat any launch-time worker label as an identifier, not an outcome; use the worker's verified completion brief to populate the table. If no per-PR delta exists, omit the table and give one concise aggregate update. Do not report routine command or tool counts. Keep final reports in the format defined under **Final pass reports**; these intermediate tables do not replace them.
 
 ## No stacked PRs
 

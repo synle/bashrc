@@ -14,6 +14,8 @@ With `parallel=on`, dispatch one subagent per eligible PR, up to the harness con
 
 With `parallel=off`, the parent reviews eligible PRs sequentially in ranked order. If delegation is unavailable in parallel mode, review them sequentially and report reduced parallelism.
 
+Each worker returns a concise completion brief for its PR. Include `Status` (`approved`, `need_attention`, `blocked`, `unchanged`, or `ineligible`), `Review` (posted verdict or `none`), `Actions` (verified GitHub writes or `none`), `Evidence` (reviewed head SHA and relevant gate state), `Summary` (conclusion), and `Follow-up` (owner/action or `None`). Distinguish a proposed verdict from a posted review. Report writes and checks only after verifying their results.
+
 ## Steps
 
 1. **Determine which PR to review:**

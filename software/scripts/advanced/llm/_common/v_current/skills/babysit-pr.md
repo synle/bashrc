@@ -20,6 +20,8 @@ Preserve the initial-visit barrier: every eligible PR must complete its initial 
 
 With `parallel=off`, the parent babysits eligible PRs sequentially in ranked order. The parent remains in the foreground, owns the shared deadline, and reports every target's disposition.
 
+Each worker returns a concise completion brief at the initial-visit checkpoint and after meaningful changes. Include `Status` (`complete`, `need_attention`, `blocked`, `ineligible`, or `paused`), `Changes` (repairs and feedback dispositions, or `none`), `Checks` (verified pass/fail/pending/skipped results), `Evidence` (current head SHA, push or commit if any, and open-thread/approval state), `Summary` (current conclusion), and `Follow-up` (owner/action or `None`). Do not treat `complete` as approved or merged. Report writes and checks only after verifying their results.
+
 ## Repair and CI
 
 1. Visit each eligible PR in the announced order before waiting on any build. Revalidate saved human blockers and recover only verified task-owned local work. Read its latest ledger state, but treat the ledger as historical status, not proof that a worker is alive. Apply the workspace rules below if repairs or synchronization are needed.
