@@ -264,9 +264,9 @@ resetTestSnapshots:
 test_dryrun:
 	dryrun_log=$$(mktemp -t bashrc_dryrun_test.XXXXXX)
 	dryrun_start_ms=$$(node -e 'process.stdout.write(String(Date.now()))')
-	./run --dryrun --setup 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tee "$$dryrun_log"
+	./run --dryrun --setup 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tee "$${dryrun_log}"
 	run_status=$${PIPESTATUS[0]}
-	if [ "$$run_status" -ne 0 ]; then printf '%s\n' "FAIL: ./run --dryrun exited $$run_status (log: $$dryrun_log)"; exit 1; fi
+	if [ "$$run_status" -ne 0 ]; then printf '%s\n' "FAIL: ./run --dryrun exited $$run_status (log: $${dryrun_log})"; exit 1; fi
 	printf '%s\n' ">> Checking dry run results for errors..."
 	probe_folder=$$(mktemp -d); rmdir "$$probe_folder"
 	node software/tools/check-dryrun-results.js "$$dryrun_start_ms" /tmp/synle/bashrc "$$(dirname "$$probe_folder")/synle/bashrc" "$$HOME/tmp/synle/bashrc" || exit 1
