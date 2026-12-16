@@ -262,7 +262,7 @@ describe("list_prs — reason icons and auto-merge", () => {
       [pullRequest({ ...AWAITING_REVIEW, autoMergeRequest: { enabledAt: "2026-01-02T00:00:00Z", mergeMethod: "SQUASH" } })],
     );
     const lines = stdout.split("\n").filter(Boolean);
-    expect(lines[0]).toMatchInlineSnapshot(`"⏳ [auto-merge] syle/retry-token-refresh · Retry token refresh on 401"`);
+    expect(lines[0]).toMatchInlineSnapshot(`"⏳ [pr_automerged] syle/retry-token-refresh · Retry token refresh on 401"`);
   });
 
   it("leaves the auto-merge tag off a disarmed PR", () => {
@@ -270,7 +270,7 @@ describe("list_prs — reason icons and auto-merge", () => {
       .stdout.split("\n")
       .filter(Boolean);
     expect(lines[0]).toMatchInlineSnapshot(`"⏳ syle/retry-token-refresh · Retry token refresh on 401"`);
-    expect(lines[0]).not.toContain("auto-merge");
+    expect(lines[0]).not.toContain("pr_automerged");
   });
 
   it("spends no reason-column glyph on auto-merge", () => {
@@ -282,5 +282,23 @@ describe("list_prs — reason icons and auto-merge", () => {
       .filter(Boolean)[0];
     expect(firstLine).not.toContain("🪄");
     expect(rowFor(armed).status).not.toContain("🪄");
+  });
+
+  it("prints a CI failure tag next to its reason tag", () => {
+    const title = runCli(["--me=1"], [pullRequest({ checks: [FAILING_CHECK], reviewDecision: "APPROVED" })]).stdout.split("\n")[0];
+    expect(title).toContain("[ci-failed] [ci_failed]");
+  });
+
+  it("prints an approval tag next to a conflict reason", () => {
+    const title = runCli(
+      ["--me=1"],
+      [pullRequest({ checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeable: "CONFLICTING" })],
+    ).stdout.split("\n")[0];
+    expect(title).toContain("[conflict] [pr_approved]");
+  });
+
+  it("prints a blocked tag when changes are requested", () => {
+    const title = runCli(["--me=1"], [pullRequest({ checks: [PASSING_CHECK], reviewDecision: "CHANGES_REQUESTED" })]).stdout.split("\n")[0];
+    expect(title).toContain("[rejected] [pr_blocked]");
   });
 });

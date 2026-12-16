@@ -287,6 +287,6 @@ describe("list_prs — reason icons and auto-merge", () => {
     const line = runCli(["--me=1", "--all"], [pullRequest(both)])
       .stdout.split("\n")
       .filter(Boolean)[0];
-    expect(line).toMatchInlineSnapshot(`"🔨 [auto-merge] syle/retry-token-refresh · Retry token refresh on 401…"`);
+    expect(line).toMatchInlineSnapshot(`"🔨 [pr_automerged] syle/retry-token-refresh · Retry token refresh on 401…"`);
   });
 });

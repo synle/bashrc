@@ -1159,6 +1159,14 @@ async function main() {
     return;
   }
 
+  const ignoredRepoPatterns = loadIgnoredRepoPatterns();
+  const repos = resolvedRepos.filter((repo) => !isIgnoredRepo(repo, ignoredRepoPatterns));
+  if (explicitScope && repos.length === 0) {
+    info(`>>> every scoped repository matches a configured repo-ignore pattern.`);
+    if (opts.asJson) process.stdout.write(`[]\n`);
+    return;
+  }
+
   // Name the repos rather than counting them: "3 repo(s)" cannot tell you that the
   // one repo you cared about was not among them.
   const scopeLabel = repos.length > 0 ? `${repos.length} repo(s): ${formatRepoList(repos)}` : `all of GitHub`;

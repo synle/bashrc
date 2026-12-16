@@ -22,7 +22,7 @@ const REASON_TAGS = Object.freeze({
   DRAFT: "[draft]",
 });
 const RUNNING_SUFFIX = "…";
-const AUTO_MERGE_TAG = "[auto-merge]";
+const AUTO_MERGE_TAG = "[pr_automerged]";
 const BLOCKED_REASON_KEYS = Object.freeze(["CHANGES_REQUESTED", "MERGE_CONFLICT", "CI_FAILED"]);
 const BLOCKED_TAGS = new Set(BLOCKED_REASON_KEYS.map((key) => REASON_TAGS[key]));
 
