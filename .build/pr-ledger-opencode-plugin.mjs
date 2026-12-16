@@ -150,8 +150,8 @@ var require_status = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 /** Loads shared CommonJS status labels through OpenCode's async module loader. */
 var sharedStatusModule = await Promise.resolve().then(() => /* @__PURE__ */ __toESM(require_status(), 1));
 var sharedStatus = sharedStatusModule.default ?? sharedStatusModule;
-/** Schema version emitted by the local repository registry. */
-var REPO_REGISTRY_SCHEMA_VERSION = 3;
+/** Schema version emitted by the local repository registry and activity ledger. */
+var REPO_REGISTRY_SCHEMA_VERSION = 4;
 /** Parses a supported GitHub origin URL into a normalized owner/repository identity. */
 function parseGithubRepoRemote(remote) {
 	if (typeof remote !== "string") return void 0;
@@ -234,7 +234,7 @@ function parseRepoFolders(raw) {
 	} catch {
 		throw new TypeError("Repository registry response must contain valid JSON");
 	}
-	if (!payload || payload.schemaVersion !== REPO_REGISTRY_SCHEMA_VERSION || !Array.isArray(payload.items)) throw new TypeError("Repository registry response must use schemaVersion 3 and contain items");
+	if (!payload || payload.schemaVersion !== REPO_REGISTRY_SCHEMA_VERSION || !Array.isArray(payload.items)) throw new TypeError("Repository registry response must use schemaVersion 4 and contain items");
 	return payload.items.map((item) => {
 		if (!item || typeof item.path !== "string" || !item.path.startsWith("/") && !/^[A-Za-z]:[\\/]/.test(item.path) || typeof item.repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(item.repo)) throw new TypeError("Repository registry row has invalid path or repository identity");
 		return {
@@ -242,6 +242,63 @@ function parseRepoFolders(raw) {
 			repo: item.repo.toLowerCase()
 		};
 	});
+}
+/** Parses bounded workflow activity sessions returned by `pr_ledger activity list`.
+* @param {string} raw JSON from the local activity ledger.
+* @returns {Array<object>} Validated sessions and ranked PR target rows.
+* @throws {TypeError} If the payload, session metadata, or target URL is invalid.
+*/
+function parseActivitySessions(raw) {
+	let payload;
+	try {
+		payload = JSON.parse(raw);
+	} catch {
+		throw new TypeError("Activity session response must contain valid JSON");
+	}
+	if (!payload || payload.schemaVersion !== 4 || !Array.isArray(payload.items)) throw new TypeError("Activity session response must use schemaVersion 4 and contain items");
+	return payload.items.map((session) => {
+		if (!session || typeof session !== "object" || Array.isArray(session) || typeof session.sessionId !== "string" || session.sessionId.length === 0 || !["review", "babysit"].includes(session.workflow) || ![
+			"running",
+			"waiting",
+			"parked",
+			"complete",
+			"paused",
+			"cancelled",
+			"failed"
+		].includes(session.status) || !Number.isSafeInteger(session.passNumber) || session.passNumber < 1 || session.passNumber > 1e6 || typeof session.dryRun !== "boolean" || typeof session.reason !== "string" || session.reason.length > 500 || /[\u0000-\u001f\u007f]/.test(session.reason) || !isValidTimestamp(session.startedAt) || !isValidTimestamp(session.updatedAt) || !isValidTimestamp(session.deadlineAt) || session.nextPollAt !== null && !isValidTimestamp(session.nextPollAt) || session.completedAt !== null && !isValidTimestamp(session.completedAt) || !Array.isArray(session.targets) || session.targets.length === 0 || session.targets.length > 500) throw new TypeError("Activity session row is invalid");
+		const ranks = /* @__PURE__ */ new Set();
+		const urls = /* @__PURE__ */ new Set();
+		const targets = session.targets.map((target) => {
+			const match = typeof target?.url === "string" && /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/([1-9][0-9]*)$/.exec(target.url);
+			if (!match || typeof target.repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(target.repo) || `${match[1]}/${match[2]}`.toLowerCase() !== target.repo.toLowerCase() || !Number.isSafeInteger(target.number) || Number(match[3]) !== target.number || !Number.isSafeInteger(target.rank) || target.rank < 1 || ranks.has(target.rank) || urls.has(target.url)) throw new TypeError("Activity session target is invalid");
+			ranks.add(target.rank);
+			urls.add(target.url);
+			return {
+				url: target.url,
+				repo: target.repo.toLowerCase(),
+				number: target.number,
+				rank: target.rank
+			};
+		});
+		return {
+			sessionId: session.sessionId,
+			workflow: session.workflow,
+			status: session.status,
+			passNumber: session.passNumber,
+			dryRun: session.dryRun,
+			reason: session.reason,
+			startedAt: session.startedAt,
+			updatedAt: session.updatedAt,
+			nextPollAt: session.nextPollAt,
+			deadlineAt: session.deadlineAt,
+			completedAt: session.completedAt,
+			targets
+		};
+	});
+}
+/** Checks whether one string is a parseable timestamp. */
+function isValidTimestamp(value) {
+	return typeof value === "string" && !Number.isNaN(Date.parse(value));
 }
 /** Parses bounded worktree inventory into GitHub repositories located under a workspace.
 * @param {string} raw JSON from `worktree_list --raw`.
@@ -279,7 +336,7 @@ function parseWorktreeRepos(raw, workspacePath) {
 //#endregion
 //#region software/scripts/advanced/llm/opencode/pr-ledger-sidebar/tui.tsx
 /** @jsxImportSource @opentui/solid */
-/** Runs one shared workspace refresh every 5 minutes for the ledger, review, and babysit panels. */
+/** Runs one shared workspace refresh every 5 minutes for activity, ledger, review, and babysit panels. */
 var REFRESH_INTERVAL_MS = 3e5;
 var LEDGER_TIMEOUT_MS = 8e3;
 /** Existing shell API used by each sidebar PR section. */
@@ -303,10 +360,14 @@ var tui_default = Plugin.define({
 		const [reviewOutput, setReviewOutput] = createSignal("");
 		const [babysitOutput, setBabysitOutput] = createSignal("");
 		const [message, setMessage] = createSignal("");
+		const [isLoadingActivity, setIsLoadingActivity] = createSignal(true);
+		const [activitySessions, setActivitySessions] = createSignal([]);
+		const [activityExpanded, setActivityExpanded] = createSignal(false);
+		const [activityShowAll, setActivityShowAll] = createSignal(false);
 		const [isLoadingPrLedger, setIsLoadingPrLedger] = createSignal(true);
 		const [isLoadingPrReview, setIsLoadingPrReview] = createSignal(true);
 		const [isLoadingPrBabysit, setIsLoadingPrBabysit] = createSignal(true);
-		const isLoading = () => isLoadingPrLedger() || isLoadingPrReview() || isLoadingPrBabysit();
+		const isLoading = () => isLoadingActivity() || isLoadingPrLedger() || isLoadingPrReview() || isLoadingPrBabysit();
 		const [ledgerExpanded, setLedgerExpanded] = createSignal(true);
 		const [ledgerScope, setLedgerScope] = createSignal({
 			pwd: "",
@@ -337,7 +398,7 @@ var tui_default = Plugin.define({
 				refreshInFlight = false;
 			}
 		}
-		/** Refreshes the current workspace and starts its three independent data reads. */
+		/** Refreshes the current workspace and starts its four independent data reads. */
 		async function refreshWorkspace() {
 			const directory = (context.location ?? context.data.location.default())?.directory;
 			if (!directory) {
@@ -349,6 +410,7 @@ var tui_default = Plugin.define({
 				if (isLoadingPrLedger()) setIsLoadingPrLedger(false);
 				if (isLoadingPrReview()) setIsLoadingPrReview(false);
 				if (isLoadingPrBabysit()) setIsLoadingPrBabysit(false);
+				await refreshActivitySessions(context.options, process.cwd());
 				return;
 			}
 			const previousScope = ledgerScope();
@@ -359,6 +421,7 @@ var tui_default = Plugin.define({
 				registrations: retainPrevious ? previousScope.registrations : []
 			});
 			await Promise.all([
+				refreshActivitySessions(context.options, directory),
 				refreshPrLedger(context.options, directory),
 				refreshPrListing(directory, "review", setReviewOutput, isLoadingPrReview, setIsLoadingPrReview),
 				refreshPrListing(directory, "babysit", setBabysitOutput, isLoadingPrBabysit, setIsLoadingPrBabysit)
@@ -405,6 +468,17 @@ var tui_default = Plugin.define({
 				if (isLoading()) setLoading(false);
 			}
 		}
+		/** Loads current activity sessions without making the sidebar a writer. */
+		async function refreshActivitySessions(options, directory) {
+			try {
+				const sessions = await readActivitySessions(options, directory);
+				if (!disposed) setActivitySessions(sessions);
+			} catch {
+				if (!disposed) process.stderr.write("OpenCode PR activity refresh failed\n");
+			} finally {
+				if (isLoadingActivity()) setIsLoadingActivity(false);
+			}
+		}
 		refresh();
 		const timer = setInterval(() => void refresh(), REFRESH_INTERVAL_MS);
 		const unregister = context.ui.slot({
@@ -417,7 +491,9 @@ var tui_default = Plugin.define({
 				});
 				const currentReviewOutput = reviewOutput();
 				const currentBabysitOutput = babysitOutput();
+				const currentActivitySessions = activitySessions();
 				const currentMessage = message();
+				const formatActivityTimestamp = (value) => value ? value.replace("T", " ").replace(".000Z", "Z") : "not scheduled";
 				const headerForeground = context.theme.text.base;
 				const foreground = context.themeMode === "dark" ? "#ccc" : "#666";
 				const linkForeground = context.themeMode === "dark" ? "#93c5fd" : "#1e3a8a";
@@ -467,6 +543,80 @@ var tui_default = Plugin.define({
 						})
 					}) : null]
 				});
+				const renderActivitySection = () => {
+					const label = (activityExpanded() ? "▼ " : "▶ ") + "Current PR Activity (" + currentActivitySessions.length + ")";
+					return /* @__PURE__ */ jsxs("box", {
+						flexDirection: "column",
+						children: [/* @__PURE__ */ jsx("box", {
+							onMouseDown: () => setActivityExpanded((value) => !value),
+							children: /* @__PURE__ */ jsx("text", {
+								fg: headerForeground,
+								children: label
+							})
+						}), activityExpanded() ? /* @__PURE__ */ jsx("box", {
+							flexDirection: "column",
+							children: /* @__PURE__ */ jsx(For, {
+								each: currentActivitySessions,
+								children: (session) => {
+									const mode = session.workflow === "review" ? "reviewing" : "babysitting";
+									const state = Date.parse(session.deadlineAt) <= Date.now() ? `${session.status} · deadline passed` : session.status;
+									const visibleTargets = activityShowAll() ? session.targets : session.targets.slice(0, MAX_VISIBLE_PRS);
+									const hasMoreTargets = session.targets.length > MAX_VISIBLE_PRS;
+									return /* @__PURE__ */ jsxs("box", {
+										flexDirection: "column",
+										children: [
+											/* @__PURE__ */ jsx("text", {
+												fg: headerForeground,
+												children: `Status: ${mode} · ${state}${session.dryRun ? " · dry-run" : ""}`
+											}),
+											/* @__PURE__ */ jsx("text", {
+												fg: foreground,
+												children: `Pass: ${session.passNumber}`
+											}),
+											/* @__PURE__ */ jsx("text", {
+												fg: foreground,
+												children: `PRs in scope: ${session.targets.length}`
+											}),
+											/* @__PURE__ */ jsx("text", {
+												fg: foreground,
+												children: `First started: ${formatActivityTimestamp(session.startedAt)}`
+											}),
+											/* @__PURE__ */ jsx("text", {
+												fg: foreground,
+												children: `Last update: ${formatActivityTimestamp(session.updatedAt)}`
+											}),
+											/* @__PURE__ */ jsx("text", {
+												fg: foreground,
+												children: `Next poll: ${formatActivityTimestamp(session.nextPollAt)}`
+											}),
+											/* @__PURE__ */ jsx("text", {
+												fg: foreground,
+												children: `Deadline: ${formatActivityTimestamp(session.deadlineAt)}`
+											}),
+											/* @__PURE__ */ jsx("text", {
+												fg: foreground,
+												children: `Reason: ${session.reason || "No blocker reported"}`
+											}),
+											/* @__PURE__ */ jsx(For, {
+												each: visibleTargets,
+												children: (target) => /* @__PURE__ */ jsx("text", {
+													fg: linkForeground,
+													onMouseDown: () => openHostTarget(target.url, "url", () => setMessage("Could not open pull request")),
+													children: target.repo + " PR " + target.number
+												})
+											}),
+											hasMoreTargets ? /* @__PURE__ */ jsx("text", {
+												fg: linkForeground,
+												onMouseDown: () => setActivityShowAll((value) => !value),
+												children: activityShowAll() ? "Show fewer PRs" : "Show all " + session.targets.length + " scoped PRs"
+											}) : null
+										]
+									});
+								}
+							})
+						}) : null]
+					});
+				};
 				const renderSection = (title, listing, sectionExpanded, setSectionExpanded, showAll, setShowAll) => {
 					const entries = splitPrListing(listing).map(parsePrListingEntry);
 					const hasMore = entries.length > MAX_VISIBLE_PRS;
@@ -518,6 +668,7 @@ var tui_default = Plugin.define({
 				return /* @__PURE__ */ jsxs("box", {
 					flexDirection: "column",
 					children: [
+						currentActivitySessions.length > 0 ? renderActivitySection() : null,
 						renderLedgerSection(),
 						currentMessage ? /* @__PURE__ */ jsx("text", {
 							fg: foreground,
@@ -780,6 +931,20 @@ function trimBeforeSlash(value, maxLen = 30) {
 	const keepPrefixLen = maxLen - suffix.length - 1;
 	if (keepPrefixLen <= 0) return ellipsis + suffix.slice(-(maxLen - 1));
 	return prefix.slice(0, keepPrefixLen) + ellipsis + suffix;
+}
+/** Reads active workflow sessions from the shared local ledger.
+* @param {Object} options Plugin command configuration.
+* @param {string} directory Working folder for the bounded command.
+* @returns {Promise<Array<object>>} Validated active sessions and their fixed PR scopes.
+* @throws {Error|TypeError} If the command fails or returns invalid session data.
+*/
+async function readActivitySessions(options, directory) {
+	return parseActivitySessions(await runLedger(options, directory, [
+		"activity",
+		"list",
+		"--active",
+		"--json"
+	]));
 }
 /** Reads one bounded PR listing through its existing shell workflow command.
 * @param {string} directory Active workspace path.

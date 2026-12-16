@@ -7,6 +7,34 @@ let node_fs = require("node:fs");
 let node_path = require("node:path");
 let node_sqlite = require("node:sqlite");
 let node_url = require("node:url");
+/** Repo-keyed schema version before checkout registries were added. */
+var REPO_SCHEMA_VERSION = 2;
+/** Schema version before workflow activity sessions were added. */
+var PATH_REGISTRY_SCHEMA_VERSION = 3;
+/** Workflow-level activity states that remain visible as current work. */
+var ACTIVITY_STATUSES = Object.freeze([
+	"running",
+	"waiting",
+	"parked",
+	"complete",
+	"paused",
+	"cancelled",
+	"failed"
+]);
+var ACTIVE_ACTIVITY_STATUSES = Object.freeze([
+	"running",
+	"waiting",
+	"parked"
+]);
+var TERMINAL_ACTIVITY_STATUSES = Object.freeze([
+	"complete",
+	"paused",
+	"cancelled",
+	"failed"
+]);
+var MAX_ACTIVITY_TARGETS = 500;
+var MAX_ACTIVITY_SESSIONS = 100;
+var MAX_ACTIVITY_REASON_LENGTH = 500;
 /** Database filename under the shared LLM root. */
 var DATABASE_FILENAME = "ledger.sqlite";
 /** Maximum wait for another process to finish a SQLite write transaction. */
@@ -110,11 +138,21 @@ function openLedger(databasePath) {
 function migrateSchema(database) {
 	runTransaction(database, () => {
 		const { user_version: userVersion } = database.prepare("PRAGMA user_version").get();
-		if (userVersion > 3) throw new Error(`Ledger schema ${userVersion} is newer than supported schema 3`);
-		if (userVersion === 3) return;
-		if (userVersion === 0) createRepoSchema(database);
-		if (userVersion === 1) migrateScopeSchema(database);
-		migratePathRegistrySchema(database);
+		if (userVersion > 4) throw new Error(`Ledger schema ${userVersion} is newer than supported schema 4`);
+		let currentVersion = userVersion;
+		if (currentVersion === 0) {
+			createRepoSchema(database);
+			currentVersion = REPO_SCHEMA_VERSION;
+		}
+		if (currentVersion === 1) {
+			migrateScopeSchema(database);
+			currentVersion = REPO_SCHEMA_VERSION;
+		}
+		if (currentVersion === REPO_SCHEMA_VERSION) {
+			migratePathRegistrySchema(database);
+			currentVersion = PATH_REGISTRY_SCHEMA_VERSION;
+		}
+		if (currentVersion === PATH_REGISTRY_SCHEMA_VERSION) migrateActivitySchema(database);
 	});
 }
 /** Creates a fresh schema whose activity belongs to PR repositories, not folders. */
@@ -172,7 +210,7 @@ function createRepoSchema(database) {
     CREATE INDEX review_runs_pr_status ON review_runs(pr_id, status, updated_at);
     CREATE INDEX babysit_runs_pr_status ON babysit_runs(pr_id, status, updated_at);
     CREATE INDEX pr_notes_pr_created ON pr_notes(pr_id, created_at, note_id);
-    PRAGMA user_version = 3;
+    PRAGMA user_version = ${REPO_SCHEMA_VERSION};
   `);
 }
 /** Copies schema-version-1 rows before removing folder-based relationships. */
@@ -226,7 +264,7 @@ function migrateScopeSchema(database) {
     CREATE INDEX review_runs_pr_status ON review_runs(pr_id, status, updated_at);
     CREATE INDEX babysit_runs_pr_status ON babysit_runs(pr_id, status, updated_at);
     CREATE INDEX pr_notes_pr_created ON pr_notes(pr_id, created_at, note_id);
-    PRAGMA user_version = 3;
+    PRAGMA user_version = ${REPO_SCHEMA_VERSION};
   `);
 }
 /** Adds local checkout registrations and current-head PR snapshots without changing run history. */
@@ -250,8 +288,65 @@ function migratePathRegistrySchema(database) {
       unresolved_threads INTEGER NOT NULL CHECK (unresolved_threads >= 0),
       checked_at TEXT NOT NULL
     ) STRICT;
-    PRAGMA user_version = 3;
+    PRAGMA user_version = ${PATH_REGISTRY_SCHEMA_VERSION};
   `);
+}
+/** Adds workflow-level activity sessions without changing per-PR history. */
+function migrateActivitySchema(database) {
+	database.exec(`
+    CREATE TABLE workflow_sessions (
+      session_id TEXT PRIMARY KEY,
+      workflow TEXT NOT NULL CHECK (workflow IN ('review', 'babysit')),
+      status TEXT NOT NULL CHECK (status IN (${ACTIVITY_STATUSES.map((status) => `'${status}'`).join(", ")})),
+      pass_number INTEGER NOT NULL CHECK (pass_number > 0),
+      dry_run INTEGER NOT NULL CHECK (dry_run IN (0, 1)),
+      scope_fingerprint TEXT NOT NULL CHECK (length(scope_fingerprint) = 64),
+      reason TEXT NOT NULL CHECK (length(reason) <= ${MAX_ACTIVITY_REASON_LENGTH}),
+      started_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      next_poll_at TEXT,
+      deadline_at TEXT NOT NULL,
+      completed_at TEXT
+    ) STRICT;
+    CREATE TABLE workflow_session_targets (
+      session_id TEXT NOT NULL REFERENCES workflow_sessions(session_id) ON DELETE CASCADE,
+      url TEXT NOT NULL,
+      repo TEXT NOT NULL CHECK (repo GLOB '*/*'),
+      number INTEGER NOT NULL CHECK (number > 0),
+      rank INTEGER NOT NULL CHECK (rank > 0),
+      PRIMARY KEY (session_id, url),
+      UNIQUE (session_id, rank)
+    ) STRICT;
+    CREATE INDEX workflow_sessions_status_updated ON workflow_sessions(status, updated_at, session_id);
+    CREATE INDEX workflow_session_targets_repo ON workflow_session_targets(repo, session_id, rank);
+    CREATE UNIQUE INDEX workflow_sessions_active_scope ON workflow_sessions(workflow, scope_fingerprint)
+      WHERE status IN ('running', 'waiting', 'parked');
+    PRAGMA user_version = 4;
+  `);
+}
+/** Downgrades schema version 4 to 3 by removing only activity-session metadata.
+* @param {DatabaseSync} database Open ledger connection.
+* @param {number|string} targetVersion Required target schema version.
+* @returns {{schemaVersion: number, fromVersion: number, toVersion: number, removedSessions: number}} Downgrade result.
+* @throws {TypeError|Error} If the target version is unsupported or sessions remain active.
+* @sideEffects Drops workflow-session tables but preserves per-PR review and babysit history.
+*/
+function downgradeSchema(database, targetVersion) {
+	const parsedVersion = Number(targetVersion);
+	if (parsedVersion !== PATH_REGISTRY_SCHEMA_VERSION) throw new TypeError(`--to-version must be ${PATH_REGISTRY_SCHEMA_VERSION}`);
+	return runTransaction(database, () => {
+		const { user_version: currentVersion } = database.prepare("PRAGMA user_version").get();
+		if (currentVersion !== 4) throw new Error(`Ledger schema ${currentVersion} cannot be downgraded to ${parsedVersion}`);
+		if (database.prepare(`SELECT COUNT(*) AS count FROM workflow_sessions WHERE status IN (${ACTIVE_ACTIVITY_STATUSES.map(() => "?").join(", ")})`).get(...ACTIVE_ACTIVITY_STATUSES).count > 0) throw new Error("Cannot downgrade while workflow activity sessions are active");
+		const removedSessions = database.prepare("SELECT COUNT(*) AS count FROM workflow_sessions").get().count;
+		database.exec(`DROP TABLE workflow_session_targets; DROP TABLE workflow_sessions; PRAGMA user_version = ${PATH_REGISTRY_SCHEMA_VERSION};`);
+		return {
+			schemaVersion: PATH_REGISTRY_SCHEMA_VERSION,
+			fromVersion: currentVersion,
+			toVersion: PATH_REGISTRY_SCHEMA_VERSION,
+			removedSessions
+		};
+	});
 }
 /** Registers a verified Git repository root under its canonical local path.
 * @param {DatabaseSync} database Open ledger connection.
@@ -285,7 +380,7 @@ function registerRepoFolder(database, input, now = /* @__PURE__ */ new Date()) {
 */
 function listRepoFolders(database) {
 	return {
-		schemaVersion: 3,
+		schemaVersion: 4,
 		items: database.prepare("SELECT canonical_path AS path, repo, created_at AS createdAt, updated_at AS updatedAt FROM repo_folders ORDER BY canonical_path").all()
 	};
 }
@@ -299,7 +394,7 @@ function findRepoFolder(database, input) {
 	const canonicalPath = resolveExistingFolder(input.path);
 	const item = database.prepare("SELECT canonical_path AS path, repo, created_at AS createdAt, updated_at AS updatedAt FROM repo_folders WHERE canonical_path = ?").get(canonicalPath);
 	return {
-		schemaVersion: 3,
+		schemaVersion: 4,
 		items: item ? [item] : []
 	};
 }
@@ -319,7 +414,7 @@ function searchRepoFolders(database, input) {
      ORDER BY canonical_path LIMIT ?`).all(workspace, folderPrefix, folderPrefix, 101);
 	if (items.length > MAX_REPO_SEARCH_RESULTS) throw new RangeError("Workspace search exceeds 100 registered repositories");
 	return {
-		schemaVersion: 3,
+		schemaVersion: 4,
 		items
 	};
 }
@@ -663,7 +758,7 @@ function listRuns(database, options = {}) {
 	}
 	filteredItems.sort(compareRuns);
 	return {
-		schemaVersion: 3,
+		schemaVersion: 4,
 		items: filteredItems.map(projectOutput)
 	};
 }
@@ -676,14 +771,227 @@ function getRuns(database, options = {}) {
      WHERE p.url = ? AND n.workflow = ?
      ORDER BY n.created_at ASC, n.note_id ASC`);
 	return {
-		schemaVersion: 3,
+		schemaVersion: 4,
 		items: result.items.filter((item) => item.url === pr.url).map((item) => ({
 			...item,
 			notes: notesQuery.all(pr.url, item.workflow)
 		}))
 	};
 }
-/** Parses the CLI, executes one command, and writes its stable JSON result. */
+/** Starts one activity session or attaches to an active session with the same workflow and exact target set.
+* @param {DatabaseSync} database Open ledger connection.
+* @param {{workflow: string, targetUrls: string[], deadlineAt: string, passNumber?: number, dryRun?: boolean, status?: string, reason?: string, nextPollAt?: string|null}} input Fixed scope and watch metadata.
+* @param {Date|string} [now] Timestamp for deterministic persistence.
+* @returns {{attached: boolean, item: object}} Session record and whether an exact active session already owned the scope.
+* @throws {TypeError|RangeError|Error} If the session metadata or target scope is invalid.
+* @sideEffects Writes or attaches to local workflow-session state.
+*/
+function startActivitySession(database, input, now = /* @__PURE__ */ new Date()) {
+	const normalized = normalizeActivityInput(input, now);
+	const timestamp = normalizeTimestamp(now);
+	return runTransaction(database, () => {
+		const expired = database.prepare(`SELECT session_id AS sessionId FROM workflow_sessions
+         WHERE workflow = ? AND scope_fingerprint = ? AND status IN (${ACTIVE_ACTIVITY_STATUSES.map(() => "?").join(", ")})
+           AND deadline_at <= ?`).all(normalized.workflow, normalized.scopeFingerprint, ...ACTIVE_ACTIVITY_STATUSES, timestamp);
+		for (const { sessionId } of expired) database.prepare("UPDATE workflow_sessions SET status = 'paused', reason = ?, updated_at = ?, completed_at = ? WHERE session_id = ?").run("Deadline elapsed before the session recorded a terminal state.", timestamp, timestamp, sessionId);
+		const active = database.prepare(`SELECT session_id AS sessionId FROM workflow_sessions
+         WHERE workflow = ? AND scope_fingerprint = ? AND status IN (${ACTIVE_ACTIVITY_STATUSES.map(() => "?").join(", ")})
+         ORDER BY started_at ASC, session_id ASC LIMIT 1`).get(normalized.workflow, normalized.scopeFingerprint, ...ACTIVE_ACTIVITY_STATUSES);
+		if (active) return {
+			attached: true,
+			item: getActivitySession(database, active.sessionId)
+		};
+		const sessionId = (0, node_crypto.randomUUID)();
+		database.prepare(`INSERT INTO workflow_sessions (
+           session_id, workflow, status, pass_number, dry_run, scope_fingerprint, reason,
+           started_at, updated_at, next_poll_at, deadline_at, completed_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`).run(sessionId, normalized.workflow, normalized.status, normalized.passNumber, normalized.dryRun ? 1 : 0, normalized.scopeFingerprint, normalized.reason, timestamp, timestamp, normalized.nextPollAt, normalized.deadlineAt);
+		const insertTarget = database.prepare("INSERT INTO workflow_session_targets (session_id, url, repo, number, rank) VALUES (?, ?, ?, ?, ?)");
+		for (const target of normalized.targets) insertTarget.run(sessionId, target.url, target.repo, target.number, target.rank);
+		return {
+			attached: false,
+			item: getActivitySession(database, sessionId)
+		};
+	});
+}
+/** Updates one nonterminal session and refreshes its heartbeat timestamp.
+* @param {DatabaseSync} database Open ledger connection.
+* @param {{sessionId: string, status?: string, passNumber?: number, reason?: string, nextPollAt?: string|null}} input Session id and changed activity metadata.
+* @param {Date|string} [now] Timestamp for deterministic persistence.
+* @returns {object} The updated session and its fixed targets.
+* @throws {TypeError|RangeError|Error} If the session is missing, terminal, or the update is invalid.
+* @sideEffects Writes one activity-session heartbeat and any supplied metadata.
+*/
+function updateActivitySession(database, input, now = /* @__PURE__ */ new Date()) {
+	const sessionId = requireString(input.sessionId, "--session-id", 128);
+	const status = input.status === void 0 ? void 0 : validateActivityStatus(input.status);
+	const passNumber = input.passNumber === void 0 ? void 0 : parseActivityPass(input.passNumber);
+	const reason = input.reason === void 0 ? void 0 : normalizeActivityReason(input.reason);
+	const nextPollAt = input.nextPollAt === void 0 ? void 0 : normalizeOptionalTimestamp(input.nextPollAt, "--next-poll-at");
+	const timestamp = normalizeTimestamp(now);
+	return runTransaction(database, () => {
+		const current = database.prepare("SELECT status FROM workflow_sessions WHERE session_id = ?").get(sessionId);
+		if (!current) throw new RangeError("--session-id does not match an activity session");
+		if (TERMINAL_ACTIVITY_STATUSES.includes(current.status)) {
+			if (status === current.status && passNumber === void 0 && reason === void 0 && nextPollAt === void 0) return getActivitySession(database, sessionId);
+			throw new Error("A terminal activity session cannot change");
+		}
+		const updates = ["updated_at = ?"];
+		const values = [timestamp];
+		if (status !== void 0) {
+			updates.push("status = ?", "completed_at = ?");
+			values.push(status, TERMINAL_ACTIVITY_STATUSES.includes(status) ? timestamp : null);
+		}
+		if (passNumber !== void 0) {
+			updates.push("pass_number = ?");
+			values.push(passNumber);
+		}
+		if (reason !== void 0) {
+			updates.push("reason = ?");
+			values.push(reason);
+		}
+		if (nextPollAt !== void 0) {
+			updates.push("next_poll_at = ?");
+			values.push(nextPollAt);
+		}
+		values.push(sessionId);
+		database.prepare(`UPDATE workflow_sessions SET ${updates.join(", ")} WHERE session_id = ?`).run(...values);
+		return getActivitySession(database, sessionId);
+	});
+}
+/** Reads one activity session and its ranked target set.
+* @param {DatabaseSync} database Open ledger connection.
+* @param {string} sessionId Stable workflow-session identifier.
+* @returns {object} Session metadata and target URLs.
+* @throws {TypeError|RangeError} If the identifier is invalid or absent.
+*/
+function getActivitySession(database, sessionId) {
+	const normalizedId = requireString(sessionId, "--session-id", 128);
+	const row = database.prepare(`SELECT session_id AS sessionId, workflow, status, pass_number AS passNumber, dry_run AS dryRun,
+              reason, started_at AS startedAt, updated_at AS updatedAt, next_poll_at AS nextPollAt,
+              deadline_at AS deadlineAt, completed_at AS completedAt
+       FROM workflow_sessions WHERE session_id = ?`).get(normalizedId);
+	if (!row) throw new RangeError("Activity session was not found");
+	const targets = database.prepare(`SELECT url, repo, number, rank FROM workflow_session_targets
+       WHERE session_id = ? ORDER BY rank ASC, url ASC`).all(normalizedId);
+	return {
+		...row,
+		dryRun: row.dryRun === 1,
+		targets
+	};
+}
+/** Lists current activity sessions, optionally scoped by workflow and repository.
+* @param {DatabaseSync} database Open ledger connection.
+* @param {{workflow?: string, repo?: string|string[]}} [options] Active-session filters.
+* @returns {{schemaVersion: number, items: object[]}} Sessions ordered by latest heartbeat.
+* @throws {TypeError|RangeError} If a filter is invalid or the bounded result is exceeded.
+*/
+function listActivitySessions(database, options = {}) {
+	const workflow = options.workflow === void 0 ? void 0 : validateWorkflow(options.workflow);
+	const repoList = options.repo === void 0 ? void 0 : [...new Set((Array.isArray(options.repo) ? options.repo : [options.repo]).map(validateRepo))];
+	if (repoList && repoList.length > MAX_REPO_SEARCH_RESULTS) throw new RangeError("--repo accepts at most 100 repositories");
+	const conditions = [`status IN (${ACTIVE_ACTIVITY_STATUSES.map(() => "?").join(", ")})`];
+	const values = [...ACTIVE_ACTIVITY_STATUSES];
+	if (workflow !== void 0) {
+		conditions.push("workflow = ?");
+		values.push(workflow);
+	}
+	if (repoList !== void 0) {
+		conditions.push(`EXISTS (SELECT 1 FROM workflow_session_targets t WHERE t.session_id = workflow_sessions.session_id AND lower(t.repo) IN (${repoList.map(() => "?").join(", ")}))`);
+		values.push(...repoList);
+	}
+	const rows = database.prepare(`SELECT session_id AS sessionId FROM workflow_sessions
+       WHERE ${conditions.join(" AND ")}
+       ORDER BY updated_at DESC, session_id ASC LIMIT 101`).all(...values);
+	if (rows.length > MAX_ACTIVITY_SESSIONS) throw new RangeError(`Activity session list exceeds ${MAX_ACTIVITY_SESSIONS} rows`);
+	return {
+		schemaVersion: 4,
+		items: rows.map(({ sessionId }) => getActivitySession(database, sessionId))
+	};
+}
+/** Validates and normalizes a new workflow activity session.
+* @param {object} input Raw session start values.
+* @param {Date|string} now Session start time used for deadline validation.
+* @returns {object} Normalized activity session fields.
+* @throws {TypeError|RangeError} If workflow, targets, timing, or state is invalid.
+*/
+function normalizeActivityInput(input, now) {
+	if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("Activity input must be an object");
+	const workflow = validateWorkflow(input.workflow);
+	if (!Array.isArray(input.targetUrls) || input.targetUrls.length === 0) throw new TypeError("--target-url requires at least one full GitHub PR URL");
+	if (input.targetUrls.length > MAX_ACTIVITY_TARGETS) throw new RangeError(`Activity scope exceeds ${MAX_ACTIVITY_TARGETS} targets`);
+	const targets = [];
+	const seenTargets = /* @__PURE__ */ new Set();
+	for (const value of input.targetUrls) {
+		const parsed = parsePrUrl(value);
+		const identity = `${parsed.repo.toLowerCase()}/${parsed.number}`;
+		if (seenTargets.has(identity)) throw new TypeError("Activity target URLs must be unique");
+		seenTargets.add(identity);
+		targets.push({
+			url: parsed.url,
+			repo: parsed.repo.toLowerCase(),
+			number: parsed.number,
+			rank: targets.length + 1
+		});
+	}
+	const status = validateActivityStatus(input.status ?? "running");
+	if (!ACTIVE_ACTIVITY_STATUSES.includes(status)) throw new TypeError("New activity sessions must start in an active state");
+	const passNumber = parseActivityPass(input.passNumber ?? 1);
+	const dryRun = input.dryRun ?? false;
+	if (typeof dryRun !== "boolean") throw new TypeError("--dry-run must be a boolean");
+	const startedAt = normalizeTimestamp(now);
+	const deadlineAt = normalizeTimestamp(input.deadlineAt);
+	if (Date.parse(deadlineAt) <= Date.parse(startedAt)) throw new TypeError("--deadline-at must be later than session start");
+	const nextPollAt = normalizeOptionalTimestamp(input.nextPollAt, "--next-poll-at") ?? null;
+	const reason = normalizeActivityReason(input.reason ?? "");
+	const targetIdentities = targets.map(({ repo, number }) => `${repo}/${number}`).sort(compareText);
+	return {
+		workflow,
+		status,
+		passNumber,
+		dryRun,
+		reason,
+		startedAt,
+		deadlineAt,
+		nextPollAt,
+		scopeFingerprint: (0, node_crypto.createHash)("sha256").update(`${workflow}\n${dryRun ? "dry-run" : "write"}\n${targetIdentities.join("\n")}`).digest("hex"),
+		targets
+	};
+}
+/** Validates the bounded invocation-level pass counter. */
+function parseActivityPass(value) {
+	const passNumber = Number(value);
+	if (!Number.isSafeInteger(passNumber) || passNumber < 1 || passNumber > 1e6) throw new TypeError("--pass-number must be an integer from 1 to 1000000");
+	return passNumber;
+}
+/** Validates an activity status from the closed ledger state set. */
+function validateActivityStatus(value) {
+	if (!ACTIVITY_STATUSES.includes(value)) throw new TypeError(`--status must be one of ${ACTIVITY_STATUSES.join(", ")}`);
+	return value;
+}
+/** Normalizes an optional activity timestamp while preserving absence versus clearing. */
+function normalizeOptionalTimestamp(value, option) {
+	if (value === void 0) return void 0;
+	if (value === null || value === "") return null;
+	try {
+		return normalizeTimestamp(value);
+	} catch {
+		throw new TypeError(`${option} must be a valid ISO-8601 timestamp`);
+	}
+}
+/** Keeps the sidebar reason short and safe for one-line rendering. */
+function normalizeActivityReason(value) {
+	const reason = requireString(value, "--reason", MAX_ACTIVITY_REASON_LENGTH, true).trim();
+	if (/[\u0000-\u001f\u007f]/.test(reason)) throw new TypeError("--reason cannot contain control characters");
+	return reason;
+}
+/** Parses and executes one ledger command with stable JSON output.
+* @param {string[]} args CLI arguments after the executable name.
+* @param {{databasePath?: string, rootFolder?: string, now?: Date}} [context] Optional test seams for path and time.
+* @returns {object} Command result, or the human-readable help text.
+* @throws {TypeError|RangeError|Error} If an option, workflow, ledger state, or schema operation is invalid.
+* @sideEffects Reads or writes the local SQLite ledger.
+*/
 function runCli(args, context = {}) {
 	if (args.length === 0 || args[0] === "--help" || args[0] === "-h") return { help: HELP_TEXT };
 	const [command, ...remaining] = args;
@@ -701,20 +1009,34 @@ function runCli(args, context = {}) {
 		"repo_search",
 		"repo_list",
 		"unregister",
-		"snapshot"
+		"snapshot",
+		"activity",
+		"downgrade"
 	].includes(command)) throw new TypeError(`Unknown command '${command}'. Use --help for usage.`);
+	if (command === "downgrade") return runDowngradeCommand(remaining, context);
+	if (command === "activity" && (remaining[0] === "--help" || remaining[0] === "-h")) return { help: ACTIVITY_HELP_TEXT };
 	const commandArgs = [...remaining];
+	let activityAction;
 	if (command === "note" && commandArgs.shift() !== "add") throw new TypeError("Usage: pr_ledger note add --workflow ...");
+	if (command === "activity") {
+		activityAction = commandArgs.shift();
+		if (![
+			"start",
+			"update",
+			"get",
+			"list"
+		].includes(activityAction)) throw new TypeError("Usage: pr_ledger activity {start|update|get|list} ...");
+	}
 	const parsed = parseOptions(commandArgs);
 	const databasePath = context.databasePath ?? resolveDatabasePath(context.rootFolder);
 	const database = openLedger(databasePath);
 	try {
 		if (command === "init") return {
-			schemaVersion: 3,
+			schemaVersion: 4,
 			databasePath
 		};
 		if (command === "register") return {
-			schemaVersion: 3,
+			schemaVersion: 4,
 			item: registerRepoFolder(database, parsed, context.now)
 		};
 		if (command === "folders") return listRepoFolders(database);
@@ -731,11 +1053,11 @@ function runCli(args, context = {}) {
 			};
 		}
 		if (command === "unregister") return {
-			schemaVersion: 3,
+			schemaVersion: 4,
 			item: unregisterRepoFolder(database, parsed)
 		};
 		if (command === "snapshot") return {
-			schemaVersion: 3,
+			schemaVersion: 4,
 			item: savePrSnapshot(database, parsed, context.now)
 		};
 		if (command === "list") return listRuns(database, parsed);
@@ -744,22 +1066,71 @@ function runCli(args, context = {}) {
 			prUrl: parsed["pr-url"]
 		});
 		if (command === "start") return {
-			schemaVersion: 3,
+			schemaVersion: 4,
 			item: startRun(database, toRunInput(parsed), context.now)
 		};
 		if (command === "update" || command === "set") return {
-			schemaVersion: 3,
+			schemaVersion: 4,
 			item: updateRun(database, toUpdateInput(parsed), context.now)
 		};
 		if (command === "note") return {
-			schemaVersion: 3,
+			schemaVersion: 4,
 			item: addNote(database, toNoteInput(parsed), context.now)
 		};
+		if (command === "activity") {
+			if (activityAction === "start") {
+				const result = startActivitySession(database, toActivityInput(parsed), context.now);
+				return {
+					schemaVersion: 4,
+					attached: result.attached,
+					item: result.item
+				};
+			}
+			if (activityAction === "update") return {
+				schemaVersion: 4,
+				item: updateActivitySession(database, toActivityUpdateInput(parsed), context.now)
+			};
+			if (activityAction === "get") return {
+				schemaVersion: 4,
+				item: getActivitySession(database, parsed["session-id"])
+			};
+			return listActivitySessions(database, parsed);
+		}
 	} finally {
 		database.close();
 	}
 }
-/** Parses long options, rejecting duplicates, missing values, and unknown names. */
+/** Downgrades the ledger without auto-migrating it back to the current schema.
+* @param {string[]} args CLI arguments after the `downgrade` command.
+* @param {{databasePath?: string, rootFolder?: string}} [context] Optional test path.
+* @returns {{schemaVersion: number, fromVersion: number, toVersion: number, removedSessions: number}} Downgrade result.
+* @throws {TypeError|RangeError|Error} If the target, database, or active session state is invalid.
+* @sideEffects Drops workflow activity tables while preserving per-PR history.
+*/
+function runDowngradeCommand(args, context = {}) {
+	const parsed = parseOptions(args);
+	if (Object.keys(parsed).some((key) => key !== "to-version")) throw new TypeError("downgrade accepts only --to-version");
+	const databasePath = context.databasePath ?? resolveDatabasePath(context.rootFolder);
+	try {
+		(0, node_fs.statSync)(databasePath);
+	} catch (error) {
+		if (error?.code === "ENOENT") throw new RangeError("Ledger database does not exist");
+		throw error;
+	}
+	const database = new node_sqlite.DatabaseSync(databasePath);
+	database.exec("PRAGMA foreign_keys = ON");
+	database.exec(`PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT_MS}`);
+	try {
+		return downgradeSchema(database, parsed["to-version"]);
+	} finally {
+		database.close();
+	}
+}
+/** Parses long options, rejecting duplicates, missing values, and unknown names.
+* @param {string[]} args Long-form CLI options.
+* @returns {Record<string, string|boolean|string[]>} Parsed, duplicate-checked values.
+* @throws {TypeError} If an option is unknown, duplicated, missing a value, or malformed.
+*/
 function parseOptions(args) {
 	const values = {};
 	const allowed = /* @__PURE__ */ new Set([
@@ -774,6 +1145,7 @@ function parseOptions(args) {
 		"ci-state",
 		"mergeable",
 		"draft",
+		"dry-run",
 		"unresolved-threads",
 		"description",
 		"fingerprint",
@@ -782,6 +1154,13 @@ function parseOptions(args) {
 		"pr-created-at",
 		"pr-state",
 		"pr-url",
+		"target-url",
+		"deadline-at",
+		"next-poll-at",
+		"pass-number",
+		"reason",
+		"session-id",
+		"to-version",
 		"rank",
 		"rank-reason",
 		"run-id",
@@ -796,20 +1175,22 @@ function parseOptions(args) {
 		const key = token.slice(2, equals === -1 ? void 0 : equals);
 		if (key === "json") continue;
 		if (!allowed.has(key)) throw new TypeError(`Unknown option '--${key}'`);
-		if (Object.hasOwn(values, key) && key !== "repo") throw new TypeError(`Option '--${key}' was provided more than once`);
+		const repeatable = key === "repo" || key === "target-url";
+		if (Object.hasOwn(values, key) && !repeatable) throw new TypeError(`Option '--${key}' was provided more than once`);
 		if ([
 			"active",
 			"incomplete",
-			"draft"
+			"draft",
+			"dry-run"
 		].includes(key)) {
 			values[key] = true;
 			continue;
 		}
 		const value = equals === -1 ? args[++index] : token.slice(equals + 1);
 		if (value === void 0 || equals === -1 && value.startsWith("--")) throw new TypeError(`Option '--${key}' requires a value`);
-		if (key === "repo" && Object.hasOwn(values, key)) {
-			const previous = values.repo;
-			values.repo = Array.isArray(previous) ? [...previous, value] : [previous, value];
+		if (repeatable && Object.hasOwn(values, key)) {
+			const previous = values[key];
+			values[key] = Array.isArray(previous) ? [...previous, value] : [previous, value];
 		} else values[key] = value;
 	}
 	return values;
@@ -962,6 +1343,33 @@ function toNoteInput(values) {
 		note: values.note
 	};
 }
+/** Converts parsed activity-start options into a normalized session input. */
+function toActivityInput(values) {
+	const targetOption = values["target-url"];
+	let targetUrls = [];
+	if (Array.isArray(targetOption)) targetUrls = targetOption;
+	else if (targetOption !== void 0) targetUrls = [targetOption];
+	return {
+		workflow: values.workflow,
+		status: values.status,
+		passNumber: values["pass-number"],
+		dryRun: values["dry-run"] ?? false,
+		targetUrls,
+		deadlineAt: values["deadline-at"],
+		nextPollAt: values["next-poll-at"],
+		reason: values.reason
+	};
+}
+/** Converts parsed activity-update options into a normalized session update. */
+function toActivityUpdateInput(values) {
+	return {
+		sessionId: values["session-id"],
+		status: values.status,
+		passNumber: values["pass-number"],
+		reason: values.reason,
+		nextPollAt: values["next-poll-at"]
+	};
+}
 /** Validates a full GitHub repository identity. */
 function validateRepo(value) {
 	if (typeof value !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)) throw new TypeError("--repo must be OWNER/REPO");
@@ -1013,6 +1421,13 @@ function writeError(error) {
 		retryable
 	} })}\n`);
 }
+/** Human-readable activity-session command contract. */
+var ACTIVITY_HELP_TEXT = [
+	"pr_ledger activity start --workflow review|babysit --target-url URL ... --deadline-at ISO [--pass-number N] [--dry-run] [--reason TEXT]",
+	"pr_ledger activity update --session-id ID [--status running|waiting|parked|complete|paused|cancelled|failed] [--pass-number N] [--next-poll-at ISO] [--reason TEXT]",
+	"pr_ledger activity get --session-id ID",
+	"pr_ledger activity list [--workflow review|babysit] [--repo OWNER/REPO ...]"
+].join("\n");
 /** Human-readable command contract. */
 var HELP_TEXT = [
 	"pr_ledger list [--repo OWNER/REPO ...] [--workflow review|babysit] [--active] [--incomplete] [--recent-complete N]",
@@ -1027,8 +1442,12 @@ var HELP_TEXT = [
 	"pr_ledger start --workflow review|babysit --pr-url URL --title TEXT --author NAME --status STATE [--rank N] [--rank-reason TEXT] [--fingerprint VALUE]",
 	"pr_ledger update --workflow review|babysit --run-id ID --status STATE [--rank N] [--rank-reason TEXT] [--fingerprint VALUE] [--description TEXT]",
 	"pr_ledger note add --workflow review|babysit --pr-url URL --note TEXT [--run-id ID]",
+	"pr_ledger activity {start|update|get|list} ...",
+	"pr_ledger downgrade --to-version 3",
 	"pr_ledger init",
-	"Read commands default to every repository and both workflows. Writes require an explicit workflow."
+	"Read commands default to every repository and both workflows. Writes require an explicit workflow.",
+	"Activity sessions group one fixed PR scope per review or babysit invocation.",
+	"Downgrade removes only activity-session metadata; back up the ledger first."
 ].join("\n");
 /** Executes the command-line interface without printing raw exception details. */
 function main(args = process.argv.slice(2)) {

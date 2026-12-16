@@ -1481,6 +1481,35 @@ function toActivityUpdateInput(values) {
   };
 }
 
+/** Converts parsed activity-start options into a normalized session input. */
+function toActivityInput(values) {
+  const targetOption = values["target-url"];
+  let targetUrls = [];
+  if (Array.isArray(targetOption)) targetUrls = targetOption;
+  else if (targetOption !== undefined) targetUrls = [targetOption];
+  return {
+    workflow: values.workflow,
+    status: values.status,
+    passNumber: values["pass-number"],
+    dryRun: values["dry-run"] ?? false,
+    targetUrls,
+    deadlineAt: values["deadline-at"],
+    nextPollAt: values["next-poll-at"],
+    reason: values.reason,
+  };
+}
+
+/** Converts parsed activity-update options into a normalized session update. */
+function toActivityUpdateInput(values) {
+  return {
+    sessionId: values["session-id"],
+    status: values.status,
+    passNumber: values["pass-number"],
+    reason: values.reason,
+    nextPollAt: values["next-poll-at"],
+  };
+}
+
 /** Validates a full GitHub repository identity. */
 function validateRepo(value) {
   if (typeof value !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)) {

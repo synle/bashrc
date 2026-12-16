@@ -114,6 +114,7 @@ describe("OpenCode PR ledger sidebar model", () => {
             updatedAt: "2026-01-02T03:20:00.000Z",
             nextPollAt: "2026-01-02T03:40:00.000Z",
             deadlineAt: "2026-01-02T11:04:05.000Z",
+            completedAt: null,
             targets: [{ url: "https://github.com/acme/widget-store/pull/52", repo: "acme/widget-store", number: 52, rank: 1 }],
           },
         ],
@@ -123,6 +124,7 @@ describe("OpenCode PR ledger sidebar model", () => {
     expect(actual).toMatchInlineSnapshot(`
       [
         {
+          "completedAt": null,
           "deadlineAt": "2026-01-02T11:04:05.000Z",
           "dryRun": false,
           "nextPollAt": "2026-01-02T03:40:00.000Z",
@@ -158,10 +160,11 @@ describe("OpenCode PR ledger sidebar model", () => {
       updatedAt: "2026-01-02T03:04:05.000Z",
       nextPollAt: null,
       deadlineAt: "2026-01-02T11:04:05.000Z",
+      completedAt: null,
       targets: [{ url: "https://github.com/acme/widget-store/pull/53", repo: "acme/widget-store", number: 53, rank: 1 }],
     };
     expect(() => parseActivitySessions(JSON.stringify({ schemaVersion: 3, items: [row] }))).toThrow("schemaVersion 4");
-    expect(() => parseActivitySessions(JSON.stringify({ schemaVersion: 4, items: [{ ...row, targets: [{ ...row.targets[0], url: "https://example.com" }] }] }))).toThrow("invalid target");
+    expect(() => parseActivitySessions(JSON.stringify({ schemaVersion: 4, items: [{ ...row, targets: [{ ...row.targets[0], url: "https://example.com" }] }] }))).toThrow("session target is invalid");
   });
 
   it("normalizes repository registrations from the local ledger", () => {

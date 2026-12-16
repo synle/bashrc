@@ -10,13 +10,14 @@ import {
   formatHomePath,
   getRepositoryPullsUrl,
   parseGithubRepoRemote,
+  parseActivitySessions,
   parseRepoFolders,
   parseWorktreeRepos,
   parsePrTitleTokens,
   splitPrListing,
 } from "./model.mjs";
 
-/** Runs one shared workspace refresh every 5 minutes for the ledger, review, and babysit panels. */
+/** Runs one shared workspace refresh every 5 minutes for activity, ledger, review, and babysit panels. */
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const LEDGER_TIMEOUT_MS = 8000;
 /** Existing shell API used by each sidebar PR section. */
@@ -41,10 +42,14 @@ export default Plugin.define({
     const [reviewOutput, setReviewOutput] = createSignal("");
     const [babysitOutput, setBabysitOutput] = createSignal("");
     const [message, setMessage] = createSignal("");
+    const [isLoadingActivity, setIsLoadingActivity] = createSignal(true);
+    const [activitySessions, setActivitySessions] = createSignal([]);
+    const [activityExpanded, setActivityExpanded] = createSignal(false);
+    const [activityShowAll, setActivityShowAll] = createSignal(false);
     const [isLoadingPrLedger, setIsLoadingPrLedger] = createSignal(true);
     const [isLoadingPrReview, setIsLoadingPrReview] = createSignal(true);
     const [isLoadingPrBabysit, setIsLoadingPrBabysit] = createSignal(true);
-    const isLoading = () => isLoadingPrLedger() || isLoadingPrReview() || isLoadingPrBabysit();
+    const isLoading = () => isLoadingActivity() || isLoadingPrLedger() || isLoadingPrReview() || isLoadingPrBabysit();
     const [ledgerExpanded, setLedgerExpanded] = createSignal(true);
     const [ledgerScope, setLedgerScope] = createSignal({ pwd: "", registrations: [] });
     const [reviewExpanded, setReviewExpanded] = createSignal(false);
@@ -75,7 +80,7 @@ export default Plugin.define({
       }
     }
 
-    /** Refreshes the current workspace and starts its three independent data reads. */
+    /** Refreshes the current workspace and starts its four independent data reads. */
     async function refreshWorkspace() {
       const location = context.location ?? context.data.location.default();
       const directory = location?.directory;
@@ -85,6 +90,7 @@ export default Plugin.define({
         if (isLoadingPrLedger()) setIsLoadingPrLedger(false);
         if (isLoadingPrReview()) setIsLoadingPrReview(false);
         if (isLoadingPrBabysit()) setIsLoadingPrBabysit(false);
+        await refreshActivitySessions(context.options, process.cwd());
         return;
       }
       const previousScope = ledgerScope();
@@ -95,6 +101,7 @@ export default Plugin.define({
         registrations: retainPrevious ? previousScope.registrations : [],
       });
       await Promise.all([
+        refreshActivitySessions(context.options, directory),
         refreshPrLedger(context.options, directory),
         refreshPrListing(directory, "review", setReviewOutput, isLoadingPrReview, setIsLoadingPrReview),
         refreshPrListing(directory, "babysit", setBabysitOutput, isLoadingPrBabysit, setIsLoadingPrBabysit),
@@ -144,6 +151,18 @@ export default Plugin.define({
       }
     }
 
+    /** Loads current activity sessions without making the sidebar a writer. */
+    async function refreshActivitySessions(options, directory) {
+      try {
+        const sessions = await readActivitySessions(options, directory);
+        if (!disposed) setActivitySessions(sessions);
+      } catch {
+        if (!disposed) process.stderr.write("OpenCode PR activity refresh failed\n");
+      } finally {
+        if (isLoadingActivity()) setIsLoadingActivity(false);
+      }
+    }
+
     void refresh();
     const timer = setInterval(() => void refresh(), REFRESH_INTERVAL_MS);
     const unregister = context.ui.slot({
@@ -154,7 +173,9 @@ export default Plugin.define({
 
         const currentReviewOutput = reviewOutput();
         const currentBabysitOutput = babysitOutput();
+        const currentActivitySessions = activitySessions();
         const currentMessage = message();
+        const formatActivityTimestamp = (value) => (value ? value.replace("T", " ").replace(".000Z", "Z") : "not scheduled");
         const headerForeground = context.theme.text.base;
         const foreground = context.themeMode === "dark" ? "#ccc" : "#666";
         const linkForeground = context.themeMode === "dark" ? "#93c5fd" : "#1e3a8a";
@@ -202,6 +223,56 @@ export default Plugin.define({
             ) : null}
           </box>
         );
+        const renderActivitySection = () => {
+          const label = (activityExpanded() ? "▼ " : "▶ ") + "Current PR Activity (" + currentActivitySessions.length + ")";
+          return (
+            <box flexDirection="column">
+              <box onMouseDown={() => setActivityExpanded((value) => !value)}>
+                <text fg={headerForeground}>{label}</text>
+              </box>
+              {activityExpanded() ? (
+                <box flexDirection="column">
+                  <For each={currentActivitySessions}>
+                    {(session) => {
+                      const mode = session.workflow === "review" ? "reviewing" : "babysitting";
+                      const deadlinePassed = Date.parse(session.deadlineAt) <= Date.now();
+                      const state = deadlinePassed ? `${session.status} · deadline passed` : session.status;
+                      const visibleTargets = activityShowAll() ? session.targets : session.targets.slice(0, MAX_VISIBLE_PRS);
+                      const hasMoreTargets = session.targets.length > MAX_VISIBLE_PRS;
+                      return (
+                        <box flexDirection="column">
+                          <text fg={headerForeground}>{`Status: ${mode} · ${state}${session.dryRun ? " · dry-run" : ""}`}</text>
+                          <text fg={foreground}>{`Pass: ${session.passNumber}`}</text>
+                          <text fg={foreground}>{`PRs in scope: ${session.targets.length}`}</text>
+                          <text fg={foreground}>{`First started: ${formatActivityTimestamp(session.startedAt)}`}</text>
+                          <text fg={foreground}>{`Last update: ${formatActivityTimestamp(session.updatedAt)}`}</text>
+                          <text fg={foreground}>{`Next poll: ${formatActivityTimestamp(session.nextPollAt)}`}</text>
+                          <text fg={foreground}>{`Deadline: ${formatActivityTimestamp(session.deadlineAt)}`}</text>
+                          <text fg={foreground}>{`Reason: ${session.reason || "No blocker reported"}`}</text>
+                          <For each={visibleTargets}>
+                            {(target) => (
+                              <text
+                                fg={linkForeground}
+                                onMouseDown={() => openHostTarget(target.url, "url", () => setMessage("Could not open pull request"))}
+                              >
+                                {target.repo + " PR " + target.number}
+                              </text>
+                            )}
+                          </For>
+                          {hasMoreTargets ? (
+                            <text fg={linkForeground} onMouseDown={() => setActivityShowAll((value) => !value)}>
+                              {activityShowAll() ? "Show fewer PRs" : "Show all " + session.targets.length + " scoped PRs"}
+                            </text>
+                          ) : null}
+                        </box>
+                      );
+                    }}
+                  </For>
+                </box>
+              ) : null}
+            </box>
+          );
+        };
         const renderSection = (title, listing, sectionExpanded, setSectionExpanded, showAll, setShowAll) => {
           const entries = splitPrListing(listing).map(parsePrListingEntry);
           const hasMore = entries.length > MAX_VISIBLE_PRS;
@@ -256,6 +327,7 @@ export default Plugin.define({
         };
         return (
           <box flexDirection="column">
+            {currentActivitySessions.length > 0 ? renderActivitySection() : null}
             {renderLedgerSection()}
             {currentMessage ? <text fg={foreground}>{currentMessage}</text> : null}
             <box flexDirection="column">
@@ -501,6 +573,17 @@ function trimBeforeSlash(value, maxLen = 30) {
   const keepPrefixLen = maxLen - suffix.length - ellipsis.length;
   if (keepPrefixLen <= 0) return ellipsis + suffix.slice(-(maxLen - ellipsis.length));
   return prefix.slice(0, keepPrefixLen) + ellipsis + suffix;
+}
+
+/** Reads active workflow sessions from the shared local ledger.
+ * @param {Object} options Plugin command configuration.
+ * @param {string} directory Working folder for the bounded command.
+ * @returns {Promise<Array<object>>} Validated active sessions and their fixed PR scopes.
+ * @throws {Error|TypeError} If the command fails or returns invalid session data.
+ */
+async function readActivitySessions(options, directory) {
+  const output = await runLedger(options, directory, ["activity", "list", "--active", "--json"]);
+  return parseActivitySessions(output);
 }
 
 /** Reads one bounded PR listing through its existing shell workflow command.
