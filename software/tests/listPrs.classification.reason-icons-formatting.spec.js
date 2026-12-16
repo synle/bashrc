@@ -260,12 +260,12 @@ describe("list_prs — reason icons and auto-merge", () => {
     const running = runCli(["--me=1", "--all"], [pullRequest({ checks: [RUNNING_CHECK], reviewDecision: "APPROVED" })])
       .stdout.split("\n")
       .filter(Boolean)[0];
-    expect(running).toMatchInlineSnapshot(`"🔨 syle/retry-token-refresh · Retry token refresh on 401…"`);
+    expect(running).toBe("\u{1F528} [pr_approved] syle/retry-token-refresh \u00B7 Retry token refresh on 401\u2026");
 
     const settled = runCli(["--me=1", "--all"], [pullRequest(READY_TO_MERGE)])
       .stdout.split("\n")
       .filter(Boolean)[0];
-    expect(settled).toMatchInlineSnapshot(`"🚀 syle/retry-token-refresh · Retry token refresh on 401"`);
+    expect(settled).toBe("\u{1F680} [pr_approved] syle/retry-token-refresh \u00B7 Retry token refresh on 401");
     expect(settled).not.toContain("…");
   });
 
@@ -287,6 +287,6 @@ describe("list_prs — reason icons and auto-merge", () => {
     const line = runCli(["--me=1", "--all"], [pullRequest(both)])
       .stdout.split("\n")
       .filter(Boolean)[0];
-    expect(line).toMatchInlineSnapshot(`"🔨 [pr_automerged] syle/retry-token-refresh · Retry token refresh on 401…"`);
+    expect(line).toBe("\u{1F528} [pr_approved] [pr_automerged] syle/retry-token-refresh \u00B7 Retry token refresh on 401\u2026");
   });
 });
