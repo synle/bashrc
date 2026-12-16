@@ -110,3 +110,9 @@ _build
 Pods
 DerivedData
 .pi-plugins-test*
+
+
+# DO NOT TRACK build install bashrc - those files are huge
+.build/install-bashrc.sh
+.build/install-bashrc.version
+
