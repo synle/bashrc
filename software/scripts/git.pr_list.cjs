@@ -4,11 +4,11 @@
  * work each one still needs.
  * ===========================================================================
  *
- * This file is a SELF-CONTAINED Node CLI. It is NOT one of the repo's
- * doWork()/undoWork() scripts — the `.mjs` extension keeps it out of
- * script discovery (only `.js` / `.sh` are discovered). The installer
- * `git-functions.js` copies THIS file verbatim to `~/.local/bin/list_prs` and
- * marks it executable, so it runs as a plain `list_prs` on your PATH.
+ * This file is the source entry for a standalone Node CLI. It is NOT one of
+ * the repo's doWork()/undoWork() scripts — the `.cjs` extension keeps it out
+ * of script discovery (only `.js` / `.sh` are discovered). Vite bundles this
+ * file and its local status module into `.build/pr-list.js`; `git-functions.js`
+ * installs that artifact as the executable `~/.local/bin/list_prs`.
  *
  * WHAT IT DOES
  *   1. Resolves which repos to look at (see SCOPE below).
@@ -92,10 +92,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const statusHelperPath = fs.existsSync(path.join(__dirname, "pr-ledger-status.cjs"))
-  ? path.join(__dirname, "pr-ledger-status.cjs")
-  : path.join(__dirname, "advanced/llm/opencode/pr-ledger-sidebar/status.cjs");
-const sharedStatus = require(statusHelperPath);
+const sharedStatus = require("./advanced/llm/opencode/pr-ledger-sidebar/status.cjs");
 
 /** Maximum age for a normal cache hit. */
 const PR_LIST_CACHE_TTL_MS = 60 * 1000;

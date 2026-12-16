@@ -1,8 +1,7 @@
 /**
- * Installs the standalone Git command-line functions.
+ * Installs generated PR commands and standalone Git command-line helpers.
  *
- * Payloads use `.cjs` / `.mjs` so script discovery does not execute them as setup scripts.
- * This installer copies commands and sibling support modules to `~/.local/bin`.
+ * Generated PR bundles come from `.build/`; sibling compatibility modules remain source payloads.
  * Commands are executable; support modules are non-executable.
  */
 
@@ -14,8 +13,8 @@ const GIT_FUNCTION_PAYLOADS = [
   { source: `software/scripts/advanced/llm/pr-ledger.mjs`, command: `pr-ledger.mjs`, mode: 0o644 },
   { source: `software/scripts/advanced/llm/opencode/pr-ledger-sidebar/status.cjs`, command: `pr-ledger-status.cjs`, mode: 0o644 },
   { source: `software/scripts/advanced/llm/opencode/pr-ledger-sidebar/status.common.cjs`, command: `status.common.cjs`, mode: 0o644 },
-  { source: `software/scripts/git.pr_ledger.cjs`, command: `pr_ledger` },
-  { source: `software/scripts/git.pr_list.cjs`, command: `list_prs` },
+  { source: `.build/pr-ledger.js`, command: `pr_ledger` },
+  { source: `.build/pr-list.js`, command: `list_prs` },
   { source: `software/scripts/git.worktree_clean.cjs`, command: `worktree_clean` },
   { source: `software/scripts/git.worktree_list.cjs`, command: `worktree_list` },
   { source: `software/scripts/git.pr_merge.cjs`, command: `pr_merge` },
@@ -31,6 +30,19 @@ function _gitFunctionDestination(command) {
   return path.join(BASE_HOMEDIR_LINUX, `.local`, `bin`, command);
 }
 
+/** Fails before writes when a required generated PR command is missing or empty.
+ * @returns {void} Resolves when every generated command payload is readable.
+ * @throws {Error} If a build artifact is missing or empty.
+ */
+function _assertGeneratedGitPayloads() {
+  for (const payload of GIT_FUNCTION_PAYLOADS.filter(({ source }) => source.startsWith(".build/"))) {
+    const content = fs.existsSync(payload.source) ? fs.readFileSync(payload.source, "utf8") : "";
+    if (content.trim().length === 0) {
+      throw new Error(`Missing generated command ${payload.source}; run npm run build:tool-bundles first`);
+    }
+  }
+}
+
 /**
  * Install standalone Git commands and sibling support modules with their declared permissions.
  * @returns {Promise<void>} Resolves after every registered payload is deployed.
@@ -38,6 +50,7 @@ function _gitFunctionDestination(command) {
  * @sideEffects Logs destinations; writes payloads and permissions only outside dry-run mode.
  */
 async function doWork() {
+  _assertGeneratedGitPayloads();
   for (const payload of GIT_FUNCTION_PAYLOADS) {
     const dest = _gitFunctionDestination(payload.command);
     const content = await readText`${payload.source}`;

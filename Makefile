@@ -48,7 +48,7 @@ setup_prod:
 	cat software/bootstrap/setup.sh | bash
 
 # Full setup from local files (installs dependencies via _full-setup.sh)
-setup_local_full:
+setup_local_full: build_tool_bundles
 	./run --setup --force
 
 # Refresh profile only from local files (no dependency install)
@@ -169,13 +169,18 @@ restore_xcfe:
 build_webapp:
 	$(_BUILD_ENV) && npm run build
 
+# Build standalone command and plugin bundles under .build/.
+.PHONY: build_tool_bundles
+build_tool_bundles:
+	npm run build:tool-bundles
+
 # Build the self-extracting single-file installer (.build/install-bashrc.sh).
 # Bundles run + run.sh + software/{index.js,common.js,bootstrap,scripts,metadata}
-# into one bash script with a base64-encoded tarball payload. CI mirrors
+# and generated tool payloads into one bash script with a base64-encoded tarball payload. CI mirrors
 # the output to the binary-cache rolling release as
 # bashrc-installer__install-bashrc.sh — end users can curl|bash a single URL
 # with zero raw.githubusercontent.com fetches at runtime.
-build_installer:
+build_installer: build_tool_bundles
 	node software/tools/build-installer.js
 
 # Build the single-file, offline text-server (.build/_text-server/text-server): the Node

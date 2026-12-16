@@ -2,7 +2,7 @@
 import fs from "fs";
 import path from "path";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { fileSystem, getIndexFunction, loadScriptHelpers, mockFsExistence } from "./setup.js";
+import { fileSystem, getIndexFunction, loadScriptHelpers, mockExecCommands, mockFsExistence } from "./setup.js";
 
 /** Fixture configuration home with spaces to exercise path handling. */
 const HOME = "/mock/home with spaces";
@@ -26,18 +26,95 @@ beforeEach(() => {
 });
 
 describe("OpenCode 2 CLI settings", () => {
-  it("deploys the managed PR ledger sidebar into the shared plugin root", async () => {
-    const sourceFolder = "software/scripts/advanced/llm/opencode/pr-ledger-sidebar";
-    for (const name of ["package.json", "model.mjs", "tui.tsx"]) {
-      const source = path.resolve(sourceFolder, name);
-      fileSystem[source] = fs.readFileSync(source, "utf8");
-      mockFsExistence[source] = true;
-    }
+  it("deploys the PR ledger sidebar as one bundled module", async () => {
+    const bundleSource = path.resolve(".build/pr-ledger-opencode-plugin.mjs");
+    const manifestSource = path.resolve(".build/pr-ledger-opencode-plugin.package.json");
+    fileSystem[bundleSource] = 'Plugin.define({ id: "sy-pr-ledger-sidebar" });';
+    fileSystem[manifestSource] = JSON.stringify(
+      {
+        name: "sy-pr-ledger-sidebar",
+        exports: { "./tui": "./pr-ledger-opencode-plugin.mjs" },
+      },
+      null,
+      2,
+    );
     await getIndexFunction("_doOpencodePrLedgerPluginWork")();
     const pluginFolder = path.join(LLM_ROOT, "plugins/sy-pr-ledger-sidebar");
-    expect(JSON.parse(fileSystem[path.join(pluginFolder, "package.json")]).name).toBe("sy-pr-ledger-sidebar");
-    expect(fileSystem[path.join(pluginFolder, "model.mjs")]).toContain("Sy-managed PR ledger sidebar model");
-    expect(fileSystem[path.join(pluginFolder, "tui.tsx")]).toContain("Sy-managed PR ledger sidebar");
+    const packageJson = JSON.parse(fileSystem[path.join(pluginFolder, "package.json")]);
+    const deployedFiles = Object.keys(fileSystem)
+      .filter((filePath) => filePath.startsWith(`${pluginFolder}${path.sep}`))
+      .map((filePath) => path.basename(filePath))
+      .sort();
+
+    expect(packageJson.exports["./tui"]).toBe("./pr-ledger-opencode-plugin.mjs");
+    expect(deployedFiles).toMatchInlineSnapshot(`
+      [
+        "package.json",
+        "pr-ledger-opencode-plugin.mjs",
+      ]
+    `);
+  });
+
+  it("removes only old managed sidebar source modules", async () => {
+    const bundleSource = path.resolve(".build/pr-ledger-opencode-plugin.mjs");
+    const manifestSource = path.resolve(".build/pr-ledger-opencode-plugin.package.json");
+    fileSystem[bundleSource] = 'Plugin.define({ id: "sy-pr-ledger-sidebar" });';
+    fileSystem[manifestSource] = JSON.stringify(
+      {
+        name: "sy-pr-ledger-sidebar",
+        exports: { "./tui": "./pr-ledger-opencode-plugin.mjs" },
+      },
+      null,
+      2,
+    );
+    const pluginFolder = path.join(LLM_ROOT, "plugins/sy-pr-ledger-sidebar");
+    const staleFiles = [
+      ["model.mjs", "Sy-managed PR ledger sidebar model"],
+      ["status.cjs", "Shared PR status labels"],
+      ["status.common.cjs", "Shared PR status labels and logic"],
+      ["tui.tsx", "Sy-managed PR ledger sidebar"],
+    ];
+    for (const [name, marker] of staleFiles) {
+      const target = path.join(pluginFolder, name);
+      fileSystem[target] = marker;
+      mockFsExistence[target] = true;
+    }
+
+    await getIndexFunction("_doOpencodePrLedgerPluginWork")();
+
+    expect(mockExecCommands.filter((command) => command.startsWith("rm -f ")).map((command) => command.slice(7, -1)))
+      .toMatchInlineSnapshot(`
+      [
+        "/mock/home/_extra/ai_llm/plugins/sy-pr-ledger-sidebar/model.mjs",
+        "/mock/home/_extra/ai_llm/plugins/sy-pr-ledger-sidebar/status.cjs",
+        "/mock/home/_extra/ai_llm/plugins/sy-pr-ledger-sidebar/status.common.cjs",
+        "/mock/home/_extra/ai_llm/plugins/sy-pr-ledger-sidebar/tui.tsx",
+      ]
+    `);
+  });
+
+  it("keeps existing plugin files unchanged when an old target is unowned", async () => {
+    const bundleSource = path.resolve(".build/pr-ledger-opencode-plugin.mjs");
+    const manifestSource = path.resolve(".build/pr-ledger-opencode-plugin.package.json");
+    fileSystem[bundleSource] = 'Plugin.define({ id: "sy-pr-ledger-sidebar" });';
+    fileSystem[manifestSource] = JSON.stringify(
+      {
+        name: "sy-pr-ledger-sidebar",
+        exports: { "./tui": "./pr-ledger-opencode-plugin.mjs" },
+      },
+      null,
+      2,
+    );
+    const pluginFolder = path.join(LLM_ROOT, "plugins/sy-pr-ledger-sidebar");
+    const unownedTarget = path.join(pluginFolder, "model.mjs");
+    fileSystem[unownedTarget] = "user-owned plugin module";
+    mockFsExistence[unownedTarget] = true;
+
+    await expect(getIndexFunction("_doOpencodePrLedgerPluginWork")()).rejects.toThrow("not managed: model.mjs");
+
+    expect(fileSystem).not.toHaveProperty(path.join(pluginFolder, "package.json"));
+    expect(fileSystem[unownedTarget]).toBe("user-owned plugin module");
+    expect(mockExecCommands.filter((command) => command.startsWith("rm -f "))).toEqual([]);
   });
 
   it("writes V2 schema, settings, and native keybind identifiers", async () => {

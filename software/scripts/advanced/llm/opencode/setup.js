@@ -850,30 +850,51 @@ export default Plugin.define({
 }
 
 /**
- * Deploys the local TUI sidebar plugin that reads the shared PR ledger.
- * Existing files are updated only when their managed marker proves ownership.
+ * Deploys the built OpenCode sidebar and its required package manifest.
+ * Removes prior source modules only when their markers prove Sy ownership.
  * @returns {Promise<string>} The deployed plugin folder.
- * @throws {Error} If an unowned file blocks a managed plugin target.
+ * @throws {Error} If a build artifact is invalid or an existing file is unowned.
  */
 async function _doOpencodePrLedgerPluginWork() {
   const pluginFolder = path.join(LLM_SHARED_ROOT_FOLDER, "plugins/sy-pr-ledger-sidebar");
-  const sourceFolder = path.resolve("software/scripts/advanced/llm/opencode/pr-ledger-sidebar");
   const files = [
-    { name: "package.json", marker: '"name": "sy-pr-ledger-sidebar"' },
+    {
+      source: ".build/pr-ledger-opencode-plugin.mjs",
+      name: "pr-ledger-opencode-plugin.mjs",
+      marker: "sy-pr-ledger-sidebar",
+    },
+    {
+      source: ".build/pr-ledger-opencode-plugin.package.json",
+      name: "package.json",
+      marker: '"name": "sy-pr-ledger-sidebar"',
+    },
+  ];
+  const staleFiles = [
     { name: "model.mjs", marker: "Sy-managed PR ledger sidebar model" },
     { name: "status.cjs", marker: "Shared PR status labels" },
     { name: "status.common.cjs", marker: "Shared PR status labels and logic" },
     { name: "tui.tsx", marker: "Sy-managed PR ledger sidebar" },
   ];
-  await mkdir(pluginFolder);
-  for (const file of files) {
-    const sourcePath = path.join(sourceFolder, file.name);
+  const builtFiles = files.map((file) => {
+    const content = fs.readFileSync(path.resolve(file.source), "utf8");
+    if (!content.includes(file.marker)) throw new Error(`Invalid OpenCode PR ledger build artifact: ${file.source}`);
+    return { ...file, content };
+  });
+
+  for (const file of [...files, ...staleFiles]) {
     const targetPath = path.join(pluginFolder, file.name);
-    const content = fs.readFileSync(sourcePath, "utf8");
     if (fs.existsSync(targetPath) && !fs.readFileSync(targetPath, "utf8").includes(file.marker)) {
       throw new Error(`OpenCode PR ledger plugin target is not managed: ${file.name}`);
     }
-    await writeText(targetPath, content);
+  }
+
+  await mkdir(pluginFolder);
+  for (const file of builtFiles) {
+    await writeText(path.join(pluginFolder, file.name), file.content);
+  }
+  for (const file of staleFiles) {
+    const targetPath = path.join(pluginFolder, file.name);
+    if (fs.existsSync(targetPath)) await deleteFile(targetPath);
   }
   return pluginFolder;
 }

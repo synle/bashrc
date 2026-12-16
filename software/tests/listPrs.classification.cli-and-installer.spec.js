@@ -259,8 +259,8 @@ describe("list_prs — CLI hygiene", () => {
 });
 
 describe("list_prs — installer", () => {
-  it("installs to ~/.local/bin/list_prs from the CommonJS payload", () => {
-    expect(INSTALLER_SOURCE).toContain("software/scripts/git.pr_list.cjs");
+  it("installs to ~/.local/bin/list_prs from the generated bundle", () => {
+    expect(INSTALLER_SOURCE).toContain(".build/pr-list.js");
     expect(INSTALLER_SOURCE).toMatch(/\.local`?,?\s*`?bin/);
     expect(INSTALLER_SOURCE).toContain("list_prs");
     expect(INSTALLER_SOURCE).toContain("chmodSync");

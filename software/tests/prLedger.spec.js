@@ -169,9 +169,8 @@ describe("pr_ledger SQLite contract", () => {
     }
   });
 
-  it("registers the ESM payload and executable launcher in the git-functions installer", () => {
-    expect(INSTALLER_SOURCE).toContain("software/scripts/advanced/llm/pr-ledger.mjs");
-    expect(INSTALLER_SOURCE).toContain("software/scripts/git.pr_ledger.cjs");
+  it("installs the generated PR ledger bundle under the existing command name", () => {
+    expect(INSTALLER_SOURCE).toContain(".build/pr-ledger.js");
     expect(INSTALLER_SOURCE).toContain("command: `pr_ledger`");
   });
 });

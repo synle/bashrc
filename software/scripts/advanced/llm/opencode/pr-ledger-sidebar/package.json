@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./tui": "./tui.tsx"
+    "./tui": "./pr-ledger-opencode-plugin.mjs"
   }
 }

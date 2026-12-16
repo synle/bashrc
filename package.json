@@ -4,6 +4,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:pr-list": "vite build --config vite.tools.config.js --mode pr-list",
+    "build:pr-ledger": "vite build --config vite.tools.config.js --mode pr-ledger",
+    "build:pr-ledger-opencode-plugin": "vite build --config vite.tools.config.js --mode pr-ledger-opencode-plugin",
+    "build:tool-bundles": "npm run build:pr-list && npm run build:pr-ledger && npm run build:pr-ledger-opencode-plugin",
     "format": "oxfmt --write .",
     "setup:hosts": "curl -fsSL https://raw.githubusercontent.com/synle/bashrc/HEAD/run.sh | bash -s -- --files=\"software/scripts/etc-hosts.su.js\"",
     "test": "vitest run --config vitest.config.js",
