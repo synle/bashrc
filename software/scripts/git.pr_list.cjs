@@ -49,11 +49,12 @@
  *   `[draft]` dim. Only ever ONE of them — "blocked" is a single answer, and
  *   `status` still lists every component. A running build also gets a magenta
  *   trailing … (the one state that resolves itself while you read), and an
- *   armed auto-merge a dim `[auto-merge]` rather than a tenth glyph. Every
+ *   armed auto-merge a dim `[pr_automerged]` rather than a tenth glyph. Every
  *   text marker prints without color too, so a pipe loses tone, never a fact.
  *   Unresolved review threads print right after the icon as a bold red `[N]`
- *   (omitted at 0). The head branch prefixes the title in cyan, as
- *   `<branch> · <title>` — the
+ *   (omitted at 0). Human titles also label CI failures (`[ci_failed]`),
+ *   approvals (`[pr_approved]`), and requested changes (`[pr_blocked]`). The head
+ *   branch prefixes the title in cyan, as `<branch> · <title>` — the
  *   handle every local command takes, and render-only (JSON keeps `title`
  *   clean and carries `headRefName` on its own).
  *   The URL line stays bare — callers parse it. `--no-url` omits it from human output.
@@ -1046,7 +1047,7 @@ function render(rows, opts, color, showAuthors = false, me = ``) {
     //   reason tag   — the same state as a greppable word; BOLD RED when it blocks the
     //                  merge (a blocked title is already red, so weight is what reads),
     //                  dim when it is merely administrative like [draft] / [behind]
-    //   [auto-merge] — dim, because it qualifies the row rather than diagnosing it
+    //   [pr_automerged] — dim, because it qualifies the row rather than diagnosing it
     //   trailing …   — magenta, only while a build is actually running
     // At most ONE reason tag ever appears: the key is chosen once, so "blocked" is a
     // single answer rather than a checklist. Only styling is conditional on color —
@@ -1058,6 +1059,9 @@ function render(rows, opts, color, showAuthors = false, me = ``) {
     // bright red (not plain red) so it stays legible on an already-red blocked title.
     if (row.openThreads > 0) parts.push(paint(`[${row.openThreads}]`, ANSI.blockedTag));
     if (row.reasonTag) parts.push(paint(row.reasonTag, BLOCKED_TAGS.has(row.reasonTag) ? ANSI.blockedTag : ANSI.dim));
+    if (row.failedCheck) parts.push(paint(`[ci_failed]`, ANSI.blockedTag));
+    if (row.review === `APPROVED`) parts.push(paint(`[pr_approved]`, ANSI.green));
+    if (row.review === `CHANGES REQUESTED`) parts.push(paint(`[pr_blocked]`, ANSI.blockedTag));
     if (row.autoMerge) parts.push(paint(AUTO_MERGE_TAG, ANSI.dim));
     // Who wrote it, but only when the listing can hold more than one person — in a
     // mine-only run the answer is the same on every row and would be pure noise.
