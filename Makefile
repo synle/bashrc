@@ -48,7 +48,7 @@ setup_prod:
 	cat software/bootstrap/setup.sh | bash
 
 # Full setup from local files (installs dependencies via _full-setup.sh)
-setup_local_full: build_tool_bundles
+setup_local_full:
 	./run --setup --force
 
 # Refresh profile only from local files (no dependency install)
