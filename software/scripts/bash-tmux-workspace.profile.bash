@@ -581,6 +581,293 @@ function workspace_create() {
   _workspace_attach_unless_detached "$detach" "$session"
 }
 
+# Append one command window to an existing tmux session.
+# Args: [-session|--session NAME] [-name|--name NAME] [--detach] [--] COMMAND [ARG...].
+# Returns 2 for invalid input, 1 for missing dependencies/session, otherwise the attach or tmux status.
+# Side effects: creates a foreground command window and may switch to or attach to the session.
+function workspace_append_task() {
+  if is_help_arg "${1:-}"; then
+    printf '%s\n' 'workspace_append_task: append one foreground command window to a tmux session
+Usage: workspace_append_task [-session|--session NAME] [-name|--name NAME] [--detach] [--] COMMAND [ARG...]
+  -session NAME    required exact tmux session name
+  -name NAME       window title; defaults to the command basename
+  --detach         create the window without switching or attaching
+  --               stop option parsing before COMMAND
+The session must exist. Command arguments stay separate and are shell-quoted.
+A completed command leaves its output and a shell in the new window.'
+    return 0
+  fi
+
+  local session='' window_name='' session_given=0 name_given=0 detach=false
+  local arg command_text='' quoted_arg command_body quoted_body pane_command
+  local -a tmux_args=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+    -session | --session | -name | --name)
+      if [ "$#" -lt 2 ]; then
+        printf 'workspace_append_task: %s requires a value\n' "$1" >&2
+        return 2
+      fi
+      case "$1" in
+      -session | --session)
+        if ((session_given)); then
+          printf '%s\n' 'workspace_append_task: provide the session only once' >&2
+          return 2
+        fi
+        session="$2"
+        session_given=1
+        ;;
+      *)
+        if ((name_given)); then
+          printf '%s\n' 'workspace_append_task: provide the window name only once' >&2
+          return 2
+        fi
+        window_name="$2"
+        name_given=1
+        ;;
+      esac
+      shift 2
+      ;;
+    --detach)
+      detach=true
+      shift
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      printf 'workspace_append_task: unknown option: %s\n' "$1" >&2
+      return 2
+      ;;
+    *) break ;;
+    esac
+  done
+
+  if ((! session_given)); then
+    printf '%s\n' 'workspace_append_task: --session is required' >&2
+    return 2
+  fi
+  case "$session" in
+  '' | *[!a-zA-Z0-9_-]*)
+    printf '%s\n' 'workspace_append_task: session name must contain only letters, digits, underscores, and hyphens' >&2
+    return 2
+    ;;
+  esac
+  if [ "$#" -eq 0 ] || [ -z "$1" ]; then
+    printf '%s\n' 'workspace_append_task: provide a command after the options' >&2
+    return 2
+  fi
+  if ((name_given)); then
+    case "$window_name" in
+    '' | *[[:cntrl:]]*)
+      printf '%s\n' 'workspace_append_task: window name must be nonempty and contain no control characters' >&2
+      return 2
+      ;;
+    esac
+  else
+    window_name="${1##*/}"
+    [ -n "$window_name" ] || window_name='task'
+  fi
+
+  _workspace_require || return 1
+  if ! command tmux has-session -t "=$session" > /dev/null 2>&1; then
+    printf 'workspace_append_task: tmux session not found: %s\n' "$session" >&2
+    return 1
+  fi
+
+  for arg in "$@"; do
+    printf -v quoted_arg '%q' "$arg"
+    if [ -n "$command_text" ]; then command_text="$command_text "; fi
+    command_text="$command_text$quoted_arg"
+  done
+  command_body="$command_text; _workspace_task_status=\$?; printf 'workspace_append_task: command exited with status %s\\n' \"\$_workspace_task_status\"; exec bash"
+  printf -v quoted_body '%q' "$command_body"
+  pane_command="bash -ic $quoted_body"
+  tmux_args=(new-window -t "=$session:" -n "$window_name" -c "$PWD")
+  if is_truthy "$detach"; then tmux_args+=(-d); fi
+  tmux_args+=("$pane_command")
+  command tmux "${tmux_args[@]}" || return $?
+  printf 'workspace_append_task: added window %s to session %s.\n' "$window_name" "$session"
+  if is_truthy "$detach"; then return 0; fi
+  _workspace_attach "$session"
+}
+
+# Close one task window by its exact name or zero-based listed position.
+# Args: --session NAME and exactly one of --name WINDOW_NAME or --index N.
+# Returns 2 for invalid input, 1 for missing or ambiguous targets, otherwise the tmux status.
+# Side effects: terminates the selected window's processes; closing its final window ends the session.
+function workspace_close_task() {
+  if is_help_arg "${1:-}"; then
+    printf '%s\n' 'workspace_close_task: close one task window in a named tmux session
+Usage: workspace_close_task --session NAME (--name WINDOW_NAME | --index ZERO_BASED)
+  --session NAME  exact session name
+  --name NAME     exact window name; duplicate names are rejected
+  --index N       zero-based position in tmux list-windows order
+Closing the final window also closes its session.'
+    return 0
+  fi
+
+  local session='' window_name='' window_index='' session_given=0 name_given=0 index_given=0
+  local arg window_id target_window='' target_name='' match_count=0 current_session current_name window_ids_text
+  local current_window_count=0 target_present=0
+  local -a window_ids=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+    -session | --session | -name | --name | -index | --index)
+      if [ "$#" -lt 2 ]; then
+        printf 'workspace_close_task: %s requires a value\n' "$1" >&2
+        return 2
+      fi
+      case "$1" in
+      -session | --session)
+        if ((session_given)); then
+          printf '%s\n' 'workspace_close_task: provide the session only once' >&2
+          return 2
+        fi
+        session="$2"
+        session_given=1
+        ;;
+      -name | --name)
+        if ((name_given)); then
+          printf '%s\n' 'workspace_close_task: provide the window name only once' >&2
+          return 2
+        fi
+        window_name="$2"
+        name_given=1
+        ;;
+      *)
+        if ((index_given)); then
+          printf '%s\n' 'workspace_close_task: provide the window index only once' >&2
+          return 2
+        fi
+        window_index="$2"
+        index_given=1
+        ;;
+      esac
+      shift 2
+      ;;
+    --)
+      shift
+      if [ "$#" -gt 0 ]; then
+        printf '%s\n' 'workspace_close_task: unexpected positional arguments' >&2
+        return 2
+      fi
+      break
+      ;;
+    *)
+      printf 'workspace_close_task: unknown option or argument: %s\n' "$1" >&2
+      return 2
+      ;;
+    esac
+  done
+
+  if ((! session_given)); then
+    printf '%s\n' 'workspace_close_task: --session is required' >&2
+    return 2
+  fi
+  case "$session" in
+  '' | *[!a-zA-Z0-9_-]*)
+    printf '%s\n' 'workspace_close_task: session name must contain only letters, digits, underscores, and hyphens' >&2
+    return 2
+    ;;
+  esac
+  if ((name_given == index_given)); then
+    printf '%s\n' 'workspace_close_task: provide exactly one selector: --name or --index' >&2
+    return 2
+  fi
+  if ((name_given)); then
+    case "$window_name" in
+    '' | *[[:cntrl:]]*)
+      printf '%s\n' 'workspace_close_task: window name must be nonempty and contain no control characters' >&2
+      return 2
+      ;;
+    esac
+  else
+    case "$window_index" in
+    '' | *[!0-9]*)
+      printf '%s\n' 'workspace_close_task: index must be a nonnegative integer' >&2
+      return 2
+      ;;
+    esac
+    if [ "${#window_index}" -gt 7 ]; then
+      printf '%s\n' 'workspace_close_task: index is too large' >&2
+      return 2
+    fi
+    window_index=$((10#$window_index))
+  fi
+
+  _workspace_require || return 1
+  if ! command tmux has-session -t "=$session" > /dev/null 2>&1; then
+    printf 'workspace_close_task: tmux session not found: %s\n' "$session" >&2
+    return 1
+  fi
+  window_ids_text="$(command tmux list-windows -t "=$session" -F '#{window_id}')" || return $?
+  while IFS= read -r window_id; do
+    [ -n "$window_id" ] && window_ids+=("$window_id")
+  done <<< "$window_ids_text"
+  if [ "${#window_ids[@]}" -eq 0 ]; then
+    printf 'workspace_close_task: session has no windows: %s\n' "$session" >&2
+    return 1
+  fi
+
+  if ((name_given)); then
+    for window_id in "${window_ids[@]}"; do
+      current_name="$(command tmux display-message -p -t "$window_id" '#{window_name}')" || return $?
+      if [ "$current_name" = "$window_name" ]; then
+        target_window="$window_id"
+        match_count=$((match_count + 1))
+      fi
+    done
+    if ((match_count == 0)); then
+      printf 'workspace_close_task: no window named %s in session %s\n' "$window_name" "$session" >&2
+      return 1
+    fi
+    if ((match_count > 1)); then
+      printf 'workspace_close_task: window name %s matches multiple windows; select by --index\n' "$window_name" >&2
+      return 1
+    fi
+    target_name="$window_name"
+  else
+    if ((window_index >= ${#window_ids[@]})); then
+      printf 'workspace_close_task: index %s is outside the session window list\n' "$window_index" >&2
+      return 1
+    fi
+    target_window="${window_ids[window_index]}"
+    target_name="$(command tmux display-message -p -t "$target_window" '#{window_name}')" || return $?
+  fi
+
+  current_session="$(command tmux display-message -p -t "$target_window" '#{session_name}')" || return $?
+  if [ "$current_session" != "$session" ]; then
+    printf '%s\n' 'workspace_close_task: selected window moved to another session; no window was closed' >&2
+    return 1
+  fi
+  window_ids_text="$(command tmux list-windows -t "=$session" -F '#{window_id}')" || return $?
+  current_window_count=0
+  target_present=0
+  while IFS= read -r window_id; do
+    [ -n "$window_id" ] || continue
+    current_window_count=$((current_window_count + 1))
+    [ "$window_id" != "$target_window" ] || target_present=1
+  done <<< "$window_ids_text"
+  if ((target_present == 0)); then
+    printf '%s\n' 'workspace_close_task: selected window already closed; no window was closed' >&2
+    return 1
+  fi
+  if ((name_given)); then
+    current_name="$(command tmux display-message -p -t "$target_window" '#{window_name}')" || return $?
+    if [ "$current_name" != "$window_name" ]; then
+      printf '%s\n' 'workspace_close_task: selected window name changed; no window was closed' >&2
+      return 1
+    fi
+  fi
+  if ((current_window_count == 1)); then
+    printf 'workspace_close_task: closing the final window will also close session %s.\n' "$session"
+  fi
+  command tmux kill-window -t "$target_window" || return $?
+  printf 'workspace_close_task: closed window %s in session %s.\n' "$target_name" "$session"
+}
+
 # set_tmux_title: rename the window containing this shell's tmux pane.
 # Args: title words or --help. Returns 2 for an invalid title, otherwise the tmux status.
 # Side effects: renames only the owning window; silently does nothing outside tmux.
@@ -608,46 +895,68 @@ Outside tmux, does nothing. Does not change the outer terminal title directly.'
   command tmux rename-window -t "$window" "$title"
 }
 
-# Follow readable log files in basename-named tmux windows through workspace_create.
-# Args: [-last 0-1000000] [-session name] [--detach] [--force] [--] file...
+# Print a log header, then follow one file in the current foreground pane.
+# Args: absolute log filename and initial line count. Returns the tail status.
+# Side effects: writes the header to stdout and follows the file until interrupted.
+function _monitor_logs_follow() {
+  local file="$1" last="$2"
+  if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; then
+    printf "\033[0;34m%s\033[0m\\n" "$file"
+    hr
+  else
+    printf '%s\n' "$file" "$LINE_BREAK_HASH"
+  fi
+  printf 'Showing the last %s lines; following new output in the foreground.\n' "$last"
+  command tail -n "$last" -f "$file"
+}
+
+# Follow readable log files in tmux windows through workspace_create or workspace_append_task.
+# Args: [-last 0-1000000] [-session name] [-name window] [--detach] [--force] [--] file...
 # Returns 2 for invalid input, otherwise the dependency/config/workspace status.
-# Creates or attaches to a session; --force kills and rebuilds that session.
+# Appends to an existing named session; --force kills and rebuilds that session.
 function monitor_logs() {
   if is_help_arg "${1:-}"; then
     printf '%s\n' 'monitor_logs: follow one log file per tmux window (alias: tailf)
-Usage: monitor_logs [-last N] [-session NAME] [--detach] [--force] [--] FILE...
+Usage: monitor_logs [-last N] [-session NAME] [-name NAME] [--detach] [--force] [--] FILE...
   -last, --last, -n N       initial lines, 0-1000000 (default: 200)
-  -session, --session NAME  letters, digits, underscores, and hyphens only
-  --detach                 create or reuse without attaching
+  -session, --session NAME  target session; letters, digits, underscores, and hyphens only
+  -name, --name NAME        custom tab name; with multiple files, prefixes each basename
+  --detach                 create or append without attaching
   --force                  kill the selected session and rebuild its windows
   --                       treat remaining arguments as filenames
 Default session: tailf_session_<checksum of ordered absolute file paths>.
-Existing sessions follow workspace_create reuse/confirmation rules.
+An existing named session gets one new window per log; a missing named session is created.
 Each window prints its full path, a separator, and the selected line count before following output.
 Headers use blue text without a background; terminal separators use hr. Non-terminal output stays plain.'
     return 0
   fi
 
-  local last=200 max_last=1000000 session="" session_given=0
-  local files=() workspace_options=() file folder checksum config follow_command
+  local last=200 max_last=1000000 session="" session_given=0 name="" name_given=0 detach=0 force=0
+  local files=() workspace_options=() file folder checksum config index window_name last_index
+  local -a append_options=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
-    -last | --last | -n | -session | --session)
+    -last | --last | -n | -session | --session | -name | --name)
       if [ "$#" -lt 2 ]; then
         printf 'monitor_logs: %s requires a value\n' "$1" >&2
         return 2
       fi
       case "$1" in
       -last | --last | -n) last="$2" ;;
-      *)
+      -session | --session)
         session="$2"
         session_given=1
+        ;;
+      -name | --name)
+        name="$2"
+        name_given=1
         ;;
       esac
       shift 2
       ;;
     --detach | --force)
       workspace_options+=("$1")
+      case "$1" in --detach) detach=1 ;; --force) force=1 ;; esac
       shift
       ;;
     --)
@@ -685,12 +994,19 @@ Headers use blue text without a background; terminal separators use hr. Non-term
       ;;
     esac
   fi
+  if ((name_given)); then
+    case "$name" in
+    '' | *[[:cntrl:]]*)
+      printf '%s\n' 'monitor_logs: name must be nonempty and contain no control characters' >&2
+      return 2
+      ;;
+    esac
+  fi
   if [ "${#files[@]}" -eq 0 ]; then
     printf '%s\n' 'monitor_logs: provide at least one log file' >&2
     return 2
   fi
 
-  local index
   for index in "${!files[@]}"; do
     file="${files[index]}"
     case "$file" in
@@ -718,17 +1034,30 @@ Headers use blue text without a background; terminal separators use hr. Non-term
     session="tailf_session_${checksum%% *}"
   fi
 
-  # Workspace commands load profile helpers; jq @sh preserves filenames through both shell layers.
-  follow_command='if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; then '
-  follow_command+='printf "\033[0;34m%s\033[0m\n" "$file"; hr; '
-  follow_command+='else printf "%s\n" "$file" "$LINE_BREAK_HASH"; fi; '
-  follow_command+='printf "Showing the last %s lines; following new output in the foreground.\n" "$last"; '
-  follow_command+='command tail -n "$last" -f "$file"'
-  config=$(command jq -cn --arg session "$session" --arg last "$last" --arg follow "$follow_command" --args '
-    {session: $session, windows: [$ARGS.positional[] | {
-      name: (split("/") | last),
-      command: ("file=" + (. | @sh) + "; last=" + ($last | @sh) + "; " + $follow)
-    }]}
+  if ((session_given && ! force)) && command tmux has-session -t "=$session" > /dev/null 2>&1; then
+    last_index=$((${#files[@]} - 1))
+    for index in "${!files[@]}"; do
+      file="${files[index]}"
+      if ((name_given)); then
+        if [ "${#files[@]}" -eq 1 ]; then window_name="$name"; else window_name="$name - ${file##*/}"; fi
+      else
+        window_name="${file##*/}"
+      fi
+      append_options=(--session "$session" --name "$window_name")
+      if ((detach || index < last_index)); then append_options+=(--detach); fi
+      workspace_append_task "${append_options[@]}" -- _monitor_logs_follow "$file" "$last" || return $?
+    done
+    return 0
+  fi
+
+  config=$(command jq -cn --arg session "$session" --arg last "$last" --arg name "$name" --argjson name_given "$name_given" --args '
+    $ARGS.positional as $files
+    | {session: $session, windows: [$files[] as $file | {
+        name: (if $name_given == 1 then
+          if ($files | length) == 1 then $name else $name + " - " + ($file | split("/") | last) end
+        else ($file | split("/") | last) end),
+        command: ("_monitor_logs_follow " + ($file | @sh) + " " + ($last | @sh))
+      }]}
   ' -- "${files[@]}") || return 1
   workspace_create - ${workspace_options[@]+"${workspace_options[@]}"} <<< "$config"
 }

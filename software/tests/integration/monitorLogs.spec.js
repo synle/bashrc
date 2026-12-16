@@ -131,6 +131,42 @@ describe("monitor_logs (native tmux integration)", () => {
       );
   });
 
+  it("appends named log windows to an existing session and keeps basename defaults", async () => {
+    const f = fixture();
+    const files = ["first.log", "second.log", "default.log"];
+    for (const name of files) fs.writeFileSync(path.join(f.folder, name), `${name}-initial\n`);
+    expect(f.tmux(["new-session", "-d", "-s", "shared", "-n", "coordinator"]).status).toBe(0);
+
+    const named = f.run(["--session", "shared", "--name", "review output", "--detach", ...files.slice(0, 2)]);
+    expect(named.status).toBe(0);
+    const defaultName = f.run(["--session", "shared", "--detach", files[2]]);
+    expect(defaultName.status).toBe(0);
+    expect(f.tmux(["list-sessions", "-F", "#{session_name}"]).stdout.trim().split("\n")).toMatchInlineSnapshot(`
+      [
+        "sentinel",
+        "shared",
+      ]
+    `);
+    expect(f.tmux(["list-windows", "-t", "=shared", "-F", "#{window_name}"]).stdout.trim().split("\n")).toMatchInlineSnapshot(`
+      [
+        "coordinator",
+        "review output - first.log",
+        "review output - second.log",
+        "default.log",
+      ]
+    `);
+    const windowIds = f.tmux(["list-windows", "-t", "=shared", "-F", "#{window_id}"]).stdout.trim().split("\n");
+    const firstPane = f.tmux(["list-panes", "-t", windowIds[1], "-F", "#{pane_id}"]).stdout.trim();
+    const secondPane = f.tmux(["list-panes", "-t", windowIds[2], "-F", "#{pane_id}"]).stdout.trim();
+    const defaultPane = f.tmux(["list-panes", "-t", windowIds[3], "-F", "#{pane_id}"]).stdout.trim();
+    await expect.poll(() => f.capture(firstPane)).toContain("first.log-initial");
+    await expect.poll(() => f.capture(secondPane)).toContain("second.log-initial");
+    await expect.poll(() => f.capture(defaultPane)).toContain("default.log-initial");
+    fs.appendFileSync(path.join(f.folder, files[0]), "appended\n");
+    await expect.poll(() => f.capture(firstPane)).toContain("appended");
+    expect(f.tmux(["list-windows", "-t", "=shared", "-F", "#{window_name}"]).stdout).not.toContain("tailf_session_");
+  });
+
   it("supports tailf, zero initial lines, and the end-of-options marker", async () => {
     const f = fixture();
     fs.writeFileSync(path.join(f.folder, "-dash.log"), "do-not-show\n");
@@ -188,8 +224,15 @@ describe("monitor_logs (native tmux integration)", () => {
     const result = f.run(["plain.log"], 'function workspace_create() { command cat; }\nmonitor_logs "$@"');
     expect(result.status).toBe(0);
     const config = JSON.parse(result.stdout);
-    const command = config.windows[0].command.replace('command tail -n "$last" -f "$file"', 'command tail -n "$last" "$file"');
-    const rendered = f.run([], command);
+    const command = config.windows[0].command.replace("_monitor_logs_follow", "_monitor_logs_follow_once");
+    const followOnce = `function _monitor_logs_follow_once() {
+  local file="$1" last="$2"
+  printf '%s\\n' "$file" "$LINE_BREAK_HASH"
+  printf 'Showing the last %s lines; following new output in the foreground.\\n' "$last"
+  command tail -n "$last" "$file"
+}
+${command}`;
+    const rendered = f.run([], followOnce);
     expect(rendered.status).toBe(0);
     expect(rendered.stderr).toBe("");
     expect(rendered.stdout).toBe(

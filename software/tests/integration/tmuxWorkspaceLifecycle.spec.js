@@ -10,7 +10,7 @@ const helper = path.resolve("software/scripts/bash-tmux-workspace.profile.bash")
 
 /**
  * Create a private native server and shell profile without loading the user's configuration.
- * @returns {{folder: string, create: (config: object) => object, tmux: (args: string[]) => object, exists: () => boolean}} Fixture operations.
+ * @returns {{folder: string, create: (config: object) => object, append: (args: string[]) => object, close: (args: string[]) => object, tmux: (args: string[]) => object, exists: () => boolean}} Fixture operations.
  * @throws {Error} When the private server cannot start.
  * @sideEffects Creates temporary files and a server; registers cleanup before starting it.
  */
@@ -48,6 +48,22 @@ function prompt_yes_no() { return 1; }
           timeout: 10000,
         },
       );
+    },
+    append(args) {
+      return spawnSync("/bin/bash", ["--noprofile", "--norc", "-c", '. "$HOME/.bashrc"\nworkspace_append_task "$@"', "fixture", ...args], {
+        cwd: folder,
+        env,
+        encoding: "utf8",
+        timeout: 10000,
+      });
+    },
+    close(args) {
+      return spawnSync("/bin/bash", ["--noprofile", "--norc", "-c", '. "$HOME/.bashrc"\nworkspace_close_task "$@"', "fixture", ...args], {
+        cwd: folder,
+        env,
+        encoding: "utf8",
+        timeout: 10000,
+      });
     },
   };
 }
@@ -143,6 +159,130 @@ describe("workspace close-on-success (native tmux integration)", () => {
     expect(fs.readFileSync(path.join(f.folder, "quoted.done"), "utf8")).toBe("it's safe");
     await expect.poll(() => fs.existsSync(path.join(f.folder, "kept.done"))).toBe(true);
     expect(fs.readFileSync(path.join(f.folder, "kept.done"), "utf8")).toBe("kept");
+  });
+
+  it("appends a safely quoted task to an existing session", async () => {
+    const f = fixture();
+    expect(f.tmux(["new-session", "-d", "-s", "tasks", "-n", "existing"]).status).toBe(0);
+    const output = path.join(f.folder, "task output.txt");
+    const payload = "safe; touch INJECTED";
+    const result = f.append([
+      "--session",
+      "tasks",
+      "--name",
+      "review task",
+      "--detach",
+      "--",
+      "bash",
+      "-c",
+      'printf "%s" "$1" > "$2"',
+      "bash",
+      payload,
+      output,
+    ]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("added window review task to session tasks.");
+    expect(f.tmux(["list-windows", "-t", "=tasks", "-F", "#{window_name}"]).stdout.trim().split("\n")).toMatchInlineSnapshot(`
+      [
+        "existing",
+        "review task",
+      ]
+    `);
+    await expect.poll(() => fs.existsSync(output)).toBe(true);
+    expect(fs.readFileSync(output, "utf8")).toBe(payload);
+    expect(fs.existsSync(path.join(f.folder, "INJECTED"))).toBe(false);
+    await expect
+      .poll(() => f.tmux(["capture-pane", "-p", "-t", "=tasks:review task"]).stdout)
+      .toContain("workspace_append_task: command exited with status 0");
+    expect(f.tmux(["has-session", "-t", "=sentinel"]).status).toBe(0);
+  });
+
+  it("rejects appending to a missing session without creating one", () => {
+    const f = fixture();
+    const result = f.append(["--session", "missing", "--detach", "--", "touch", "should-not-exist"]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("tmux session not found");
+    expect(f.tmux(["list-sessions", "-F", "#{session_name}"]).stdout).toBe("sentinel\n");
+    expect(fs.existsSync(path.join(f.folder, "should-not-exist"))).toBe(false);
+  });
+
+  it("closes a task by exact name and keeps sibling windows", () => {
+    const f = fixture();
+    expect(f.tmux(["new-session", "-d", "-s", "close_task", "-n", "coordinator"]).status).toBe(0);
+    expect(f.tmux(["new-window", "-d", "-t", "=close_task:", "-n", "review task"]).status).toBe(0);
+    expect(f.tmux(["new-window", "-d", "-t", "=close_task:", "-n", "logs"]).status).toBe(0);
+
+    const result = f.close(["--session", "close_task", "--name", "review task"]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("closed window review task in session close_task");
+    expect(f.tmux(["list-windows", "-t", "=close_task", "-F", "#{window_name}"]).stdout.trim().split("\n")).toMatchInlineSnapshot(`
+      [
+        "coordinator",
+        "logs",
+      ]
+    `);
+  });
+
+  it("closes a task by zero-based listed position", () => {
+    const f = fixture();
+    expect(f.tmux(["new-session", "-d", "-s", "indexed", "-n", "first"]).status).toBe(0);
+    expect(f.tmux(["new-window", "-d", "-t", "=indexed:", "-n", "second"]).status).toBe(0);
+
+    const result = f.close(["--session", "indexed", "--index", "0"]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("closed window first in session indexed");
+    expect(f.tmux(["list-windows", "-t", "=indexed", "-F", "#{window_name}"]).stdout.trim()).toBe("second");
+  });
+
+  it("rejects an ambiguous task name without closing either window", () => {
+    const f = fixture();
+    expect(f.tmux(["new-session", "-d", "-s", "duplicate", "-n", "worker"]).status).toBe(0);
+    expect(f.tmux(["new-window", "-d", "-t", "=duplicate:", "-n", "worker"]).status).toBe(0);
+
+    const result = f.close(["--session", "duplicate", "--name", "worker"]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("matches multiple windows");
+    expect(f.tmux(["list-windows", "-t", "=duplicate", "-F", "#{window_name}"]).stdout.trim().split("\n")).toMatchInlineSnapshot(`
+      [
+        "worker",
+        "worker",
+      ]
+    `);
+  });
+
+  it("closes the session when the selected task is its final window", () => {
+    const f = fixture();
+    expect(f.tmux(["new-session", "-d", "-s", "last_task", "-n", "only task"]).status).toBe(0);
+
+    const result = f.close(["--session", "last_task", "--name", "only task"]);
+    expect(result.status).toBe(0);
+    expect(f.tmux(["has-session", "-t", "=last_task"]).status).not.toBe(0);
+  });
+
+  it.each([
+    [["--session", "validate"], "provide exactly one selector: --name or --index"],
+    [["--session", "validate", "--name", "task", "--index", "0"], "provide exactly one selector: --name or --index"],
+    [["--session", "validate", "--index", "-1"], "index must be a nonnegative integer"],
+  ])("rejects an invalid task-close selector %j", (args, diagnostic) => {
+    const f = fixture();
+    expect(f.tmux(["new-session", "-d", "-s", "validate", "-n", "task"]).status).toBe(0);
+    const result = f.close(args);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain(diagnostic);
+    expect(f.tmux(["list-windows", "-t", "=validate", "-F", "#{window_name}"]).stdout.trim()).toBe("task");
+  });
+
+  it.each([
+    [["--session", "missing", "--name", "task"], "session not found"],
+    [["--session", "validate", "--name", "missing"], "no window named"],
+    [["--session", "validate", "--index", "1"], "outside the session window list"],
+  ])("does not close a task when its target is absent: %j", (args, diagnostic) => {
+    const f = fixture();
+    expect(f.tmux(["new-session", "-d", "-s", "validate", "-n", "task"]).status).toBe(0);
+    const result = f.close(args);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(diagnostic);
+    expect(f.tmux(["list-windows", "-t", "=validate", "-F", "#{window_name}"]).stdout.trim()).toBe("task");
   });
 
   it.each(["true", 1, null])("rejects non-boolean close_on_success=%s before starting jobs", (value) => {

@@ -13,6 +13,8 @@ The workspace functions described below ship for real in
 | Function                | Alias  | Does                                                         |
 | ----------------------- | ------ | ------------------------------------------------------------ |
 | `workspace_create`      | `ws`   | Build a session from a JSON config, or attach if it exists   |
+| `workspace_append_task` |        | Append one foreground task window to a named session         |
+| `workspace_close_task`  |        | Close one task window by name or zero-based position         |
 | `workspace_open`        | `wso`  | Attach to a running session, or pick one from a list         |
 | `workspace_sample_json` | `wssj` | Write a starter config named `<datetime>.json`               |
 | `workspace_freeze`      | `wsf`  | Snapshot a running session back into a config                |
@@ -26,16 +28,24 @@ The workspace functions described below ship for real in
 
 ## Follow multiple log files
 
-`monitor_logs` (alias `tailf`) uses `workspace_create` to open one tmux window per readable log file.
-Each window uses the file's basename, including its extension, as its tab name.
-The window prints the absolute file path in white on a red background, followed by three gray ellipses.
-It then prints the last 100 lines and follows appended content with `tail -f`.
-Non-terminal output and dumb terminals use plain headers.
+`monitor_logs` (alias `tailf`) follows each readable log in its own foreground tmux window.
+Without `--session`, it uses `workspace_create` and a stable checksum-named session.
+With `--session`, it appends windows to an existing session, or creates that named session if missing.
+Each window uses the file basename as its tab name by default.
+`--name` sets one tab title or prefixes basenames when several files are provided.
+The window prints the absolute file path, a separator, the selected initial line count, then follows appended content with `tail -f`.
+`workspace_append_task` adds one foreground command window to an existing named session.
+Use `workspace_close_task --session NAME` with exactly one selector: `--name WINDOW_NAME` or `--index N`.
+Window names must match uniquely. Indexes are zero-based in tmux's listed window order.
+Closing the final window also closes its session.
 
 ```bash
 monitor_logs /tmp/sync_backend.log /tmp/sync_ui.log /tmp/sync_docs.log
-tailf -last 200 -session sync_logs /tmp/sync_backend.log /tmp/sync_ui.log
-monitor_logs --detach -session sync_logs /tmp/sync_backend.log
+tailf -last 200 -session my_project_session /path/to/sync_backend.log /path/to/sync_ui.log
+monitor_logs --session my_project_session --name "review output" --detach "$HOME/logs/review.log"
+workspace_append_task --session my_project_session --name "review task" -- printf '%s\n' "review worker started"
+workspace_close_task --session my_project_session --name "review task"
+workspace_close_task --session my_project_session --index 0
 ```
 
 - `-last N`, `--last N`, or `-n N` selects 0–1,000,000 initial lines; zero shows only new content.
@@ -43,7 +53,7 @@ monitor_logs --detach -session sync_logs /tmp/sync_backend.log
 - Without a session name, `tailf_session_<checksum>` identifies the ordered list of absolute file paths.
   The checksum uses NUL-delimited paths, not file content or a timestamp.
   Repeating that list selects the same session; changing its order selects a different session unless checksums collide.
-- `--detach` creates or reuses the session without attaching.
+- `--detach` creates or appends windows without attaching.
 - `--` ends option parsing so relative filenames beginning with `-` remain usable.
 - Options may appear before or after files until `--`.
 
@@ -54,10 +64,13 @@ The workspace profile replaces the old direct `tail -n 500 -f` shortcut with thi
 Core-only shells retain a native `tail -n 100 -f` fallback.
 For native tail options or stdin, call `command tail` directly.
 
-Existing sessions follow `workspace_create` rules: reuse or confirm a rebuild interactively; reuse without a terminal.
-Reuse preserves the running windows, original file list, and initial-line count, even if the new invocation specifies different values.
-**`--force` kills every process in the selected session and recreates its windows.**
-Use it only for a session whose running processes you intend to terminate.
+Without `--session`, existing checksum-named sessions follow `workspace_create` reuse rules and keep their original windows.
+With `--session`, each `monitor_logs` call appends new log windows; it does not replace existing windows.
+If that named session is missing, `monitor_logs` creates it. `workspace_append_task` requires an existing session and quotes each command argument before launch.
+`workspace_close_task --session NAME` requires exactly one selector: `--name WINDOW_NAME` or `--index N`.
+Names must match one window exactly; duplicate names require an index. Indexes are zero-based in `tmux list-windows` order.
+Closing the final window also closes its session; use `workspace_close` when you intend to close the whole session.
+**`--force` kills the selected session and recreates its windows.** Use it only when you intend to terminate its running tasks.
 Detaching leaves the followers running; Ctrl-C stops the follower in the current window.
 
 ## Workspace aliases
