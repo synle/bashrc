@@ -1,5 +1,6 @@
 /** Verifies shared MCP deployment through native setup destinations and owned-name reconciliation. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import path from "path";
 import { fetchResponses, fileSystem, getIndexConstant, getIndexFunction, mockFsExistence, setSandboxGlobal } from "./setup.js";
 
 import { CLIENTS, REGISTRY, REQUESTED_SERVERS, SHIPPED_REGISTRY, loadClient } from "./llmMcpDeployment.helpers.js";
@@ -13,6 +14,16 @@ function getServers(result, cli, key) {
 }
 
 beforeEach(() => {
+  const bundlePath = path.resolve(".build/pr-ledger-opencode-plugin.mjs");
+  const manifestPath = path.resolve(".build/pr-ledger-opencode-plugin.package.json");
+  fileSystem[bundlePath] = 'Plugin.define({ id: "sy-pr-ledger-sidebar" });';
+  fileSystem[manifestPath] = JSON.stringify(
+    { name: "sy-pr-ledger-sidebar", exports: { "./tui": "./pr-ledger-opencode-plugin.mjs" } },
+    null,
+    2,
+  );
+  mockFsExistence[bundlePath] = true;
+  mockFsExistence[manifestPath] = true;
   setSandboxGlobal("backupConfigFile", ORIGINAL_BACKUP);
   setSandboxGlobal("is_os_mac", false);
   setSandboxGlobal("is_os_wsl", false);

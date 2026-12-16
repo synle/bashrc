@@ -234,7 +234,7 @@ describe("worktree_clean", () => {
   it("keeps executable payload and installer syntax valid", () => {
     expect(CLI_SOURCE.startsWith("#!/usr/bin/env node")).toMatchInlineSnapshot(`true`);
     execFileSync(process.execPath, ["--check", CLI_PATH], { stdio: "ignore" });
-    expect(INSTALLER_SOURCE).toContain(`software/scripts/git.pr_list.cjs`);
+    expect(INSTALLER_SOURCE).toContain(`.build/pr-list.js`);
     expect(INSTALLER_SOURCE).toContain(`software/scripts/git.worktree_clean.cjs`);
     expect(INSTALLER_SOURCE).toContain(`software/scripts/git.worktree_create.cjs`);
     expect(INSTALLER_SOURCE).toContain(`list_prs`);
