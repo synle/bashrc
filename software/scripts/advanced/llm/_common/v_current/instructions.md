@@ -209,10 +209,9 @@ Governs every other section.
 
 ## Source Control & PRs
 
-Branch, commit, pull-request, worktree, link, merge, and review rules live in `<<LLM_ROOT_FOLDER>>/instructions/pr-workflow.md`, binding as if inline.
+PR and Git rules, including review and babysit progress tables, live in `<<LLM_ROOT_FOLDER>>/instructions/pr-workflow.md` and bind as if inline.
 
 - **Read it in full before your first branch, commit, push, PR, or review action of a session**, and follow it as written.
-- For intermediate review and babysit updates, use the per-PR delta table defined in `<<LLM_ROOT_FOLDER>>/instructions/pr-workflow.md` → Intermediate review and babysit updates.
 - Missing? Redeploy: `bash run.sh --files="claude/setup.js"`.
 
 ## Plans & Wrap-Ups

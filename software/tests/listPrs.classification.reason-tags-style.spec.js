@@ -275,6 +275,25 @@ describe("list_prs — reason tags", () => {
     });
   }
 
+  it("renders error, success, and warning tags with their ANSI colors", () => {
+    const result = runCli(
+      ["--me=1", "--all"],
+      [
+        pullRequest({
+          checks: [PASSING_CHECK],
+          reviewDecision: "APPROVED",
+          mergeable: "CONFLICTING",
+          autoMergeRequest: { enabledAt: "2026-01-02T00:00:00Z", mergeMethod: "SQUASH" },
+        }),
+      ],
+      { env: { FORCE_COLOR: "1", NO_COLOR: "" } },
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(String.fromCharCode(27) + "[1;91m[conflict]");
+    expect(result.stdout).toContain(String.fromCharCode(27) + "[32m[ci_success]");
+    expect(result.stdout).toContain(String.fromCharCode(27) + "[33m[automerged]");
+  });
+
   it.each([
     ["[rejected]", "error"],
     ["[conflict]", "error"],

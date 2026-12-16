@@ -380,7 +380,10 @@ function loadIgnoredRepoPatterns() {
 
   let names;
   try {
-    names = fs.readdirSync(home).filter((name) => name.startsWith(".work") && name.endsWith(".git_ignored_repos") && !name.includes(".secret.")).sort();
+    names = fs
+      .readdirSync(home)
+      .filter((name) => name.startsWith(".work") && name.endsWith(".git_ignored_repos") && !name.includes(".secret."))
+      .sort();
   } catch {
     die("could not read repo-ignore file names from the home folder");
   }
@@ -591,7 +594,6 @@ const RUNNING_SUFFIX = sharedStatus.RUNNING_SUFFIX;
  */
 const AUTO_MERGE_TAG = sharedStatus.AUTO_MERGE_TAG;
 
-/**
 /** ANSI styles for shared semantic status tones. */
 const STATUS_TAG_STYLES = Object.freeze({ error: ANSI.blockedTag, warning: ANSI.yellow, success: ANSI.green });
 
@@ -1161,7 +1163,9 @@ async function main() {
   infoBlock(scanLines, { trailingBlankLine: true });
   info(LINE_BREAK_EQUAL);
 
-  const hits = searchPrs(author, opts.limit, repos).filter((hit) => !isIgnoredRepo(hit?.repository?.nameWithOwner ?? ``, ignoredRepoPatterns));
+  const hits = searchPrs(author, opts.limit, repos).filter(
+    (hit) => !isIgnoredRepo(hit?.repository?.nameWithOwner ?? ``, ignoredRepoPatterns),
+  );
   if (hits.length === 0) {
     info(`>>> no open ${describeAudience(opts, author)} PRs found in ${scopeLabel}.`);
     if (opts.asJson) process.stdout.write(`[]\n`);

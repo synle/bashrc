@@ -222,9 +222,7 @@ export default Plugin.define({
                               <For each={parsePrTitleTokens(entry.title)}>
                                 {(token) =>
                                   token.type === "tag" ? (
-                                    <text fg={statusForeground[token.tone]}>
-                                      {token.displayValue}
-                                    </text>
+                                    <text fg={statusForeground[token.tone]}>{token.displayValue}</text>
                                   ) : (
                                     <text fg={foreground}>{token.value}</text>
                                   )

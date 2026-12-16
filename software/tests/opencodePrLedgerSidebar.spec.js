@@ -20,11 +20,20 @@ describe("OpenCode PR ledger sidebar model", () => {
     expect(() => splitPrListing(null)).toThrow("must be a string");
   });
 
+  it("leaves titles without a leading reason icon unchanged", () => {
+    expect(parsePrTitleTokens("Plain [draft]")).toEqual([{ type: "text", value: "Plain [draft]" }]);
+    expect(parsePrTitleTokens("")).toEqual([]);
+  });
+
   it("marks leading status tags by severity and leaves later title tags unchanged", () => {
     const title = String.fromCodePoint(0x1f680) + " [ci_failed] [pr_approved] [ci_wip] [automerged] [feature] Work [draft]";
     const tokens = parsePrTitleTokens(title);
-    expect(tokens.slice(1).filter((token) => token.type === "tag").map(({ value, tone }) => ({ value, tone })))
-      .toMatchInlineSnapshot(`
+    expect(
+      tokens
+        .slice(1)
+        .filter((token) => token.type === "tag")
+        .map(({ value, tone }) => ({ value, tone })),
+    ).toMatchInlineSnapshot(`
         [
           {
             "tone": "error",
