@@ -360,14 +360,9 @@ var tui_default = Plugin.define({
 		const [reviewOutput, setReviewOutput] = createSignal("");
 		const [babysitOutput, setBabysitOutput] = createSignal("");
 		const [message, setMessage] = createSignal("");
-		const [isLoadingActivity, setIsLoadingActivity] = createSignal(true);
 		const [activitySessions, setActivitySessions] = createSignal([]);
 		const [activityExpanded, setActivityExpanded] = createSignal(false);
 		const [activityShowAll, setActivityShowAll] = createSignal(false);
-		const [isLoadingPrLedger, setIsLoadingPrLedger] = createSignal(true);
-		const [isLoadingPrReview, setIsLoadingPrReview] = createSignal(true);
-		const [isLoadingPrBabysit, setIsLoadingPrBabysit] = createSignal(true);
-		const isLoading = () => isLoadingActivity() || isLoadingPrLedger() || isLoadingPrReview() || isLoadingPrBabysit();
 		const [ledgerExpanded, setLedgerExpanded] = createSignal(true);
 		const [ledgerScope, setLedgerScope] = createSignal({
 			pwd: "",
@@ -378,7 +373,7 @@ var tui_default = Plugin.define({
 		const [babysitExpanded, setBabysitExpanded] = createSignal(false);
 		const [babysitShowAll, setBabysitShowAll] = createSignal(false);
 		let disposed = false;
-		let refreshInFlight = false;
+		const refreshesInFlight = /* @__PURE__ */ new Set();
 		/** Resets both PR sections when the active repository scope changes. */
 		function resetPrViews() {
 			setReviewOutput("");
@@ -388,17 +383,35 @@ var tui_default = Plugin.define({
 			setBabysitExpanded(false);
 			setBabysitShowAll(false);
 		}
-		/** Skips overlapping refreshes without showing loading state after the first reads finish. */
-		async function refresh() {
-			if (refreshInFlight) return;
-			refreshInFlight = true;
+		/** Runs one panel refresh at a time while allowing other panels to refresh independently.
+		* @param {string} key Panel or workspace refresh identity.
+		* @param {() => Promise<void>} task Asynchronous panel read.
+		* @returns {Promise<void>} Resolves when the task finishes or an equivalent refresh is already active.
+		*/
+		async function refreshPanel(key, task) {
+			if (refreshesInFlight.has(key)) return;
+			refreshesInFlight.add(key);
 			try {
-				await refreshWorkspace();
+				await task();
 			} finally {
-				refreshInFlight = false;
+				refreshesInFlight.delete(key);
 			}
 		}
-		/** Refreshes the current workspace and starts its four independent data reads. */
+		/** Resolves the active workspace, falling back to the process folder when OpenCode has none.
+		* @returns {string} Active workspace path or current process folder.
+		*/
+		function currentDirectory() {
+			return (context.location ?? context.data.location.default())?.directory || process.cwd();
+		}
+		/** Refreshes all four panels without replacing their current content while reads run.
+		* @returns {Promise<void>} Resolves after all available panel reads finish.
+		*/
+		async function refresh() {
+			await refreshPanel("all", refreshWorkspace);
+		}
+		/** Refreshes the current workspace and starts its four independent data reads.
+		* @returns {Promise<void>} Resolves after the four panel reads finish.
+		*/
 		async function refreshWorkspace() {
 			const directory = (context.location ?? context.data.location.default())?.directory;
 			if (!directory) {
@@ -407,25 +420,30 @@ var tui_default = Plugin.define({
 					pwd: "unavailable",
 					registrations: []
 				});
-				if (isLoadingPrLedger()) setIsLoadingPrLedger(false);
-				if (isLoadingPrReview()) setIsLoadingPrReview(false);
-				if (isLoadingPrBabysit()) setIsLoadingPrBabysit(false);
-				await refreshActivitySessions(context.options, process.cwd());
+				await refreshPanel("activity", () => refreshActivitySessions(context.options, process.cwd()));
 				return;
 			}
 			const previousScope = ledgerScope();
-			const retainPrevious = previousScope.pwd === directory && previousScope.registrations.length > 0;
+			const retainPrevious = previousScope.pwd === directory;
 			if (!retainPrevious) resetPrViews();
 			setLedgerScope({
 				pwd: directory,
 				registrations: retainPrevious ? previousScope.registrations : []
 			});
 			await Promise.all([
-				refreshActivitySessions(context.options, directory),
-				refreshPrLedger(context.options, directory),
-				refreshPrListing(directory, "review", setReviewOutput, isLoadingPrReview, setIsLoadingPrReview),
-				refreshPrListing(directory, "babysit", setBabysitOutput, isLoadingPrBabysit, setIsLoadingPrBabysit)
+				refreshPanel("activity", () => refreshActivitySessions(context.options, directory)),
+				refreshPanel("ledger", () => refreshPrLedger(context.options, directory)),
+				refreshPanel("review", () => refreshPrListing(directory, "review", setReviewOutput)),
+				refreshPanel("babysit", () => refreshPrListing(directory, "babysit", setBabysitOutput))
 			]);
+		}
+		/** Starts one panel refresh from its local Refresh link.
+		* @param {string} key Panel refresh identity.
+		* @param {(directory: string) => Promise<void>} task Read operation for the active workspace.
+		* @returns {void} Starts the refresh without blocking UI rendering.
+		*/
+		function refreshCurrentPanel(key, task) {
+			refreshPanel(key, () => task(currentDirectory()));
 		}
 		/** Loads and filters repo/path rows by recent open-PR updates.
 		* @param {Object} options Plugin command configuration.
@@ -444,19 +462,15 @@ var tui_default = Plugin.define({
 				});
 			} catch {
 				if (!disposed) process.stderr.write("OpenCode PR Ledger refresh failed\n");
-			} finally {
-				if (isLoadingPrLedger()) setIsLoadingPrLedger(false);
 			}
 		}
-		/** Loads one PR workflow listing and clears its first-load indicator.
+		/** Loads one PR workflow listing without clearing the last successful output.
 		* @param {string} directory Active workspace path.
 		* @param {"review"|"babysit"} workflow Sidebar workflow name.
 		* @param {(value: string) => void} setOutput Setter for that workflow's output.
-		* @param {() => boolean} isLoading Whether this workflow still needs its first read.
-		* @param {(value: boolean) => void} setLoading Setter for that workflow's loading state.
 		* @returns {Promise<void>} Resolves after the workflow listing finishes.
 		*/
-		async function refreshPrListing(directory, workflow, setOutput, isLoading, setLoading) {
+		async function refreshPrListing(directory, workflow, setOutput) {
 			try {
 				const output = await readPrList(directory, workflow);
 				if (disposed) return;
@@ -464,8 +478,6 @@ var tui_default = Plugin.define({
 				setMessage("");
 			} catch {
 				if (!disposed) process.stderr.write(`OpenCode ${workflow} PR refresh failed\n`);
-			} finally {
-				if (isLoading()) setLoading(false);
 			}
 		}
 		/** Loads current activity sessions without making the sidebar a writer. */
@@ -475,8 +487,6 @@ var tui_default = Plugin.define({
 				if (!disposed) setActivitySessions(sessions);
 			} catch {
 				if (!disposed) process.stderr.write("OpenCode PR activity refresh failed\n");
-			} finally {
-				if (isLoadingActivity()) setIsLoadingActivity(false);
 			}
 		}
 		refresh();
@@ -485,10 +495,6 @@ var tui_default = Plugin.define({
 			append: "sidebar.content",
 			render: () => {
 				const mutedForeground = context.themeMode === "dark" ? "#333" : "#999";
-				if (isLoading()) return /* @__PURE__ */ jsx("text", {
-					fg: mutedForeground,
-					children: "Loading PR data…"
-				});
 				const currentReviewOutput = reviewOutput();
 				const currentBabysitOutput = babysitOutput();
 				const currentActivitySessions = activitySessions();
@@ -508,12 +514,19 @@ var tui_default = Plugin.define({
 				const ledgerLabel = (ledgerExpanded() ? "▼ " : "▶ ") + "PR Ledger";
 				const renderLedgerSection = () => /* @__PURE__ */ jsxs("box", {
 					flexDirection: "column",
-					children: [/* @__PURE__ */ jsx("box", {
-						onMouseDown: () => setLedgerExpanded((value) => !value),
-						children: /* @__PURE__ */ jsx("text", {
-							fg: headerForeground,
-							children: ledgerLabel
-						})
+					children: [/* @__PURE__ */ jsxs("box", {
+						flexDirection: "row",
+						children: [/* @__PURE__ */ jsx("box", {
+							onMouseDown: () => setLedgerExpanded((value) => !value),
+							children: /* @__PURE__ */ jsx("text", {
+								fg: headerForeground,
+								children: ledgerLabel
+							})
+						}), /* @__PURE__ */ jsx("text", {
+							fg: linkForeground,
+							onMouseDown: () => refreshCurrentPanel("ledger", (directory) => refreshPrLedger(context.options, directory)),
+							children: "♻ Refresh"
+						})]
 					}), ledgerExpanded() ? /* @__PURE__ */ jsx("box", {
 						flexDirection: "column",
 						children: /* @__PURE__ */ jsx(For, {
@@ -547,12 +560,19 @@ var tui_default = Plugin.define({
 					const label = (activityExpanded() ? "▼ " : "▶ ") + "Current PR Activity (" + currentActivitySessions.length + ")";
 					return /* @__PURE__ */ jsxs("box", {
 						flexDirection: "column",
-						children: [/* @__PURE__ */ jsx("box", {
-							onMouseDown: () => setActivityExpanded((value) => !value),
-							children: /* @__PURE__ */ jsx("text", {
-								fg: headerForeground,
-								children: label
-							})
+						children: [/* @__PURE__ */ jsxs("box", {
+							flexDirection: "row",
+							children: [/* @__PURE__ */ jsx("box", {
+								onMouseDown: () => setActivityExpanded((value) => !value),
+								children: /* @__PURE__ */ jsx("text", {
+									fg: headerForeground,
+									children: label
+								})
+							}), /* @__PURE__ */ jsx("text", {
+								fg: linkForeground,
+								onMouseDown: () => refreshCurrentPanel("activity", (directory) => refreshActivitySessions(context.options, directory)),
+								children: "♻ Refresh"
+							})]
 						}), activityExpanded() ? /* @__PURE__ */ jsx("box", {
 							flexDirection: "column",
 							children: /* @__PURE__ */ jsx(For, {
@@ -617,44 +637,59 @@ var tui_default = Plugin.define({
 						}) : null]
 					});
 				};
-				const renderSection = (title, listing, sectionExpanded, setSectionExpanded, showAll, setShowAll) => {
+				/** Renders one PR workflow panel with inline rows and a local refresh action.
+				* @param {string} title Visible panel title.
+				* @param {string} listing CLI-rendered PR listing.
+				* @param {boolean} sectionExpanded Whether PR rows are visible.
+				* @param {(value: boolean | ((current: boolean) => boolean)) => void} setSectionExpanded Expanded-state setter.
+				* @param {boolean} showAll Whether to show every PR row.
+				* @param {(value: boolean | ((current: boolean) => boolean)) => void} setShowAll Visibility setter.
+				* @param {"review"|"babysit"} workflow Panel refresh identity.
+				* @param {(value: string) => void} setOutput Listing setter.
+				* @returns {import("solid-js").JSX.Element} Rendered panel.
+				*/
+				const renderSection = (title, listing, sectionExpanded, setSectionExpanded, showAll, setShowAll, workflow, setOutput) => {
 					const entries = splitPrListing(listing).map(parsePrListingEntry);
 					const hasMore = entries.length > MAX_VISIBLE_PRS;
 					const visibleEntries = showAll ? entries : entries.slice(0, MAX_VISIBLE_PRS);
 					const label = (sectionExpanded ? "▼ " : "▶ ") + title + " (" + entries.length + " PR" + (entries.length === 1 ? "" : "s") + ")";
 					return /* @__PURE__ */ jsxs("box", {
 						flexDirection: "column",
-						children: [/* @__PURE__ */ jsx("box", {
-							onMouseDown: () => setSectionExpanded((value) => !value),
-							children: /* @__PURE__ */ jsx("text", {
-								fg: headerForeground,
-								children: label
-							})
+						children: [/* @__PURE__ */ jsxs("box", {
+							flexDirection: "row",
+							children: [/* @__PURE__ */ jsx("box", {
+								onMouseDown: () => setSectionExpanded((value) => !value),
+								children: /* @__PURE__ */ jsx("text", {
+									fg: headerForeground,
+									children: label
+								})
+							}), /* @__PURE__ */ jsx("text", {
+								fg: linkForeground,
+								onMouseDown: () => refreshCurrentPanel(workflow, (directory) => refreshPrListing(directory, workflow, setOutput)),
+								children: "♻ Refresh"
+							})]
 						}), sectionExpanded ? /* @__PURE__ */ jsxs("box", {
 							flexDirection: "column",
 							children: [visibleEntries.length > 0 ? /* @__PURE__ */ jsx(For, {
 								each: visibleEntries,
 								children: (entry, index) => /* @__PURE__ */ jsxs(Fragment, { children: [index() > 0 ? /* @__PURE__ */ jsx("text", {
-									fg: foreground,
-									children: " "
+									fg: mutedForeground,
+									children: " | "
 								}) : null, /* @__PURE__ */ jsxs("box", {
-									flexDirection: "column",
-									children: [/* @__PURE__ */ jsx("box", {
-										flexDirection: "row",
-										children: /* @__PURE__ */ jsx(For, {
-											each: parsePrTitleTokens(entry.title),
-											children: (token) => token.type === "tag" ? /* @__PURE__ */ jsx("text", {
-												fg: statusForeground[token.tone],
-												children: token.displayValue
-											}) : /* @__PURE__ */ jsx("text", {
-												fg: foreground,
-												children: token.value
-											})
+									flexDirection: "row",
+									children: [/* @__PURE__ */ jsx(For, {
+										each: parsePrTitleTokens(entry.title),
+										children: (token) => token.type === "tag" ? /* @__PURE__ */ jsx("text", {
+											fg: statusForeground[token.tone],
+											children: token.displayValue
+										}) : /* @__PURE__ */ jsx("text", {
+											fg: foreground,
+											children: token.value
 										})
 									}), entry.url ? /* @__PURE__ */ jsx("text", {
 										fg: linkForeground,
 										onMouseDown: () => openHostTarget(entry.url, "url", () => setMessage("Could not open pull request")),
-										children: trimBeforeSlash(entry.linkLabel)
+										children: " " + trimBeforeSlash(entry.linkLabel)
 									}) : null]
 								})] })
 							}) : null, hasMore ? /* @__PURE__ */ jsx("text", {
@@ -668,7 +703,12 @@ var tui_default = Plugin.define({
 				return /* @__PURE__ */ jsxs("box", {
 					flexDirection: "column",
 					children: [
-						currentActivitySessions.length > 0 ? renderActivitySection() : null,
+						/* @__PURE__ */ jsx("text", {
+							fg: linkForeground,
+							onMouseDown: () => void refresh(),
+							children: "Refresh PR Ledger"
+						}),
+						renderActivitySection(),
 						renderLedgerSection(),
 						currentMessage ? /* @__PURE__ */ jsx("text", {
 							fg: foreground,
@@ -676,7 +716,7 @@ var tui_default = Plugin.define({
 						}) : null,
 						/* @__PURE__ */ jsxs("box", {
 							flexDirection: "column",
-							children: [renderSection("PR Review", currentReviewOutput, reviewExpanded(), setReviewExpanded, reviewShowAll(), setReviewShowAll), renderSection("PR Babysit", currentBabysitOutput, babysitExpanded(), setBabysitExpanded, babysitShowAll(), setBabysitShowAll)]
+							children: [renderSection("PR Review", currentReviewOutput, reviewExpanded(), setReviewExpanded, reviewShowAll(), setReviewShowAll, "review", setReviewOutput), renderSection("PR Babysit", currentBabysitOutput, babysitExpanded(), setBabysitExpanded, babysitShowAll(), setBabysitShowAll, "babysit", setBabysitOutput)]
 						})
 					]
 				});
