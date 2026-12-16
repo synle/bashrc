@@ -6,6 +6,8 @@ import { expandSourceMarkers, getIndexFunction } from "./setup.js";
 
 /** Repository-owned shared deployment source. */
 export const COMMON_PATH = "software/scripts/advanced/llm/llm-common.js";
+/** Shared retry policy source consumed by managed client setup scripts. */
+const RETRY_POLICY_PATH = "software/scripts/advanced/llm/_common/retry-policy.common.js";
 
 /**
  * Loads real deployment helpers against a private home without running installers.
@@ -36,6 +38,7 @@ export function loadWorkInstructions(home, filesystem = fs) {
   };
   vm.createContext(sandbox);
   vm.runInContext(expandSourceMarkers(fs.readFileSync(COMMON_PATH, "utf8")), sandbox, { filename: COMMON_PATH });
+  vm.runInContext(expandSourceMarkers(fs.readFileSync(RETRY_POLICY_PATH, "utf8")), sandbox, { filename: RETRY_POLICY_PATH });
   return sandbox;
 }
 

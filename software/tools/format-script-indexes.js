@@ -9,10 +9,8 @@
  * generator that derives the list differently silently rewrites the config, and
  * the next `make format` flips it back.
  *
- * Test files are excluded wholesale: specs, the vitest sandbox harness, and the
- * smoke-test setup are none of them runnable scripts, so listing them only pads
- * the file fetched during bootstrap and pollutes the webapp picker with entries
- * that do nothing when selected.
+ * Test files and non-discoverable helpers are excluded: none are runnable scripts,
+ * so listing them only pads the bootstrap fallback and pollutes the webapp picker.
  */
 const fs = require("fs");
 const path = require("path");
@@ -28,6 +26,8 @@ const EXCLUDE_DIRS = new Set(["node_modules", ".build", "types", "tests"]);
 
 /** Only runnable script types belong in the index. */
 const INCLUDE_EXTS = new Set([".js", ".sh"]);
+/** File suffixes reserved for helpers or on-demand scripts, not direct selection. */
+const EXCLUDE_SUFFIXES = [".common.js", ".standalone.js"];
 
 /**
  * True for test specs (`*.spec.js`), which are not runnable scripts.
@@ -54,6 +54,7 @@ function walk(folder, results) {
       continue;
     }
     if (!INCLUDE_EXTS.has(path.extname(entry.name))) continue;
+    if (EXCLUDE_SUFFIXES.some((suffix) => entry.name.endsWith(suffix))) continue;
     if (isSpecFile(entry.name)) continue;
     results.push(entryPath);
   }
