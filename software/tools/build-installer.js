@@ -38,9 +38,9 @@ const OUTPUT_PATH = path.join(OUTPUT_DIR, "install-bashrc.sh");
 /**
  * Files and folders bundled into the installer payload, relative to REPO_ROOT.
  * Keep minimal: only what run.sh + index.js + the script runner actually read at
- * install time. Generated command and plugin bundles are built by `build_tool_bundles`
- * and listed explicitly below. Only the approved Decky ZIP folder is bundled from assets/;
- * other binary assets continue to use their existing runtime download paths.
+ * install time. Generated tool bundles stay outside this installer and build separately
+ * for local setup. Only the approved Decky ZIP folder is bundled from assets/; other
+ * binary assets continue to use their existing runtime download paths.
  */
 const FILES_TO_BUNDLE = [
   "run",
@@ -50,10 +50,6 @@ const FILES_TO_BUNDLE = [
   "software/bootstrap",
   "software/scripts",
   "software/metadata",
-  ".build/pr-list.js",
-  ".build/pr-ledger.js",
-  ".build/pr-ledger-opencode-plugin.mjs",
-  ".build/pr-ledger-opencode-plugin.package.json",
   "assets/steamos/decky_loader_plugins",
   "theme/sy", // Active sources are required by local/offline consumers; reference archives are not bundled.
 ];

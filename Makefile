@@ -176,11 +176,11 @@ build_tool_bundles:
 
 # Build the self-extracting single-file installer (.build/install-bashrc.sh).
 # Bundles run + run.sh + software/{index.js,common.js,bootstrap,scripts,metadata}
-# and generated tool payloads into one bash script with a base64-encoded tarball payload. CI mirrors
+# into one bash script with a base64-encoded tarball payload. CI mirrors
 # the output to the binary-cache rolling release as
 # bashrc-installer__install-bashrc.sh — end users can curl|bash a single URL
 # with zero raw.githubusercontent.com fetches at runtime.
-build_installer: build_tool_bundles
+build_installer:
 	node software/tools/build-installer.js
 
 # Build the single-file, offline text-server (.build/_text-server/text-server): the Node
@@ -262,6 +262,7 @@ resetTestSnapshots:
 # (software/tools/check-dryrun-results.js), not on grepping log text.
 # Temp roots mirror run.sh `_resolve_temp_root` (/tmp, else mktemp parent, else $HOME/tmp) + synle/bashrc.
 test_dryrun:
+	# shellcheck disable=SC2034 # Make's escaped variable references hide the later reads from ShellCheck.
 	dryrun_log=$$(mktemp -t bashrc_dryrun_test.XXXXXX)
 	dryrun_start_ms=$$(node -e 'process.stdout.write(String(Date.now()))')
 	./run --dryrun --setup 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tee "$${dryrun_log}"
