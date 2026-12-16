@@ -2,7 +2,7 @@
 
 ## Scope and deadline
 
-Argument: `$ARGUMENTS` accepts one or more explicit PR references and the optional `parallel=on|off` token. Parallel mode defaults to `on`. Remove the token before resolving PR references, and reject duplicate or invalid values before any PR mutation. With no references, use the current branch's PR. Follow **Explicit PR lists** in the shared PR workflow. Verify ownership and publication authority before modifying any PR. Skip closed, merged, and placeholder-draft PRs.
+Argument: `$ARGUMENTS` accepts optional explicit PR references, optional `scope=<context-file>` and trailing `condition=<text>` values, and the optional `parallel=on|off` token. Parallel mode defaults to `on`. Parse controls before resolving references; reject empty, duplicate, or invalid values before any PR mutation. Follow **Explicit PR lists** for each combination. Verify ownership and publication authority before modifying any PR. Skip closed, merged, and placeholder-draft PRs.
 
 At invocation start, follow `instructions-pr-workflow.md` → **PR watch loop**. Record and propagate its single absolute deadline. Pushes, retries, and moving between PRs never reset it.
 

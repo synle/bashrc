@@ -1,6 +1,6 @@
 [Sy] Review other authors' pull requests through the shared PR watch loop. Review the current head even when approval is blocked. Post only material changes.
 
-Argument: `$ARGUMENTS` accepts one or more explicit PR references and the optional `parallel=on|off` token. Parallel mode defaults to `on`. Remove the token before resolving PR references, and reject duplicate or invalid values before any PR mutation. With no references, use the current branch's PR. Follow **Explicit PR lists** in the shared PR workflow. Keep the parent in the foreground. Preserve the existing dry-run aliases and approval rules.
+Argument: `$ARGUMENTS` accepts optional explicit PR references, optional `scope=<context-file>` and trailing `condition=<text>` values, and the optional `parallel=on|off` token. Parallel mode defaults to `on`. Parse controls before resolving references; reject empty, duplicate, or invalid values before any PR mutation. Follow **Explicit PR lists** for each combination. Keep the parent in the foreground. Preserve the existing dry-run aliases and approval rules.
 
 ## PR ledger
 
@@ -22,11 +22,9 @@ Each worker returns a concise checkpoint and terminal brief for its PR. Include 
 
 1. **Determine which PR to review:**
    - If `$ARGUMENTS` supplies PR URLs or references, resolve the explicit list before reviewing.
-   - If `$ARGUMENTS` is empty, detect from the current working directory:
-     - `git remote get-url origin` → resolve the authoritative `<owner>/<repo>` (see Repo Identification).
-     - `git branch --show-current` → current branch.
-     - `gh pr view --json number,title,url,headRefName,baseRefName` → find the PR for the current branch.
-     - If no PR exists for the current branch, tell the user and stop.
+   - If no explicit PR references are supplied and both `condition=<text>` and `scope=<context-file>` are present, read the scope's repository inventory and discover candidates with the `sy-pr-list` skill. Use `pr_list_other_open --json` with every listed repository, then apply the condition and normal review eligibility rules.
+   - If explicit PR references are supplied, keep that list fixed. Apply any condition only to those references.
+   - If no references are supplied without both condition and scope, use the current branch's PR. Resolve its repository from `git remote get-url origin`, then use `gh pr view --json number,title,url,headRefName,baseRefName`. If no current-branch PR exists, tell the user and stop.
 
 2. **Announce:** Repo + PR number + title + URL + author.
 
