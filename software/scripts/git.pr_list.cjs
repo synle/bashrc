@@ -12,10 +12,12 @@
  *
  * WHAT IT DOES
  *   1. Resolves which repos to look at (see SCOPE below).
- *   2. `gh search prs --author=<me> --state=open` to find open PRs.
- *   3. One GraphQL query per PR to enrich it (three at a time).
- *   4. Classifies each PR into a group + a 🔴/🟡/🟢 signal.
- *   5. Prints them oldest-first with WIP entries last and placeholder drafts after WIP,
+ *   2. Reuses complete account-scoped results cached for 60 seconds.
+ *   3. Searches with `gh search prs --author=<me> --state=open` when the cache is stale.
+ *   4. Enriches each result with one GraphQL query (three at a time).
+ *   5. Falls back to cached results up to 30 days old when GitHub rate-limits a request.
+ *   6. Classifies each PR into a group + a 🔴/🟡/🟢 signal.
+ *   7. Prints them oldest-first with WIP entries last and placeholder drafts after WIP,
  *      optionally filtered and colored.
  *
  * SCOPE (mutually exclusive, in priority order)
@@ -86,6 +88,7 @@
  */
 
 const { execSync, spawn, spawnSync } = require("child_process");
+const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -93,6 +96,15 @@ const statusHelperPath = fs.existsSync(path.join(__dirname, "pr-ledger-status.cj
   ? path.join(__dirname, "pr-ledger-status.cjs")
   : path.join(__dirname, "advanced/llm/opencode/pr-ledger-sidebar/status.cjs");
 const sharedStatus = require(statusHelperPath);
+
+/** Maximum age for a normal cache hit. */
+const PR_LIST_CACHE_TTL_MS = 60 * 1000;
+/** Maximum age of cached data eligible for rate-limit fallback. */
+const PR_LIST_CACHE_MAX_STALE_MS = 30 * 24 * 60 * 60 * 1000;
+/** Cache schema version; bump when the stored row contract changes. */
+const PR_LIST_CACHE_VERSION = 1;
+/** Cache root; tests can override it without touching the user's cache. */
+const PR_LIST_CACHE_DIR = process.env.BASHRC_PR_LIST_CACHE_DIR || path.join(os.tmpdir(), `synle_pr_list`);
 
 // ---------------------------------------------------------------------------
 // Small logging helpers. STDOUT is reserved for PR data (so it can be piped);
@@ -854,6 +866,92 @@ function normalizeWipTitle(title) {
 }
 
 // ---------------------------------------------------------------------------
+// Local result cache.
+// ---------------------------------------------------------------------------
+
+/**
+ * Build a stable, account- and query-specific cache path.
+ * @param {Options} opts Listing options that affect the GitHub query.
+ * @param {string} author Resolved GitHub author qualifier.
+ * @param {string[]} repos Resolved and non-ignored repository slugs.
+ * @param {string[]} ignoredRepoPatterns Current repo-ignore patterns.
+ * @param {string} login Authenticated GitHub login.
+ * @returns {string} Cache file path.
+ */
+function cachePathFor(opts, author, repos, ignoredRepoPatterns, login) {
+  const identity = JSON.stringify({
+    version: PR_LIST_CACHE_VERSION,
+    host: process.env.GH_HOST || `github.com`,
+    login,
+    author,
+    limit: opts.limit,
+    repos,
+    ignoredRepoPatterns: [...ignoredRepoPatterns].sort(),
+    activity: opts.activity,
+  });
+  const key = crypto.createHash(`sha256`).update(identity).digest(`hex`);
+  return path.join(PR_LIST_CACHE_DIR, `${key}.json`);
+}
+
+/**
+ * Read one valid cached listing, if present.
+ * @param {string} file Cache file path.
+ * @returns {{fetchedAt:number, rows:Row[], unreadable:number}|null} Cached entry or null.
+ */
+function readCachedListing(file) {
+  try {
+    const entry = JSON.parse(fs.readFileSync(file, `utf8`));
+    if (
+      entry.version !== PR_LIST_CACHE_VERSION ||
+      !Number.isFinite(entry.fetchedAt) ||
+      !Array.isArray(entry.rows) ||
+      !Number.isInteger(entry.unreadable) ||
+      entry.unreadable !== 0
+    )
+      return null;
+    return entry;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Persist a complete listing atomically with owner-only permissions.
+ * Cache failures do not block a live GitHub listing.
+ * @param {string} file Cache file path.
+ * @param {Row[]} rows Fully enriched PR rows.
+ * @returns {void}
+ */
+function writeCachedListing(file, rows) {
+  const temporary = `${file}.${process.pid}.${crypto.randomBytes(6).toString(`hex`)}.tmp`;
+  try {
+    fs.mkdirSync(PR_LIST_CACHE_DIR, { recursive: true, mode: 0o700 });
+    fs.chmodSync(PR_LIST_CACHE_DIR, 0o700);
+    fs.writeFileSync(temporary, JSON.stringify({ version: PR_LIST_CACHE_VERSION, fetchedAt: Date.now(), unreadable: 0, rows }), {
+      mode: 0o600,
+    });
+    fs.renameSync(temporary, file);
+    fs.chmodSync(file, 0o600);
+  } catch (error) {
+    try {
+      fs.rmSync(temporary, { force: true });
+    } catch (cleanupError) {
+      info(`>>> WARNING: could not remove temporary PR cache file: ${cleanupError.message}`);
+    }
+    info(`>>> WARNING: could not write local PR cache: ${error.message}`);
+  }
+}
+
+/**
+ * Recognize GitHub primary and secondary rate-limit responses.
+ * @param {string} message Process error text.
+ * @returns {boolean} Whether GitHub reported a rate limit.
+ */
+function isRateLimitError(message) {
+  return /rate limit|secondary rate|abuse detection/i.test(message);
+}
+
+// ---------------------------------------------------------------------------
 // gh calls.
 // ---------------------------------------------------------------------------
 
@@ -877,15 +975,14 @@ let cachedLogin = null;
 /**
  * Resolve the authenticated user's login.
  *
- * Only needed once the listing can contain other people: to drop your own rows
- * under `--me=0`, and to render `ME` instead of your own handle.
+ * Identifies the active account for private cache isolation and for filtering mixed-author listings.
  * @returns {string} The login, or `` when gh cannot answer.
  */
 function myLogin() {
   if (cachedLogin !== null) return cachedLogin;
   const res = spawnSync(`gh`, [`api`, `user`, `--jq`, `.login`], { encoding: `utf-8` });
   cachedLogin = res.status === 0 ? String(res.stdout || ``).trim() : ``;
-  if (!cachedLogin) info(`>>> WARNING: could not resolve your GitHub login; your own PRs cannot be told apart.`);
+  if (!cachedLogin) info(`>>> WARNING: could not resolve GitHub login; account-specific PR caching is disabled.`);
   return cachedLogin;
 }
 
@@ -904,7 +1001,12 @@ function searchPrs(author, limit, repos) {
     [`search`, `prs`, ...authorFlags, `--state=open`, `--limit=${limit}`, ...repoFlags, `--json`, `number,repository,url`],
     { encoding: `utf-8` },
   );
-  if (res.status !== 0) die(`GitHub search failed:\n${res.stderr || ``}`);
+  if (res.status !== 0) {
+    const message = res.stderr || `gh search prs exited with status ${res.status}`;
+    const error = new Error(`GitHub search failed:\n${message}`);
+    error.rateLimited = isRateLimitError(message);
+    throw error;
+  }
   try {
     return JSON.parse(res.stdout);
   } catch {
@@ -916,7 +1018,7 @@ function searchPrs(author, limit, repos) {
  * Enrich one search hit with a per-PR GraphQL query.
  * @param {{number:number, repository:{nameWithOwner:string}}} pr
  * @param {boolean} [includeActivity=false] Whether to request optional activity fields.
- * @returns {Promise<string|null>} Raw JSON, or null when GitHub rejects the request.
+ * @returns {Promise<{raw:string|null, error:string}>} Raw JSON or diagnostic text.
  */
 function queryPr(pr, includeActivity = false) {
   const [owner, repo] = pr.repository.nameWithOwner.split(`/`);
@@ -935,14 +1037,20 @@ function queryPr(pr, includeActivity = false) {
         `-f`,
         `query=${includeActivity ? ACTIVITY_QUERY : PR_QUERY}`,
       ],
-      { stdio: [`ignore`, `pipe`, `ignore`] },
+      { stdio: [`ignore`, `pipe`, `pipe`] },
     );
     let stdout = ``;
+    let stderr = ``;
     child.stdout.on(`data`, (chunk) => {
       stdout += chunk;
     });
-    child.on(`error`, () => resolve(null));
-    child.on(`close`, (status) => resolve(status === 0 ? stdout : null));
+    child.stderr.on(`data`, (chunk) => {
+      stderr += chunk;
+    });
+    child.on(`error`, (error) => resolve({ raw: null, error: error.message }));
+    child.on(`close`, (status) =>
+      resolve(status === 0 ? { raw: stdout, error: `` } : { raw: null, error: stderr || `gh api graphql exited with status ${status}` }),
+    );
   });
 }
 
@@ -950,26 +1058,29 @@ function queryPr(pr, includeActivity = false) {
  * Enrich search hits with bounded GraphQL queries, reporting progress to stderr every ten completions.
  * @param {Array<{number:number, repository:{nameWithOwner:string}}>} hits
  * @param {boolean} [includeActivity=false] Whether to request optional activity fields.
- * @returns {Promise<{rows: Row[], unreadable: number}>}
+ * @returns {Promise<{rows: Row[], unreadable: number, rateLimitError:string}>}
  */
 async function enrich(hits, includeActivity = false) {
   const rows = Array.from({ length: hits.length });
   let unreadable = 0;
   let nextIndex = 0;
   let completed = 0;
+  let rateLimitError = ``;
 
   const worker = async () => {
-    while (nextIndex < hits.length) {
+    while (nextIndex < hits.length && !rateLimitError) {
       const index = nextIndex;
       nextIndex += 1;
-      const raw = await queryPr(hits[index], includeActivity);
+      const result = await queryPr(hits[index], includeActivity);
       let row = null;
-      if (raw !== null) {
+      if (result.raw !== null) {
         try {
-          row = classify(JSON.parse(raw), includeActivity);
+          row = classify(JSON.parse(result.raw), includeActivity);
         } catch {
           row = null;
         }
+      } else if (isRateLimitError(result.error)) {
+        rateLimitError = result.error;
       }
       if (row) rows[index] = row;
       else unreadable += 1;
@@ -982,7 +1093,7 @@ async function enrich(hits, includeActivity = false) {
   await Promise.all(Array.from({ length: workerCount }, worker));
 
   if (hits.length > 0) process.stderr.write(`\r\x1b[K`); // clear the progress line
-  return { rows: rows.filter(Boolean), unreadable };
+  return { rows: rows.filter(Boolean), unreadable, rateLimitError };
 }
 
 // ---------------------------------------------------------------------------
@@ -1119,8 +1230,8 @@ function describeAudience(opts, author) {
 // ---------------------------------------------------------------------------
 
 /**
- * Resolve CLI scope, query pull requests, and render human or machine output.
- * Writes PR data to stdout and diagnostics to stderr; queries GitHub through gh.
+ * Resolve CLI scope, use fresh cached results when available, and render PR data.
+ * Uses stale account-scoped cache after GitHub rate limits; diagnostics go to STDERR.
  * @returns {Promise<void>} Resolves after rendering or an empty result.
  * @throws {Error} If an unhandled query, filesystem, or process operation fails.
  */
@@ -1172,21 +1283,66 @@ async function main() {
   infoBlock(scanLines, { trailingBlankLine: true });
   info(LINE_BREAK_EQUAL);
 
-  const hits = searchPrs(author, opts.limit, repos).filter(
-    (hit) => !isIgnoredRepo(hit?.repository?.nameWithOwner ?? ``, ignoredRepoPatterns),
-  );
-  if (hits.length === 0) {
+  // Resolve the account before cache lookup so switching GitHub users cannot reuse
+  // another account's private PR inventory.
+  const me = myLogin();
+  if (!me && opts.mine !== true) info(`>>> WARNING: your own PRs cannot be identified in this listing.`);
+  const cacheFile = me ? cachePathFor(opts, author, repos, ignoredRepoPatterns, me) : null;
+  const cached = cacheFile ? readCachedListing(cacheFile) : null;
+  const cacheAge = cached ? Date.now() - cached.fetchedAt : Infinity;
+  let rows;
+  let unreadable = 0;
+  let usedCache = false;
+
+  if (cached && cacheAge >= 0 && cacheAge < PR_LIST_CACHE_TTL_MS) {
+    rows = cached.rows;
+    unreadable = cached.unreadable;
+    usedCache = true;
+    info(`>>> using PR cache (${Math.floor(cacheAge / 1000)}s old).`);
+  } else {
+    try {
+      const hits = searchPrs(author, opts.limit, repos).filter(
+        (hit) => !isIgnoredRepo(hit?.repository?.nameWithOwner ?? ``, ignoredRepoPatterns),
+      );
+      if (hits.length >= opts.limit) info(`>>> WARNING: hit --limit=${opts.limit}; results may be truncated.`);
+
+      const result = await enrich(hits, opts.activity);
+      if (result.rateLimitError) {
+        const fallback = cached && cacheAge >= 0 && cacheAge <= PR_LIST_CACHE_MAX_STALE_MS ? cached : null;
+        if (!fallback) die(`GitHub rate limit reached and no usable cached listing exists:\n${result.rateLimitError}`);
+        rows = fallback.rows;
+        unreadable = fallback.unreadable;
+        usedCache = true;
+        info(`>>> WARNING: GitHub rate limit reached; using cached PR data (${Math.floor(cacheAge / 60000)}m old).`);
+      } else {
+        rows = result.rows;
+        unreadable = result.unreadable;
+        if (cacheFile && unreadable === 0) writeCachedListing(cacheFile, rows);
+      }
+
+      if (hits.length === 0 && !usedCache) {
+        info(`>>> no open ${describeAudience(opts, author)} PRs found in ${scopeLabel}.`);
+        if (opts.asJson) process.stdout.write(`[]\n`);
+        return;
+      }
+    } catch (error) {
+      const fallback = error.rateLimited && cached && cacheAge >= 0 && cacheAge <= PR_LIST_CACHE_MAX_STALE_MS ? cached : null;
+      if (!fallback) die(error.message);
+      rows = fallback.rows;
+      unreadable = fallback.unreadable;
+      usedCache = true;
+      info(`>>> WARNING: GitHub rate limit reached; using cached PR data (${Math.floor(cacheAge / 60000)}m old).`);
+    }
+  }
+
+  if (rows.length === 0 && unreadable === 0) {
     info(`>>> no open ${describeAudience(opts, author)} PRs found in ${scopeLabel}.`);
     if (opts.asJson) process.stdout.write(`[]\n`);
     return;
   }
-  if (hits.length >= opts.limit) info(`>>> WARNING: hit --limit=${opts.limit}; results may be truncated.`);
-
-  const { rows, unreadable } = await enrich(hits, opts.activity);
 
   // `--me=0` is "everyone but me": GitHub search has no not-author qualifier, so the
   // exclusion happens here, against the login gh reports for the current token.
-  const me = opts.mine === true ? `` : myLogin();
   const mine = opts.mine === false && me ? rows.filter((r) => r.author === me).length : 0;
   const audience = opts.mine === false && me ? rows.filter((r) => r.author !== me) : rows;
 

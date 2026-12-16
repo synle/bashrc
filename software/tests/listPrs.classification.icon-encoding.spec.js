@@ -154,6 +154,7 @@ function runCli(argv = [], prs = [], opts = {}) {
           ...process.env,
           NO_COLOR: "1",
           PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+          BASHRC_PR_LIST_CACHE_DIR: path.join(work, "cache"),
           FAKE_GH_LOG: ghLog,
           FAKE_GH_SEARCH_JSON: searchFile,
           FAKE_GH_PR_DIR: prFolder,
