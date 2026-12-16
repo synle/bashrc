@@ -25,6 +25,7 @@
  */
 
 // SOURCE software/scripts/advanced/llm/llm-common.js
+// SOURCE software/scripts/advanced/llm/_common/retry-policy.common.js
 // SOURCE software/scripts/advanced/editor.common.js
 // SOURCE software/scripts/advanced/llm/mcp/localhost-service-gateway.install.common.js
 
@@ -50,7 +51,7 @@ const OPENCODE_SMALL_MODEL = "github-copilot/gpt-5.5";
  * Recovery settings explicitly passed to the OpenCode 2 auto-resume plugin.
  * @type {{ chunkTimeoutMs: number, maxRetries: number }}
  */
-const OPENCODE_AUTO_RESUME_OPTIONS = { chunkTimeoutMs: 180000, maxRetries: 3 };
+const OPENCODE_AUTO_RESUME_OPTIONS = { chunkTimeoutMs: 180000, maxRetries: LLM_RETRY_POLICY.maxRetries };
 
 /**
  * Tokens held back from the context window so compaction has room to run.
@@ -850,6 +851,39 @@ export default Plugin.define({
 }
 
 /**
+ * Deploys a local OpenCode plugin that retries bounded provider HTTP 499 failures.
+ * @returns {Promise<string>} The deployed plugin folder.
+ */
+async function _doOpencodeRetryPluginWork() {
+  const pluginFolder = path.join(getLLMConfigHome(), ".config/opencode/plugins/sy-499-retry");
+  const targetPath = path.join(pluginFolder, "index.ts");
+  const content = `import { Plugin } from "@opencode/plugin";
+
+/** Retries explicit provider HTTP 499 failures with bounded shared backoff. */
+const LLM_RETRY_POLICY = Object.freeze(${JSON.stringify(LLM_RETRY_POLICY)});
+const getRetryDelayMs = ${getLLMRetryDelayMs.toString()};
+
+export default Plugin.define({
+  id: "sy-499-retry",
+  async setup(ctx) {
+    await ctx.session.hook("retry", (event) => {
+      if (event.error.status !== 499) return;
+      const retryNumber = event.attempt - 1;
+      if (!Number.isSafeInteger(retryNumber) || retryNumber < 1 || retryNumber > LLM_RETRY_POLICY.maxRetries) {
+        event.decision = { retry: false };
+        return;
+      }
+      event.decision = { retry: true, delay: getRetryDelayMs(retryNumber) };
+    });
+  },
+});
+`;
+  await mkdir(pluginFolder);
+  await writeText(targetPath, content);
+  return pluginFolder;
+}
+
+/**
  * Deploys the OpenCode sidebar from local bundles or repository raw-file content.
  * Removes prior source modules only when their markers prove Sy ownership.
  * @returns {Promise<string>} The deployed plugin folder.
@@ -985,9 +1019,11 @@ async function doWork() {
   const autoResumeVersion = /^(?:opencode\s+)?v?2\.(\d+)\.(\d+)/i.exec(version.trim());
   const supportsAutoResume = autoResumeVersion !== null && (Number(autoResumeVersion[1]) > 0 || Number(autoResumeVersion[2]) >= 5);
   if (supportsAutoResume) {
+    const retryPluginFolder = await _doOpencodeRetryPluginWork();
+    managedConfig.plugins.push(retryPluginFolder);
     managedConfig.plugins.push({ package: "opencode-auto-resume", options: OPENCODE_AUTO_RESUME_OPTIONS });
   } else {
-    log(">> opencode: skipping opencode-auto-resume; OpenCode 2.0.5+ is required");
+    log(">> opencode: skipping retry recovery plugins; OpenCode 2.0.5+ is required");
   }
   await deploySharedMcpServers(targetPath, managedConfig, "opencode", "opencode");
   log(">> opencode config written:", targetPath);

@@ -30,11 +30,31 @@ describe("Claude managed model selection", () => {
     expect(JSON.parse(firstRun).model).toMatchInlineSnapshot(`"claude-opus-4-7"`);
     expect(JSON.parse(firstRun).env).toMatchInlineSnapshot(`
       {
+        "CLAUDE_CODE_MAX_RETRIES": "5",
+        "CLAUDE_CODE_OVERLOADED_RETRY_BASE_DELAY_MS": "2000",
+        "CLAUDE_CODE_OVERLOADED_RETRY_MAX_DELAY_MS": "32000",
         "USER_SETTING": "kept",
       }
     `);
     await getIndexFunction("_doSettingsWork")("/mock/home/.claude");
     expect(fileSystem["/mock/home/.claude/settings.json"]).toBe(firstRun);
+  });
+
+  it("sets retry limits while preserving explicit retry and unrelated environment values", async () => {
+    fileSystem["/mock/home/.claude/settings.json"] = JSON.stringify({
+      env: { CLAUDE_CODE_MAX_RETRIES: "2", USER_SETTING: "kept" },
+    });
+
+    await getIndexFunction("_doSettingsWork")("/mock/home/.claude");
+
+    expect(JSON.parse(fileSystem["/mock/home/.claude/settings.json"]).env).toMatchInlineSnapshot(`
+      {
+        "CLAUDE_CODE_MAX_RETRIES": "2",
+        "CLAUDE_CODE_OVERLOADED_RETRY_BASE_DELAY_MS": "2000",
+        "CLAUDE_CODE_OVERLOADED_RETRY_MAX_DELAY_MS": "32000",
+        "USER_SETTING": "kept",
+      }
+    `);
   });
 
   it.each(["sonnet", "claude-sonnet-4-6[1m]", "claude-opus-4-7", ""])("preserves an explicit user model %j", async (model) => {
@@ -87,15 +107,20 @@ describe("Other clients retain native or user-owned context metadata", () => {
     expect(config.agents.review).not.toHaveProperty("model");
   });
 
-  it("leaves Gemini model configuration unchanged through settings writes", async () => {
-    fileSystem["/mock/home/.gemini/settings.json"] = JSON.stringify({ model: { name: "user-model", maxSessionTurns: 0 } });
+  it("sets Gemini's total attempt limit while preserving user retry and other general settings", async () => {
+    fileSystem["/mock/home/.gemini/settings.json"] = JSON.stringify({ general: { maxAttempts: 4, preferredEditor: "vim" } });
 
     await getIndexFunction("_doGeminiSettingsWork")("/mock/home/.gemini");
 
-    expect(JSON.parse(fileSystem["/mock/home/.gemini/settings.json"]).model).toMatchInlineSnapshot(`
+    expect(JSON.parse(fileSystem["/mock/home/.gemini/settings.json"]).general).toMatchInlineSnapshot(`
       {
-        "maxSessionTurns": 0,
-        "name": "user-model",
+        "enableAutoUpdate": false,
+        "maxAttempts": 4,
+        "preferredEditor": "vim",
+        "sessionRetention": {
+          "enabled": true,
+          "maxAge": "30d",
+        },
       }
     `);
   });

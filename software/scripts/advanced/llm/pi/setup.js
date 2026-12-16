@@ -42,6 +42,7 @@
  */
 
 // SOURCE software/scripts/advanced/llm/llm-common.js
+// SOURCE software/scripts/advanced/llm/_common/retry-policy.common.js
 // SOURCE software/scripts/advanced/editor.common.js
 
 /**
@@ -91,6 +92,13 @@ const PI_MANAGED_SETTINGS = {
   hideThinkingBlock: true,
   showHardwareCursor: true,
   doubleEscapeAction: "none",
+  retry: {
+    enabled: true,
+    maxRetries: LLM_RETRY_POLICY.maxRetries,
+    baseDelayMs: LLM_RETRY_POLICY.baseDelayMs,
+    maxAgentDelayMs: LLM_RETRY_POLICY.maxDelayMs,
+    provider: { maxRetryDelayMs: LLM_RETRY_POLICY.maxDelayMs },
+  },
 };
 
 /**
@@ -206,9 +214,10 @@ async function _doPiThemeWork(agentDir, selected) {
 }
 
 /**
- * Merges managed defaults and normalizes only the redundant system-theme pair, preserving other user settings.
+ * Merges managed retry defaults and normalizes the system-theme pair while preserving user settings.
  * @param {string} agentDir - Target Pi agent folder.
  * @returns {Promise<void>} Resolves after backing up and writing settings; IO errors propagate.
+ * @throws {TypeError} If existing retry settings or their provider settings are not objects.
  */
 async function _doPiSettingsWork(agentDir) {
   const targetPath = path.join(agentDir, "settings.json");
@@ -221,11 +230,25 @@ async function _doPiSettingsWork(agentDir) {
     existing = JSON.parse(fs.readFileSync(targetPath, "utf-8")) || {};
   } catch (e) {}
 
+  if (existing.retry !== undefined && (!existing.retry || typeof existing.retry !== "object" || Array.isArray(existing.retry))) {
+    throw new TypeError("Pi retry setting must be an object");
+  }
+  if (
+    existing.retry?.provider !== undefined &&
+    (!existing.retry.provider || typeof existing.retry.provider !== "object" || Array.isArray(existing.retry.provider))
+  ) {
+    throw new TypeError("Pi provider retry setting must be an object");
+  }
+
   // Collapse the redundant automatic pair without replacing a custom theme.
   if (existing.theme === "system/system") existing.theme = "system";
 
   const theme = await _doPiThemeWork(agentDir, existing.theme);
   // Managed keys are defaults: a user value already on disk wins.
+  /** @type {Record<string, any>} */
+  const userRetry = existing.retry || Object.create(null);
+  /** @type {Record<string, any>} */
+  const userProviderRetry = userRetry.provider || Object.create(null);
   const merged = {
     ...PI_MANAGED_SETTINGS,
     ...existing,
@@ -237,6 +260,14 @@ async function _doPiSettingsWork(agentDir) {
     images: {
       ...PI_MANAGED_SETTINGS.images,
       ...(existing.images && typeof existing.images === "object" ? existing.images : {}),
+    },
+    retry: {
+      ...PI_MANAGED_SETTINGS.retry,
+      ...userRetry,
+      provider: {
+        ...PI_MANAGED_SETTINGS.retry.provider,
+        ...userProviderRetry,
+      },
     },
   };
 
@@ -447,9 +478,83 @@ export default function (pi) {
 }
 
 /**
+ * Deploys a bounded 499 recovery extension using the shared retry policy.
+ * The extension requests a continuation while retaining completed tool results.
+ * @param {string} agentDir - Target Pi agent folder.
+ * @returns {Promise<void>} Resolves after writing the extension; IO errors propagate.
+ */
+async function _doPiRetryExtensionWork(agentDir) {
+  const targetPath = path.join(agentDir, "extensions", "sy-499-retry.js");
+  const content = `/** Retries a failed Pi turn after an explicit HTTP 499 provider response.
+ * @param {import("@earendil-works/pi-coding-agent").ExtensionAPI} pi - Pi extension API.
+ * @returns {void} Registers an agent-settlement recovery handler.
+ */
+const LLM_RETRY_POLICY = Object.freeze(${JSON.stringify(LLM_RETRY_POLICY)});
+const getRetryDelayMs = ${getLLMRetryDelayMs.toString()};
+const isHTTP499Error = ${isLLMHttp499Error.toString()};
+const countRetryMarkers = ${countLLMRetryMarkers.toString()};
+const RETRY_MARKER = "sy-499-retry";
+
+/** Waits for the backoff delay or resolves early when Pi aborts the run.
+ * @param {number} delayMs - Bounded retry delay in milliseconds.
+ * @param {AbortSignal|undefined} signal - Active Pi run signal.
+ * @returns {Promise<boolean>} True when the delay elapsed; false when aborted.
+ */
+function waitForRetry(delayMs, signal) {
+  if (signal?.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let timer;
+    const finish = (elapsed) => {
+      if (timer !== undefined) clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      resolve(elapsed);
+    };
+    const onAbort = () => finish(false);
+    timer = setTimeout(() => finish(true), delayMs);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (signal?.aborted) onAbort();
+  });
+}
+
+export default function (pi) {
+  pi.on("agent_before_settle", async (event, ctx) => {
+    if (event.outcome !== "error" || ctx.signal?.aborted) return;
+    const contextMessages = event.context?.contextMessages;
+    if (!Array.isArray(contextMessages)) return;
+    const lastAssistant = [...contextMessages].reverse().find((message) => message.role === "assistant");
+    if (lastAssistant?.stopReason !== "error" || !isHTTP499Error(lastAssistant.errorMessage)) return;
+
+    const retryCount = countRetryMarkers(ctx.sessionManager.getBranch(), RETRY_MARKER);
+    if (retryCount >= LLM_RETRY_POLICY.maxRetries) return;
+
+    const retryNumber = retryCount + 1;
+    const delayMs = getRetryDelayMs(retryNumber);
+    if (!(await waitForRetry(delayMs, ctx.signal)) || ctx.signal?.aborted) return;
+
+    return {
+      entries: [
+        ...event.entries,
+        {
+          type: "custom_message",
+          customType: RETRY_MARKER,
+          content: "The provider request failed with HTTP 499. Retry the pending response from the existing transcript. Do not repeat completed tool calls.",
+          display: false,
+          details: { attempt: retryNumber },
+        },
+      ],
+      continue: true,
+    };
+  });
+}
+`;
+  await mkdir(path.dirname(targetPath));
+  await writeText(targetPath, content);
+}
+
+/**
  * Deploys collapsed tool output through Pi's UI API; no persisted setting exists.
  * Session startup and tool boundaries restore the preference after manual expansion.
- * @param {string} agentDir - Target Pi agent folder.
+ * @param {string} agentDir - Target pi agent folder.
  * @returns {Promise<void>} Resolves after writing the extension; IO errors propagate.
  */
 async function _doPiToolOutputExtensionWork(agentDir) {
@@ -474,8 +579,8 @@ export default function (pi) {
 }
 
 /**
- * Orchestrates Pi setup: settings, keybindings, native MCP, Ollama providers, shared instructions,
- * APPEND_SYSTEM persona reinforcement, collapsed tool output, shared skills, and retired-agent cleanup.
+ * Orchestrates Pi setup: retry settings, keybindings, native MCP, Ollama providers, shared instructions,
+ * persona and retry extensions, collapsed tool output, shared skills, and retired-agent cleanup.
  * Skips entirely when pi is not installed.
  * @returns {Promise<void>} Resolves after deployment; MCP validation and IO errors propagate.
  */
@@ -505,6 +610,7 @@ async function doWork() {
   await _doPiInstructionsWork(piAgentDir);
   await _doPiAppendSystemWork(piAgentDir);
   await _doPiPersonaExtensionWork(piAgentDir);
+  await _doPiRetryExtensionWork(piAgentDir);
   await _doPiToolOutputExtensionWork(piAgentDir);
 
   // Skills are written once to $LLM_ROOT_FOLDER/skills and symlinked into

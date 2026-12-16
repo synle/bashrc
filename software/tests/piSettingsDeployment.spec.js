@@ -19,6 +19,7 @@ const OTHER_DEPLOYMENTS = [
   "_doPiInstructionsWork",
   "_doPiAppendSystemWork",
   "_doPiPersonaExtensionWork",
+  "_doPiRetryExtensionWork",
   "_doPiToolOutputExtensionWork",
 ];
 
@@ -41,6 +42,24 @@ describe("Pi settings and keybinding deployment", () => {
     const settings = JSON.parse(fileSystem[SETTINGS_PATH]);
     expect(settings.showHardwareCursor).toMatchInlineSnapshot(`true`);
     expect(settings).not.toHaveProperty("theme");
+  });
+
+  it("seeds bounded retries and preserves nested user retry overrides", async () => {
+    fileSystem[SETTINGS_PATH] = JSON.stringify({ retry: { maxRetries: 2, provider: { maxRetryDelayMs: 12000 } } });
+
+    await getIndexFunction("doWork")();
+
+    expect(JSON.parse(fileSystem[SETTINGS_PATH]).retry).toMatchInlineSnapshot(`
+      {
+        "baseDelayMs": 2000,
+        "enabled": true,
+        "maxAgentDelayMs": 30000,
+        "maxRetries": 2,
+        "provider": {
+          "maxRetryDelayMs": 12000,
+        },
+      }
+    `);
   });
 
   it("preserves an explicit hardware-cursor opt-out and unrelated preferences", async () => {

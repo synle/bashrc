@@ -112,11 +112,23 @@ Keep the dispatcher in the foreground. Both workflows accept `parallel=on|off`, 
 
 ## PR watch loop
 
-This loop applies to explicit-list and condition-scoped review and babysit runs. Each invocation tracks one start time and one absolute deadline of `<<SY_PR_WATCH_BUDGET_HOURS>>` hours. The parent records both in the run context and per-PR memory, then passes the same deadline to every worker and replacement. No PR change, retry, worker restart, or batch transition resets it.
+This loop applies to explicit-list and condition-scoped review and babysit runs. Each invocation tracks one start time and one absolute deadline of `<<SY_PR_WATCH_BUDGET_HOURS>>` hours as the default maximum. An optional `max-hours=<N>` may shorten but never extend that cap. Reject non-positive, non-integer, or over-cap values before PR actions. Record start and deadline once; pass the same deadline to every worker and replacement. No PR change, retry, worker restart, or batch transition resets it.
 
 Before polling, complete the initial visit for every target. The parent must also receive every assigned worker's initial checkpoint. Keep the target list fixed after selection. A worker checkpoint or terminal brief, first pass, no-write review, unchanged fingerprint, or `needs_user` blocker does not complete the parent invocation.
 
-After the initial barrier, revisit every unfinished target in ranked order, including targets parked at `needs_user` or another external blocker. At every poll, revalidate parked blockers without repeating actions that need user input. Refresh each target's full evidence and apply its workflow. Poll active and parked targets at intervals no longer than `<<SY_CI_WAIT_MINUTES>>` minutes.
+### Activity sessions
+
+After the fixed target list is resolved, the parent creates one `pr_ledger` activity session before dispatch or PR actions. Follow `llm.md` → **PR activity ledger** for CLI syntax. Record workflow, exact target URLs, dry-run mode, pass, start time, deadline, next poll, status, and a concise reason. Pass the invocation's recorded start time and exact deadline, or a matching budget, to `activity start`; never start a fresh budget there. Never store comment bodies or secrets in the reason.
+
+Only the owning parent updates activity-session state, including terminal status. It updates the pass before each full sweep and status, next poll, and reason before each wait. Workers update per-PR runs, not session fields.
+
+If `activity start` returns `attached: true`, the parent uses that session ID and its stored deadline. It does not launch duplicate workers or write to GitHub, per-PR ledger rows, or the attached activity session. It enters observer mode and reads the session with `activity get --session-id` plus PR evidence at each poll. `activity list` shows active sessions only. The observer remains until the session becomes terminal, the user cancels, or the deadline expires. An attached active session is not a reason to end the parent invocation. Timestamps alone do not prove that the owning process is alive; report the last update without claiming liveness.
+
+Update the reason when work changes or blocks, using a short status such as `waiting for CI` or `needs author response`. Mark the session `complete` only when every target is complete or ineligible. Use `paused` at deadline, `cancelled` on user cancellation, and `failed` only for an invocation failure. If activity-session writes fail, report the tracking gap and continue under the same deadline; do not claim the sidebar reflects the run.
+
+Use one interactive PR-skill invocation for the full watch. Do not launch print-only passes, respawn the skill between passes, or sleep in a shell wrapper. Poll within the same invocation at intervals no longer than `<<SY_CI_WAIT_MINUTES>>` minutes. A deadline is a maximum runtime, not a scheduled rerun.
+
+After the initial barrier, revisit every unfinished target in ranked order, including targets parked at `needs_user` or another external blocker. At every poll, revalidate parked blockers without repeating actions that need user input. Refresh each target's full evidence and apply its workflow.
 
 The parent remains active until every selected PR is complete or ineligible, or the user cancels or the shared deadline expires. Never signal task completion or return a final report while any assigned worker remains active or any selected target still needs watch-loop checks. If every target completes or becomes ineligible first, the parent may finish early.
 

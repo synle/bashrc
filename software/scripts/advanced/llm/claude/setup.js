@@ -1,5 +1,6 @@
 /** Claude Code setup: settings, JSONC-backed Sy or inline Ayu themes, keybindings, and shared guidance. */
 // SOURCE software/scripts/advanced/llm/llm-common.js
+// SOURCE software/scripts/advanced/llm/_common/retry-policy.common.js
 // SOURCE software/scripts/advanced/editor.common.js
 
 /** @type {string} Claude Code OS modifier key on macOS (meta = cmd in terminals). */
@@ -297,6 +298,9 @@ async function _doClaudeTheme(targetFolder, selectedTheme) {
 
 // --- Settings ---
 
+/** Claude Code requires a 32-second minimum for its overloaded-error delay cap. @type {number} */
+const CLAUDE_OVERLOADED_MAX_DELAY_MS = Math.max(32000, LLM_RETRY_POLICY.maxDelayMs);
+
 /**
  * Managed settings to merge into ~/.claude/settings.json.
  * Only these keys are touched — all other user settings are preserved.
@@ -309,6 +313,12 @@ async function _doClaudeTheme(targetFolder, selectedTheme) {
  * @type {Record<string, any>}
  */
 const CLAUDE_MANAGED_SETTINGS = {
+  // Cap retryable native failures; this does not add HTTP statuses to Claude Code's retry classifier.
+  env: {
+    CLAUDE_CODE_MAX_RETRIES: String(LLM_RETRY_POLICY.maxRetries),
+    CLAUDE_CODE_OVERLOADED_RETRY_BASE_DELAY_MS: String(LLM_RETRY_POLICY.baseDelayMs),
+    CLAUDE_CODE_OVERLOADED_RETRY_MAX_DELAY_MS: String(CLAUDE_OVERLOADED_MAX_DELAY_MS),
+  },
   // Select only the model ID; [1m] explicitly overrides the native context-window choice.
   model: "claude-opus-4-7",
   // skip confirmation prompt before entering bypass permissions mode. tradeoff: no safety prompt. risk: medium
@@ -348,8 +358,15 @@ async function _doSettingsWork(targetDir) {
     existing = JSON.parse(fs.readFileSync(targetPath, "utf-8")) || {};
   } catch (e) {}
 
-  // merge: managed settings are applied as defaults, existing user overrides are preserved
-  const merged = { ...CLAUDE_MANAGED_SETTINGS, ...existing };
+  if (existing.env !== undefined && (!existing.env || typeof existing.env !== "object" || Array.isArray(existing.env))) {
+    throw new TypeError("Claude Code env setting must be an object");
+  }
+  // Managed environment values are defaults; explicit user values win per key.
+  const merged = {
+    ...CLAUDE_MANAGED_SETTINGS,
+    ...existing,
+    env: { ...CLAUDE_MANAGED_SETTINGS.env, ...existing.env },
+  };
   // Retire only our former default, not arbitrary user-selected context variants.
   if (merged.model === "claude-opus-4-7[1m]") merged.model = CLAUDE_MANAGED_SETTINGS.model;
   merged.theme = await _doClaudeTheme(targetDir, existing.theme);

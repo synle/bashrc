@@ -68,6 +68,7 @@ const OTHER_DEPLOYMENTS = [
   "_doPiInstructionsWork",
   "_doPiAppendSystemWork",
   "_doPiPersonaExtensionWork",
+  "_doPiRetryExtensionWork",
   "_doPiToolOutputExtensionWork",
   "_ensureOpencodeAuthSymlink",
   "installLocalhostServiceGateway",

@@ -780,7 +780,7 @@ function getRuns(database, options = {}) {
 }
 /** Starts one activity session or attaches to an active session with the same workflow and exact target set.
 * @param {DatabaseSync} database Open ledger connection.
-* @param {{workflow: string, targetUrls: string[], deadlineAt: string, passNumber?: number, dryRun?: boolean, status?: string, reason?: string, nextPollAt?: string|null}} input Fixed scope and watch metadata.
+* @param {{workflow: string, targetUrls: string[], deadlineAt?: string, budgetHours?: number, startedAt?: string, passNumber?: number, dryRun?: boolean, status?: string, reason?: string, nextPollAt?: string|null}} input Fixed scope and watch metadata.
 * @param {Date|string} [now] Timestamp for deterministic persistence.
 * @returns {{attached: boolean, item: object}} Session record and whether an exact active session already owned the scope.
 * @throws {TypeError|RangeError|Error} If the session metadata or target scope is invalid.
@@ -939,8 +939,11 @@ function normalizeActivityInput(input, now) {
 	const passNumber = parseActivityPass(input.passNumber ?? 1);
 	const dryRun = input.dryRun ?? false;
 	if (typeof dryRun !== "boolean") throw new TypeError("--dry-run must be a boolean");
-	const startedAt = normalizeTimestamp(now);
-	const deadlineAt = normalizeTimestamp(input.deadlineAt);
+	const startedAt = input.startedAt === void 0 ? normalizeTimestamp(now) : normalizeTimestamp(input.startedAt);
+	const hasDeadline = input.deadlineAt !== void 0;
+	const budgetHours = input.budgetHours === void 0 ? void 0 : parseActivityBudgetHours(input.budgetHours);
+	if (hasDeadline === (budgetHours !== void 0)) throw new TypeError("Provide exactly one of --deadline-at or --budget-hours");
+	const deadlineAt = hasDeadline ? normalizeTimestamp(input.deadlineAt) : new Date(Date.parse(startedAt) + budgetHours * 60 * 60 * 1e3).toISOString();
 	if (Date.parse(deadlineAt) <= Date.parse(startedAt)) throw new TypeError("--deadline-at must be later than session start");
 	const nextPollAt = normalizeOptionalTimestamp(input.nextPollAt, "--next-poll-at") ?? null;
 	const reason = normalizeActivityReason(input.reason ?? "");
@@ -963,6 +966,12 @@ function parseActivityPass(value) {
 	const passNumber = Number(value);
 	if (!Number.isSafeInteger(passNumber) || passNumber < 1 || passNumber > 1e6) throw new TypeError("--pass-number must be an integer from 1 to 1000000");
 	return passNumber;
+}
+/** Validates the bounded activity-session budget in hours. */
+function parseActivityBudgetHours(value) {
+	const hours = Number(value);
+	if (!Number.isSafeInteger(hours) || hours < 1 || hours > 24) throw new TypeError("--budget-hours must be an integer from 1 to 24");
+	return hours;
 }
 /** Validates an activity status from the closed ledger state set. */
 function validateActivityStatus(value) {
@@ -1156,6 +1165,8 @@ function parseOptions(args) {
 		"pr-url",
 		"target-url",
 		"deadline-at",
+		"started-at",
+		"budget-hours",
 		"next-poll-at",
 		"pass-number",
 		"reason",
@@ -1355,7 +1366,9 @@ function toActivityInput(values) {
 		passNumber: values["pass-number"],
 		dryRun: values["dry-run"] ?? false,
 		targetUrls,
+		startedAt: values["started-at"],
 		deadlineAt: values["deadline-at"],
+		budgetHours: values["budget-hours"],
 		nextPollAt: values["next-poll-at"],
 		reason: values.reason
 	};
@@ -1423,7 +1436,7 @@ function writeError(error) {
 }
 /** Human-readable activity-session command contract. */
 var ACTIVITY_HELP_TEXT = [
-	"pr_ledger activity start --workflow review|babysit --target-url URL ... --deadline-at ISO [--pass-number N] [--dry-run] [--reason TEXT]",
+	"pr_ledger activity start --workflow review|babysit --target-url URL ... [--started-at ISO] (--budget-hours N|--deadline-at ISO) [--pass-number N] [--dry-run] [--reason TEXT]",
 	"pr_ledger activity update --session-id ID [--status running|waiting|parked|complete|paused|cancelled|failed] [--pass-number N] [--next-poll-at ISO] [--reason TEXT]",
 	"pr_ledger activity get --session-id ID",
 	"pr_ledger activity list [--workflow review|babysit] [--repo OWNER/REPO ...]"

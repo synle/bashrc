@@ -1,5 +1,6 @@
 /** Google Gemini CLI setup: settings + user-level GEMINI.md instructions. Run: `./run --files="gemini/setup.js"` */
 // SOURCE software/scripts/advanced/llm/llm-common.js
+// SOURCE software/scripts/advanced/llm/_common/retry-policy.common.js
 // SOURCE software/scripts/advanced/editor.common.js
 
 // ----------------------------------------------------------------------------
@@ -183,6 +184,8 @@ const GEMINI_MANAGED_SETTINGS = {
     // not mid-session. tradeoff: must re-run installer to pick up new
     // versions. risk: low.
     enableAutoUpdate: false,
+    // maxAttempts counts the initial request plus retries; the native maximum is 10.
+    maxAttempts: LLM_RETRY_POLICY.maxRetries + 1,
     // Auto-delete session files older than 30 days. Direct analog of
     // claude's cleanupPeriodDays:30 — keeps the session dir from
     // accumulating stale transcripts. tradeoff: lose old session history

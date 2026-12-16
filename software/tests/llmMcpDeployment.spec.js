@@ -230,7 +230,8 @@ describe("OpenCode V2 version detection", () => {
     const config = JSON.parse(fileSystem["/mock/home/.config/opencode/opencode.json"]);
     expect(config.plugins).toEqual([
       "/mock/home/.config/opencode/plugins/sy-persona-reminder",
-      { package: "opencode-auto-resume", options: { chunkTimeoutMs: 180000, maxRetries: 3 } },
+      "/mock/home/.config/opencode/plugins/sy-499-retry",
+      { package: "opencode-auto-resume", options: { chunkTimeoutMs: 180000, maxRetries: 5 } },
     ]);
   });
 
@@ -314,7 +315,8 @@ describe("OpenCode 2 V1 config migration", () => {
     expect(config.plugins).toEqual([
       "user-v2-plugin",
       "/mock/home/.config/opencode/plugins/sy-persona-reminder",
-      { package: "opencode-auto-resume", options: { chunkTimeoutMs: 180000, maxRetries: 3 } },
+      "/mock/home/.config/opencode/plugins/sy-499-retry",
+      { package: "opencode-auto-resume", options: { chunkTimeoutMs: 180000, maxRetries: 5 } },
     ]);
     for (const key of ["agent", "autoupdate", "permission", "plugin", "provider", "small_model", "subagent_depth", "tools", "lsp"])
       expect(config).not.toHaveProperty(key);
