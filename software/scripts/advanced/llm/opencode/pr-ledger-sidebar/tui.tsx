@@ -11,10 +11,9 @@ import {
   getRepositoryPullsUrl,
   parseGithubRepoRemote,
   parseActivitySessions,
+  parsePrListingRows,
   parseRepoFolders,
   parseWorktreeRepos,
-  parsePrTitleTokens,
-  splitPrListing,
 } from "./model.mjs";
 
 /** Runs one shared workspace refresh every 5 minutes for activity, ledger, review, and babysit panels. */
@@ -39,8 +38,8 @@ const OPEN_TARGET_TIMEOUT_MS = 10000;
 export default Plugin.define({
   id: "sy-pr-ledger-sidebar",
   setup(context) {
-    const [reviewOutput, setReviewOutput] = createSignal("");
-    const [babysitOutput, setBabysitOutput] = createSignal("");
+    const [reviewOutput, setReviewOutput] = createSignal([]);
+    const [babysitOutput, setBabysitOutput] = createSignal([]);
     const [message, setMessage] = createSignal("");
     const [activitySessions, setActivitySessions] = createSignal([]);
     const [activityExpanded, setActivityExpanded] = createSignal(false);
@@ -56,8 +55,8 @@ export default Plugin.define({
 
     /** Resets both PR sections when the active repository scope changes. */
     function resetPrViews() {
-      setReviewOutput("");
-      setBabysitOutput("");
+      setReviewOutput([]);
+      setBabysitOutput([]);
       setReviewExpanded(false);
       setReviewShowAll(false);
       setBabysitExpanded(false);
@@ -153,7 +152,7 @@ export default Plugin.define({
     /** Loads one PR workflow listing without clearing the last successful output.
      * @param {string} directory Active workspace path.
      * @param {"review"|"babysit"} workflow Sidebar workflow name.
-     * @param {(value: string) => void} setOutput Setter for that workflow's output.
+     * @param {(value: Array<object>) => void} setOutput Setter for that workflow's rows.
      * @returns {Promise<void>} Resolves after the workflow listing finishes.
      */
     async function refreshPrListing(directory, workflow, setOutput) {
@@ -210,7 +209,7 @@ export default Plugin.define({
                 fg={linkForeground}
                 onMouseDown={() => refreshCurrentPanel("ledger", (directory) => refreshPrLedger(context.options, directory))}
               >
-                ♻ Refresh
+                {" ♻ Refresh"}
               </text>
             </box>
             {ledgerExpanded() ? (
@@ -255,7 +254,7 @@ export default Plugin.define({
                   fg={linkForeground}
                   onMouseDown={() => refreshCurrentPanel("activity", (directory) => refreshActivitySessions(context.options, directory))}
                 >
-                  ♻ Refresh
+                  {" ♻ Refresh"}
                 </text>
               </box>
               {activityExpanded() ? (
@@ -269,21 +268,21 @@ export default Plugin.define({
                       const hasMoreTargets = session.targets.length > MAX_VISIBLE_PRS;
                       return (
                         <box flexDirection="column">
-                          <text fg={headerForeground}>{`Status: ${mode} · ${state}${session.dryRun ? " · dry-run" : ""}`}</text>
-                          <text fg={foreground}>{`Pass: ${session.passNumber}`}</text>
-                          <text fg={foreground}>{`PRs in scope: ${session.targets.length}`}</text>
-                          <text fg={foreground}>{`First started: ${formatActivityTimestamp(session.startedAt)}`}</text>
-                          <text fg={foreground}>{`Last update: ${formatActivityTimestamp(session.updatedAt)}`}</text>
-                          <text fg={foreground}>{`Next poll: ${formatActivityTimestamp(session.nextPollAt)}`}</text>
-                          <text fg={foreground}>{`Deadline: ${formatActivityTimestamp(session.deadlineAt)}`}</text>
-                          <text fg={foreground}>{`Reason: ${session.reason || "No blocker reported"}`}</text>
+                          <text fg={headerForeground}>{`- Status: ${mode} · ${state}${session.dryRun ? " · dry-run" : ""}`}</text>
+                          <text fg={foreground}>{`- Pass: ${session.passNumber}`}</text>
+                          <text fg={foreground}>{`- PRs in scope: ${session.targets.length}`}</text>
+                          <text fg={foreground}>{`- First started: ${formatActivityTimestamp(session.startedAt)}`}</text>
+                          <text fg={foreground}>{`- Last update: ${formatActivityTimestamp(session.updatedAt)}`}</text>
+                          <text fg={foreground}>{`- Next poll: ${formatActivityTimestamp(session.nextPollAt)}`}</text>
+                          <text fg={foreground}>{`- Deadline: ${formatActivityTimestamp(session.deadlineAt)}`}</text>
+                          <text fg={foreground}>{`- Reason: ${session.reason || "No blocker reported"}`}</text>
                           <For each={visibleTargets}>
                             {(target) => (
                               <text
                                 fg={linkForeground}
                                 onMouseDown={() => openHostTarget(target.url, "url", () => setMessage("Could not open pull request"))}
                               >
-                                {target.repo + " PR " + target.number}
+                                {"- " + target.repo + " PR " + target.number}
                               </text>
                             )}
                           </For>
@@ -301,19 +300,19 @@ export default Plugin.define({
             </box>
           );
         };
-        /** Renders one PR workflow panel with inline rows and a local refresh action.
+        /** Renders one PR workflow panel with structured rows and a local refresh action.
          * @param {string} title Visible panel title.
-         * @param {string} listing CLI-rendered PR listing.
+         * @param {Array<object>} listing Parsed PR rows.
          * @param {boolean} sectionExpanded Whether PR rows are visible.
          * @param {(value: boolean | ((current: boolean) => boolean)) => void} setSectionExpanded Expanded-state setter.
          * @param {boolean} showAll Whether to show every PR row.
          * @param {(value: boolean | ((current: boolean) => boolean)) => void} setShowAll Visibility setter.
          * @param {"review"|"babysit"} workflow Panel refresh identity.
-         * @param {(value: string) => void} setOutput Listing setter.
+         * @param {(value: Array<object>) => void} setOutput Parsed row setter.
          * @returns {import("solid-js").JSX.Element} Rendered panel.
          */
         const renderSection = (title, listing, sectionExpanded, setSectionExpanded, showAll, setShowAll, workflow, setOutput) => {
-          const entries = splitPrListing(listing).map(parsePrListingEntry);
+          const entries = listing;
           const hasMore = entries.length > MAX_VISIBLE_PRS;
           const visibleEntries = showAll ? entries : entries.slice(0, MAX_VISIBLE_PRS);
           const label = (sectionExpanded ? "▼ " : "▶ ") + title + " (" + entries.length + " PR" + (entries.length === 1 ? "" : "s") + ")";
@@ -327,36 +326,38 @@ export default Plugin.define({
                   fg={linkForeground}
                   onMouseDown={() => refreshCurrentPanel(workflow, (directory) => refreshPrListing(directory, workflow, setOutput))}
                 >
-                  ♻ Refresh
+                  {" ♻ Refresh"}
                 </text>
               </box>
               {sectionExpanded ? (
                 <box flexDirection="column">
                   {visibleEntries.length > 0 ? (
                     <For each={visibleEntries}>
-                      {(entry, index) => (
-                        <>
-                          {index() > 0 ? <text fg={mutedForeground}> | </text> : null}
-                          <box flexDirection="row">
-                            <For each={parsePrTitleTokens(entry.title)}>
-                              {(token) =>
-                                token.type === "tag" ? (
-                                  <text fg={statusForeground[token.tone]}>{token.displayValue}</text>
-                                ) : (
-                                  <text fg={foreground}>{token.value}</text>
-                                )
-                              }
-                            </For>
-                            {entry.url ? (
-                              <text
-                                fg={linkForeground}
-                                onMouseDown={() => openHostTarget(entry.url, "url", () => setMessage("Could not open pull request"))}
-                              >
-                                {" " + trimBeforeSlash(entry.linkLabel)}
-                              </text>
-                            ) : null}
-                          </box>
-                        </>
+                      {(entry) => (
+                        <box flexDirection="column">
+                          <text fg={foreground}>{entry.reasonIcon + " " + entry.title}</text>
+                          {entry.branch ? <text fg={linkForeground}>{entry.branch}</text> : null}
+                          <text
+                            fg={linkForeground}
+                            onMouseDown={() => openHostTarget(entry.url, "url", () => setMessage("Could not open pull request"))}
+                          >
+                            {trimBeforeSlash(entry.linkLabel)}
+                          </text>
+                          {entry.tags.length > 0 ? (
+                            <text fg={foreground}>
+                              <For each={entry.tags}>
+                                {(tag, index) => (
+                                  <>
+                                    {index() > 0 ? <span fg={foreground}> </span> : null}
+                                    <span fg={statusForeground[tag.tone] ?? foreground}>
+                                      {tag.label + (index() < entry.tags.length - 1 ? "·" : "")}
+                                    </span>
+                                  </>
+                                )}
+                              </For>
+                            </text>
+                          ) : null}
+                        </box>
                       )}
                     </For>
                   ) : null}
@@ -584,37 +585,6 @@ function execFileText(command, args, options = {}) {
   });
 }
 
-/** Parses one human-readable PR entry and validates its GitHub pull-request URL.
- * @param {string} entry One blank-line-delimited `list_prs` entry.
- * @returns {{title: string, url: string, linkLabel: string}} Title and safe clickable target, or empty link fields.
- */
-function parsePrListingEntry(entry) {
-  const lines = entry.split(/\r?\n/);
-  const urlIndex = lines.findIndex((line) => line.startsWith("https://github.com/"));
-  if (urlIndex === -1) return { title: entry, url: "", linkLabel: "" };
-
-  const title = lines.slice(0, urlIndex).join("\n");
-  let parsedUrl;
-  try {
-    parsedUrl = new URL(lines[urlIndex].trim());
-  } catch {
-    return { title, url: "", linkLabel: "" };
-  }
-  const pullPath = /^\/([^/]+)\/([^/]+)\/pull\/([1-9][0-9]*)\/?$/.exec(parsedUrl.pathname);
-  if (
-    parsedUrl.protocol !== "https:" ||
-    parsedUrl.hostname !== "github.com" ||
-    parsedUrl.username !== "" ||
-    parsedUrl.password !== "" ||
-    parsedUrl.search !== "" ||
-    parsedUrl.hash !== "" ||
-    !pullPath
-  ) {
-    return { title, url: "", linkLabel: "" };
-  }
-  return { title, url: parsedUrl.href, linkLabel: `${pullPath[1]}/${pullPath[2]}#${pullPath[3]}` };
-}
-
 /** Shortens the repository owner while preserving the slash and full repo/PR suffix.
  * @param {string} value Repository and pull-request identity.
  * @param {number} [maxLen=30] Maximum output length.
@@ -648,13 +618,13 @@ async function readActivitySessions(options, directory) {
 /** Reads one bounded PR listing through its existing shell workflow command.
  * @param {string} directory Active workspace path.
  * @param {"review"|"babysit"} workflow Sidebar workflow name.
- * @returns {Promise<string>} Human-readable output with PR target URL lines, scoped to the current folder.
+ * @returns {Promise<Array<object>>} Validated structured PR rows scoped to the current folder.
  * @throws {Error} If the command fails or exceeds its timeout.
  */
 function readPrList(directory, workflow) {
   if (!Object.hasOwn(PR_LIST_COMMANDS, workflow)) return Promise.reject(new TypeError("Unsupported PR listing workflow"));
   const command = PR_LIST_COMMANDS[workflow];
-  const script = `${command} --cwd`;
+  const script = `${command} --cwd --json`;
   return new Promise((resolve, reject) => {
     execFile(
       "bash",
@@ -671,7 +641,11 @@ function readPrList(directory, workflow) {
           reject(new Error(`${command} command failed`));
           return;
         }
-        resolve(stdout);
+        try {
+          resolve(parsePrListingRows(stdout));
+        } catch (parseError) {
+          reject(parseError);
+        }
       },
     );
   });

@@ -158,52 +158,53 @@ function parseGithubRepoRemote(remote) {
 	const match = /^(?:https:\/\/github\.com\/|ssh:\/\/[^@/]+@github\.com[/:]|(?:[^@/]+@)?github\.com:)([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?$/i.exec(remote.trim());
 	return match ? match[1].toLowerCase() : void 0;
 }
-/** Splits shared `list_prs` human output into blank-line-delimited pull requests.
-* @param {string} output Human-readable output from `list_prs`.
-* @returns {string[]} Original CLI-rendered entries without surrounding whitespace.
+/** Parses structured `list_prs --json` rows into safe sidebar display data.
+* @param {string} raw JSON array from `list_prs`.
+* @returns {Array<{title: string, branch: string, url: string, linkLabel: string, reasonIcon: string, tags: Array<{label: string, tone: string|undefined}>}>} Validated display rows.
+* @throws {TypeError} If JSON, row fields, or the GitHub pull-request URL is invalid.
 */
-function splitPrListing(output) {
-	if (typeof output !== "string") throw new TypeError("PR listing output must be a string");
-	const trimmedOutput = output.trim();
-	return trimmedOutput.length === 0 ? [] : trimmedOutput.split(/\r?\n\s*\r?\n/);
-}
-/** Splits leading PR status tags from ordinary title text for semantic rendering.
-* @param {string} title CLI-rendered PR title line.
-* @returns {Array<{type: "text", value: string}|{type: "tag", value: string, displayValue: string, tone: string}>} Ordered title fragments.
-*/
-function parsePrTitleTokens(title) {
-	if (typeof title !== "string") throw new TypeError("PR title must be a string");
-	const icon = Object.values(sharedStatus.REASON_ICONS).find((candidate) => title.startsWith(candidate));
-	const tokens = icon ? [{
-		type: "text",
-		value: icon
-	}] : [];
-	let cursor = icon ? icon.length : 0;
-	while (cursor < title.length) {
-		const whitespace = /^\s+/.exec(title.slice(cursor));
-		if (!whitespace) break;
-		const tagStart = cursor + whitespace[0].length;
-		const match = /^\[[A-Za-z0-9_-]+\]/.exec(title.slice(tagStart));
-		if (!match) break;
-		const tone = sharedStatus.getStatusTagTone(match[0]);
-		if (!tone) break;
-		tokens.push({
-			type: "text",
-			value: whitespace[0]
-		});
-		tokens.push({
-			type: "tag",
-			value: match[0],
-			displayValue: `${match[0].toUpperCase()}\u00b7`,
-			tone
-		});
-		cursor = tagStart + match[0].length;
+function parsePrListingRows(raw) {
+	let rows;
+	try {
+		rows = JSON.parse(raw);
+	} catch {
+		throw new TypeError("PR listing must contain valid JSON");
 	}
-	if (cursor < title.length) tokens.push({
-		type: "text",
-		value: title.slice(cursor)
+	if (!Array.isArray(rows)) throw new TypeError("PR listing must be a JSON array");
+	return rows.map((row) => {
+		if (!row || typeof row !== "object" || Array.isArray(row) || typeof row.url !== "string" || typeof row.repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(row.repo) || !Number.isSafeInteger(row.number) || row.number < 1 || typeof row.title !== "string" || typeof row.headRefName !== "string" || typeof row.reasonIcon !== "string" || !Object.values(sharedStatus.REASON_ICONS).includes(row.reasonIcon) || typeof row.reasonTag !== "string" || row.reasonTag !== "" && !/^\[[A-Za-z0-9_-]+\]$/.test(row.reasonTag) || typeof row.failedCheck !== "string" || !Number.isSafeInteger(row.runningChecks) || row.runningChecks < 0 || typeof row.ci !== "string" || typeof row.review !== "string" || !Number.isSafeInteger(row.openThreads) || row.openThreads < 0 || typeof row.autoMerge !== "boolean") throw new TypeError("PR listing row has invalid fields");
+		let parsedUrl;
+		try {
+			parsedUrl = new URL(row.url);
+		} catch {
+			throw new TypeError("PR listing row has an invalid GitHub pull request URL");
+		}
+		const pullPath = /^\/([^/]+)\/([^/]+)\/pull\/([1-9][0-9]*)\/?$/.exec(parsedUrl.pathname);
+		if (parsedUrl.protocol !== "https:" || parsedUrl.hostname !== "github.com" || parsedUrl.username !== "" || parsedUrl.password !== "" || parsedUrl.search !== "" || parsedUrl.hash !== "" || !pullPath || `${pullPath[1]}/${pullPath[2]}`.toLowerCase() !== row.repo.toLowerCase() || Number(pullPath[3]) !== row.number) throw new TypeError("PR listing row has an invalid GitHub pull request URL");
+		const ciTags = [];
+		if (row.runningChecks > 0) ciTags.push("[ci_wip]");
+		else if (row.ci === "CI PASSED") ciTags.push("[ci_success]");
+		const tagValues = [
+			...row.openThreads > 0 ? [`[${row.openThreads}]`] : [],
+			...row.reasonTag ? [row.reasonTag] : [],
+			...row.failedCheck ? ["[ci_failed]"] : [],
+			...ciTags,
+			...row.review === "APPROVED" ? ["[pr_approved]"] : [],
+			...row.review === "CHANGES REQUESTED" ? ["[pr_blocked]"] : [],
+			...row.autoMerge ? ["[automerged]"] : []
+		];
+		return {
+			title: row.title,
+			branch: row.headRefName,
+			url: parsedUrl.href,
+			linkLabel: `${pullPath[1]}/${pullPath[2]}#${pullPath[3]}`,
+			reasonIcon: row.reasonIcon,
+			tags: tagValues.map((tag) => ({
+				label: tag.slice(1, -1).toUpperCase(),
+				tone: sharedStatus.getStatusTagTone(tag)
+			}))
+		};
 	});
-	return tokens;
 }
 /** Builds the GitHub pull-request list URL for one repository identity.
 * @param {string} repo GitHub OWNER/REPO identity.
@@ -357,8 +358,8 @@ var OPEN_TARGET_TIMEOUT_MS = 1e4;
 var tui_default = Plugin.define({
 	id: "sy-pr-ledger-sidebar",
 	setup(context) {
-		const [reviewOutput, setReviewOutput] = createSignal("");
-		const [babysitOutput, setBabysitOutput] = createSignal("");
+		const [reviewOutput, setReviewOutput] = createSignal([]);
+		const [babysitOutput, setBabysitOutput] = createSignal([]);
 		const [message, setMessage] = createSignal("");
 		const [activitySessions, setActivitySessions] = createSignal([]);
 		const [activityExpanded, setActivityExpanded] = createSignal(false);
@@ -376,8 +377,8 @@ var tui_default = Plugin.define({
 		const refreshesInFlight = /* @__PURE__ */ new Set();
 		/** Resets both PR sections when the active repository scope changes. */
 		function resetPrViews() {
-			setReviewOutput("");
-			setBabysitOutput("");
+			setReviewOutput([]);
+			setBabysitOutput([]);
 			setReviewExpanded(false);
 			setReviewShowAll(false);
 			setBabysitExpanded(false);
@@ -467,7 +468,7 @@ var tui_default = Plugin.define({
 		/** Loads one PR workflow listing without clearing the last successful output.
 		* @param {string} directory Active workspace path.
 		* @param {"review"|"babysit"} workflow Sidebar workflow name.
-		* @param {(value: string) => void} setOutput Setter for that workflow's output.
+		* @param {(value: Array<object>) => void} setOutput Setter for that workflow's rows.
 		* @returns {Promise<void>} Resolves after the workflow listing finishes.
 		*/
 		async function refreshPrListing(directory, workflow, setOutput) {
@@ -525,7 +526,7 @@ var tui_default = Plugin.define({
 						}), /* @__PURE__ */ jsx("text", {
 							fg: linkForeground,
 							onMouseDown: () => refreshCurrentPanel("ledger", (directory) => refreshPrLedger(context.options, directory)),
-							children: "♻ Refresh"
+							children: " ♻ Refresh"
 						})]
 					}), ledgerExpanded() ? /* @__PURE__ */ jsx("box", {
 						flexDirection: "column",
@@ -571,7 +572,7 @@ var tui_default = Plugin.define({
 							}), /* @__PURE__ */ jsx("text", {
 								fg: linkForeground,
 								onMouseDown: () => refreshCurrentPanel("activity", (directory) => refreshActivitySessions(context.options, directory)),
-								children: "♻ Refresh"
+								children: " ♻ Refresh"
 							})]
 						}), activityExpanded() ? /* @__PURE__ */ jsx("box", {
 							flexDirection: "column",
@@ -587,42 +588,42 @@ var tui_default = Plugin.define({
 										children: [
 											/* @__PURE__ */ jsx("text", {
 												fg: headerForeground,
-												children: `Status: ${mode} · ${state}${session.dryRun ? " · dry-run" : ""}`
+												children: `- Status: ${mode} · ${state}${session.dryRun ? " · dry-run" : ""}`
 											}),
 											/* @__PURE__ */ jsx("text", {
 												fg: foreground,
-												children: `Pass: ${session.passNumber}`
+												children: `- Pass: ${session.passNumber}`
 											}),
 											/* @__PURE__ */ jsx("text", {
 												fg: foreground,
-												children: `PRs in scope: ${session.targets.length}`
+												children: `- PRs in scope: ${session.targets.length}`
 											}),
 											/* @__PURE__ */ jsx("text", {
 												fg: foreground,
-												children: `First started: ${formatActivityTimestamp(session.startedAt)}`
+												children: `- First started: ${formatActivityTimestamp(session.startedAt)}`
 											}),
 											/* @__PURE__ */ jsx("text", {
 												fg: foreground,
-												children: `Last update: ${formatActivityTimestamp(session.updatedAt)}`
+												children: `- Last update: ${formatActivityTimestamp(session.updatedAt)}`
 											}),
 											/* @__PURE__ */ jsx("text", {
 												fg: foreground,
-												children: `Next poll: ${formatActivityTimestamp(session.nextPollAt)}`
+												children: `- Next poll: ${formatActivityTimestamp(session.nextPollAt)}`
 											}),
 											/* @__PURE__ */ jsx("text", {
 												fg: foreground,
-												children: `Deadline: ${formatActivityTimestamp(session.deadlineAt)}`
+												children: `- Deadline: ${formatActivityTimestamp(session.deadlineAt)}`
 											}),
 											/* @__PURE__ */ jsx("text", {
 												fg: foreground,
-												children: `Reason: ${session.reason || "No blocker reported"}`
+												children: `- Reason: ${session.reason || "No blocker reported"}`
 											}),
 											/* @__PURE__ */ jsx(For, {
 												each: visibleTargets,
 												children: (target) => /* @__PURE__ */ jsx("text", {
 													fg: linkForeground,
 													onMouseDown: () => openHostTarget(target.url, "url", () => setMessage("Could not open pull request")),
-													children: target.repo + " PR " + target.number
+													children: "- " + target.repo + " PR " + target.number
 												})
 											}),
 											hasMoreTargets ? /* @__PURE__ */ jsx("text", {
@@ -637,19 +638,19 @@ var tui_default = Plugin.define({
 						}) : null]
 					});
 				};
-				/** Renders one PR workflow panel with inline rows and a local refresh action.
+				/** Renders one PR workflow panel with structured rows and a local refresh action.
 				* @param {string} title Visible panel title.
-				* @param {string} listing CLI-rendered PR listing.
+				* @param {Array<object>} listing Parsed PR rows.
 				* @param {boolean} sectionExpanded Whether PR rows are visible.
 				* @param {(value: boolean | ((current: boolean) => boolean)) => void} setSectionExpanded Expanded-state setter.
 				* @param {boolean} showAll Whether to show every PR row.
 				* @param {(value: boolean | ((current: boolean) => boolean)) => void} setShowAll Visibility setter.
 				* @param {"review"|"babysit"} workflow Panel refresh identity.
-				* @param {(value: string) => void} setOutput Listing setter.
+				* @param {(value: Array<object>) => void} setOutput Parsed row setter.
 				* @returns {import("solid-js").JSX.Element} Rendered panel.
 				*/
 				const renderSection = (title, listing, sectionExpanded, setSectionExpanded, showAll, setShowAll, workflow, setOutput) => {
-					const entries = splitPrListing(listing).map(parsePrListingEntry);
+					const entries = listing;
 					const hasMore = entries.length > MAX_VISIBLE_PRS;
 					const visibleEntries = showAll ? entries : entries.slice(0, MAX_VISIBLE_PRS);
 					const label = (sectionExpanded ? "▼ " : "▶ ") + title + " (" + entries.length + " PR" + (entries.length === 1 ? "" : "s") + ")";
@@ -666,32 +667,43 @@ var tui_default = Plugin.define({
 							}), /* @__PURE__ */ jsx("text", {
 								fg: linkForeground,
 								onMouseDown: () => refreshCurrentPanel(workflow, (directory) => refreshPrListing(directory, workflow, setOutput)),
-								children: "♻ Refresh"
+								children: " ♻ Refresh"
 							})]
 						}), sectionExpanded ? /* @__PURE__ */ jsxs("box", {
 							flexDirection: "column",
 							children: [visibleEntries.length > 0 ? /* @__PURE__ */ jsx(For, {
 								each: visibleEntries,
-								children: (entry, index) => /* @__PURE__ */ jsxs(Fragment, { children: [index() > 0 ? /* @__PURE__ */ jsx("text", {
-									fg: mutedForeground,
-									children: " | "
-								}) : null, /* @__PURE__ */ jsxs("box", {
-									flexDirection: "row",
-									children: [/* @__PURE__ */ jsx(For, {
-										each: parsePrTitleTokens(entry.title),
-										children: (token) => token.type === "tag" ? /* @__PURE__ */ jsx("text", {
-											fg: statusForeground[token.tone],
-											children: token.displayValue
-										}) : /* @__PURE__ */ jsx("text", {
+								children: (entry) => /* @__PURE__ */ jsxs("box", {
+									flexDirection: "column",
+									children: [
+										/* @__PURE__ */ jsx("text", {
 											fg: foreground,
-											children: token.value
-										})
-									}), entry.url ? /* @__PURE__ */ jsx("text", {
-										fg: linkForeground,
-										onMouseDown: () => openHostTarget(entry.url, "url", () => setMessage("Could not open pull request")),
-										children: " " + trimBeforeSlash(entry.linkLabel)
-									}) : null]
-								})] })
+											children: entry.reasonIcon + " " + entry.title
+										}),
+										entry.branch ? /* @__PURE__ */ jsx("text", {
+											fg: linkForeground,
+											children: entry.branch
+										}) : null,
+										/* @__PURE__ */ jsx("text", {
+											fg: linkForeground,
+											onMouseDown: () => openHostTarget(entry.url, "url", () => setMessage("Could not open pull request")),
+											children: trimBeforeSlash(entry.linkLabel)
+										}),
+										entry.tags.length > 0 ? /* @__PURE__ */ jsx("text", {
+											fg: foreground,
+											children: /* @__PURE__ */ jsx(For, {
+												each: entry.tags,
+												children: (tag, index) => /* @__PURE__ */ jsxs(Fragment, { children: [index() > 0 ? /* @__PURE__ */ jsx("span", {
+													fg: foreground,
+													children: " "
+												}) : null, /* @__PURE__ */ jsx("span", {
+													fg: statusForeground[tag.tone] ?? foreground,
+													children: tag.label + (index() < entry.tags.length - 1 ? "·" : "")
+												})] })
+											})
+										}) : null
+									]
+								})
 							}) : null, hasMore ? /* @__PURE__ */ jsx("text", {
 								fg: linkForeground,
 								onMouseDown: () => setShowAll((value) => !value),
@@ -921,41 +933,6 @@ function execFileText(command, args, options = {}) {
 		}, (error, stdout) => resolve(error ? void 0 : stdout.trim()));
 	});
 }
-/** Parses one human-readable PR entry and validates its GitHub pull-request URL.
-* @param {string} entry One blank-line-delimited `list_prs` entry.
-* @returns {{title: string, url: string, linkLabel: string}} Title and safe clickable target, or empty link fields.
-*/
-function parsePrListingEntry(entry) {
-	const lines = entry.split(/\r?\n/);
-	const urlIndex = lines.findIndex((line) => line.startsWith("https://github.com/"));
-	if (urlIndex === -1) return {
-		title: entry,
-		url: "",
-		linkLabel: ""
-	};
-	const title = lines.slice(0, urlIndex).join("\n");
-	let parsedUrl;
-	try {
-		parsedUrl = new URL(lines[urlIndex].trim());
-	} catch {
-		return {
-			title,
-			url: "",
-			linkLabel: ""
-		};
-	}
-	const pullPath = /^\/([^/]+)\/([^/]+)\/pull\/([1-9][0-9]*)\/?$/.exec(parsedUrl.pathname);
-	if (parsedUrl.protocol !== "https:" || parsedUrl.hostname !== "github.com" || parsedUrl.username !== "" || parsedUrl.password !== "" || parsedUrl.search !== "" || parsedUrl.hash !== "" || !pullPath) return {
-		title,
-		url: "",
-		linkLabel: ""
-	};
-	return {
-		title,
-		url: parsedUrl.href,
-		linkLabel: `${pullPath[1]}/${pullPath[2]}#${pullPath[3]}`
-	};
-}
 /** Shortens the repository owner while preserving the slash and full repo/PR suffix.
 * @param {string} value Repository and pull-request identity.
 * @param {number} [maxLen=30] Maximum output length.
@@ -989,13 +966,13 @@ async function readActivitySessions(options, directory) {
 /** Reads one bounded PR listing through its existing shell workflow command.
 * @param {string} directory Active workspace path.
 * @param {"review"|"babysit"} workflow Sidebar workflow name.
-* @returns {Promise<string>} Human-readable output with PR target URL lines, scoped to the current folder.
+* @returns {Promise<Array<object>>} Validated structured PR rows scoped to the current folder.
 * @throws {Error} If the command fails or exceeds its timeout.
 */
 function readPrList(directory, workflow) {
 	if (!Object.hasOwn(PR_LIST_COMMANDS, workflow)) return Promise.reject(/* @__PURE__ */ new TypeError("Unsupported PR listing workflow"));
 	const command = PR_LIST_COMMANDS[workflow];
-	const script = `${command} --cwd`;
+	const script = `${command} --cwd --json`;
 	return new Promise((resolve, reject) => {
 		execFile("bash", [
 			"-lc",
@@ -1015,7 +992,11 @@ function readPrList(directory, workflow) {
 				reject(/* @__PURE__ */ new Error(`${command} command failed`));
 				return;
 			}
-			resolve(stdout);
+			try {
+				resolve(parsePrListingRows(stdout));
+			} catch (parseError) {
+				reject(parseError);
+			}
 		});
 	});
 }

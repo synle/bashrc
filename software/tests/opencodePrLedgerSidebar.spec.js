@@ -4,6 +4,7 @@ import {
   getRepositoryPullsUrl,
   parseActivitySessions,
   parseGithubRepoRemote,
+  parsePrListingRows,
   parseRepoFolders,
   parsePrTitleTokens,
   parseWorktreeRepos,
@@ -11,6 +12,130 @@ import {
 } from "../scripts/advanced/llm/opencode/pr-ledger-sidebar/model.mjs";
 
 describe("OpenCode PR ledger sidebar model", () => {
+  it("parses JSON PR rows into ordered title, branch, link, and semantic tags", () => {
+    const [row] = parsePrListingRows(
+      JSON.stringify([
+        {
+          url: "https://github.com/linkedin-mul/tde-tool-ui/pull/2355",
+          repo: "linkedin-mul/tde-tool-ui",
+          number: 2355,
+          title: "WIP: Front-load tests and avoid duplicate release suites",
+          headRefName: "syle/ci-validation/frontend",
+          reasonIcon: String.fromCodePoint(0x1f6d1),
+          reasonTag: "[draft]",
+          failedCheck: "",
+          runningChecks: 0,
+          ci: "CI PASSED",
+          review: "AWAITING REVIEW",
+          openThreads: 0,
+          autoMerge: false,
+        },
+      ]),
+    );
+
+    expect({
+      title: row.title,
+      branch: row.branch,
+      linkLabel: row.linkLabel,
+      tags: row.tags,
+    }).toMatchInlineSnapshot(`
+      {
+        "branch": "syle/ci-validation/frontend",
+        "linkLabel": "linkedin-mul/tde-tool-ui#2355",
+        "tags": [
+          {
+            "label": "DRAFT",
+            "tone": "warning",
+          },
+          {
+            "label": "CI_SUCCESS",
+            "tone": "success",
+          },
+        ],
+        "title": "WIP: Front-load tests and avoid duplicate release suites",
+      }
+    `);
+    expect(row.reasonIcon).toBe(String.fromCodePoint(0x1f6d1));
+  });
+
+  it("keeps every supported PR status tag in legacy order and color tone", () => {
+    const [row] = parsePrListingRows(
+      JSON.stringify([
+        {
+          url: "https://github.com/acme/widget-store/pull/42",
+          repo: "acme/widget-store",
+          number: 42,
+          title: "Conflict",
+          headRefName: "feature/conflict",
+          reasonIcon: String.fromCodePoint(0x2694, 0xfe0f),
+          reasonTag: "[conflict]",
+          failedCheck: "lint",
+          runningChecks: 1,
+          ci: "CI FAILED",
+          review: "CHANGES REQUESTED",
+          openThreads: 2,
+          autoMerge: true,
+        },
+      ]),
+    );
+    expect(row.tags).toMatchInlineSnapshot(`
+      [
+        {
+          "label": "2",
+          "tone": "warning",
+        },
+        {
+          "label": "CONFLICT",
+          "tone": "error",
+        },
+        {
+          "label": "CI_FAILED",
+          "tone": "error",
+        },
+        {
+          "label": "CI_WIP",
+          "tone": "warning",
+        },
+        {
+          "label": "PR_BLOCKED",
+          "tone": "error",
+        },
+        {
+          "label": "AUTOMERGED",
+          "tone": "warning",
+        },
+      ]
+    `);
+    expect(parsePrListingRows("[]")).toEqual([]);
+  });
+
+  it("rejects malformed or unsafe JSON PR listings", () => {
+    expect(() => parsePrListingRows("not-json")).toThrow("valid JSON");
+    expect(() => parsePrListingRows(JSON.stringify({}))).toThrow("JSON array");
+    expect(() => parsePrListingRows(JSON.stringify([null]))).toThrow("invalid fields");
+    expect(() =>
+      parsePrListingRows(
+        JSON.stringify([
+          {
+            url: "https://example.com/acme/widget-store/pull/1",
+            repo: "acme/widget-store",
+            number: 1,
+            title: "Title",
+            headRefName: "main",
+            reasonIcon: String.fromCodePoint(0x1f6d1),
+            reasonTag: "",
+            failedCheck: "",
+            runningChecks: 0,
+            ci: "CI PASSED",
+            review: "AWAITING REVIEW",
+            openThreads: 0,
+            autoMerge: false,
+          },
+        ]),
+      ),
+    ).toThrow("invalid GitHub pull request URL");
+  });
+
   it("splits CLI-rendered output into pull-request entries without changing their text", () => {
     const actual = splitPrListing("first PR\nstatus line\n\nsecond PR\r\nstatus line\r\n");
     expect(actual).toEqual(["first PR\nstatus line", "second PR\r\nstatus line"]);
@@ -164,7 +289,11 @@ describe("OpenCode PR ledger sidebar model", () => {
       targets: [{ url: "https://github.com/acme/widget-store/pull/53", repo: "acme/widget-store", number: 53, rank: 1 }],
     };
     expect(() => parseActivitySessions(JSON.stringify({ schemaVersion: 3, items: [row] }))).toThrow("schemaVersion 4");
-    expect(() => parseActivitySessions(JSON.stringify({ schemaVersion: 4, items: [{ ...row, targets: [{ ...row.targets[0], url: "https://example.com" }] }] }))).toThrow("session target is invalid");
+    expect(() =>
+      parseActivitySessions(
+        JSON.stringify({ schemaVersion: 4, items: [{ ...row, targets: [{ ...row.targets[0], url: "https://example.com" }] }] }),
+      ),
+    ).toThrow("session target is invalid");
   });
 
   it("normalizes repository registrations from the local ledger", () => {

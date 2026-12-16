@@ -29,6 +29,96 @@ export function splitPrListing(output) {
   return trimmedOutput.length === 0 ? [] : trimmedOutput.split(/\r?\n\s*\r?\n/);
 }
 
+/** Parses structured `list_prs --json` rows into safe sidebar display data.
+ * @param {string} raw JSON array from `list_prs`.
+ * @returns {Array<{title: string, branch: string, url: string, linkLabel: string, reasonIcon: string, tags: Array<{label: string, tone: string|undefined}>}>} Validated display rows.
+ * @throws {TypeError} If JSON, row fields, or the GitHub pull-request URL is invalid.
+ */
+export function parsePrListingRows(raw) {
+  let rows;
+  try {
+    rows = JSON.parse(raw);
+  } catch {
+    throw new TypeError("PR listing must contain valid JSON");
+  }
+  if (!Array.isArray(rows)) throw new TypeError("PR listing must be a JSON array");
+
+  return rows.map((row) => {
+    if (
+      !row ||
+      typeof row !== "object" ||
+      Array.isArray(row) ||
+      typeof row.url !== "string" ||
+      typeof row.repo !== "string" ||
+      !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(row.repo) ||
+      !Number.isSafeInteger(row.number) ||
+      row.number < 1 ||
+      typeof row.title !== "string" ||
+      typeof row.headRefName !== "string" ||
+      typeof row.reasonIcon !== "string" ||
+      !Object.values(sharedStatus.REASON_ICONS).includes(row.reasonIcon) ||
+      typeof row.reasonTag !== "string" ||
+      (row.reasonTag !== "" && !/^\[[A-Za-z0-9_-]+\]$/.test(row.reasonTag)) ||
+      typeof row.failedCheck !== "string" ||
+      !Number.isSafeInteger(row.runningChecks) ||
+      row.runningChecks < 0 ||
+      typeof row.ci !== "string" ||
+      typeof row.review !== "string" ||
+      !Number.isSafeInteger(row.openThreads) ||
+      row.openThreads < 0 ||
+      typeof row.autoMerge !== "boolean"
+    ) {
+      throw new TypeError("PR listing row has invalid fields");
+    }
+
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(row.url);
+    } catch {
+      throw new TypeError("PR listing row has an invalid GitHub pull request URL");
+    }
+    const pullPath = /^\/([^/]+)\/([^/]+)\/pull\/([1-9][0-9]*)\/?$/.exec(parsedUrl.pathname);
+    if (
+      parsedUrl.protocol !== "https:" ||
+      parsedUrl.hostname !== "github.com" ||
+      parsedUrl.username !== "" ||
+      parsedUrl.password !== "" ||
+      parsedUrl.search !== "" ||
+      parsedUrl.hash !== "" ||
+      !pullPath ||
+      `${pullPath[1]}/${pullPath[2]}`.toLowerCase() !== row.repo.toLowerCase() ||
+      Number(pullPath[3]) !== row.number
+    ) {
+      throw new TypeError("PR listing row has an invalid GitHub pull request URL");
+    }
+
+    const ciTags = [];
+    if (row.runningChecks > 0) ciTags.push("[ci_wip]");
+    else if (row.ci === "CI PASSED") ciTags.push("[ci_success]");
+    const tagValues = [
+      ...(row.openThreads > 0 ? [`[${row.openThreads}]`] : []),
+      ...(row.reasonTag ? [row.reasonTag] : []),
+      ...(row.failedCheck ? ["[ci_failed]"] : []),
+      ...ciTags,
+      ...(row.review === "APPROVED" ? ["[pr_approved]"] : []),
+      ...(row.review === "CHANGES REQUESTED" ? ["[pr_blocked]"] : []),
+      ...(row.autoMerge ? ["[automerged]"] : []),
+    ];
+
+    return {
+      title: row.title,
+      branch: row.headRefName,
+      url: parsedUrl.href,
+      linkLabel: `${pullPath[1]}/${pullPath[2]}#${pullPath[3]}`,
+      reasonIcon: row.reasonIcon,
+      tags: tagValues.map((tag) => ({
+        label: tag.slice(1, -1).toUpperCase(),
+        tone: sharedStatus.getStatusTagTone(tag),
+      })),
+    };
+  });
+}
+
 /** Splits leading PR status tags from ordinary title text for semantic rendering.
  * @param {string} title CLI-rendered PR title line.
  * @returns {Array<{type: "text", value: string}|{type: "tag", value: string, displayValue: string, tone: string}>} Ordered title fragments.
