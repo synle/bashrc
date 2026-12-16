@@ -10,6 +10,22 @@ Use this field order, separated by middle dots (`·`):
 [<repo>] #<PR> · <emoji> <STATUS> · step <N>/<M> - <current step> · <details>
 ```
 
+For PR review and babysit runs, add a pass/outcome field before the step field:
+
+```text
+[<repo>] #<PR> · <emoji> <STATUS> · pass <N> · <outcome> · step <N>/<M> - <current step> · <details>
+```
+
+The counter is invocation-wide. Pass 1 covers initial visits; increment it for each later revisit sweep of unfinished targets. Keep the same number for every checkpoint in one sweep.
+
+Summarize verified outcomes from that pass. Identify changed targets as `<owner>/<repo> PR <number>`; the per-PR table carries full verified URLs. For review, report the exact posted verdict or state that no write occurred. For babysitting, report repairs, feedback dispositions, or check states. Never describe a proposed review as posted. Keep the full sentence within the shared sentence limit. If several outcomes do not fit, summarize them briefly and use the per-PR table for target details.
+
+Example:
+
+```text
+[acme/widget-store] · 🟡 IN PROGRESS · pass 2 · PR 21: COMMENT posted · step 3/4 - collecting checkpoints · four targets remain active.
+```
+
 Use the verified repository name; include its owner when needed to distinguish repositories.
 Omit `#<PR>` and its preceding space when no verified PR applies.
 For tasks outside a Git repository, omit the repository/PR prefix and its following separator; start with the status emoji.

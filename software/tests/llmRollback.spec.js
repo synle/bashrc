@@ -78,11 +78,16 @@ describe("explicit PR workflow contracts", () => {
     expect(workflow).toContain("## PR watch loop");
     expect(workflow).toContain("one absolute deadline of `<<SY_PR_WATCH_BUDGET_HOURS>>` hours");
     expect(workflow).toContain("20-minute quiet interval");
-    expect(workflow).toContain("every explicitly selected PR");
+    expect(workflow).toContain("every selected PR is complete or ineligible");
+    expect(workflow).toContain("A worker checkpoint or terminal brief, first pass, no-write review, unchanged fingerprint, or `needs_user` blocker does not complete the parent invocation.");
+    expect(workflow).toContain("Never signal task completion or return a final report while any assigned worker remains active");
+    expect(workflow).toContain("At every poll, revalidate parked blockers without repeating actions that need user input.");
     expect(review).toContain("**PR watch loop**");
     expect(review).toContain("Base freshness is not a review completion condition");
+    expect(review).toContain("A no-write review, unchanged poll, worker checkpoint, or `needs_user` blocker is not a terminal result.");
     expect(babysit).toContain("**PR watch loop**");
     expect(babysit).toContain("floor/default branch and every open ancestor");
+    expect(babysit).toContain("A parked `needs_user` target remains in the poll set");
   });
 
   it("requires all initial PR visits before either workflow starts watching", () => {

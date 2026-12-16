@@ -56,6 +56,16 @@ describe("shared milestone status guidance", () => {
     expect(rendered).toContain("/instructions/progress-updates.md");
   });
 
+  it("adds a pass outcome before the step field for PR workflows", () => {
+    const source = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-progress-updates.md"), "utf8");
+    const rendered = getIndexFunction("resolveLLMDocPlaceholders")(source);
+
+    expect(rendered).toContain("For PR review and babysit runs, add a pass/outcome field before the step field:");
+    expect(rendered).toContain("[<repo>] #<PR> \u00b7 <emoji> <STATUS> \u00b7 pass <N> \u00b7 <outcome> \u00b7 step <N>/<M> - <current step> \u00b7 <details>");
+    expect(rendered).toContain("Pass 1 covers initial visits; increment it for each later revisit sweep of unfinished targets.");
+    expect(rendered).toContain("Never describe a proposed review as posted.");
+  });
+
   it("starts non-repository updates with the status emoji and no placeholder prefix", () => {
     const source = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-progress-updates.md"), "utf8");
     const rendered = getIndexFunction("resolveLLMDocPlaceholders")(source);
