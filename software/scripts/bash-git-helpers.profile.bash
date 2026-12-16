@@ -1974,7 +1974,7 @@ function _git_patch_transfer() {
   Options:
     -y, --yes, --apply, -apply, -a  apply a matching clipboard patch without asking
     -n, --no, --get, -get, -g, --generate  generate from history without checking clipboard
-    Use only one apply or generate option. Patch and repository prompts remain.
+    Use only one apply or generate option. Repository checks and explicit-file choices remain.
   Resolution order:
     1. positive count -> export last N commits, oldest first, with commit boundaries
     2. file -> apply it in this command's format
@@ -1988,8 +1988,8 @@ function _git_patch_transfer() {
   Exports print, copy, save, and upload; encoded files use .patch.b64 or .patch.b85.
   Framed patches ask [quit/cancel/n/Y]: Yes applies and stages this patch, No skips it,
   and Quit or Cancel stops the whole operation without committing.
-  A single patch reuses an accepted clipboard prompt; repository checks still ask when needed.
-  Files and apply options retain per-patch choices. Earlier accepted patches remain staged on quit.
+  An accepted single clipboard patch skips the second choice; repository checks still ask when needed.
+  Multi-patch bundles and explicit files retain per-patch choices. Earlier accepted patches remain staged on quit.
   After apply, copy the first applied commit message (minus Co-authored-by), then run
   'git c'; paste it into the editor. Existing staged work is included in that commit.
   Unrelated unstaged and untracked work stays untouched; git c's hook behavior is unchanged.
@@ -2062,7 +2062,7 @@ function _git_patch_transfer() {
         apply_prompt=$(printf '\033[0;33mClipboard holds a patch that has not been applied here — apply it now?\033[0m')
         if ((_force_apply_patch)) || prompt_yes_no "$apply_prompt" "$apply_default"; then
           patch_file="$_GIT_PATCH_CLIPBOARD_FILE"
-          ((_force_apply_patch)) || confirmation=clipboard-confirmed
+          confirmation=clipboard-confirmed
         else
           printf '%s\n' ">>> leaving the clipboard patch alone — creating patches from unpushed commits instead"
         fi

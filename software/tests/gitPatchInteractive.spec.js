@@ -139,6 +139,20 @@ describe("Git patch interactive application", () => {
     },
   );
 
+  it("does not ask twice when patcha explicitly accepts a single clipboard patch", () => {
+    expect(shell("patch 1").status).toMatchInlineSnapshot(`0`);
+    git("checkout", "--detach", "HEAD~1");
+    const result = shell(`
+      function _git_patch_prompt_choice() { printf '%s\\n' "$1"; return 2; }
+      patcha
+    `);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).not.toContain("Choose [quit/cancel/n/Y]");
+    expect(result.stdout).toContain(">>> applying patch 1 of 1 for acme/widget-store");
+    expect(git("log", "-1", "--format=%s")).toMatchInlineSnapshot(`"First change"`);
+    expect(git("status", "--porcelain")).toMatchInlineSnapshot(`""`);
+  });
+
   it("keeps per-patch choices for a confirmed multiple-patch clipboard", () => {
     addSecondCommit();
     expect(shell("patch_plain_str 2").status).toMatchInlineSnapshot(`0`);
