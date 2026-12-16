@@ -170,26 +170,23 @@ describe("Git patch interactive application", () => {
     expect(git("status", "--porcelain")).toMatchInlineSnapshot(`""`);
   });
 
-  it.each(["patch_plain_str -y", 'patch_plain_str "$PWD/.git/input.patch"'])(
-    "keeps the single-patch decision without clipboard confirmation for %s",
-    (command) => {
-      expect(shell("patch_plain_str 1").status).toMatchInlineSnapshot(`0`);
-      fs.copyFileSync(path.join(folder, ".git/clipboard"), path.join(folder, ".git/input.patch"));
-      git("checkout", "--detach", "HEAD~1");
-      const head = git("rev-parse", "HEAD");
-      const result = shell(`
-        function _git_patch_prompt_choice() { printf '%s\\n' "$1"; return 1; }
-        ${command}
-      `);
-      expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
-      expect(result.stdout).not.toContain("Clipboard holds a patch that has not been applied here");
-      expect(result.stdout).toContain("Do you wish to apply patch 1 of 1 for acme/widget-store?");
-      expect(result.stdout).toContain("No patches applied; no commit created");
-      expect(git("rev-parse", "HEAD")).toBe(head);
-      expect(git("show", "HEAD:note.txt")).toMatchInlineSnapshot(`"base"`);
-      expect(git("status", "--porcelain")).toMatchInlineSnapshot(`""`);
-    },
-  );
+  it("keeps the per-patch choice for an explicit patch file", () => {
+    expect(shell("patch_plain_str 1").status).toMatchInlineSnapshot(`0`);
+    fs.copyFileSync(path.join(folder, ".git/clipboard"), path.join(folder, ".git/input.patch"));
+    git("checkout", "--detach", "HEAD~1");
+    const head = git("rev-parse", "HEAD");
+    const result = shell(`
+      function _git_patch_prompt_choice() { printf '%s\\n' "$1"; return 1; }
+      patch_plain_str "$PWD/.git/input.patch"
+    `);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).not.toContain("Clipboard holds a patch that has not been applied here");
+    expect(result.stdout).toContain("Do you wish to apply patch 1 of 1 for acme/widget-store?");
+    expect(result.stdout).toContain("No patches applied; no commit created");
+    expect(git("rev-parse", "HEAD")).toBe(head);
+    expect(git("show", "HEAD:note.txt")).toMatchInlineSnapshot(`"base"`);
+    expect(git("status", "--porcelain")).toMatchInlineSnapshot(`""`);
+  });
 
   it("keeps repository refusal effective after single-patch clipboard confirmation", () => {
     expect(shell("patch_plain_str 1").status).toMatchInlineSnapshot(`0`);
@@ -258,12 +255,18 @@ describe("Git patch interactive application", () => {
     expect(git("status", "--porcelain")).toMatchInlineSnapshot(`""`);
   });
 
-  it("does not create a commit when every patch is skipped", () => {
-    expect(shell("patch_plain_str 1").status).toMatchInlineSnapshot(`0`);
-    git("checkout", "--detach", "HEAD~1");
+  it("does not create a commit when every patch in a bundle is skipped", () => {
+    addSecondCommit();
+    expect(shell("patch_plain_str 2").status).toMatchInlineSnapshot(`0`);
+    git("checkout", "--detach", "HEAD~2");
     const head = git("rev-parse", "HEAD");
-    const result = shell("function _git_patch_prompt_choice() { return 1; }; patch_plain_str -y");
+    const result = shell(`
+      function _git_patch_prompt_choice() { printf '%s\\n' "$1"; return 1; }
+      patch_plain_str
+    `);
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toContain("Do you wish to apply patch 1 of 2 for acme/widget-store?");
+    expect(result.stdout).toContain("Do you wish to apply patch 2 of 2 for acme/widget-store?");
     expect(result.stdout).toContain("No patches applied; no commit created");
     expect(result.stdout).not.toContain("Patch Applied");
     expect(git("rev-parse", "HEAD")).toBe(head);
