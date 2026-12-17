@@ -137,6 +137,16 @@ ${source}`;
 
 beforeEach(() => {
   folder = fs.mkdtempSync(path.join(os.tmpdir(), "android build 'quoted' "));
+  fs.writeFileSync(
+    path.join(folder, "package.json"),
+    JSON.stringify({
+      private: true,
+      scripts: {
+        format: 'node -e "process.exit(0)"',
+        "build:tool-bundles": 'node -e "process.exit(0)"',
+      },
+    }),
+  );
   androidFolder = path.join(folder, "docs/android");
   fs.mkdirSync(androidFolder, { recursive: true });
   const stubFolder = path.join(folder, "bin");
