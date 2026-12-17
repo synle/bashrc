@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import sharedStatus from "../scripts/advanced/llm/opencode/pr-ledger-sidebar/status.common.cjs";
 import {
   formatHomePath,
   getRepositoryPullsUrl,
@@ -12,7 +13,26 @@ import {
 } from "../scripts/advanced/llm/opencode/pr-ledger-sidebar/model.mjs";
 
 describe("OpenCode PR ledger sidebar model", () => {
-  it("parses JSON PR rows into ordered title, branch, link, and semantic tags", () => {
+  it("substitutes template values once without interpreting inserted text", () => {
+    expect(
+      sharedStatus.renderTemplate(sharedStatus.PR_ENTRY_TEMPLATE, {
+        title: "<branch>",
+        branch: "topic",
+        link: "https://github.com/acme/widget-store/pull/42",
+        tags: "DRAFT",
+      }),
+    ).toBe("<branch>\ntopic\nhttps://github.com/acme/widget-store/pull/42\nDRAFT");
+  });
+
+  it("rejects missing template values", () => {
+    expect(() => sharedStatus.renderTemplate("<title>", {})).toThrow("must have a string value");
+  });
+
+  it("rejects invalid template inputs", () => {
+    expect(() => sharedStatus.renderTemplate(null, {})).toThrow("must be valid");
+  });
+
+  it("parses JSON PR rows into template-ready title, branch, link, and status lines", () => {
     const [row] = parsePrListingRows(
       JSON.stringify([
         {
@@ -35,12 +55,17 @@ describe("OpenCode PR ledger sidebar model", () => {
 
     expect({
       title: row.title,
+      titleDisplay: row.titleDisplay,
       branch: row.branch,
+      branchDisplay: row.branchDisplay,
       linkLabel: row.linkLabel,
+      linkDisplay: row.linkDisplay,
       tags: row.tags,
     }).toMatchInlineSnapshot(`
       {
         "branch": "syle/ci-validation/frontend",
+        "branchDisplay": "syle/ci-validation/frontend",
+        "linkDisplay": "linkedin-mul/tde-tool-ui#2355",
         "linkLabel": "linkedin-mul/tde-tool-ui#2355",
         "tags": [
           {
@@ -53,6 +78,7 @@ describe("OpenCode PR ledger sidebar model", () => {
           },
         ],
         "title": "WIP: Front-load tests and avoid duplicate release suites",
+        "titleDisplay": "\u{1F6D1} WIP: Front-load tests and avoid duplicate release suites",
       }
     `);
     expect(row.reasonIcon).toBe(String.fromCodePoint(0x1f6d1));

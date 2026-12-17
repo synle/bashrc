@@ -4,6 +4,8 @@
 
 At task start and every meaningful phase boundary, the main agent and each subagent send one status sentence as the first line of the update. Keep that sentence within `<<SY_PROSE_SENTENCE_MAX_WORDS>>` words.
 
+Render user-facing times in the user's local timezone when known; otherwise use the system's configured timezone and label it. Do not default to UTC. Preserve UTC in machine-readable fields or when an external system requires it.
+
 Use this field order, separated by middle dots (`·`):
 
 ```text

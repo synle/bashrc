@@ -87,7 +87,7 @@ describe("PR renderer captured color policy", () => {
   it.each(["", "1", "2", "3"])("keeps human formatting with FORCE_COLOR=%j", (forceColor) => {
     const result = runCli([], { FORCE_COLOR: forceColor });
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
-    expect(result.stdout).toContain("\x1b[36mtopic");
+    expect(result.stdout).toContain("\x1b[95mtopic\x1b[0m");
     expect(result.stdout).toContain("\x1b]8;;https://github.com/acme/widget-store/pull/1");
   });
 

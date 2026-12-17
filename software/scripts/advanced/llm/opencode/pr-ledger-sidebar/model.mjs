@@ -31,7 +31,7 @@ export function splitPrListing(output) {
 
 /** Parses structured `list_prs --json` rows into safe sidebar display data.
  * @param {string} raw JSON array from `list_prs`.
- * @returns {Array<{title: string, branch: string, url: string, linkLabel: string, reasonIcon: string, tags: Array<{label: string, tone: string|undefined}>}>} Validated display rows.
+ * @returns {Array<{title: string, titleDisplay: string, branch: string, branchDisplay: string, url: string, linkLabel: string, linkDisplay: string, reasonIcon: string, tags: Array<{label: string, tone: string|undefined}>}>} Validated display rows.
  * @throws {TypeError} If JSON, row fields, or the GitHub pull-request URL is invalid.
  */
 export function parsePrListingRows(raw) {
@@ -105,16 +105,29 @@ export function parsePrListingRows(raw) {
       ...(row.autoMerge ? ["[automerged]"] : []),
     ];
 
+    const tags = tagValues.map((tag) => ({
+      label: tag.slice(1, -1).toUpperCase(),
+      tone: sharedStatus.getStatusTagTone(tag),
+    }));
+    const displayLines = sharedStatus
+      .renderTemplate(sharedStatus.PR_ENTRY_TEMPLATE, {
+        title: `${row.reasonIcon} ${row.title}`,
+        branch: row.headRefName,
+        link: `${pullPath[1]}/${pullPath[2]}#${pullPath[3]}`,
+        tags: tags.map((tag, index) => `${tag.label}${index < tags.length - 1 ? "·" : ""}`).join(" "),
+      })
+      .split("\n");
+
     return {
       title: row.title,
+      titleDisplay: displayLines[0],
       branch: row.headRefName,
+      branchDisplay: displayLines[1],
       url: parsedUrl.href,
       linkLabel: `${pullPath[1]}/${pullPath[2]}#${pullPath[3]}`,
+      linkDisplay: displayLines[2],
       reasonIcon: row.reasonIcon,
-      tags: tagValues.map((tag) => ({
-        label: tag.slice(1, -1).toUpperCase(),
-        tone: sharedStatus.getStatusTagTone(tag),
-      })),
+      tags,
     };
   });
 }

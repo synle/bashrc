@@ -190,6 +190,7 @@ export default Plugin.define({
         const headerForeground = context.theme.text.base;
         const foreground = context.themeMode === "dark" ? "#ccc" : "#666";
         const linkForeground = context.themeMode === "dark" ? "#93c5fd" : "#1e3a8a";
+        const branchForeground = context.themeMode === "dark" ? "#c084fc" : "#7e22ce";
         /** Theme foregrounds keyed by the shared semantic status-tag tones. */
         const statusForeground = {
           error: context.theme.text.feedback.error.base,
@@ -335,13 +336,13 @@ export default Plugin.define({
                     <For each={visibleEntries}>
                       {(entry) => (
                         <box flexDirection="column">
-                          <text fg={foreground}>{entry.reasonIcon + " " + entry.title}</text>
-                          {entry.branch ? <text fg={linkForeground}>{entry.branch}</text> : null}
+                          <text fg={foreground}>{entry.titleDisplay}</text>
+                          {entry.branchDisplay ? <text fg={branchForeground}>{entry.branchDisplay}</text> : null}
                           <text
                             fg={linkForeground}
                             onMouseDown={() => openHostTarget(entry.url, "url", () => setMessage("Could not open pull request"))}
                           >
-                            {trimBeforeSlash(entry.linkLabel)}
+                            {trimBeforeSlash(entry.linkDisplay)}
                           </text>
                           {entry.tags.length > 0 ? (
                             <text fg={foreground}>

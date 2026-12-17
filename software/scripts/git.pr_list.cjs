@@ -41,20 +41,18 @@
  *   matches any characters, including `/`.
  *
  * OUTPUT
- *   Human (default): title, author/branch/date metadata, URL, then status tags.
+ *   Human (default): reason icon and title, head branch, full URL, then status tags.
  *   The title line leads with a reason icon naming WHY the PR sits where it does
  *   (🗣️ changes requested, ⚔️ conflict, 💥 CI failed, 🔨 build running,
  *   ⏳ awaiting review, 🔄 behind base, 💬 ready but threads open, 🚀 ready,
- *   🛑 draft/WIP, ▫ placeholder draft). Six of those states add a greppable word form after the
- *   icon: blocked reasons print red, administrative reasons print yellow, and
+ *   🛑 draft/WIP, ▫ placeholder draft). Six of those states add a greppable word form to the
+ *   status line: blocked reasons print red, administrative reasons print yellow, and
  *   only one reason tag appears. Independent CI/review tags use red, yellow, or
  *   green by severity. `status` still lists every component. A running build also
- *   gets a magenta trailing …, and armed auto-merge prints `[automerged]` in yellow.
+ *   gets a magenta trailing …, and armed auto-merge prints `AUTOMERGED` in yellow.
  *   Every text marker prints without color too, so a pipe loses tone, never a fact.
- *   Human output puts author, head/base branches, creation/update dates, and the
- *   latest comment time on its second line. The final line contains unresolved,
- *   resolved, and total review-thread counts plus CI/review tags. The URL line
- *   stays bare — callers parse it. `--no-url` omits it from human output.
+ *   Human output uses the same four-line title, head branch, URL, and status shape
+ *   as the OpenCode sidebar. `--no-url` omits the URL line from human output.
  *   `--verbose`    : adds the full signal and status summary to the final line.
  *   `--links`      : just the URLs, one per line — paste-clean for other tools.
  *   `--json`       : the full enriched rows as JSON.
@@ -238,9 +236,7 @@ const ANSI = {
   green: `\x1b[32m`,
   yellow: `\x1b[33m`,
   blue: `\x1b[34m`,
-  // Bright magenta is the one noticeable color left: red/yellow/green are spoken for
-  // by the roll-up signal and blue by the URL line, so an in-progress marker in any of
-  // those would read as a status it is not.
+  // Bright magenta marks branch text and in-progress checks without implying a status.
   magenta: `\x1b[95m`,
   // Bold bright red for a blocked tag. Plain red would be red-on-red — the title of a
   // blocked PR is already red — so the weight, not the hue, is what makes it readable.
@@ -252,11 +248,6 @@ const ANSI = {
   // pre-implementation, so they should sink to the bottom of the page rather than read
   // like active work.
   placeholder: `\x1b[2;37m`,
-  // Cyan for the head branch. Every other slot is taken — red/yellow/green by the
-  // roll-up signal, blue by the URL line, magenta by the running marker — and dim was
-  // wrong here: the branch is an address you retype into `git checkout`, not a footnote,
-  // so it needs to be findable at a glance without competing with a severity color.
-  cyan: `\x1b[36m`,
   underline: `\x1b[4m`,
 };
 
@@ -1100,21 +1091,6 @@ async function enrich(hits, includeActivity = false) {
 // ---------------------------------------------------------------------------
 
 /**
- * Human label for a PR author.
- *
- * Use the author's first name when GitHub provides it, or their handle otherwise.
- * @param {Row} row Enriched row.
- * @returns {string} Display label such as `Alice`, `@alice`, or `@unknown`.
- */
-function authorLabel(row) {
-  const first = String(row.authorName || ``)
-    .trim()
-    .split(/\s+/)[0];
-  if (first) return first;
-  return row.author ? `@${row.author}` : `@unknown`;
-}
-
-/**
  * Print the resolved rows in the requested format.
  * @param {Row[]} rows Already filtered + sorted.
  * @param {Options} opts
@@ -1132,47 +1108,49 @@ function render(rows, opts, color) {
     return;
   }
 
-  rows.forEach((row, idx) => {
-    /** Applies the shared semantic tone to one PR status tag.
+  rows.forEach((row, index) => {
+    /** Applies the shared semantic tone to one PR status label.
      * @param {string} tag Bracketed status tag.
-     * @returns {string} Styled tag text.
+     * @returns {string} Styled uppercase status label.
      */
     const paintStatusTag = (tag) => {
+      const label = tag.slice(1, -1).toUpperCase();
       const tone = sharedStatus.getStatusTagTone(tag);
-      return color ? `${STATUS_TAG_STYLES[tone] || ANSI.yellow}${tag}${ANSI.reset}` : tag;
+      return color ? `${STATUS_TAG_STYLES[tone] || ANSI.yellow}${label}${ANSI.reset}` : label;
     };
     const running = row.runningChecks > 0 ? (color ? `${ANSI.magenta}${RUNNING_SUFFIX}${ANSI.reset}` : RUNNING_SUFFIX) : ``;
     const titleText = `${row.reasonIcon} ${row.title}`;
     const title = color ? `${titleColorFor(row.signal, row.isPlaceholder)}${titleText}${ANSI.reset}${running}` : `${titleText}${running}`;
-    const branchNames = [row.headRefName, row.baseRefName].filter(Boolean).join(` → `);
-    const branches = color && branchNames ? `${ANSI.cyan}${branchNames}${ANSI.reset}` : branchNames;
-    const metadata = [
-      authorLabel(row),
-      branches,
-      `Created ${new Date(row.createdAt).toLocaleDateString()}`,
-      `Updated ${new Date(row.updatedAt).toLocaleDateString()}`,
-      `Last Comment ${row.lastCommentAt ? new Date(row.lastCommentAt).toLocaleString() : `Never`}`,
-    ].filter(Boolean);
+    const branchText = row.headRefName;
+    const branch = color && branchText ? `${ANSI.magenta}${branchText}${ANSI.reset}` : branchText;
     const statusTags = [];
-    if (row.totalThreads > 0) {
-      statusTags.push(
-        paintStatusTag(`[${row.openThreads} unresolved / ${row.resolvedThreads} resolved / ${row.totalThreads} total comments]`),
-      );
-    }
-    if (row.reasonTag) statusTags.push(paintStatusTag(row.reasonTag));
-    if (row.failedCheck) statusTags.push(paintStatusTag(`[ci_failed]`));
-    if (row.runningChecks > 0) statusTags.push(paintStatusTag(`[ci_wip]`));
-    else if (row.ci === `CI PASSED`) statusTags.push(paintStatusTag(`[ci_success]`));
-    if (row.review === `APPROVED`) statusTags.push(paintStatusTag(`[pr_approved]`));
-    if (row.review === `CHANGES REQUESTED`) statusTags.push(paintStatusTag(`[pr_blocked]`));
-    if (row.autoMerge) statusTags.push(paintStatusTag(AUTO_MERGE_TAG));
+    if (row.openThreads > 0) statusTags.push(`[${row.openThreads}]`);
+    if (row.reasonTag) statusTags.push(row.reasonTag);
+    if (row.failedCheck) statusTags.push(`[ci_failed]`);
+    if (row.runningChecks > 0) statusTags.push(`[ci_wip]`);
+    else if (row.ci === `CI PASSED`) statusTags.push(`[ci_success]`);
+    if (row.review === `APPROVED`) statusTags.push(`[pr_approved]`);
+    if (row.review === `CHANGES REQUESTED`) statusTags.push(`[pr_blocked]`);
+    if (row.autoMerge) statusTags.push(AUTO_MERGE_TAG);
     if (opts.verbose) statusTags.push(`(${row.ageDays}d) ${row.signal} ${row.status}`);
 
-    const lines = [title, metadata.join(` · `)];
-    if (!opts.omitUrl) lines.push(formatLink(row.url, color));
-    lines.push(statusTags.join(` `));
-    process.stdout.write(`${lines.join(`\n`)}\n`);
-    if (idx < rows.length - 1) process.stdout.write(`\n`);
+    const tags = statusTags
+      .map((tag, tagIndex) => {
+        const rendered = /^\[[A-Za-z0-9_-]+\]$/.test(tag) ? paintStatusTag(tag) : tag;
+        return `${rendered}${tagIndex < statusTags.length - 1 ? `·` : ``}`;
+      })
+      .join(` `);
+    let template = sharedStatus.PR_ENTRY_TEMPLATE;
+    if (!row.headRefName) template = template.replace(`\n<branch>`, ``);
+    if (opts.omitUrl) template = template.replace(`\n<link>`, ``);
+    const output = sharedStatus.renderTemplate(template, {
+      title,
+      branch,
+      link: formatLink(row.url, color),
+      tags,
+    });
+    process.stdout.write(`${output}\n`);
+    if (index < rows.length - 1) process.stdout.write(`\n`);
   });
 }
 

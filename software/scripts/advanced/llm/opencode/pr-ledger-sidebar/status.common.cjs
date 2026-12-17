@@ -22,6 +22,8 @@ const REASON_TAGS = Object.freeze({
   DRAFT: "[draft]",
 });
 const RUNNING_SUFFIX = "…";
+/** Shared four-line shape for plain-text pull-request entries. */
+const PR_ENTRY_TEMPLATE = "<title>\n<branch>\n<link>\n<tags>";
 const AUTO_MERGE_TAG = "[automerged]";
 const BLOCKED_REASON_KEYS = Object.freeze(["CHANGES_REQUESTED", "MERGE_CONFLICT", "CI_FAILED"]);
 const BLOCKED_TAGS = new Set(BLOCKED_REASON_KEYS.map((key) => REASON_TAGS[key]));
@@ -53,6 +55,24 @@ function reasonKeyFor(state) {
   if (state.behind) return "BEHIND_BASE";
   if (state.openThreads > 0) return "READY_WITH_COMMENTS";
   return "READY";
+}
+
+/** Replaces named `<field>` tokens with string values in one pass.
+ * @param {string} template Text containing simple named placeholders.
+ * @param {Record<string, string>} values Placeholder values.
+ * @returns {string} Rendered text.
+ * @throws {TypeError} If the template, values, or a referenced value is invalid.
+ */
+function renderTemplate(template, values) {
+  if (typeof template !== "string" || !values || typeof values !== "object" || Array.isArray(values)) {
+    throw new TypeError("Template and placeholder values must be valid");
+  }
+  return template.replace(/<([a-z][a-z0-9_]*)>/gi, (_match, key) => {
+    if (!Object.hasOwn(values, key) || typeof values[key] !== "string") {
+      throw new TypeError(`Template placeholder <${key}> must have a string value`);
+    }
+    return values[key];
+  });
 }
 
 /** Returns the semantic display tone for a recognized PR status tag.
@@ -96,12 +116,14 @@ if (typeof module !== "undefined" && typeof __filename === "string") {
     AUTO_MERGE_TAG,
     BLOCKED_REASON_KEYS,
     BLOCKED_TAGS,
+    PR_ENTRY_TEMPLATE,
     REASON_ICONS,
     REASON_TAGS,
     RUNNING_SUFFIX,
     getPrStatus,
     getStatusTagTone,
     reasonKeyFor,
+    renderTemplate,
   };
 }
 /* END CJS EXPORTS */

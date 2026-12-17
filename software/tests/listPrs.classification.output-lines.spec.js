@@ -237,17 +237,15 @@ function runWrapper(command) {
 }
 
 describe("list_prs \u2014 output shape", () => {
-  it("prints title, metadata, URL, and status in order without progress noise on STDOUT", () => {
+  it("prints title, branch, full URL, and status in order without progress noise on STDOUT", () => {
     const { stdout, stderr } = runCli(["--me=1"], [pullRequest(AWAITING_REVIEW)]);
     const lines = stdout.split("\n").filter(Boolean);
-    expect(lines[0]).toBe("\u23F3 Retry token refresh on 401");
-    expect(lines[1]).toContain("Sam \u00B7 syle/retry-token-refresh");
-    expect(lines[1]).toContain("Created ");
-    expect(lines[1]).toContain("Updated ");
-    expect(lines[1]).toContain("Last Comment Never");
-    expect(lines[2]).toBe("https://github.com/acme/api/pull/1");
-    expect(lines[3]).toBe("[ci_success]");
-    expect(lines).toHaveLength(4);
+    expect(lines).toEqual([
+      "\u23F3 Retry token refresh on 401",
+      "syle/retry-token-refresh",
+      "https://github.com/acme/api/pull/1",
+      "CI_SUCCESS",
+    ]);
     expect(stdout).not.toContain(">>>");
     expect(stderr).toContain(">>>"); // the scan/footer lines live on stderr
   });
@@ -267,7 +265,7 @@ describe("list_prs \u2014 output shape", () => {
     expect(verbose.split("\n")[3]).toContain("\u{1F7E1} CI PASSED \u00B7 AWAITING REVIEW");
   });
 
-  it("shows author, branches, localized dates, and a complete review-thread breakdown", () => {
+  it("renders the unresolved thread count with the shared status labels", () => {
     const commentTime = "2026-01-08T12:34:00Z";
     const threads = [
       {
@@ -301,9 +299,9 @@ describe("list_prs \u2014 output shape", () => {
     const lines = stdout.split("\n").filter(Boolean);
     expect(lines).toEqual([
       "\u23F3 Retry token refresh on 401",
-      `Sam \u00B7 syle/retry-token-refresh \u2192 main \u00B7 Created ${new Date("2026-01-01T00:00:00Z").toLocaleDateString()} \u00B7 Updated ${new Date("2026-01-02T00:00:00Z").toLocaleDateString()} \u00B7 Last Comment ${new Date(commentTime).toLocaleString()}`,
+      "syle/retry-token-refresh",
       "https://github.com/acme/api/pull/1",
-      "[2 unresolved / 1 resolved / 3 total comments] [ci_success]",
+      "2\u00b7 CI_SUCCESS",
     ]);
   });
 
@@ -337,16 +335,23 @@ describe("list_prs \u2014 output shape", () => {
       .stdout.split("\n")
       .filter(Boolean);
     expect(lines[0]).toBe("\u{1F6D1} Retry token refresh on 401");
-    expect(lines[3]).toBe("[draft] [ci_success] [pr_approved]");
+    expect(lines[3]).toBe("DRAFT\u00b7 CI_SUCCESS\u00b7 PR_APPROVED");
   });
 
-  it("keeps branches in metadata and keeps the URL line bare", () => {
+  it("renders the head branch as plain text and keeps the full URL on its own line", () => {
     const lines = runCli(["--me=1"], [pullRequest(AWAITING_REVIEW)])
       .stdout.split("\n")
       .filter(Boolean);
-    expect(lines[1]).toContain("syle/retry-token-refresh \u2192 main");
+    expect(lines[1]).toBe("syle/retry-token-refresh");
     expect(lines[2]).toBe("https://github.com/acme/api/pull/1");
     expect(runCli(["--me=1", "--links"], [pullRequest(AWAITING_REVIEW)]).stdout).not.toContain("syle/retry-token-refresh");
+  });
+
+  it("omits an empty branch line without shifting the URL or status", () => {
+    const lines = runCli(["--me=1"], [pullRequest({ ...AWAITING_REVIEW, headRefName: "" })])
+      .stdout.split("\n")
+      .filter(Boolean);
+    expect(lines).toEqual(["\u23F3 Retry token refresh on 401", "https://github.com/acme/api/pull/1", "CI_SUCCESS"]);
   });
 
   it("keeps the branch out of the JSON title field", () => {
