@@ -67,9 +67,10 @@ setup_local_conditional:
 # ---- Format ----
 ################################################################################
 
-# Run all formatting steps
+# Run formatters and generators, then build standalone command and plugin bundles.
 format: format_build_include format_ci_binaries format_script_indexes format_jsdocs format_spec_cleanup format_shell format_prettier build_autocomplete_specs
 	$(MAKE) build_android
+	$(MAKE) --no-print-directory build_tool_bundles
 
 # Format tracked shell sources; exclude generated/protected files and non-shell templates.
 format_shell:
@@ -281,8 +282,10 @@ test: test_all
 # ---- Workflow ----
 ################################################################################
 
-# Quiet local agent gate; keep other diagnostics and npm's failure status intact.
-precommit: lint
+# Run checks first, then formatting and tool bundles, then the default unit suite.
+precommit:
+	$(MAKE) --no-print-directory lint
+	$(MAKE) --no-print-directory format
 	npm test -- --reporter=dot --silent=passed-only 2> >(command grep -v '^>>> Decky ' >&2)
 
 # Optional shell portability checks run after required validation and never gate this target.
@@ -349,7 +352,7 @@ build_hosts: build_update_hosts
 ################################################################################
 
 # CI Phase 1: Format code, build autocomplete specs and tool bundles, build webapp, run local checks, then build installer + text-server.
-ci_prep: clean_artifacts clean_prebuilt_profiles format build_autocomplete_specs build_webapp build_tool_bundles ci_test_integration_local test_dryrun build_installer build_text_server ci_download_release_binaries
+ci_prep: clean_artifacts clean_prebuilt_profiles format build_autocomplete_specs build_webapp ci_test_integration_local test_dryrun build_installer build_text_server ci_download_release_binaries
 
 # Mirror latest release binaries (url-porter, sqlui-native, display-dj, skiff-files, proxie)
 # into the binary-cache rolling release on synle/bashrc. No local files are written —

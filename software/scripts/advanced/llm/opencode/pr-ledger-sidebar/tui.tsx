@@ -29,8 +29,10 @@ const PR_LIST_TIMEOUT_MS = 30000;
 /** Rolling 28-day window for showing repositories with recently updated open PRs. */
 const FOUR_WEEKS_IN_MS = 28 * 24 * 60 * 60 * 1000;
 const LEDGER_MAX_OUTPUT_BYTES = 524288;
+/** Maximum workflow targets shown before their expand link appears. */
+const MAX_VISIBLE_ACTIVITY_TARGETS = 10;
 /** Maximum PR entries shown before the expand link appears. */
-const MAX_VISIBLE_PRS = 10;
+const MAX_VISIBLE_PRS = 20;
 /** Bounds browser and file-manager launch processes. */
 const OPEN_TARGET_TIMEOUT_MS = 10000;
 
@@ -199,7 +201,7 @@ export default Plugin.define({
         };
         const currentScope = ledgerScope();
         const homeFolder = process.env.HOME || process.env.USERPROFILE || "";
-        const ledgerLabel = (ledgerExpanded() ? "▼ " : "▶ ") + "PR Ledger";
+        const ledgerLabel = `${ledgerExpanded() ? "▼" : "▶"} PR Ledger (${currentScope.registrations.length})`;
         const renderLedgerSection = () => (
           <box flexDirection="column">
             <box flexDirection="row">
@@ -265,8 +267,8 @@ export default Plugin.define({
                       const mode = session.workflow === "review" ? "reviewing" : "babysitting";
                       const deadlinePassed = Date.parse(session.deadlineAt) <= Date.now();
                       const state = deadlinePassed ? `${session.status} · deadline passed` : session.status;
-                      const visibleTargets = activityShowAll() ? session.targets : session.targets.slice(0, MAX_VISIBLE_PRS);
-                      const hasMoreTargets = session.targets.length > MAX_VISIBLE_PRS;
+                      const visibleTargets = activityShowAll() ? session.targets : session.targets.slice(0, MAX_VISIBLE_ACTIVITY_TARGETS);
+                      const hasMoreTargets = session.targets.length > MAX_VISIBLE_ACTIVITY_TARGETS;
                       return (
                         <box flexDirection="column">
                           <text fg={headerForeground}>{`- Status: ${mode} · ${state}${session.dryRun ? " · dry-run" : ""}`}</text>
@@ -344,6 +346,7 @@ export default Plugin.define({
                           >
                             {trimBeforeSlash(entry.linkDisplay)}
                           </text>
+                          <text fg={mutedForeground}> </text>
                           {entry.tags.length > 0 ? (
                             <text fg={foreground}>
                               <For each={entry.tags}>

@@ -264,7 +264,7 @@ describe("list_prs \u2014 reason icons and auto-merge", () => {
     );
     const lines = stdout.split("\n").filter(Boolean);
     expect(lines[0]).toBe("\u23F3 Retry token refresh on 401");
-    expect(lines[3]).toBe("[ci_success] [automerged]");
+    expect(lines[3]).toBe("CI_SUCCESS\u00b7 AUTOMERGED");
   });
 
   it("leaves the auto-merge tag off a disarmed PR", () => {
@@ -290,32 +290,32 @@ describe("list_prs \u2014 reason icons and auto-merge", () => {
     const failed = runCli(["--me=1"], [pullRequest({ checks: [FAILING_CHECK], reviewDecision: "APPROVED" })])
       .stdout.split("\n")
       .filter(Boolean)[3];
-    expect(failed).toContain("[ci-failed] [ci_failed]");
+    expect(failed).toContain("CI-FAILED\u00b7 CI_FAILED");
 
     const success = runCli(["--me=1", "--all"], [pullRequest(READY_TO_MERGE)])
       .stdout.split("\n")
       .filter(Boolean)[3];
-    expect(success).toContain("[ci_success] [pr_approved]");
+    expect(success).toContain("CI_SUCCESS\u00b7 PR_APPROVED");
   });
 
   it("prints a CI in-progress tag while checks are running", () => {
     const status = runCli(["--me=1"], [pullRequest({ checks: [RUNNING_CHECK], reviewDecision: "APPROVED" })])
       .stdout.split("\n")
       .filter(Boolean)[3];
-    expect(status).toContain("[ci_wip] [pr_approved]");
+    expect(status).toContain("CI_WIP\u00b7 PR_APPROVED");
   });
 
   it("prints an approval tag next to a conflict reason", () => {
     const status = runCli(["--me=1"], [pullRequest({ checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeable: "CONFLICTING" })])
       .stdout.split("\n")
       .filter(Boolean)[3];
-    expect(status).toContain("[conflict] [ci_success] [pr_approved]");
+    expect(status).toContain("CONFLICT\u00b7 CI_SUCCESS\u00b7 PR_APPROVED");
   });
 
   it("prints a blocked tag when changes are requested", () => {
     const status = runCli(["--me=1"], [pullRequest({ checks: [PASSING_CHECK], reviewDecision: "CHANGES_REQUESTED" })])
       .stdout.split("\n")
       .filter(Boolean)[3];
-    expect(status).toContain("[rejected] [ci_success] [pr_blocked]");
+    expect(status).toContain("REJECTED\u00b7 CI_SUCCESS\u00b7 PR_BLOCKED");
   });
 });

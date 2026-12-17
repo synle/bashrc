@@ -238,15 +238,20 @@ function runWrapper(command) {
 
 describe("list_prs \u2014 reason tags", () => {
   const TAGGED = [
-    ["[rejected]", "\u{1F5E3}\uFE0F", { checks: [PASSING_CHECK], reviewDecision: "CHANGES_REQUESTED" }],
-    ["[conflict]", "\u2694\uFE0F", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeable: "CONFLICTING" }],
-    ["[ci-failed]", "\u{1F4A5}", { checks: [FAILING_CHECK], reviewDecision: "APPROVED" }],
-    ["[behind]", "\u{1F504}", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeStateStatus: "BEHIND" }],
-    ["[draft]", "\u{1F6D1}", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true }],
-    ["[placeholder]", "\u25AB", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true, title: "WIP: Placeholder" }],
+    ["[rejected]", "REJECTED", "\u{1F5E3}\uFE0F", { checks: [PASSING_CHECK], reviewDecision: "CHANGES_REQUESTED" }],
+    ["[conflict]", "CONFLICT", "\u2694\uFE0F", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeable: "CONFLICTING" }],
+    ["[ci-failed]", "CI-FAILED", "\u{1F4A5}", { checks: [FAILING_CHECK], reviewDecision: "APPROVED" }],
+    ["[behind]", "BEHIND", "\u{1F504}", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeStateStatus: "BEHIND" }],
+    ["[draft]", "DRAFT", "\u{1F6D1}", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true }],
+    [
+      "[placeholder]",
+      "PLACEHOLDER",
+      "\u25AB",
+      { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true, title: "WIP: Placeholder" },
+    ],
   ];
 
-  for (const [tag, icon, overrides] of TAGGED) {
+  for (const [tag, label, icon, overrides] of TAGGED) {
     it(`pairs ${icon} with ${tag}`, () => {
       const row = rowFor(overrides, ["--all"]);
       expect(row.reasonTag).toBe(tag);
@@ -254,7 +259,7 @@ describe("list_prs \u2014 reason tags", () => {
       const statusLine = runCli(["--me=1", "--all"], [pullRequest(overrides)])
         .stdout.split("\n")
         .filter(Boolean)[3];
-      expect(statusLine.startsWith(`${tag} `)).toBe(true);
+      expect(statusLine.startsWith(`${label}\u00b7 `)).toBe(true);
     });
   }
 
@@ -271,7 +276,7 @@ describe("list_prs \u2014 reason tags", () => {
       const statusLine = runCli(["--me=1", "--all"], [pullRequest(overrides)])
         .stdout.split("\n")
         .filter(Boolean)[3];
-      expect(statusLine).not.toMatch(/\[(rejected|conflict|ci-failed|behind|draft|placeholder)\]/);
+      expect(statusLine).not.toMatch(/\b(REJECTED|CONFLICT|CI-FAILED|BEHIND|DRAFT|PLACEHOLDER)\b/);
     });
   }
 
@@ -287,7 +292,7 @@ describe("list_prs \u2014 reason tags", () => {
     )
       .stdout.split("\n")
       .filter(Boolean)[3];
-    expect(statusLine.match(/\[(rejected|conflict|ci-failed|behind|draft|placeholder)\]/g)).toEqual(["[rejected]"]);
+    expect(statusLine.match(/\b(REJECTED|CONFLICT|CI-FAILED|BEHIND|DRAFT|PLACEHOLDER)\b/g)).toEqual(["REJECTED"]);
     // Status still carries every component, so nothing is lost by picking one.
     expect(row.status).toContain("CI FAILED");
     expect(row.status).toContain("MERGE CONFLICT");

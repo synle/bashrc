@@ -237,19 +237,19 @@ function runWrapper(command) {
 }
 
 describe("list_prs \u2014 audience (--me)", () => {
-  it("labels each author by first name or handle in mixed and mine-only runs", () => {
+  it("keeps author identities in JSON while compact human rows omit author metadata", () => {
     const mine = pullRequest({ ...AWAITING_REVIEW, number: 1, author: { login: "syle" } });
     const theirs = pullRequest({ ...AWAITING_REVIEW, number: 2, author: { login: "alice", name: "Alice Nguyen" } });
     const handleOnly = pullRequest({ ...AWAITING_REVIEW, number: 3, author: { login: "bob" } });
 
-    const mixed = runCli(["acme/api"], [mine, theirs, handleOnly]).stdout;
-    expect(mixed).toContain("@syle");
-    expect(mixed).toContain("Alice");
-    expect(mixed).toContain("@bob");
-    expect(mixed).not.toContain("Nguyen");
+    const human = runCli(["acme/api"], [mine, theirs, handleOnly]).stdout;
+    expect(human).not.toContain("@syle");
+    expect(human).not.toContain("Alice");
+    expect(human).not.toContain("@bob");
+    expect(human).not.toContain("Nguyen");
 
-    const mineOnly = runCli(["--me=1"], [mine]).stdout;
-    expect(mineOnly).toContain("@syle");
+    const rows = JSON.parse(runCli(["--json", "acme/api"], [mine, theirs, handleOnly]).stdout);
+    expect(rows.map((row) => row.author)).toEqual(["syle", "alice", "bob"]);
   });
 
   it("names the repos it scanned and the repos it listed from", () => {
