@@ -236,7 +236,7 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — output shape", () => {
+describe("list_prs \u2014 output shape", () => {
   it("emits the full documented JSON contract per row", () => {
     const row = rowFor(AWAITING_REVIEW);
     // Fields /sy-pr-list read off the fast path.
@@ -248,6 +248,7 @@ describe("list_prs — output shape", () => {
       "author",
       "createdAt",
       "updatedAt",
+      "lastCommentAt",
       "ageDays",
       "headRefName",
       "baseRefName",
@@ -270,6 +271,7 @@ describe("list_prs — output shape", () => {
       "openHumanThreads",
       "openBotThreads",
       "resolvedThreads",
+      "totalThreads",
       "status",
     ]) {
       expect(row, `row.${field} missing`).toHaveProperty(field);
@@ -277,8 +279,34 @@ describe("list_prs — output shape", () => {
     // headRefName / baseRefName are exactly the pair `gh search prs` cannot return.
     expect(row.headRefName).toMatchInlineSnapshot(`"syle/retry-token-refresh"`);
     expect(row.baseRefName).toMatchInlineSnapshot(`"main"`);
+    expect(row.lastCommentAt).toBe("");
+    expect(row.totalThreads).toBe(0);
     expect(row.color).toBe(row.signal);
     expect(row).not.toHaveProperty("activityAt");
+  });
+
+  it("returns the latest comment timestamp and fetched thread total", () => {
+    const row = rowFor({
+      threads: [
+        {
+          isResolved: false,
+          comments: { nodes: [{ author: { __typename: "User" } }] },
+          latestComments: { nodes: [{ updatedAt: "2026-01-07T00:00:00Z" }] },
+        },
+        {
+          isResolved: true,
+          comments: { nodes: [{ author: { __typename: "User" } }] },
+          latestComments: { nodes: [{ updatedAt: "2026-01-08T00:00:00Z" }] },
+        },
+      ],
+      comments: { nodes: [{ updatedAt: "2026-01-05T00:00:00Z" }] },
+      reviews: { nodes: [{ submittedAt: "2026-01-06T00:00:00Z" }] },
+    });
+
+    expect(row.lastCommentAt).toBe("2026-01-08T00:00:00Z");
+    expect(row.openThreads).toBe(1);
+    expect(row.resolvedThreads).toBe(1);
+    expect(row.totalThreads).toBe(2);
   });
 
   it("keeps activity enrichment opt-in", () => {

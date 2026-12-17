@@ -236,17 +236,17 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — reason icons and auto-merge", () => {
+describe("list_prs \u2014 reason icons and auto-merge", () => {
   const CASES = [
-    ["🗣️", "changes requested", { checks: [PASSING_CHECK], reviewDecision: "CHANGES_REQUESTED" }],
-    ["⚔️", "merge conflict", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeable: "CONFLICTING" }],
-    ["💥", "CI failed", { checks: [FAILING_CHECK], reviewDecision: "APPROVED" }],
-    ["🔨", "build running", { checks: [RUNNING_CHECK], reviewDecision: "APPROVED" }],
-    ["⏳", "awaiting review", AWAITING_REVIEW],
-    ["🔄", "behind base", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeStateStatus: "BEHIND" }],
-    ["🚀", "ready to merge", READY_TO_MERGE],
-    ["🛑", "draft", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true }],
-    ["▫", "placeholder draft", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true, title: "WIP: Placeholder" }],
+    ["\u{1F5E3}\uFE0F", "changes requested", { checks: [PASSING_CHECK], reviewDecision: "CHANGES_REQUESTED" }],
+    ["\u2694\uFE0F", "merge conflict", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeable: "CONFLICTING" }],
+    ["\u{1F4A5}", "CI failed", { checks: [FAILING_CHECK], reviewDecision: "APPROVED" }],
+    ["\u{1F528}", "build running", { checks: [RUNNING_CHECK], reviewDecision: "APPROVED" }],
+    ["\u23F3", "awaiting review", AWAITING_REVIEW],
+    ["\u{1F504}", "behind base", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeStateStatus: "BEHIND" }],
+    ["\u{1F680}", "ready to merge", READY_TO_MERGE],
+    ["\u{1F6D1}", "draft", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true }],
+    ["\u25AB", "placeholder draft", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true, title: "WIP: Placeholder" }],
   ];
 
   for (const [icon, label, overrides] of CASES) {
@@ -255,12 +255,12 @@ describe("list_prs — reason icons and auto-merge", () => {
     });
   }
 
-  it("never decorates the URL line — callers parse it", () => {
+  it("keeps the URL line bare for callers", () => {
     const armed = { ...AWAITING_REVIEW, autoMergeRequest: { enabledAt: "2026-01-02T00:00:00Z", mergeMethod: "SQUASH" } };
     expect(
       runCli(["--me=1"], [pullRequest(armed)])
         .stdout.split("\n")
-        .filter(Boolean)[1],
+        .filter(Boolean)[2],
     ).toMatchInlineSnapshot(`"https://github.com/acme/api/pull/1"`);
     expect(runCli(["--me=1", "--links"], [pullRequest(armed)]).stdout.trim()).toMatchInlineSnapshot(`"https://github.com/acme/api/pull/1"`);
   });

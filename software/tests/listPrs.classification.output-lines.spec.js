@@ -94,7 +94,7 @@ function pullRequest(overrides = {}) {
           mergeStateStatus: "CLEAN",
           headRefName: "syle/retry-token-refresh",
           baseRefName: "main",
-          author: { login: "syle" },
+          author: { login: "syle", name: "Sam Lee" },
           repository: { nameWithOwner: "acme/api" },
           reviewDecision: "APPROVED",
           reviewThreads: { nodes: threads },
@@ -236,23 +236,75 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — output shape", () => {
-  it("prints title then URL, two lines, and keeps STDOUT free of progress noise", () => {
+describe("list_prs \u2014 output shape", () => {
+  it("prints title, metadata, URL, and status in order without progress noise on STDOUT", () => {
     const { stdout, stderr } = runCli(["--me=1"], [pullRequest(AWAITING_REVIEW)]);
     const lines = stdout.split("\n").filter(Boolean);
-    expect(lines[0]).toMatchInlineSnapshot(`"⏳ [ci_success] syle/retry-token-refresh · Retry token refresh on 401"`);
-    expect(lines[1]).toMatchInlineSnapshot(`"https://github.com/acme/api/pull/1"`);
-    expect(lines.length).toMatchInlineSnapshot(`2`);
+    expect(lines[0]).toBe("\u23F3 Retry token refresh on 401");
+    expect(lines[1]).toContain("Sam \u00B7 syle/retry-token-refresh");
+    expect(lines[1]).toContain("Created ");
+    expect(lines[1]).toContain("Updated ");
+    expect(lines[1]).toContain("Last Comment Never");
+    expect(lines[2]).toBe("https://github.com/acme/api/pull/1");
+    expect(lines[3]).toBe("[ci_success]");
+    expect(lines).toHaveLength(4);
     expect(stdout).not.toContain(">>>");
     expect(stderr).toContain(">>>"); // the scan/footer lines live on stderr
   });
 
-  it("adds a metadata line only with --verbose", () => {
+  it("requests timestamps for issue, review, and inline-review comments", () => {
+    const { ghArgs } = runCli(["--me=1"], [pullRequest(AWAITING_REVIEW)]);
+    const graphqlRequest = ghArgs.join(" ");
+    expect(graphqlRequest).toContain("comments(last:1){ nodes{ updatedAt } }");
+    expect(graphqlRequest).toContain("reviews(last:1){ nodes{ submittedAt } }");
+    expect(graphqlRequest).toContain("latestComments: comments(last:1){ nodes{ updatedAt } }");
+  });
+
+  it("adds the full status summary only with --verbose", () => {
     const plain = runCli(["--me=1"], [pullRequest(AWAITING_REVIEW)]).stdout;
-    expect(plain).not.toContain("· 🟡");
+    expect(plain).not.toContain("CI PASSED \u00B7 AWAITING REVIEW");
     const verbose = runCli(["--me=1", "--verbose"], [pullRequest(AWAITING_REVIEW)]).stdout;
-    const ageDays = Math.floor((Date.now() - Date.parse("2026-01-01T00:00:00Z")) / 86400000);
-    expect(verbose).toContain(`(${ageDays}d) · 🟡 CI PASSED · AWAITING REVIEW`);
+    expect(verbose.split("\n")[3]).toContain("\u{1F7E1} CI PASSED \u00B7 AWAITING REVIEW");
+  });
+
+  it("shows author, branches, localized dates, and a complete review-thread breakdown", () => {
+    const commentTime = "2026-01-08T12:34:00Z";
+    const threads = [
+      {
+        isResolved: false,
+        comments: { nodes: [{ author: { __typename: "User" } }] },
+        latestComments: { nodes: [{ updatedAt: "2026-01-07T00:00:00Z" }] },
+      },
+      {
+        isResolved: false,
+        comments: { nodes: [{ author: { __typename: "Bot" } }] },
+        latestComments: { nodes: [{ updatedAt: commentTime }] },
+      },
+      {
+        isResolved: true,
+        comments: { nodes: [{ author: { __typename: "User" } }] },
+        latestComments: { nodes: [{ updatedAt: "2026-01-06T00:00:00Z" }] },
+      },
+    ];
+    const { stdout } = runCli(
+      ["--me=1"],
+      [
+        pullRequest({
+          ...AWAITING_REVIEW,
+          threads,
+          comments: { nodes: [{ updatedAt: "2026-01-05T00:00:00Z" }] },
+          reviews: { nodes: [{ submittedAt: "2026-01-06T00:00:00Z" }] },
+        }),
+      ],
+      { env: { FAKE_GH_LOGIN: "viewer" } },
+    );
+    const lines = stdout.split("\n").filter(Boolean);
+    expect(lines).toEqual([
+      "\u23F3 Retry token refresh on 401",
+      `Sam \u00B7 syle/retry-token-refresh \u2192 main \u00B7 Created ${new Date("2026-01-01T00:00:00Z").toLocaleDateString()} \u00B7 Updated ${new Date("2026-01-02T00:00:00Z").toLocaleDateString()} \u00B7 Last Comment ${new Date(commentTime).toLocaleString()}`,
+      "https://github.com/acme/api/pull/1",
+      "[2 unresolved / 1 resolved / 3 total comments] [ci_success]",
+    ]);
   });
 
   it("prints only URLs with --links", () => {
@@ -280,19 +332,20 @@ describe("list_prs — output shape", () => {
     expect(JSON.parse(json.stdout)[0].title).toBe("Retry token refresh on 401");
   });
 
-  it("prints a [draft] tag on the title line", () => {
-    const { stdout } = runCli(["--me=1"], [pullRequest({ isDraft: true, checks: [PASSING_CHECK] })]);
-    expect(stdout).toContain("🛑 [draft] [ci_success] [pr_approved] syle/retry-token-refresh · Retry token refresh on 401");
+  it("prints draft and CI tags on the final status line", () => {
+    const lines = runCli(["--me=1"], [pullRequest({ isDraft: true, checks: [PASSING_CHECK] })])
+      .stdout.split("\n")
+      .filter(Boolean);
+    expect(lines[0]).toBe("\u{1F6D1} Retry token refresh on 401");
+    expect(lines[3]).toBe("[draft] [ci_success] [pr_approved]");
   });
 
-  it("prints the head branch between the tags and the title, and never on the URL line", () => {
-    // The branch is the handle every local command wants (worktree, checkout, log), so
-    // it leads the title — but the URL line stays machine-readable and bare.
+  it("keeps branches in metadata and keeps the URL line bare", () => {
     const lines = runCli(["--me=1"], [pullRequest(AWAITING_REVIEW)])
       .stdout.split("\n")
       .filter(Boolean);
-    expect(lines[0]).toMatchInlineSnapshot(`"⏳ [ci_success] syle/retry-token-refresh · Retry token refresh on 401"`);
-    expect(lines[1]).toMatchInlineSnapshot(`"https://github.com/acme/api/pull/1"`);
+    expect(lines[1]).toContain("syle/retry-token-refresh \u2192 main");
+    expect(lines[2]).toBe("https://github.com/acme/api/pull/1");
     expect(runCli(["--me=1", "--links"], [pullRequest(AWAITING_REVIEW)]).stdout).not.toContain("syle/retry-token-refresh");
   });
 

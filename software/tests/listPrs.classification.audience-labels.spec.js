@@ -236,27 +236,27 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — audience (--me)", () => {
-  it("labels mixed-author rows with ME and a first name, and never in a mine-only run", () => {
+describe("list_prs \u2014 audience (--me)", () => {
+  it("labels each author by first name or handle in mixed and mine-only runs", () => {
     const mine = pullRequest({ ...AWAITING_REVIEW, number: 1, author: { login: "syle" } });
     const theirs = pullRequest({ ...AWAITING_REVIEW, number: 2, author: { login: "alice", name: "Alice Nguyen" } });
     const handleOnly = pullRequest({ ...AWAITING_REVIEW, number: 3, author: { login: "bob" } });
 
     const mixed = runCli(["acme/api"], [mine, theirs, handleOnly]).stdout;
-    expect(mixed).toContain(" ME ");
-    expect(mixed).toContain(" Alice ");
-    expect(mixed).toContain(" @bob ");
+    expect(mixed).toContain("@syle");
+    expect(mixed).toContain("Alice");
+    expect(mixed).toContain("@bob");
     expect(mixed).not.toContain("Nguyen");
 
     const mineOnly = runCli(["--me=1"], [mine]).stdout;
-    expect(mineOnly).not.toContain(" ME ");
+    expect(mineOnly).toContain("@syle");
   });
 
   it("names the repos it scanned and the repos it listed from", () => {
     const { stderr } = runCli(["--me=1", "acme/api", "acme/web"], [pullRequest(AWAITING_REVIEW)]);
     expect(stderr).toContain(`${"=".repeat(80)}\n>>> scanning 2 repo(s) for open @me PRs:\n\n- acme/api\n- acme/web\n\n`);
     expect(stderr).toContain(
-      `${"=".repeat(80)}\n>>> 1 open · 1 listed · oldest first, WIP last, Placeholder after WIP\n>>> listed from 1 repo(s): acme/api\n`,
+      `${"=".repeat(80)}\n>>> 1 open \u00B7 1 listed \u00B7 oldest first, WIP last, Placeholder after WIP\n>>> listed from 1 repo(s): acme/api\n`,
     );
   });
 });

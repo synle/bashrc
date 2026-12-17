@@ -41,8 +41,8 @@
  *   matches any characters, including `/`.
  *
  * OUTPUT
- *   Human (default): two lines per PR — colored title, then the URL. The title
- *   line leads with a reason icon naming WHY the PR sits where it does
+ *   Human (default): title, author/branch/date metadata, URL, then status tags.
+ *   The title line leads with a reason icon naming WHY the PR sits where it does
  *   (🗣️ changes requested, ⚔️ conflict, 💥 CI failed, 🔨 build running,
  *   ⏳ awaiting review, 🔄 behind base, 💬 ready but threads open, 🚀 ready,
  *   🛑 draft/WIP, ▫ placeholder draft). Six of those states add a greppable word form after the
@@ -51,18 +51,14 @@
  *   green by severity. `status` still lists every component. A running build also
  *   gets a magenta trailing …, and armed auto-merge prints `[automerged]` in yellow.
  *   Every text marker prints without color too, so a pipe loses tone, never a fact.
- *   Unresolved review threads print right after the icon as a yellow `[N]`
- *   (omitted at 0). Human titles also label CI failures (`[ci_failed]`),
- *   in-progress checks (`[ci_wip]`), passed checks (`[ci_success]`), approvals
- *   (`[pr_approved]`), and requested changes (`[pr_blocked]`). The head
- *   branch prefixes the title in cyan, as `<branch> · <title>` — the
- *   handle every local command takes, and render-only (JSON keeps `title`
- *   clean and carries `headRefName` on its own).
- *   The URL line stays bare — callers parse it. `--no-url` omits it from human output.
- *   `--verbose`    : adds a metadata line (timestamp · signal · status).
+ *   Human output puts author, head/base branches, creation/update dates, and the
+ *   latest comment time on its second line. The final line contains unresolved,
+ *   resolved, and total review-thread counts plus CI/review tags. The URL line
+ *   stays bare — callers parse it. `--no-url` omits it from human output.
+ *   `--verbose`    : adds the full signal and status summary to the final line.
  *   `--links`      : just the URLs, one per line — paste-clean for other tools.
  *   `--json`       : the full enriched rows as JSON.
- *   `--activity`   : opt in to activity timestamps for scheduler consumers; default output is unchanged.
+ *   `--activity`   : add the broader `activityAt` timestamp for scheduler consumers.
  *   Colors default to interactive TTY output. FORCE_COLOR enables styled captures;
  *   nonempty NO_COLOR, --json, and --links always keep output plain.
  *   All progress, warnings, and the summary footer go to STDERR, so STDOUT
@@ -71,7 +67,7 @@
  * FLAGS
  *   --all               include the fully-clear READY TO MERGE group
  *   --cwd               scope to git repos at/below the current folder
- *   --verbose, -v       add the per-PR metadata line
+ *   --verbose, -v       add the full status summary to the final line
  *   --links             print only URLs (implies no color)
  *   --no-url            omit URL lines from human output
  *   --json              print the enriched rows as JSON
@@ -99,7 +95,7 @@ const PR_LIST_CACHE_TTL_MS = 60 * 1000;
 /** Maximum age of cached data eligible for rate-limit fallback. */
 const PR_LIST_CACHE_MAX_STALE_MS = 30 * 24 * 60 * 60 * 1000;
 /** Cache schema version; bump when the stored row contract changes. */
-const PR_LIST_CACHE_VERSION = 1;
+const PR_LIST_CACHE_VERSION = 2;
 /** Cache root; tests can override it without touching the user's cache. */
 const PR_LIST_CACHE_DIR = process.env.BASHRC_PR_LIST_CACHE_DIR || path.join(os.tmpdir(), `synle_pr_list`);
 
@@ -478,7 +474,9 @@ query($owner:String!,$repo:String!,$number:Int!){
       repository{ nameWithOwner }
       reviewDecision
       autoMergeRequest{ enabledAt mergeMethod }
-      reviewThreads(first:100){ nodes{ isResolved comments(first:1){ nodes{ author{ login __typename } } } } }
+      comments(last:1){ nodes{ updatedAt } }
+      reviews(last:1){ nodes{ submittedAt } }
+      reviewThreads(first:100){ nodes{ isResolved comments(first:1){ nodes{ author{ login __typename } } } latestComments: comments(last:1){ nodes{ updatedAt } } } }
       commits(last:1){ nodes{ commit{ statusCheckRollup{ state contexts(first:100){ nodes{
         __typename
         ... on CheckRun{ name status conclusion }
@@ -489,20 +487,11 @@ query($owner:String!,$repo:String!,$number:Int!){
 }
 `;
 
-/** Optional activity fields used only by scheduler consumers. */
-const ACTIVITY_FIELDS = `
-      comments(last:1){ nodes{ updatedAt } }
-      reviews(last:1){ nodes{ submittedAt } }
-`;
-
-/** Query variant that adds activity timestamps without changing default requests. */
-const ACTIVITY_QUERY = PR_QUERY.replace(`      reviewDecision\n`, `${ACTIVITY_FIELDS}      reviewDecision\n`)
-  .replace(
-    `reviewThreads(first:100){ nodes{ isResolved comments(first:1){ nodes{ author{ login __typename } } } } }`,
-    `reviewThreads(first:100){ nodes{ isResolved comments(first:1){ nodes{ author{ login __typename } } } latestComments: comments(last:1){ nodes{ updatedAt } } } }`,
-  )
-  .replace(`commits(last:1){ nodes{ commit{ statusCheckRollup`, `commits(last:1){ nodes{ commit{ committedDate statusCheckRollup`)
-  .replace(`... on CheckRun{ name status conclusion }`, `... on CheckRun{ name status conclusion startedAt completedAt }`);
+/** Query variant that adds check and commit activity without changing default requests. */
+const ACTIVITY_QUERY = PR_QUERY.replace(
+  `commits(last:1){ nodes{ commit{ statusCheckRollup`,
+  `commits(last:1){ nodes{ commit{ committedDate statusCheckRollup`,
+).replace(`... on CheckRun{ name status conclusion }`, `... on CheckRun{ name status conclusion startedAt completedAt }`);
 
 /**
  * Regex matching check names that are HUMAN approval gates (they sit pending by
@@ -645,6 +634,7 @@ function reasonKeyFor(state) {
  * @property {string} authorName  Author's display name, or "" when GitHub has none.
  * @property {string} createdAt
  * @property {string} updatedAt
+ * @property {string} lastCommentAt Latest issue, review, or inline-review comment timestamp; empty when none exists.
  * @property {string} [activityAt] Latest observed activity; present only with `--activity`.
  * @property {number} ageDays
  * @property {string} headRefName  PR branch (not returnable by `gh search prs`).
@@ -671,6 +661,7 @@ function reasonKeyFor(state) {
  * @property {number} openHumanThreads
  * @property {number} openBotThreads
  * @property {number} resolvedThreads
+ * @property {number} totalThreads Count of fetched unresolved and resolved review threads.
  * @property {string} status       Human status summary (`CI PASSED · APPROVED · …`).
  */
 
@@ -691,20 +682,18 @@ function classify(raw, includeActivity = false) {
   let failedCheck = ``;
   let running = 0;
   let gates = 0;
-  const activityDates = includeActivity ? [pr.updatedAt] : [];
+  const commentDates = [];
+  const latestIssueComment = ((pr.comments || {}).nodes || [])[0];
+  if (latestIssueComment && latestIssueComment.updatedAt) commentDates.push(latestIssueComment.updatedAt);
+  const latestReview = ((pr.reviews || {}).nodes || [])[0];
+  if (latestReview && latestReview.submittedAt) commentDates.push(latestReview.submittedAt);
+
+  const activityDates = includeActivity ? [pr.updatedAt, ...commentDates] : [];
   if (includeActivity) {
-    const latestComment = ((pr.comments || {}).nodes || [])[0];
-    if (latestComment && latestComment.updatedAt) activityDates.push(latestComment.updatedAt);
-    const latestReview = ((pr.reviews || {}).nodes || [])[0];
-    if (latestReview && latestReview.submittedAt) activityDates.push(latestReview.submittedAt);
     const latestCommit = ((pr.commits || {}).nodes || [])[0];
     if (latestCommit && latestCommit.commit && latestCommit.commit.committedDate) {
       activityDates.push(latestCommit.commit.committedDate);
     }
-    ((pr.reviewThreads || {}).nodes || []).forEach((thread) => {
-      const latest = ((thread.latestComments || {}).nodes || [])[0];
-      if (latest && latest.updatedAt) activityDates.push(latest.updatedAt);
-    });
   }
 
   contexts.forEach((check) => {
@@ -730,6 +719,11 @@ function classify(raw, includeActivity = false) {
   let openBot = 0;
   let resolvedThreads = 0;
   ((pr.reviewThreads || {}).nodes || []).forEach((thread) => {
+    const latestComment = ((thread.latestComments || {}).nodes || [])[0];
+    if (latestComment && latestComment.updatedAt) {
+      commentDates.push(latestComment.updatedAt);
+      if (includeActivity) activityDates.push(latestComment.updatedAt);
+    }
     if (thread.isResolved) {
       resolvedThreads += 1;
       return;
@@ -739,10 +733,16 @@ function classify(raw, includeActivity = false) {
     else openHuman += 1;
   });
   const openThreads = openHuman + openBot;
+  const totalThreads = openThreads + resolvedThreads;
+  const lastCommentAt =
+    commentDates
+      .filter((date) => typeof date === `string` && !Number.isNaN(Date.parse(date)))
+      .sort((left, right) => Date.parse(left) - Date.parse(right))
+      .pop() || ``;
   const activityAt = includeActivity
     ? activityDates
         .filter((date) => typeof date === `string` && !Number.isNaN(Date.parse(date)))
-        .sort()
+        .sort((left, right) => Date.parse(left) - Date.parse(right))
         .pop() || pr.updatedAt
     : ``;
 
@@ -814,6 +814,7 @@ function classify(raw, includeActivity = false) {
     authorName: (pr.author || {}).name || ``,
     createdAt: pr.createdAt,
     updatedAt: pr.updatedAt,
+    lastCommentAt,
     ...(includeActivity ? { activityAt } : {}),
     ageDays: ageInDays(pr.createdAt),
     headRefName: pr.headRefName || ``,
@@ -839,6 +840,7 @@ function classify(raw, includeActivity = false) {
     openHumanThreads: openHuman,
     openBotThreads: openBot,
     resolvedThreads,
+    totalThreads,
     status: status.join(` · `),
   };
 }
@@ -1100,15 +1102,11 @@ async function enrich(hits, includeActivity = false) {
 /**
  * Human label for a PR author.
  *
- * Your own PRs read `ME` so they stand out in a mixed list; everyone else gets
- * their first name when GitHub knows one, and their handle when it does not —
- * a first name is what a person is called in conversation, a login is not.
+ * Use the author's first name when GitHub provides it, or their handle otherwise.
  * @param {Row} row Enriched row.
- * @param {string} me Viewer login, or `` when unknown.
- * @returns {string} Display label such as `ME`, `Alice`, or `@alice`.
+ * @returns {string} Display label such as `Alice`, `@alice`, or `@unknown`.
  */
-function authorLabel(row, me) {
-  if (me && row.author && row.author === me) return `ME`;
+function authorLabel(row) {
   const first = String(row.authorName || ``)
     .trim()
     .split(/\s+/)[0];
@@ -1121,11 +1119,9 @@ function authorLabel(row, me) {
  * @param {Row[]} rows Already filtered + sorted.
  * @param {Options} opts
  * @param {boolean} color Whether ANSI color is allowed.
- * @param {boolean} [showAuthors] Label each row with its author (a mixed-author listing).
- * @param {string} [me] Viewer login, used to render your own rows as `ME`.
  * @returns {void}
  */
-function render(rows, opts, color, showAuthors = false, me = ``) {
+function render(rows, opts, color) {
   if (opts.asJson) {
     process.stdout.write(`${JSON.stringify(rows, null, 2)}\n`);
     return;
@@ -1137,60 +1133,44 @@ function render(rows, opts, color, showAuthors = false, me = ``) {
   }
 
   rows.forEach((row, idx) => {
-    // Icons lead the TITLE line only. The URL line stays bare on purpose — callers
-    // read it as machine input, and a prefix there breaks every one of them.
-    //
-    // Three independent facts, three treatments, so none competes with another:
-    //   reason icon  — WHICH state, one glyph, always present so the column stays flush
-    //   reason/status tags — greppable facts colored by their shared semantic tone
-    //   [automerged] — yellow, because auto-merge is informative rather than a failure
-    //   trailing … — magenta, only while a build is actually running
-    // At most ONE reason tag ever appears: the key is chosen once, so "blocked" is a
-    // single answer rather than a checklist. Only styling is conditional on color —
-    // every text part prints either way, so a piped render loses tone, never a fact.
-    /** Applies a tag style and restores the row title color afterward.
-     * @param {string} text Text to render.
-     * @param {string} style ANSI style escape.
-     * @returns {string} Styled text when color is enabled, or plain text otherwise.
-     */
-    const paint = (text, style) => (color ? `${style}${text}${ANSI.reset}${titleColorFor(row.signal, row.isPlaceholder)}` : text);
     /** Applies the shared semantic tone to one PR status tag.
      * @param {string} tag Bracketed status tag.
      * @returns {string} Styled tag text.
      */
     const paintStatusTag = (tag) => {
       const tone = sharedStatus.getStatusTagTone(tag);
-      return paint(tag, STATUS_TAG_STYLES[tone] || ANSI.yellow);
+      return color ? `${STATUS_TAG_STYLES[tone] || ANSI.yellow}${tag}${ANSI.reset}` : tag;
     };
-    const parts = [row.reasonIcon];
-    if (row.openThreads > 0) parts.push(paintStatusTag(`[${row.openThreads}]`));
-    if (row.reasonTag) parts.push(paintStatusTag(row.reasonTag));
-    if (row.failedCheck) parts.push(paintStatusTag(`[ci_failed]`));
-    if (row.runningChecks > 0) parts.push(paintStatusTag(`[ci_wip]`));
-    else if (row.ci === `CI PASSED`) parts.push(paintStatusTag(`[ci_success]`));
-    if (row.review === `APPROVED`) parts.push(paintStatusTag(`[pr_approved]`));
-    if (row.review === `CHANGES REQUESTED`) parts.push(paintStatusTag(`[pr_blocked]`));
-    if (row.autoMerge) parts.push(paintStatusTag(AUTO_MERGE_TAG));
-    // Who wrote it, but only when the listing can hold more than one person — in a
-    // mine-only run the answer is the same on every row and would be pure noise.
-    if (showAuthors) parts.push(paint(authorLabel(row, me), ANSI.dim));
-    // Branch name sits between the tags and the title: it is the handle every local
-    // command wants (worktree, checkout, log) and it is the only field that says WHERE
-    // the work lives. Cyan + a ` · ` separator so it reads as a prefix on the title
-    // rather than as part of it, and so a title starting with punctuation stays legible.
-    if (row.headRefName) parts.push(`${paint(row.headRefName, ANSI.cyan)} ·`);
-    parts.push(row.title);
-
     const running = row.runningChecks > 0 ? (color ? `${ANSI.magenta}${RUNNING_SUFFIX}${ANSI.reset}` : RUNNING_SUFFIX) : ``;
-    const body = parts.join(` `);
-    const title = color ? `${titleColorFor(row.signal, row.isPlaceholder)}${body}${ANSI.reset}${running}` : `${body}${running}`;
-
-    const lines = [title];
-    if (!opts.omitUrl) lines.push(formatLink(row.url, color));
-    if (opts.verbose) {
-      const when = `${row.createdAt.replace(`T`, ` `).replace(`Z`, ``).slice(0, 16)}`;
-      lines.push(`${when} (${row.ageDays}d) · ${row.signal} ${row.status}`);
+    const titleText = `${row.reasonIcon} ${row.title}`;
+    const title = color ? `${titleColorFor(row.signal, row.isPlaceholder)}${titleText}${ANSI.reset}${running}` : `${titleText}${running}`;
+    const branchNames = [row.headRefName, row.baseRefName].filter(Boolean).join(` → `);
+    const branches = color && branchNames ? `${ANSI.cyan}${branchNames}${ANSI.reset}` : branchNames;
+    const metadata = [
+      authorLabel(row),
+      branches,
+      `Created ${new Date(row.createdAt).toLocaleDateString()}`,
+      `Updated ${new Date(row.updatedAt).toLocaleDateString()}`,
+      `Last Comment ${row.lastCommentAt ? new Date(row.lastCommentAt).toLocaleString() : `Never`}`,
+    ].filter(Boolean);
+    const statusTags = [];
+    if (row.totalThreads > 0) {
+      statusTags.push(
+        paintStatusTag(`[${row.openThreads} unresolved / ${row.resolvedThreads} resolved / ${row.totalThreads} total comments]`),
+      );
     }
+    if (row.reasonTag) statusTags.push(paintStatusTag(row.reasonTag));
+    if (row.failedCheck) statusTags.push(paintStatusTag(`[ci_failed]`));
+    if (row.runningChecks > 0) statusTags.push(paintStatusTag(`[ci_wip]`));
+    else if (row.ci === `CI PASSED`) statusTags.push(paintStatusTag(`[ci_success]`));
+    if (row.review === `APPROVED`) statusTags.push(paintStatusTag(`[pr_approved]`));
+    if (row.review === `CHANGES REQUESTED`) statusTags.push(paintStatusTag(`[pr_blocked]`));
+    if (row.autoMerge) statusTags.push(paintStatusTag(AUTO_MERGE_TAG));
+    if (opts.verbose) statusTags.push(`(${row.ageDays}d) ${row.signal} ${row.status}`);
+
+    const lines = [title, metadata.join(` · `)];
+    if (!opts.omitUrl) lines.push(formatLink(row.url, color));
+    lines.push(statusTags.join(` `));
     process.stdout.write(`${lines.join(`\n`)}\n`);
     if (idx < rows.length - 1) process.stdout.write(`\n`);
   });
@@ -1354,7 +1334,7 @@ async function main() {
   const wantsColor = forceColor === undefined ? Boolean(process.stdout.isTTY) : [``, `1`, `2`, `3`].includes(forceColor);
   /** Machine formats and NO_COLOR always suppress presentation escapes. */
   const color = wantsColor && !process.env.NO_COLOR && !opts.asJson && !opts.linksOnly;
-  render(filtered, opts, color, opts.mine !== true, me);
+  render(filtered, opts, color);
 
   const listedRepos = [...new Set(filtered.map((r) => r.repo))];
   const summaryLines = [

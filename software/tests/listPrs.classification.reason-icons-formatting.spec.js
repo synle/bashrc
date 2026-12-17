@@ -236,17 +236,17 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — reason icons and auto-merge", () => {
+describe("list_prs \u2014 reason icons and auto-merge", () => {
   const CASES = [
-    ["🗣️", "changes requested", { checks: [PASSING_CHECK], reviewDecision: "CHANGES_REQUESTED" }],
-    ["⚔️", "merge conflict", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeable: "CONFLICTING" }],
-    ["💥", "CI failed", { checks: [FAILING_CHECK], reviewDecision: "APPROVED" }],
-    ["🔨", "build running", { checks: [RUNNING_CHECK], reviewDecision: "APPROVED" }],
-    ["⏳", "awaiting review", AWAITING_REVIEW],
-    ["🔄", "behind base", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeStateStatus: "BEHIND" }],
-    ["🚀", "ready to merge", READY_TO_MERGE],
-    ["🛑", "draft", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true }],
-    ["▫", "placeholder draft", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true, title: "WIP: Placeholder" }],
+    ["\u{1F5E3}\uFE0F", "changes requested", { checks: [PASSING_CHECK], reviewDecision: "CHANGES_REQUESTED" }],
+    ["\u2694\uFE0F", "merge conflict", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeable: "CONFLICTING" }],
+    ["\u{1F4A5}", "CI failed", { checks: [FAILING_CHECK], reviewDecision: "APPROVED" }],
+    ["\u{1F528}", "build running", { checks: [RUNNING_CHECK], reviewDecision: "APPROVED" }],
+    ["\u23F3", "awaiting review", AWAITING_REVIEW],
+    ["\u{1F504}", "behind base", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeStateStatus: "BEHIND" }],
+    ["\u{1F680}", "ready to merge", READY_TO_MERGE],
+    ["\u{1F6D1}", "draft", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true }],
+    ["\u25AB", "placeholder draft", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true, title: "WIP: Placeholder" }],
   ];
 
   for (const [icon, label, overrides] of CASES) {
@@ -255,27 +255,27 @@ describe("list_prs — reason icons and auto-merge", () => {
     });
   }
 
-  it("suffixes a running build with … and nothing else with it", () => {
+  it("suffixes a running build with \u2026 and nothing else with it", () => {
     // A build is the only state that resolves itself while you read the output, so it
     // is the only one that earns the "still moving" marker.
     const running = runCli(["--me=1", "--all"], [pullRequest({ checks: [RUNNING_CHECK], reviewDecision: "APPROVED" })])
       .stdout.split("\n")
       .filter(Boolean)[0];
-    expect(running).toBe("\u{1F528} [ci_wip] [pr_approved] syle/retry-token-refresh \u00B7 Retry token refresh on 401\u2026");
+    expect(running).toBe("\u{1F528} Retry token refresh on 401\u2026");
 
     const settled = runCli(["--me=1", "--all"], [pullRequest(READY_TO_MERGE)])
       .stdout.split("\n")
       .filter(Boolean)[0];
-    expect(settled).toBe("\u{1F680} [ci_success] [pr_approved] syle/retry-token-refresh \u00B7 Retry token refresh on 401");
-    expect(settled).not.toContain("…");
+    expect(settled).toBe("\u{1F680} Retry token refresh on 401");
+    expect(settled).not.toContain("\u2026");
   });
 
-  it("keeps the … out of the machine-readable fields", () => {
+  it("keeps the \u2026 out of the machine-readable fields", () => {
     // The suffix is a render flourish. A JSON consumer diffing titles or matching a PR
     // by name must never see it, and runningChecks already carries the same fact.
     const row = rowFor({ checks: [RUNNING_CHECK], reviewDecision: "APPROVED" }, ["--all"]);
     expect(row.title).toMatchInlineSnapshot(`"Retry token refresh on 401"`);
-    expect(row.title).not.toContain("…");
+    expect(row.title).not.toContain("\u2026");
     expect(row.runningChecks).toBeGreaterThan(0);
   });
 
@@ -288,6 +288,11 @@ describe("list_prs — reason icons and auto-merge", () => {
     const line = runCli(["--me=1", "--all"], [pullRequest(both)])
       .stdout.split("\n")
       .filter(Boolean)[0];
-    expect(line).toBe("\u{1F528} [ci_wip] [pr_approved] [automerged] syle/retry-token-refresh \u00B7 Retry token refresh on 401\u2026");
+    expect(line).toBe("\u{1F528} Retry token refresh on 401\u2026");
+    expect(
+      runCli(["--me=1", "--all"], [pullRequest(both)])
+        .stdout.split("\n")
+        .filter(Boolean)[3],
+    ).toBe("[ci_wip] [pr_approved] [automerged]");
   });
 });

@@ -237,14 +237,14 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — reason tags", () => {
+describe("list_prs \u2014 reason tags", () => {
   const TAGGED = [
-    ["[rejected]", "🗣️", { checks: [PASSING_CHECK], reviewDecision: "CHANGES_REQUESTED" }],
-    ["[conflict]", "⚔️", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeable: "CONFLICTING" }],
-    ["[ci-failed]", "💥", { checks: [FAILING_CHECK], reviewDecision: "APPROVED" }],
-    ["[behind]", "🔄", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeStateStatus: "BEHIND" }],
-    ["[draft]", "🛑", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true }],
-    ["[placeholder]", "▫", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true, title: "WIP: Placeholder" }],
+    ["[rejected]", "\u{1F5E3}\uFE0F", { checks: [PASSING_CHECK], reviewDecision: "CHANGES_REQUESTED" }],
+    ["[conflict]", "\u2694\uFE0F", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeable: "CONFLICTING" }],
+    ["[ci-failed]", "\u{1F4A5}", { checks: [FAILING_CHECK], reviewDecision: "APPROVED" }],
+    ["[behind]", "\u{1F504}", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeStateStatus: "BEHIND" }],
+    ["[draft]", "\u{1F6D1}", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true }],
+    ["[placeholder]", "\u25AB", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true, title: "WIP: Placeholder" }],
   ];
 
   for (const [tag, icon, overrides] of TAGGED) {
@@ -252,10 +252,10 @@ describe("list_prs — reason tags", () => {
       const row = rowFor(overrides, ["--all"]);
       expect(row.reasonTag).toBe(tag);
       expect(row.reasonIcon).toBe(icon);
-      const line = runCli(["--me=1", "--all"], [pullRequest(overrides)])
+      const statusLine = runCli(["--me=1", "--all"], [pullRequest(overrides)])
         .stdout.split("\n")
-        .filter(Boolean)[0];
-      expect(line.startsWith(`${icon} ${tag} `)).toMatchInlineSnapshot(`true`);
+        .filter(Boolean)[3];
+      expect(statusLine.startsWith(`${tag} `)).toBe(true);
     });
   }
 
@@ -266,13 +266,13 @@ describe("list_prs — reason tags", () => {
   ];
 
   for (const [label, overrides] of UNTAGGED) {
-    it(`leaves ${label} untagged — the icon already says it`, () => {
+    it(`leaves ${label} untagged \u2014 the icon already says it`, () => {
       const row = rowFor(overrides, ["--all"]);
       expect(row.reasonTag).toMatchInlineSnapshot(`""`);
-      const line = runCli(["--me=1", "--all"], [pullRequest(overrides)])
+      const statusLine = runCli(["--me=1", "--all"], [pullRequest(overrides)])
         .stdout.split("\n")
-        .filter(Boolean)[0];
-      expect(line).not.toMatch(/\[(rejected|conflict|ci-failed|behind|draft|placeholder)\]/);
+        .filter(Boolean)[3];
+      expect(statusLine).not.toMatch(/\[(rejected|conflict|ci-failed|behind|draft|placeholder)\]/);
     });
   }
 
