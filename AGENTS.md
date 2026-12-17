@@ -658,7 +658,7 @@ Full annotated list in **`DEV.md` → Make Targets**. The agent-relevant ones:
 `make format` (after touching BEGIN/END markers, the CI binary list, script indexes, or
 JSDoc), `make lint` (oxlint; `.oxlintrc.json` disables `no-unused-vars`,
 `no-useless-escape`, `no-control-regex` — SOURCE-inlined libs and bash/ANSI-generating
-code make them noise), `make test_unit`, `make precommit` (lint, format/tool bundles, and unit tests),
+code make them noise), `make test_unit`, `make precommit` (lint, formatter, tool bundles, and unit tests),
 `make test_profile`, `make test_buildconfig`, `make test_dryrun`,
 `make new-script name= os= type=`, `make doctor`, and `make validate` (the full gate; CI-owned
 for routine agent work; §14.1). The formatter is **oxfmt** (`npm run format`), not prettier,
@@ -984,7 +984,7 @@ Dry runs skip formatting. Formatting failures return nonzero without replacing a
 
 Use the scope table below to select local checks; ordinary Markdown and shared guidance have separate validation paths.
 For `build-main` triage, §14.2 overrides local reproduction and runtime-gate requirements unless the user explicitly requests local execution.
-For changes requiring the runtime gate, run `make precommit` once after the final edit and before each commit. It runs `lint`, `format` (including standalone tool bundles), then the complete default unit suite.
+For changes requiring the runtime gate, run `make precommit` once after the final edit and before each commit. It runs `lint`, `npm run format`, the tool-bundle build, then the complete default unit suite.
 After each commit, run only fast, focused unit tests for changed behavior.
 
 `make precommit` uses dot reporting and failing-test console logs.

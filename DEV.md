@@ -157,7 +157,7 @@ Read `software/scripts/advanced/llm/llm.md` → Memory promotion bridge before c
 
 For `build-main` debugging, fixes, or triage, follow [AGENTS.md §14.2](AGENTS.md#142-upstream-first-main-build-triage) instead of the local test and snapshot commands below.
 
-For other code changes, run `make precommit`; it runs `lint`, `format` (including tool-bundle generation), then the default unit suite.
+For other code changes, run `make precommit`; it runs `lint`, `npm run format`, the tool-bundle build, then the default unit suite.
 
 ```bash
 make precommit
@@ -215,7 +215,7 @@ See [coverage limits](docs/development-testing.md#coverage); JavaScript coverage
 ## Make Targets
 
 ```bash
-make precommit       # lint, format/tool bundles, and default unit tests
+make precommit       # lint, formatter, tool bundles, and default unit tests
 make build_webapp    # webapp build with repository environment
 make build_installer # self-extracting installer
 make format          # generators, repository formatters, and tool bundles

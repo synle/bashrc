@@ -69,8 +69,9 @@ setup_local_conditional:
 
 # Run formatters and generators, then build standalone command and plugin bundles.
 format: format_build_include format_ci_binaries format_script_indexes format_jsdocs format_spec_cleanup format_shell format_prettier build_autocomplete_specs
-	$(MAKE) build_android
-	$(MAKE) --no-print-directory build_tool_bundles
+	set -e
+	$(BUILD_ANDROID_COMMAND)
+	$(BUILD_TOOL_BUNDLES_COMMAND)
 
 # Format tracked shell sources; exclude generated/protected files and non-shell templates.
 format_shell:
@@ -122,17 +123,19 @@ format_prettier:
 	npm run format
 
 # Lint JS with oxlint (correctness rules; see .oxlintrc.json for disabled-rule rationale)
+LINT_COMMAND := npx oxlint .
 lint:
-	npx oxlint .
+	$(LINT_COMMAND)
 
 ################################################################################
 # ---- Build ----
 ################################################################################
 
 # Combine Android and Fire TV shared sources with their debloat/restore entrypoints.
+BUILD_ANDROID_COMMAND := bash docs/android/build_android.sh
 .PHONY: build_android
 build_android:
-	bash docs/android/build_android.sh
+	$(BUILD_ANDROID_COMMAND)
 
 # Build all default steps (prebuild-hosts, build-configs, host-mappings)
 build: build_prebuild_hosts build_configs build_host_mappings
@@ -171,9 +174,10 @@ build_webapp:
 	$(_BUILD_ENV) && npm run build
 
 # Build standalone command and plugin bundles under .build/.
+BUILD_TOOL_BUNDLES_COMMAND := npm run build:tool-bundles
 .PHONY: build_tool_bundles
 build_tool_bundles:
-	npm run build:tool-bundles
+	$(BUILD_TOOL_BUNDLES_COMMAND)
 
 # Build the self-extracting single-file installer (.build/install-bashrc.sh).
 # Bundles run + run.sh + software/{index.js,common.js,bootstrap,scripts,metadata}
@@ -282,10 +286,13 @@ test: test_all
 # ---- Workflow ----
 ################################################################################
 
-# Run checks first, then formatting and tool bundles, then the default unit suite.
+# Run checks, repository formatting, bundle generation, then the default unit suite.
+.PHONY: precommit
 precommit:
-	$(MAKE) --no-print-directory lint
-	$(MAKE) --no-print-directory format
+	set -e
+	$(LINT_COMMAND)
+	npm run format 2> >(command grep -v '^>>> Decky ' >&2)
+	$(BUILD_TOOL_BUNDLES_COMMAND) 2> >(command grep -v '^>>> Decky ' >&2)
 	npm test -- --reporter=dot --silent=passed-only 2> >(command grep -v '^>>> Decky ' >&2)
 
 # Optional shell portability checks run after required validation and never gate this target.

@@ -77,6 +77,33 @@ describe("Make test output", () => {
     expect(result.stdout.split("\n").filter((line) => /^npm run test:integration(?:\s|:|$)/.test(line))).toEqual(integrationCommands);
   });
 
+  it("runs lint, formatting, and one tool-bundle build before unit tests", () => {
+    const result = spawnSync("make", ["--no-print-directory", "--dry-run", "precommit"], {
+      encoding: "utf8",
+      timeout: 5000,
+      env: { ...process.env, BASH_ENV: "/dev/null", MAKEFLAGS: "" },
+    });
+    expect(result.status, result.stderr).toBe(0);
+
+    const commands = result.stdout
+      .split("\n")
+      .filter(
+        (line) =>
+          line === "npx oxlint ." ||
+          line.startsWith("npm run format ") ||
+          line.startsWith("npm run build:tool-bundles ") ||
+          line.startsWith("npm test -- --reporter=dot"),
+      );
+    expect(commands).toMatchInlineSnapshot(`
+      [
+        "npx oxlint .",
+        "npm run format 2> >(command grep -v '^>>> Decky ' >&2)",
+        "npm run build:tool-bundles 2> >(command grep -v '^>>> Decky ' >&2)",
+        "npm test -- --reporter=dot --silent=passed-only 2> >(command grep -v '^>>> Decky ' >&2)",
+      ]
+    `);
+  });
+
   it.each([
     ["precommit", 0, 0, false],
     ["precommit", 7, 2, false],

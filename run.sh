@@ -629,8 +629,8 @@ if ((IS_CI)); then
     ">"* | "<"*)
       command printf '%s\n' "::endgroup::"
       local icons="" remainder="$*"
-      while case "$remainder" in ">"*) icons="${icons}🚀" remainder="${remainder#?}" ;; *) false ;; esac do :; done
-      while case "$remainder" in "<"*) icons="${icons}⭐" remainder="${remainder#?}" ;; *) false ;; esac do :; done
+      while case "$remainder" in ">"*) icons="${icons}🚀" remainder="${remainder#?}" ;; *) false ;; esac; do :; done
+      while case "$remainder" in "<"*) icons="${icons}⭐" remainder="${remainder#?}" ;; *) false ;; esac; do :; done
       command printf '%s\n' "::group::${icons}${remainder}"
       ;;
     *) (
