@@ -7,7 +7,6 @@ import path from "path";
 import { For, createSignal } from "solid-js";
 import { Plugin } from "@opencode/plugin/tui";
 import {
-  formatHomePath,
   getRepositoryPullsUrl,
   parseGithubRepoRemote,
   parseActivitySessions,
@@ -52,6 +51,7 @@ export default Plugin.define({
     const [reviewShowAll, setReviewShowAll] = createSignal(false);
     const [babysitExpanded, setBabysitExpanded] = createSignal(false);
     const [babysitShowAll, setBabysitShowAll] = createSignal(false);
+    const [refreshingPanels, setRefreshingPanels] = createSignal(new Set());
     let disposed = false;
     const refreshesInFlight = new Set();
 
@@ -65,7 +65,7 @@ export default Plugin.define({
       setBabysitShowAll(false);
     }
 
-    /** Runs one panel refresh at a time while allowing other panels to refresh independently.
+    /** Tracks panel loading state while allowing independent refreshes to proceed.
      * @param {string} key Panel or workspace refresh identity.
      * @param {() => Promise<void>} task Asynchronous panel read.
      * @returns {Promise<void>} Resolves when the task finishes or an equivalent refresh is already active.
@@ -73,10 +73,16 @@ export default Plugin.define({
     async function refreshPanel(key, task) {
       if (refreshesInFlight.has(key)) return;
       refreshesInFlight.add(key);
+      setRefreshingPanels((current) => new Set(current).add(key));
       try {
         await task();
       } finally {
         refreshesInFlight.delete(key);
+        setRefreshingPanels((current) => {
+          const next = new Set(current);
+          next.delete(key);
+          return next;
+        });
       }
     }
 
@@ -200,7 +206,6 @@ export default Plugin.define({
           success: context.theme.text.feedback.success.base,
         };
         const currentScope = ledgerScope();
-        const homeFolder = process.env.HOME || process.env.USERPROFILE || "";
         const ledgerLabel = `${ledgerExpanded() ? "▼" : "▶"} PR Ledger (${currentScope.registrations.length})`;
         const renderLedgerSection = () => (
           <box flexDirection="column">
@@ -212,33 +217,31 @@ export default Plugin.define({
                 fg={linkForeground}
                 onMouseDown={() => refreshCurrentPanel("ledger", (directory) => refreshPrLedger(context.options, directory))}
               >
-                {" ♻ Refresh"}
+                {refreshingPanels().has("ledger") ? " ♻ Refresh..." : " ♻ Refresh"}
               </text>
             </box>
             {ledgerExpanded() ? (
               <box flexDirection="column">
                 <For each={currentScope.registrations}>
                   {(registration, index) => (
-                    <>
-                      {index() > 0 ? <text fg={mutedForeground}> </text> : null}
-                      <box flexDirection="row">
-                        <text fg={mutedForeground}>- </text>
-                        <text
-                          fg={linkForeground}
-                          onMouseDown={() =>
-                            openRepositoryPulls(registration.repo, () => setMessage("Could not open repository pull requests"))
-                          }
-                        >
-                          {trimBeforeSlash(registration.repo, 20)}
-                        </text>
-                        <text
-                          fg={linkForeground}
-                          onMouseDown={() => openRepositoryFolder(registration.path, () => setMessage("Could not open repository folder"))}
-                        >
-                          {formatHomePath(registration.path, homeFolder)}
-                        </text>
-                      </box>
-                    </>
+                    <box flexDirection="row">
+                      <text fg={mutedForeground}>{index() + 1}. </text>
+                      <text
+                        fg={linkForeground}
+                        onMouseDown={() =>
+                          openRepositoryPulls(registration.repo, () => setMessage("Could not open repository pull requests"))
+                        }
+                      >
+                        {trimBeforeSlash(registration.repo, 20)}
+                      </text>
+                      <text fg={mutedForeground}> </text>
+                      <text
+                        fg={linkForeground}
+                        onMouseDown={() => openRepositoryFolder(registration.path, () => setMessage("Could not open repository folder"))}
+                      >
+                        Repo Pwd
+                      </text>
+                    </box>
                   )}
                 </For>
               </box>
@@ -257,7 +260,7 @@ export default Plugin.define({
                   fg={linkForeground}
                   onMouseDown={() => refreshCurrentPanel("activity", (directory) => refreshActivitySessions(context.options, directory))}
                 >
-                  {" ♻ Refresh"}
+                  {refreshingPanels().has("activity") ? " ♻ Refresh..." : " ♻ Refresh"}
                 </text>
               </box>
               {activityExpanded() ? (
@@ -329,7 +332,7 @@ export default Plugin.define({
                   fg={linkForeground}
                   onMouseDown={() => refreshCurrentPanel(workflow, (directory) => refreshPrListing(directory, workflow, setOutput))}
                 >
-                  {" ♻ Refresh"}
+                  {refreshingPanels().has(workflow) ? " ♻ Refresh..." : " ♻ Refresh"}
                 </text>
               </box>
               {sectionExpanded ? (
@@ -346,21 +349,19 @@ export default Plugin.define({
                           >
                             {trimBeforeSlash(entry.linkDisplay)}
                           </text>
-                          <text fg={mutedForeground}> </text>
                           {entry.tags.length > 0 ? (
                             <text fg={foreground}>
                               <For each={entry.tags}>
                                 {(tag, index) => (
                                   <>
-                                    {index() > 0 ? <span fg={foreground}> </span> : null}
-                                    <span fg={statusForeground[tag.tone] ?? foreground}>
-                                      {tag.label + (index() < entry.tags.length - 1 ? "·" : "")}
-                                    </span>
+                                    {index() > 0 ? <span fg={foreground}> · </span> : null}
+                                    <span fg={statusForeground[tag.tone] ?? foreground}>{tag.label}</span>
                                   </>
                                 )}
                               </For>
                             </text>
                           ) : null}
+                          <text fg={mutedForeground}> </text>
                         </box>
                       )}
                     </For>
@@ -378,7 +379,7 @@ export default Plugin.define({
         return (
           <box flexDirection="column">
             <text fg={linkForeground} onMouseDown={() => void refresh()}>
-              Refresh PR Ledger
+              {refreshingPanels().has("all") ? "♻ Refresh PR Ledger..." : "♻ Refresh PR Ledger"}
             </text>
             {renderActivitySection()}
             {renderLedgerSection()}

@@ -260,7 +260,7 @@ describe("list_prs \u2014 reason tags", () => {
       const statusLine = runCli(["--me=1", "--all"], [pullRequest(overrides)])
         .stdout.split("\n")
         .filter(Boolean)[3];
-      expect(statusLine.startsWith(`${label}\u00b7 `)).toBe(true);
+      expect(statusLine.startsWith(`${label} \u00b7 `)).toBe(true);
     });
   }
 

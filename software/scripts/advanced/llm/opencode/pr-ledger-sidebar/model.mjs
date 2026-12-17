@@ -114,7 +114,7 @@ export function parsePrListingRows(raw) {
         title: `${row.reasonIcon} ${row.title}`,
         branch: row.headRefName,
         link: `${pullPath[1]}/${pullPath[2]}#${pullPath[3]}`,
-        tags: tags.map((tag, index) => `${tag.label}${index < tags.length - 1 ? "·" : ""}`).join(" "),
+        tags: tags.map((tag) => tag.label).join(" · "),
       })
       .split("\n");
 

@@ -217,7 +217,7 @@ function parsePrListingRows(raw) {
 			title: `${row.reasonIcon} ${row.title}`,
 			branch: row.headRefName,
 			link: `${pullPath[1]}/${pullPath[2]}#${pullPath[3]}`,
-			tags: tags.map((tag, index) => `${tag.label}${index < tags.length - 1 ? "·" : ""}`).join(" ")
+			tags: tags.map((tag) => tag.label).join(" · ")
 		}).split("\n");
 		return {
 			title: row.title,
@@ -240,18 +240,6 @@ function parsePrListingRows(raw) {
 function getRepositoryPullsUrl(repo) {
 	if (typeof repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) throw new TypeError("Repository must use OWNER/REPO identity");
 	return `https://github.com/${repo}/pulls`;
-}
-/** Replaces an absolute home prefix with `~` for compact sidebar display.
-* @param {string} folder Absolute path to format.
-* @param {string} home Absolute user home folder.
-* @returns {string} Tilde-prefixed path when `folder` is under `home`; otherwise the input path.
-*/
-function formatHomePath(folder, home) {
-	if (typeof folder !== "string" || typeof home !== "string" || !path.isAbsolute(folder) || !path.isAbsolute(home)) return folder;
-	const relative = path.relative(home, folder);
-	if (relative === "") return "~";
-	if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return folder;
-	return "~/" + relative.split(path.sep).join("/");
 }
 /** Parses path-to-repository registrations returned by the local ledger CLI. */
 function parseRepoFolders(raw) {
@@ -401,6 +389,7 @@ var tui_default = Plugin.define({
 		const [reviewShowAll, setReviewShowAll] = createSignal(false);
 		const [babysitExpanded, setBabysitExpanded] = createSignal(false);
 		const [babysitShowAll, setBabysitShowAll] = createSignal(false);
+		const [refreshingPanels, setRefreshingPanels] = createSignal(/* @__PURE__ */ new Set());
 		let disposed = false;
 		const refreshesInFlight = /* @__PURE__ */ new Set();
 		/** Resets both PR sections when the active repository scope changes. */
@@ -412,7 +401,7 @@ var tui_default = Plugin.define({
 			setBabysitExpanded(false);
 			setBabysitShowAll(false);
 		}
-		/** Runs one panel refresh at a time while allowing other panels to refresh independently.
+		/** Tracks panel loading state while allowing independent refreshes to proceed.
 		* @param {string} key Panel or workspace refresh identity.
 		* @param {() => Promise<void>} task Asynchronous panel read.
 		* @returns {Promise<void>} Resolves when the task finishes or an equivalent refresh is already active.
@@ -420,10 +409,16 @@ var tui_default = Plugin.define({
 		async function refreshPanel(key, task) {
 			if (refreshesInFlight.has(key)) return;
 			refreshesInFlight.add(key);
+			setRefreshingPanels((current) => new Set(current).add(key));
 			try {
 				await task();
 			} finally {
 				refreshesInFlight.delete(key);
+				setRefreshingPanels((current) => {
+					const next = new Set(current);
+					next.delete(key);
+					return next;
+				});
 			}
 		}
 		/** Resolves the active workspace, falling back to the process folder when OpenCode has none.
@@ -540,7 +535,6 @@ var tui_default = Plugin.define({
 					success: context.theme.text.feedback.success.base
 				};
 				const currentScope = ledgerScope();
-				const homeFolder = process.env.HOME || process.env.USERPROFILE || "";
 				const ledgerLabel = `${ledgerExpanded() ? "▼" : "▶"} PR Ledger (${currentScope.registrations.length})`;
 				const renderLedgerSection = () => /* @__PURE__ */ jsxs("box", {
 					flexDirection: "column",
@@ -555,21 +549,18 @@ var tui_default = Plugin.define({
 						}), /* @__PURE__ */ jsx("text", {
 							fg: linkForeground,
 							onMouseDown: () => refreshCurrentPanel("ledger", (directory) => refreshPrLedger(context.options, directory)),
-							children: " ♻ Refresh"
+							children: refreshingPanels().has("ledger") ? " ♻ Refresh..." : " ♻ Refresh"
 						})]
 					}), ledgerExpanded() ? /* @__PURE__ */ jsx("box", {
 						flexDirection: "column",
 						children: /* @__PURE__ */ jsx(For, {
 							each: currentScope.registrations,
-							children: (registration, index) => /* @__PURE__ */ jsxs(Fragment, { children: [index() > 0 ? /* @__PURE__ */ jsx("text", {
-								fg: mutedForeground,
-								children: " "
-							}) : null, /* @__PURE__ */ jsxs("box", {
+							children: (registration, index) => /* @__PURE__ */ jsxs("box", {
 								flexDirection: "row",
 								children: [
-									/* @__PURE__ */ jsx("text", {
+									/* @__PURE__ */ jsxs("text", {
 										fg: mutedForeground,
-										children: "- "
+										children: [index() + 1, ". "]
 									}),
 									/* @__PURE__ */ jsx("text", {
 										fg: linkForeground,
@@ -577,12 +568,16 @@ var tui_default = Plugin.define({
 										children: trimBeforeSlash(registration.repo, 20)
 									}),
 									/* @__PURE__ */ jsx("text", {
+										fg: mutedForeground,
+										children: " "
+									}),
+									/* @__PURE__ */ jsx("text", {
 										fg: linkForeground,
 										onMouseDown: () => openRepositoryFolder(registration.path, () => setMessage("Could not open repository folder")),
-										children: formatHomePath(registration.path, homeFolder)
+										children: "Repo Pwd"
 									})
 								]
-							})] })
+							})
 						})
 					}) : null]
 				});
@@ -601,7 +596,7 @@ var tui_default = Plugin.define({
 							}), /* @__PURE__ */ jsx("text", {
 								fg: linkForeground,
 								onMouseDown: () => refreshCurrentPanel("activity", (directory) => refreshActivitySessions(context.options, directory)),
-								children: " ♻ Refresh"
+								children: refreshingPanels().has("activity") ? " ♻ Refresh..." : " ♻ Refresh"
 							})]
 						}), activityExpanded() ? /* @__PURE__ */ jsx("box", {
 							flexDirection: "column",
@@ -696,7 +691,7 @@ var tui_default = Plugin.define({
 							}), /* @__PURE__ */ jsx("text", {
 								fg: linkForeground,
 								onMouseDown: () => refreshCurrentPanel(workflow, (directory) => refreshPrListing(directory, workflow, setOutput)),
-								children: " ♻ Refresh"
+								children: refreshingPanels().has(workflow) ? " ♻ Refresh..." : " ♻ Refresh"
 							})]
 						}), sectionExpanded ? /* @__PURE__ */ jsxs("box", {
 							flexDirection: "column",
@@ -718,23 +713,23 @@ var tui_default = Plugin.define({
 											onMouseDown: () => openHostTarget(entry.url, "url", () => setMessage("Could not open pull request")),
 											children: trimBeforeSlash(entry.linkDisplay)
 										}),
-										/* @__PURE__ */ jsx("text", {
-											fg: mutedForeground,
-											children: " "
-										}),
 										entry.tags.length > 0 ? /* @__PURE__ */ jsx("text", {
 											fg: foreground,
 											children: /* @__PURE__ */ jsx(For, {
 												each: entry.tags,
 												children: (tag, index) => /* @__PURE__ */ jsxs(Fragment, { children: [index() > 0 ? /* @__PURE__ */ jsx("span", {
 													fg: foreground,
-													children: " "
+													children: " · "
 												}) : null, /* @__PURE__ */ jsx("span", {
 													fg: statusForeground[tag.tone] ?? foreground,
-													children: tag.label + (index() < entry.tags.length - 1 ? "·" : "")
+													children: tag.label
 												})] })
 											})
-										}) : null
+										}) : null,
+										/* @__PURE__ */ jsx("text", {
+											fg: mutedForeground,
+											children: " "
+										})
 									]
 								})
 							}) : null, hasMore ? /* @__PURE__ */ jsx("text", {
@@ -751,7 +746,7 @@ var tui_default = Plugin.define({
 						/* @__PURE__ */ jsx("text", {
 							fg: linkForeground,
 							onMouseDown: () => void refresh(),
-							children: "Refresh PR Ledger"
+							children: refreshingPanels().has("all") ? "♻ Refresh PR Ledger..." : "♻ Refresh PR Ledger"
 						}),
 						renderActivitySection(),
 						renderLedgerSection(),

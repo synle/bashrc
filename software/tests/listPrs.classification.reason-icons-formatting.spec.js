@@ -293,6 +293,6 @@ describe("list_prs \u2014 reason icons and auto-merge", () => {
       runCli(["--me=1", "--all"], [pullRequest(both)])
         .stdout.split("\n")
         .filter(Boolean)[3],
-    ).toBe("CI_WIP\u00b7 PR_APPROVED\u00b7 AUTOMERGED");
+    ).toBe("CI_WIP \u00b7 PR_APPROVED \u00b7 AUTOMERGED");
   });
 });

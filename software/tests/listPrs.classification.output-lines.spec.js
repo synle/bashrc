@@ -301,7 +301,7 @@ describe("list_prs \u2014 output shape", () => {
       "\u23F3 Retry token refresh on 401",
       "syle/retry-token-refresh",
       "https://github.com/acme/api/pull/1",
-      "2\u00b7 CI_SUCCESS",
+      "2 \u00b7 CI_SUCCESS",
     ]);
   });
 
@@ -335,7 +335,7 @@ describe("list_prs \u2014 output shape", () => {
       .stdout.split("\n")
       .filter(Boolean);
     expect(lines[0]).toBe("\u{1F6D1} Retry token refresh on 401");
-    expect(lines[3]).toBe("DRAFT\u00b7 CI_SUCCESS\u00b7 PR_APPROVED");
+    expect(lines[3]).toBe("DRAFT \u00b7 CI_SUCCESS \u00b7 PR_APPROVED");
   });
 
   it("renders the head branch as plain text and keeps the full URL on its own line", () => {

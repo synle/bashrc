@@ -1051,9 +1051,7 @@ function render(rows, opts, color) {
 		if (row.review === `CHANGES REQUESTED`) statusTags.push(`[pr_blocked]`);
 		if (row.autoMerge) statusTags.push(AUTO_MERGE_TAG);
 		if (opts.verbose) statusTags.push(`(${row.ageDays}d) ${row.signal} ${row.status}`);
-		const tags = statusTags.map((tag, tagIndex) => {
-			return `${/^\[[A-Za-z0-9_-]+\]$/.test(tag) ? paintStatusTag(tag) : tag}${tagIndex < statusTags.length - 1 ? `·` : ``}`;
-		}).join(` `);
+		const tags = statusTags.map((tag) => /^\[[A-Za-z0-9_-]+\]$/.test(tag) ? paintStatusTag(tag) : tag).join(` · `);
 		let template = sharedStatus.PR_ENTRY_TEMPLATE;
 		if (!row.headRefName) template = template.replace(`\n<branch>`, ``);
 		if (opts.omitUrl) template = template.replace(`\n<link>`, ``);
