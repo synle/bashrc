@@ -29,6 +29,7 @@ const PROTECTED_PACKAGES = [
   "com.samsung.android.mdx.kit",
   "com.samsung.android.mdx.quickboard",
   "com.samsung.android.dynamiclock",
+  "com.samsung.android.themestore",
   "com.sec.android.app.desktoplauncher",
   "com.sec.android.desktopmode.uiservice",
   "com.sec.android.app.dexonpc",
@@ -204,6 +205,19 @@ describe("Android debloat package policy", () => {
       ]
     `);
       expect(PROTECTED_PACKAGES.filter((name) => result.stdout.includes(`ADB shell pm uninstall ${name}\n`))).toMatchInlineSnapshot(`[]`);
+    },
+    ANDROID_COLLECTION_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "removes AI Wallpapers and restores Galaxy Themes during debloat",
+    () => {
+      const result = runAndroid(DEBLOAT_SOURCE, ["com.google.android.apps.aiwallpapers", "com.samsung.android.themestore"]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain("ADB shell pm uninstall -k --user 0 com.google.android.apps.aiwallpapers\n");
+      expect(result.stdout).not.toContain("ADB shell pm uninstall -k --user 0 com.samsung.android.themestore\n");
+      expect(result.stdout).toContain("ADB shell cmd package install-existing com.samsung.android.themestore\n");
+      expect(result.stdout).toContain("ADB shell pm enable com.samsung.android.themestore\n");
     },
     ANDROID_COLLECTION_TEST_TIMEOUT_MS,
   );
