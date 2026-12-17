@@ -763,7 +763,7 @@ unalias ll 2> /dev/null || true
 # ll: long-format native listing with color; hides clutter when the shared filter is available.
 # Forwards ls arguments; set SHOW_ALL=1 (truthy) to show every entry. Never modifies files.
 function ll() {
-  if declare -F is_help_arg >/dev/null 2>&1 && is_help_arg "${1:-}"; then
+  if declare -F is_help_arg > /dev/null 2>&1 && is_help_arg "${1:-}"; then
     printf '%s\n' "ll: list files with shared clutter and Git-ignored entries hidden
   Usage: ll [ls options] [file...]
   Set SHOW_ALL=1 (truthy) to bypass filter_unwanted_and_git_ignore and show all entries.
@@ -772,17 +772,17 @@ function ll() {
   fi
 
   local show_all=0
-  if declare -F is_truthy >/dev/null 2>&1 && is_truthy "${SHOW_ALL:-}"; then
+  if declare -F is_truthy > /dev/null 2>&1 && is_truthy "${SHOW_ALL:-}"; then
     show_all=1
   fi
 
   local use_filter=0
-  if [ "$show_all" -eq 0 ] && declare -F filter_unwanted_and_git_ignore >/dev/null 2>&1; then
+  if [ "$show_all" -eq 0 ] && declare -F filter_unwanted_and_git_ignore > /dev/null 2>&1; then
     use_filter=1
   fi
 
   local -a ls_cmd
-  if command ls --version >/dev/null 2>&1; then
+  if command ls --version > /dev/null 2>&1; then
     # GNU/Linux ls: yellow folders (di=1;33), blue symlinks (ln=1;34), red executables (ex=1;31)
     ls_cmd=(env "LS_COLORS=di=1;33:ln=1;34:ex=1;31:${LS_COLORS:-}" command ls -lah)
     if [ "$use_filter" -eq 1 ]; then

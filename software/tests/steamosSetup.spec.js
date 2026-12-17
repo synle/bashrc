@@ -365,7 +365,7 @@ describe("SteamOS setup", () => {
 
     expect(result.status, `${result.stdout}\n${result.stderr}`).toMatchInlineSnapshot(`0`);
     const shortcuts = readShortcuts(fs.readFileSync(shortcutsPath));
-    expect((shortcuts).length).toMatchInlineSnapshot(`2`);
+    expect(shortcuts.length).toMatchInlineSnapshot(`2`);
     const { Exe, StartDir, LaunchOptions } = shortcuts.find((shortcut) => shortcut.AppName === "Moonlight");
     expect(Exe).toBe(`"${newExecutable}"`);
     expect({ StartDir, LaunchOptions }).toMatchInlineSnapshot(`

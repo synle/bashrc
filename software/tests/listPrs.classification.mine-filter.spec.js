@@ -269,7 +269,7 @@ describe("list_prs — audience (--me)", () => {
     const theirs = pullRequest({ ...AWAITING_REVIEW, number: 2, author: { login: "alice" } });
     const { stdout, ghArgs } = runCli(["--links", "acme/api"], [mine, theirs]);
     expect(ghArgs.find((line) => line.startsWith("search prs"))).not.toContain("--author");
-    expect((stdout.trim().split("\n")).length).toMatchInlineSnapshot(`2`);
+    expect(stdout.trim().split("\n").length).toMatchInlineSnapshot(`2`);
   });
 
   it("an explicit --author wins over --me", () => {

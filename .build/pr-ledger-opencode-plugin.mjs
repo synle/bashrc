@@ -376,8 +376,10 @@ var PR_LIST_TIMEOUT_MS = 3e4;
 /** Rolling 28-day window for showing repositories with recently updated open PRs. */
 var FOUR_WEEKS_IN_MS = 24192e5;
 var LEDGER_MAX_OUTPUT_BYTES = 524288;
+/** Maximum workflow targets shown before their expand link appears. */
+var MAX_VISIBLE_ACTIVITY_TARGETS = 10;
 /** Maximum PR entries shown before the expand link appears. */
-var MAX_VISIBLE_PRS = 10;
+var MAX_VISIBLE_PRS = 20;
 /** Bounds browser and file-manager launch processes. */
 var OPEN_TARGET_TIMEOUT_MS = 1e4;
 /** Registers a collapsed-by-default PR accordion and refreshes it without blocking rendering. */
@@ -539,7 +541,7 @@ var tui_default = Plugin.define({
 				};
 				const currentScope = ledgerScope();
 				const homeFolder = process.env.HOME || process.env.USERPROFILE || "";
-				const ledgerLabel = (ledgerExpanded() ? "▼ " : "▶ ") + "PR Ledger";
+				const ledgerLabel = `${ledgerExpanded() ? "▼" : "▶"} PR Ledger (${currentScope.registrations.length})`;
 				const renderLedgerSection = () => /* @__PURE__ */ jsxs("box", {
 					flexDirection: "column",
 					children: [/* @__PURE__ */ jsxs("box", {
@@ -608,8 +610,8 @@ var tui_default = Plugin.define({
 								children: (session) => {
 									const mode = session.workflow === "review" ? "reviewing" : "babysitting";
 									const state = Date.parse(session.deadlineAt) <= Date.now() ? `${session.status} · deadline passed` : session.status;
-									const visibleTargets = activityShowAll() ? session.targets : session.targets.slice(0, MAX_VISIBLE_PRS);
-									const hasMoreTargets = session.targets.length > MAX_VISIBLE_PRS;
+									const visibleTargets = activityShowAll() ? session.targets : session.targets.slice(0, MAX_VISIBLE_ACTIVITY_TARGETS);
+									const hasMoreTargets = session.targets.length > MAX_VISIBLE_ACTIVITY_TARGETS;
 									return /* @__PURE__ */ jsxs("box", {
 										flexDirection: "column",
 										children: [
@@ -715,6 +717,10 @@ var tui_default = Plugin.define({
 											fg: linkForeground,
 											onMouseDown: () => openHostTarget(entry.url, "url", () => setMessage("Could not open pull request")),
 											children: trimBeforeSlash(entry.linkDisplay)
+										}),
+										/* @__PURE__ */ jsx("text", {
+											fg: mutedForeground,
+											children: " "
 										}),
 										entry.tags.length > 0 ? /* @__PURE__ */ jsx("text", {
 											fg: foreground,

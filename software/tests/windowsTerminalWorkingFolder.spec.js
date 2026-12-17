@@ -174,7 +174,7 @@ describe("Windows Terminal current-folder inheritance (native shell integration)
         .replace(/,\s*([}\]])/g, "$1"),
     );
     const matches = bindings.filter((binding) => [binding.keys].flat().includes(key));
-    expect((matches).length).toMatchInlineSnapshot(`1`);
+    expect(matches.length).toMatchInlineSnapshot(`1`);
     expect(matches[0].command).toEqual(expected);
   });
 
@@ -193,7 +193,7 @@ describe("Windows Terminal current-folder inheritance (native shell integration)
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain('\x1b]9;9;"C:\\Project café"\x1b\\');
     expect(result.stdout).toContain('\x1b]9;9;"D:\\Next Folder"\x1b\\');
-    expect((result.stdout.split("\x1b]0;fixture-title\x07\x1b[2 q")).length).toMatchInlineSnapshot(`3`);
+    expect(result.stdout.split("\x1b]0;fixture-title\x07\x1b[2 q").length).toMatchInlineSnapshot(`3`);
   });
 
   it.each([
@@ -217,10 +217,10 @@ describe("Windows Terminal current-folder inheritance (native shell integration)
     const result = reportPowerShell("fixture", first);
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     for (const current of [first, folder]) {
-      expect((result.stdout.split(`\x1b]9;9;"${current}"\x1b\\`)).length).toMatchInlineSnapshot(`3`);
+      expect(result.stdout.split(`\x1b]9;9;"${current}"\x1b\\`).length).toMatchInlineSnapshot(`3`);
     }
-    expect((result.stdout.match(/STARSHIP:37/g)).length).toMatchInlineSnapshot(`2`);
-    expect((result.stdout.match(/>>> /g)).length).toMatchInlineSnapshot(`2`);
+    expect(result.stdout.match(/STARSHIP:37/g).length).toMatchInlineSnapshot(`2`);
+    expect(result.stdout.match(/>>> /g).length).toMatchInlineSnapshot(`2`);
   });
 
   it.skipIf(!hasPwsh).each(['bad"folder', "bad\x07folder", "bad\x1bfolder", "bad\nfolder"])(
@@ -231,7 +231,7 @@ describe("Windows Terminal current-folder inheritance (native shell integration)
       const result = reportPowerShell("fixture", unsafe);
       expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
       expect(result.stdout).not.toContain(`\x1b]9;9;"${unsafe}"`);
-      expect((result.stdout.split(`\x1b]9;9;"${folder}"\x1b\\`)).length).toMatchInlineSnapshot(`3`);
+      expect(result.stdout.split(`\x1b]9;9;"${folder}"\x1b\\`).length).toMatchInlineSnapshot(`3`);
     },
   );
 

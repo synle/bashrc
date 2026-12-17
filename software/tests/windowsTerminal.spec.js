@@ -136,7 +136,7 @@ describe("Windows Terminal generated settings", () => {
     const settings = await generateSettings({
       profiles: [{ name: "Windows PowerShell", guid: "ps", colorScheme: "Campbell", cursorShape: "bar" }],
     });
-    expect((settings.profiles.list).length).toMatchInlineSnapshot(`1`);
+    expect(settings.profiles.list.length).toMatchInlineSnapshot(`1`);
     expect(settings.profiles.list[0]).toMatchInlineSnapshot(`
       {
         "adjustIndistinguishableColors": "always",
@@ -187,7 +187,7 @@ describe("Windows Terminal generated settings", () => {
       },
       ["pwsh"],
     );
-    expect((settings.profiles.list).length).toMatchInlineSnapshot(`2`);
+    expect(settings.profiles.list.length).toMatchInlineSnapshot(`2`);
     expect(settings.profiles.list[0]).toMatchInlineSnapshot(`
       {
         "adjustIndistinguishableColors": "always",
@@ -266,11 +266,13 @@ describe("Windows Terminal generated settings", () => {
       },
     });
     expect(settings.defaultProfile).toMatchInlineSnapshot(`"kali"`);
-    expect((settings.profiles.list).length).toMatchInlineSnapshot(`4`);
+    expect(settings.profiles.list.length).toMatchInlineSnapshot(`4`);
   });
 
   it("falls back to another visible profile and preserves prior default if all hidden", async () => {
-    expect((await generateSettings({ profiles: [{ name: "Custom", guid: "custom", hidden: false }] })).defaultProfile).toMatchInlineSnapshot(`"custom"`);
+    expect(
+      (await generateSettings({ profiles: [{ name: "Custom", guid: "custom", hidden: false }] })).defaultProfile,
+    ).toMatchInlineSnapshot(`"custom"`);
     expect(
       (await generateSettings({ defaultProfile: "old", profiles: { list: [{ name: "Ubuntu", guid: "u", hidden: true }] } })).defaultProfile,
     ).toMatchInlineSnapshot(`"old"`);

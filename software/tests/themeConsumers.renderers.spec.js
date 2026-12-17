@@ -33,7 +33,7 @@ describe("canonical editor source loading", () => {
     const result = await getIndexFunction("_readZedSources")();
     expect(result.darkTheme.themes[0].appearance).toMatchInlineSnapshot(`"dark"`);
     expect(result.lightTheme.themes[0].appearance).toMatchInlineSnapshot(`"light"`);
-    expect((result.darkTheme.themes[0].style.players).length).toMatchInlineSnapshot(`8`);
+    expect(result.darkTheme.themes[0].style.players.length).toMatchInlineSnapshot(`8`);
   });
   it("deploys Sublime native schemes instead of archival wrappers", async () => {
     await getIndexFunction("_doConfigWork")("/mock/sublime", []);

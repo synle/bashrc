@@ -81,7 +81,7 @@ describe("Git cleanup output", () => {
     expect(result.deleted).toMatchInlineSnapshot(`""`);
     expect(result.stdout).toContain("-> tags pruned from origin: origin has no tags (or unreachable); skipping tag prune");
     expect(result.stdout).not.toMatch(/^\s+->/m);
-    expect((result.stdout.split("\n")).length).toMatchInlineSnapshot(`3`);
+    expect(result.stdout.split("\n").length).toMatchInlineSnapshot(`3`);
   });
 
   it("subprocess: keeps rejected branch deletion unindented and identifies the branch", () => {

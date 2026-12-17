@@ -161,7 +161,7 @@ describe("git worktree layout", () => {
         const result = runGit(["worktree-path", name], context);
         if (result.status !== 0) continue;
         const leaf = path.basename(result.stdout);
-        expect((leaf.split(path.sep)).length).toMatchInlineSnapshot(`1`);
+        expect(leaf.split(path.sep).length).toMatchInlineSnapshot(`1`);
         expect(leaf.startsWith(".")).toMatchInlineSnapshot(`false`);
         expect(path.resolve(result.stdout).startsWith(path.join(context.home, ".worktrees"))).toMatchInlineSnapshot(`true`);
       }

@@ -52,7 +52,7 @@
 # --- Repo & Path Constants ---
 ################################################################################
 # BEGIN software/bootstrap/common-env.sh
-# software/bootstrap/common-env.sh | 7f41b6eba9072b3e3d321a784bdb3722 | 14.0 KB
+# software/bootstrap/common-env.sh | c1399d9d67587dffc51821bc7492de91 | 14.0 KB
 # Shared environment constants sourced by run.sh (via BEGIN/END) and vite.config.js.
 export TZ=UTC
 export REPO_OWNER="synle" # GitHub owner of this repo and of personal repos
@@ -938,7 +938,7 @@ Protected .secret. paths are never sourced. Failed sources can be retried.'
 # END software/bootstrap/safe-source.bash
 
 # BEGIN software/bootstrap/profile-sources.bash
-# software/bootstrap/profile-sources.bash | 3d382c4b4561b621b64cbf5a48227c91 | 6.5 KB
+# software/bootstrap/profile-sources.bash | 6de5533b1b3d29c18d1d9a051c3b13bd | 6.5 KB
 # Cached startup-source discovery; the full loader owns execution and protected-path checks.
 
 # Hours between successful automatic refreshes; manual refreshes bypass this interval.
@@ -1029,7 +1029,7 @@ Changes apply to later shell starts. Loaded scripts are not rerun.'
     printf '%s\n' '[Warning] refresh_profiles cannot acquire the refresh lock' >&2
     return 1
   fi
-  trap 'command rm -f -- "$candidate" "$snapshot" "$block"; command rmdir -- "$lock"' EXIT
+  trap 'command rm -f -- "$candidate" "$snapshot" "$block"; command rmdir -- "$lock" 2> /dev/null || :' EXIT
   trap 'exit 1' HUP INT TERM
   # Re-read after locking; another shell may already have completed the refresh.
   stamp="$(_profile_sources_metadata "$target")" || return 1

@@ -56,7 +56,7 @@ describe("buildHeader", () => {
 
   it("contains the PAYLOAD_MARKER on its own line, exactly once", () => {
     const matches = header.split("\n").filter((line) => line === PAYLOAD_MARKER);
-    expect((matches).length).toMatchInlineSnapshot(`1`);
+    expect(matches.length).toMatchInlineSnapshot(`1`);
   });
 
   it("execs ./run with forwarded args", () => {

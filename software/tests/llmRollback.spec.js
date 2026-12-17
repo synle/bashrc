@@ -79,7 +79,9 @@ describe("explicit PR workflow contracts", () => {
     expect(workflow).toContain("one absolute deadline of `<<SY_PR_WATCH_BUDGET_HOURS>>` hours");
     expect(workflow).toContain("20-minute quiet interval");
     expect(workflow).toContain("every selected PR is complete or ineligible");
-    expect(workflow).toContain("A worker checkpoint or terminal brief, first pass, no-write review, unchanged fingerprint, or `needs_user` blocker does not complete the parent invocation.");
+    expect(workflow).toContain(
+      "A worker checkpoint or terminal brief, first pass, no-write review, unchanged fingerprint, or `needs_user` blocker does not complete the parent invocation.",
+    );
     expect(workflow).toContain("Never signal task completion or return a final report while any assigned worker remains active");
     expect(workflow).toContain("At every poll, revalidate parked blockers without repeating actions that need user input.");
     expect(review).toContain("**PR watch loop**");

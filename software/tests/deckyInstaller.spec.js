@@ -139,7 +139,7 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
       if (fails) await expect(operation).rejects.toThrow(options.badCache ? "fixture unavailable" : "sudo failed status=42");
       else await operation;
       const logs = fs.readdirSync(path.join(home, "Desktop"));
-      expect((logs).length).toMatchInlineSnapshot(`1`);
+      expect(logs.length).toMatchInlineSnapshot(`1`);
       expect(logs.map((name) => fs.readFileSync(path.join(home, "Desktop", name, "install.log"), "utf8")).join("\n")).toContain(
         fails ? "phase=failed" : "phase=complete",
       );

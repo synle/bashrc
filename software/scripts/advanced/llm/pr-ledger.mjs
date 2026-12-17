@@ -325,7 +325,9 @@ export function downgradeSchema(database, targetVersion) {
       .get(...ACTIVE_ACTIVITY_STATUSES).count;
     if (active > 0) throw new Error("Cannot downgrade while workflow activity sessions are active");
     const removedSessions = database.prepare("SELECT COUNT(*) AS count FROM workflow_sessions").get().count;
-    database.exec(`DROP TABLE workflow_session_targets; DROP TABLE workflow_sessions; PRAGMA user_version = ${PATH_REGISTRY_SCHEMA_VERSION};`);
+    database.exec(
+      `DROP TABLE workflow_session_targets; DROP TABLE workflow_sessions; PRAGMA user_version = ${PATH_REGISTRY_SCHEMA_VERSION};`,
+    );
     return {
       schemaVersion: PATH_REGISTRY_SCHEMA_VERSION,
       fromVersion: currentVersion,
@@ -831,9 +833,7 @@ export function startActivitySession(database, input, now = new Date()) {
       .all(normalized.workflow, normalized.scopeFingerprint, ...ACTIVE_ACTIVITY_STATUSES, timestamp);
     for (const { sessionId } of expired) {
       database
-        .prepare(
-          "UPDATE workflow_sessions SET status = 'paused', reason = ?, updated_at = ?, completed_at = ? WHERE session_id = ?",
-        )
+        .prepare("UPDATE workflow_sessions SET status = 'paused', reason = ?, updated_at = ?, completed_at = ? WHERE session_id = ?")
         .run("Deadline elapsed before the session recorded a terminal state.", timestamp, timestamp, sessionId);
     }
 
@@ -1560,7 +1560,7 @@ export const HELP_TEXT = [
   "pr_ledger init",
   "Read commands default to every repository and both workflows. Writes require an explicit workflow.",
   "Activity sessions group one fixed PR scope per review or babysit invocation.",
-  "Downgrade removes only activity-session metadata; back up the ledger first."
+  "Downgrade removes only activity-session metadata; back up the ledger first.",
 ].join("\n");
 
 /** Executes the command-line interface without printing raw exception details. */

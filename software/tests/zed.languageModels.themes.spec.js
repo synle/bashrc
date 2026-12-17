@@ -84,7 +84,7 @@ for (const [themeFile, appearance] of [
     const editorForeground = style["editor.foreground"];
 
     it("should declare a single theme matching the requested appearance", () => {
-      expect((theme.themes).length).toMatchInlineSnapshot(`1`);
+      expect(theme.themes.length).toMatchInlineSnapshot(`1`);
       expect(theme.themes[0].appearance).toBe(appearance);
     });
 

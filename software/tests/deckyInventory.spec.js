@@ -100,7 +100,7 @@ describe("compact Decky repository inventory", () => {
         "version": "0.1.8",
       }
     `);
-    expect((members.get("DeckyPlumber/dist/index.js").read()).length).toMatchInlineSnapshot(`847251`);
+    expect(members.get("DeckyPlumber/dist/index.js").read().length).toMatchInlineSnapshot(`847251`);
     expect(members.get("DeckyPlumber/backend/entrypoint.sh").mode & 0o777).toBe(0o755);
   });
 

@@ -110,7 +110,9 @@ describe("_inferBrowserName (browser-config.js)", () => {
   const _inferBrowserName = getInferBrowserName();
 
   it("should extract Brave-Browser from macOS path", () => {
-    expect(_inferBrowserName("/Users/syle/Library/Application Support/BraveSoftware/Brave-Browser/Default")).toMatchInlineSnapshot(`"Brave-Browser"`);
+    expect(_inferBrowserName("/Users/syle/Library/Application Support/BraveSoftware/Brave-Browser/Default")).toMatchInlineSnapshot(
+      `"Brave-Browser"`,
+    );
   });
 
   it("should extract Chrome from Linux path", () => {
@@ -126,7 +128,9 @@ describe("_inferBrowserName (browser-config.js)", () => {
   });
 
   it("should handle trailing slash", () => {
-    expect(_inferBrowserName("/Users/syle/Library/Application Support/BraveSoftware/Brave-Browser/Default/")).toMatchInlineSnapshot(`"Brave-Browser"`);
+    expect(_inferBrowserName("/Users/syle/Library/Application Support/BraveSoftware/Brave-Browser/Default/")).toMatchInlineSnapshot(
+      `"Brave-Browser"`,
+    );
   });
 });
 

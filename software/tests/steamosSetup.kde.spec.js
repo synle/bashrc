@@ -158,8 +158,10 @@ fs.writeFileSync(file, JSON.stringify(state));
   expect(fs.existsSync(path.join(apps, "org.kde.konsole.desktop"))).toMatchInlineSnapshot(`false`);
   expect(fs.readFileSync(path.join(apps, "custom-brave.desktop"), "utf8")).toContain("Exec=custom-brave");
   const persistedIcon = fs.readdirSync(path.join(home, ".local/share/icons/steamos-setup"));
-  expect((persistedIcon).length).toMatchInlineSnapshot(`1`);
-  expect(fs.readFileSync(path.join(home, ".local/share/icons/steamos-setup", persistedIcon[0]), "utf8")).toMatchInlineSnapshot(`"zed icon"`);
+  expect(persistedIcon.length).toMatchInlineSnapshot(`1`);
+  expect(fs.readFileSync(path.join(home, ".local/share/icons/steamos-setup", persistedIcon[0]), "utf8")).toMatchInlineSnapshot(
+    `"zed icon"`,
+  );
   expect(fs.readFileSync(path.join(apps, "dev.zed.Zed.desktop"), "utf8")).toContain(`Exec="${home}/.local/zed.app/bin/zed" %U`);
   expect(fs.readFileSync(path.join(apps, "steamos-setup-ghostty.desktop"), "utf8")).toBe(
     `[Desktop Entry]\nType=Application\nName=Ghostty\nExec="${home}/Applications/Ghostty.AppImage"\nIcon=utilities-terminal\nTerminal=false\n`,

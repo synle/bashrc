@@ -49,26 +49,38 @@ describe("resolveNativeArch on macOS", () => {
   });
 
   it("honors an explicit hw.optional.arm64=0 as proof of Intel hardware", () => {
-    expect(resolveNativeArch({ isMac: true, processArch: "x64", armHardware: "0", translated: "", cpuBrand: "" })).toMatchInlineSnapshot(`"x86_64"`);
+    expect(resolveNativeArch({ isMac: true, processArch: "x64", armHardware: "0", translated: "", cpuBrand: "" })).toMatchInlineSnapshot(
+      `"x86_64"`,
+    );
   });
 
   it("trusts an arm64 node when sysctl is unreadable — an arm64 binary cannot run on Intel", () => {
-    expect(resolveNativeArch({ isMac: true, processArch: "arm64", armHardware: "", translated: "", cpuBrand: "" })).toMatchInlineSnapshot(`"arm64"`);
+    expect(resolveNativeArch({ isMac: true, processArch: "arm64", armHardware: "", translated: "", cpuBrand: "" })).toMatchInlineSnapshot(
+      `"arm64"`,
+    );
   });
 
   it("infers arm64 from Rosetta 2 alone — the translation layer only exists on Apple Silicon", () => {
-    expect(resolveNativeArch({ isMac: true, processArch: "x64", armHardware: "", translated: "1", cpuBrand: "" })).toMatchInlineSnapshot(`"arm64"`);
+    expect(resolveNativeArch({ isMac: true, processArch: "x64", armHardware: "", translated: "1", cpuBrand: "" })).toMatchInlineSnapshot(
+      `"arm64"`,
+    );
   });
 
   it("defaults to arm64 on Mac when every probe is unreadable", () => {
     // Requested behavior: when unsure on a Mac, assume Apple Silicon. An arm64 asset on a
     // rare Intel holdout fails loudly; the reverse silently installs a translated app.
-    expect(resolveNativeArch({ isMac: true, processArch: "", armHardware: "", translated: "", cpuBrand: "" })).toMatchInlineSnapshot(`"arm64"`);
-    expect(resolveNativeArch({ isMac: true, processArch: undefined, armHardware: "", translated: "", cpuBrand: undefined })).toMatchInlineSnapshot(`"arm64"`);
+    expect(resolveNativeArch({ isMac: true, processArch: "", armHardware: "", translated: "", cpuBrand: "" })).toMatchInlineSnapshot(
+      `"arm64"`,
+    );
+    expect(
+      resolveNativeArch({ isMac: true, processArch: undefined, armHardware: "", translated: "", cpuBrand: undefined }),
+    ).toMatchInlineSnapshot(`"arm64"`);
   });
 
   it("does not mistake an Apple CPU brand for Intel", () => {
-    expect(resolveNativeArch({ isMac: true, processArch: "x64", armHardware: "", translated: "", cpuBrand: "Apple M1 Max" })).toMatchInlineSnapshot(`"arm64"`);
+    expect(
+      resolveNativeArch({ isMac: true, processArch: "x64", armHardware: "", translated: "", cpuBrand: "Apple M1 Max" }),
+    ).toMatchInlineSnapshot(`"arm64"`);
   });
 });
 

@@ -258,8 +258,12 @@ describe("list_prs — classification", () => {
   });
 
   it("strips a leading [repo] tag that just repeats the PR's own repo", () => {
-    expect(rowFor({ title: "[api] Retry token refresh", reviewDecision: "REVIEW_REQUIRED" }).title).toMatchInlineSnapshot(`"Retry token refresh"`);
-    expect(rowFor({ title: "[infra] Retry token refresh", reviewDecision: "REVIEW_REQUIRED" }).title).toMatchInlineSnapshot(`"[infra] Retry token refresh"`);
+    expect(rowFor({ title: "[api] Retry token refresh", reviewDecision: "REVIEW_REQUIRED" }).title).toMatchInlineSnapshot(
+      `"Retry token refresh"`,
+    );
+    expect(rowFor({ title: "[infra] Retry token refresh", reviewDecision: "REVIEW_REQUIRED" }).title).toMatchInlineSnapshot(
+      `"[infra] Retry token refresh"`,
+    );
   });
 
   it("flags a BEHIND base branch", () => {

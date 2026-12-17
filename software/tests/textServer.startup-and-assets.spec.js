@@ -77,7 +77,9 @@ describe("text-server startup", () => {
 describe("text-server request log", () => {
   it("answers /.well-known/ probes with 404 without logging them", async () => {
     const server = await serverHarness.start(path.join(sandbox, "root"), await serverHarness.freePort(), "0");
-    expect((await serverHarness.call(server.port, "/.well-known/appspecific/com.chrome.devtools.json")).status).toMatchInlineSnapshot(`404`);
+    expect((await serverHarness.call(server.port, "/.well-known/appspecific/com.chrome.devtools.json")).status).toMatchInlineSnapshot(
+      `404`,
+    );
     expect((await serverHarness.call(server.port, "/nope")).status).toMatchInlineSnapshot(`404`);
     // Requests are logged in order, so once the later /nope line is in, a /.well-known/ line would be too.
     await serverHarness.waitForLog(server.stderr, "GET /nope -> 404");

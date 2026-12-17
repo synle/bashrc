@@ -149,7 +149,9 @@ describe("getGitHubReleaseApiUrl", () => {
   });
 
   it("should build tag-specific URL", () => {
-    expect(getGitHubReleaseApiUrl("owner/repo/v1.0.0")).toMatchInlineSnapshot(`"https://api.github.com/repos/owner/repo/releases/tags/v1.0.0"`);
+    expect(getGitHubReleaseApiUrl("owner/repo/v1.0.0")).toMatchInlineSnapshot(
+      `"https://api.github.com/repos/owner/repo/releases/tags/v1.0.0"`,
+    );
   });
 });
 

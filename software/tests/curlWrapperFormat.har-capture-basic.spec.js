@@ -209,7 +209,7 @@ function formatDirect(body, formatter, extension) {
 
 function readHar(harFolder) {
   const files = fs.readdirSync(harFolder).filter((f) => f.endsWith(".har"));
-  expect((files).length).toMatchInlineSnapshot(`1`);
+  expect(files.length).toMatchInlineSnapshot(`1`);
   expect(files[0]).toMatch(/^\d{2}-\d{2}-\d{4}\.har$/);
   return JSON.parse(fs.readFileSync(path.join(harFolder, files[0]), "utf-8"));
 }
@@ -225,7 +225,7 @@ describe("curl wrapper HAR capture", () => {
 
     const har = readHar(harFolder);
     expect(har.log.version).toMatchInlineSnapshot(`"1.2"`);
-    expect((har.log.entries).length).toMatchInlineSnapshot(`1`);
+    expect(har.log.entries.length).toMatchInlineSnapshot(`1`);
 
     const entry = har.log.entries[0];
     expect(entry.request.method).toMatchInlineSnapshot(`"GET"`);

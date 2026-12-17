@@ -54,7 +54,9 @@ describe("explicit build and CI unit scheduling", () => {
         "ci_test_buildconfig",
       ]
     `);
-    expect(workflow.jobs.test.steps.find((entry) => entry.name === "Upload coverage report").with.path).toMatchInlineSnapshot(`"coverage/"`);
+    expect(workflow.jobs.test.steps.find((entry) => entry.name === "Upload coverage report").with.path).toMatchInlineSnapshot(
+      `"coverage/"`,
+    );
   });
 });
 

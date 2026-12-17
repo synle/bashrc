@@ -209,7 +209,7 @@ function formatDirect(body, formatter, extension) {
 
 function readHar(harFolder) {
   const files = fs.readdirSync(harFolder).filter((f) => f.endsWith(".har"));
-  expect((files).length).toMatchInlineSnapshot(`1`);
+  expect(files.length).toMatchInlineSnapshot(`1`);
   expect(files[0]).toMatch(/^\d{2}-\d{2}-\d{4}\.har$/);
   return JSON.parse(fs.readFileSync(path.join(harFolder, files[0]), "utf-8"));
 }
@@ -224,7 +224,7 @@ describe("curl wrapper HAR capture", () => {
     });
 
     const entry = readHar(harFolder).log.entries[0];
-    expect((entry.response.content.text).length).toMatchInlineSnapshot(`100`);
+    expect(entry.response.content.text.length).toMatchInlineSnapshot(`100`);
     expect(entry.response.content.comment).toContain("truncated");
   });
 
@@ -259,7 +259,7 @@ describe("curl wrapper HAR capture", () => {
     runCurl({ url: "https://example.com/second.json", body: '{"a":2}' });
 
     const har = JSON.parse(fs.readFileSync(harPath, "utf-8"));
-    expect((har.log.entries).length).toMatchInlineSnapshot(`1`);
+    expect(har.log.entries.length).toMatchInlineSnapshot(`1`);
     expect(har.log.entries[0].request.url).toMatchInlineSnapshot(`"https://example.com/second.json"`);
     expect(fs.readdirSync(harFolder).some((f) => f.includes(".corrupt."))).toMatchInlineSnapshot(`true`);
   });

@@ -154,8 +154,8 @@ describe.skipIf(!hasPwsh)("Explorer maintenance consumer (PowerShell integration
   it("exports and removes sixteen Git keys and writes three root-safe user commands", () => {
     const result = runMaintenance();
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
-    expect((result.output.Removed).length).toMatchInlineSnapshot(`16`);
-    expect((result.output.Exports).length).toMatchInlineSnapshot(`24`);
+    expect(result.output.Removed.length).toMatchInlineSnapshot(`16`);
+    expect(result.output.Exports.length).toMatchInlineSnapshot(`24`);
     expect(result.output.Removed).toEqual(
       expect.arrayContaining([
         "Registry::HKEY_CURRENT_USER\\Software\\Classes\\Drive\\shell\\git_gui",
@@ -187,7 +187,7 @@ describe.skipIf(!hasPwsh)("Explorer maintenance consumer (PowerShell integration
     const result = runMaintenance(scenario);
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     const commands = result.output.Commands.filter(({ Key }) => Key.includes("\\Powershell\\"));
-    expect((commands).length).toMatchInlineSnapshot(`3`);
+    expect(commands.length).toMatchInlineSnapshot(`3`);
     expect(commands.every(({ Value }) => Value === '"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -NoExit -WorkingDirectory "%V\\."')).toBe(
       true,
     );
@@ -197,7 +197,7 @@ describe.skipIf(!hasPwsh)("Explorer maintenance consumer (PowerShell integration
     const result = runMaintenance(scenario);
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     const commands = result.output.Commands.filter(({ Key }) => Key.includes("\\SyWSL\\"));
-    expect((commands).length).toMatchInlineSnapshot(`3`);
+    expect(commands.length).toMatchInlineSnapshot(`3`);
     expect(commands.every(({ Value }) => Value === '"C:\\Windows\\System32\\wsl.exe" --cd "%V\\."')).toMatchInlineSnapshot(`true`);
     expect(result.output.Labels.map(({ Value }) => Value)).toEqual([
       "Open PowerShell Here",
@@ -207,7 +207,7 @@ describe.skipIf(!hasPwsh)("Explorer maintenance consumer (PowerShell integration
       "Open PowerShell Here",
       "Open Linux Shell Here",
     ]);
-    expect((result.output.Exports).length).toMatchInlineSnapshot(`27`);
+    expect(result.output.Exports.length).toMatchInlineSnapshot(`27`);
   });
 
   it.each([
@@ -226,8 +226,8 @@ describe.skipIf(!hasPwsh)("Explorer maintenance consumer (PowerShell integration
   it("hides denied Git verbs and built-in WSL verbs for the current user", () => {
     const result = runMaintenance("denied");
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
-    expect((result.output.Removed).length).toMatchInlineSnapshot(`8`);
-    expect((result.output.Hidden).length).toMatchInlineSnapshot(`12`);
+    expect(result.output.Removed.length).toMatchInlineSnapshot(`8`);
+    expect(result.output.Hidden.length).toMatchInlineSnapshot(`12`);
     expect(result.output.Hidden[0]).toEqual({
       Key: "Registry::HKEY_CURRENT_USER\\Software\\Classes\\Directory\\shell\\git_gui",
       Name: "LegacyDisable",
@@ -240,7 +240,7 @@ describe.skipIf(!hasPwsh)("Explorer maintenance consumer (PowerShell integration
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.output.Removed).toMatchInlineSnapshot(`[]`);
     expect(result.output.Exports).toMatchInlineSnapshot(`[]`);
-    expect((result.output.Commands).length).toMatchInlineSnapshot(`3`);
+    expect(result.output.Commands.length).toMatchInlineSnapshot(`3`);
   });
 
   it("rejects non-Windows execution without registry changes", () => {
@@ -264,10 +264,10 @@ describe.skipIf(!hasPwsh)("Explorer maintenance consumer (PowerShell integration
   it("preserves first-run backups when maintenance runs twice", () => {
     const result = runMaintenance("twice");
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
-    expect((result.output.Exports).length).toMatchInlineSnapshot(`24`);
-    expect((result.output.Blocked).length).toMatchInlineSnapshot(`4`);
-    expect((result.output.Hidden).length).toMatchInlineSnapshot(`8`);
-    expect((result.output.Commands).length).toMatchInlineSnapshot(`6`);
+    expect(result.output.Exports.length).toMatchInlineSnapshot(`24`);
+    expect(result.output.Blocked.length).toMatchInlineSnapshot(`4`);
+    expect(result.output.Hidden.length).toMatchInlineSnapshot(`8`);
+    expect(result.output.Commands.length).toMatchInlineSnapshot(`6`);
     expect(result.output.Commands[3]).toEqual(result.output.Commands[0]);
   });
 

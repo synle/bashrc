@@ -123,7 +123,7 @@ describe("_buildZedLanguageModelsBlock > remote provider", () => {
     `);
     const remote = result.languageModels.openai_compatible["Ollama (my-desktop)"];
     expect(remote.api_url).toMatchInlineSnapshot(`"http://192.0.2.45:11434/v1"`);
-    expect((remote.available_models).length).toMatchInlineSnapshot(`2`);
+    expect(remote.available_models.length).toMatchInlineSnapshot(`2`);
     expect(remote.available_models[0]).toMatchInlineSnapshot(`
       {
         "capabilities": {

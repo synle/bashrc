@@ -85,7 +85,6 @@ describe("llm-common.js registry constants", () => {
     expect(MARKER).toMatchInlineSnapshot(`"[Sy] "`);
     expect(fs.existsSync(path.join(ROOT, SOURCE_FOLDER))).toMatchInlineSnapshot(`true`);
   });
-
 });
 
 // ---- Shared skills folder ----
@@ -209,5 +208,4 @@ describe("LLM_COMMAND_DEPLOY_MAP key hygiene", () => {
     const keys = Object.keys(DEPLOY_MAP);
     expect(keys).toEqual([...keys].sort());
   });
-
 });

@@ -74,7 +74,7 @@ describe("hidePaths", () => {
     setSandboxGlobal("is_os_wsl", true);
     await hidePaths("/mnt/c/Users/Sy Le/.aws", true);
 
-    expect((mockExecCommands).length).toMatchInlineSnapshot(`1`);
+    expect(mockExecCommands.length).toMatchInlineSnapshot(`1`);
     expect(mockExecCommands[0]).toContain("powershell.exe -NoProfile -NonInteractive -EncodedCommand");
     const powershellScript = Buffer.from(mockExecCommands[0].split("-EncodedCommand ")[1], "base64").toString("utf16le");
     const encodedWindowsPath = Buffer.from("C:\\Users\\Sy Le\\.aws", "utf16le").toString("base64");

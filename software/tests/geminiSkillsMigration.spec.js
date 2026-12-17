@@ -92,7 +92,7 @@ describe("Gemini canonical skill migration", () => {
 
     expect(fs.readdirSync(gemini)).toMatchInlineSnapshot(`[]`);
     const backups = fs.readdirSync(path.dirname(gemini)).filter((name) => name.startsWith("skills-backup-"));
-    expect((backups).length).toMatchInlineSnapshot(`1`);
+    expect(backups.length).toMatchInlineSnapshot(`1`);
     const backedUp = path.join(path.dirname(gemini), backups[0], "shared");
     expect(fs.readFileSync(path.join(backedUp, "SKILL.md"), "utf8")).toBe(before);
     expect(fs.readFileSync(path.join(backedUp, "notes.txt"), "utf8")).toMatchInlineSnapshot(`"do not lose"`);

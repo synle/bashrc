@@ -173,7 +173,7 @@ describe("Decky Node cache staging (offline real ZIPs)", () => {
     expect([...active.keys()]).toEqual([artifacts[0].pin.url, artifacts[1].pin.url, artifacts[2].pin.url]);
     active.get(artifacts[1].pin.url)();
     await Promise.resolve();
-    expect((started).length).toMatchInlineSnapshot(`3`);
+    expect(started.length).toMatchInlineSnapshot(`3`);
     active.get(artifacts[0].pin.url)();
     const secondBatch = changed();
     active.get(artifacts[2].pin.url)();

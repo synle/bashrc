@@ -127,7 +127,7 @@ describe("named native states", () => {
 describe("complete bounded source union", () => {
   it("covers both appearances and leaves captured-only scopes explicit", () => {
     const report = buildCrosswalk();
-    expect((report.entries).length).toMatchInlineSnapshot(`24`);
+    expect(report.entries.length).toMatchInlineSnapshot(`24`);
     expect(report.boundary).toContain("not every native schema");
     const dark = report.entries.find((entry) => entry.app === "vim" && entry.mode === "dark");
     expect(dark.components.find((entry) => entry.key === "highlights/CursorLineConceal")).toMatchInlineSnapshot(`

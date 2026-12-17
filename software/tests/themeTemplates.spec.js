@@ -107,7 +107,7 @@ describe.each(["dark", "light"])("active %s templates", (mode) => {
         .filter((pair) => pair.ratio < 4.5),
     );
     expect(weak).toMatchInlineSnapshot(`[]`);
-    expect((style.players).length).toMatchInlineSnapshot(`8`);
+    expect(style.players.length).toMatchInlineSnapshot(`8`);
     expect(new Set(style.players.map((player) => player.cursor)).size).toMatchInlineSnapshot(`8`);
   });
 
@@ -151,7 +151,7 @@ describe.each(["dark", "light"])("active %s templates", (mode) => {
   it("stores Vim groups, terminal colors, and status-line modes in its template", () => {
     const vim = read(`theme/sy/vim_${mode}.jsonc`);
     expect(vim.highlights.MatchParen.foreground).toBe(buildInclude.COLOR_MAP[mode].foreground);
-    expect((vim.terminal).length).toMatchInlineSnapshot(`16`);
+    expect(vim.terminal.length).toMatchInlineSnapshot(`16`);
     expect(vim.lightline).toHaveProperty("insert");
   });
 });

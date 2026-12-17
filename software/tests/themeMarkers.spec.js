@@ -37,7 +37,7 @@ describe("theme marker replacement", () => {
     const source = '"css": "kept", // {{template: "color: {{dark.blue}}; border: {{dark.absent}}"}}';
     const result = buildInclude.processInlineMarkers(source, palette, "test.jsonc");
     expect(result.content).toBe(source);
-    expect((result.warnings).length).toMatchInlineSnapshot(`1`);
+    expect(result.warnings.length).toMatchInlineSnapshot(`1`);
     expect(result.warnings[0]).toContain("dark.absent");
   });
   it("reports malformed recipe string escapes without swallowing the diagnostic", () => {
@@ -50,7 +50,7 @@ describe("theme marker replacement", () => {
     const inherited = { dark: Object.create({ blue: "#ffffff" }) };
     const result = buildInclude.processInlineMarkers('"color": "#000000", // {{dark.blue}}', inherited, "test.jsonc");
     expect(result.content).toMatchInlineSnapshot(`""color": "#000000", // {{dark.blue}}"`);
-    expect((result.warnings).length).toMatchInlineSnapshot(`1`);
+    expect(result.warnings.length).toMatchInlineSnapshot(`1`);
   });
   it("preserves color-looking documentation comments and non-color style siblings", () => {
     const source = '// "{{dark.foreground}}"\n{"foreground":"#000000", "fontStyle":"bold"}, // {{dark.blue}}';

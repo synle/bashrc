@@ -68,7 +68,7 @@ describe("SteamOS long package output (Bash subprocess)", () => {
     expect(result.stdout).toContain("short output stays visible");
     expect(result.stdout).not.toContain("verbose stdout");
     expect(result.stderr).not.toContain("verbose stderr");
-    expect((result.logs).length).toMatchInlineSnapshot(`1`);
+    expect(result.logs.length).toMatchInlineSnapshot(`1`);
     expect(result.logs[0]).toMatch(/^sy-log-20261025-080000-steamos-setup-output\.[A-Za-z0-9]+\.txt$/);
     expect(fs.statSync(path.join(result.home, result.logs[0])).mode & 0o777).toBe(0o600);
     expect(fs.readFileSync(path.join(result.home, result.logs[0]), "utf8")).toBe(
@@ -84,7 +84,7 @@ describe("SteamOS long package output (Bash subprocess)", () => {
   it("appends subsequent long operations to the same run log", () => {
     const result = run({ twice: true });
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
-    expect((result.logs).length).toMatchInlineSnapshot(`1`);
+    expect(result.logs.length).toMatchInlineSnapshot(`1`);
     expect(fs.readFileSync(path.join(result.home, result.logs[0]), "utf8")).toBe(
       "\n>>> Package operation\nverbose stdout\nverbose stderr\n>>> Exit status: 0\n\n>>> Second operation\nverbose stdout\nverbose stderr\n>>> Exit status: 0\n",
     );

@@ -61,7 +61,9 @@ describe("shared milestone status guidance", () => {
     const rendered = getIndexFunction("resolveLLMDocPlaceholders")(source);
 
     expect(rendered).toContain("For PR review and babysit runs, add a pass/outcome field before the step field:");
-    expect(rendered).toContain("[<repo>] #<PR> \u00b7 <emoji> <STATUS> \u00b7 pass <N> \u00b7 <outcome> \u00b7 step <N>/<M> - <current step> \u00b7 <details>");
+    expect(rendered).toContain(
+      "[<repo>] #<PR> \u00b7 <emoji> <STATUS> \u00b7 pass <N> \u00b7 <outcome> \u00b7 step <N>/<M> - <current step> \u00b7 <details>",
+    );
     expect(rendered).toContain("Pass 1 covers initial visits; increment it for each later revisit sweep of unfinished targets.");
     expect(rendered).toContain("Never describe a proposed review as posted.");
   });

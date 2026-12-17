@@ -1592,13 +1592,13 @@ if type -P uvx > /dev/null 2>&1; then
     local rtf_input=0 use_plugins=0 previous_arg="" arg
     for arg in "$@"; do
       case "$arg" in
-        *.[rR][tT][fF]|--extension=[rR][tT][fF]|--extension=.[rR][tT][fF]) rtf_input=1 ;;
+      *.[rR][tT][fF] | --extension=[rR][tT][fF] | --extension=.[rR][tT][fF]) rtf_input=1 ;;
       esac
       case "$previous_arg:$arg" in
-        -x:[rR][tT][fF]|-x:.[rR][tT][fF]|--extension:[rR][tT][fF]|--extension:.[rR][tT][fF]) rtf_input=1 ;;
+      -x:[rR][tT][fF] | -x:.[rR][tT][fF] | --extension:[rR][tT][fF] | --extension:.[rR][tT][fF]) rtf_input=1 ;;
       esac
       case "$arg" in
-        -p|--use-plugins) use_plugins=1 ;;
+      -p | --use-plugins) use_plugins=1 ;;
       esac
       previous_arg="$arg"
     done
@@ -1663,7 +1663,7 @@ function ocr() {
     command npm install --prefix "$ocr_folder" --ignore-scripts --no-audit --no-fund '@arcships/light-ocr@0.5.9' || return $?
     [ "$#" -eq 0 ] && return 0
   fi
-  command node - "$@" <<'OCR_NODE'
+  command node - "$@" << 'OCR_NODE'
 "use strict";
 const fs = require("fs/promises");
 const path = require("path");

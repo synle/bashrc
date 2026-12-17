@@ -65,10 +65,14 @@ describe("text-server keybindings: expandChord", () => {
 
 describe("text-server keybindings: eventKeyName", () => {
   it("names an Alt chord from the physical key, not the typed symbol", () => {
-    expect(keys.eventKeyName({ code: "KeyD", key: "∂", shiftKey: false, metaKey: false, ctrlKey: false, altKey: true })).toMatchInlineSnapshot(`"Alt-D"`);
+    expect(
+      keys.eventKeyName({ code: "KeyD", key: "∂", shiftKey: false, metaKey: false, ctrlKey: false, altKey: true }),
+    ).toMatchInlineSnapshot(`"Alt-D"`);
   });
   it("names a symbol key with modifiers in CodeMirror order", () => {
-    expect(keys.eventKeyName({ code: "Backslash", shiftKey: true, metaKey: true, ctrlKey: true, altKey: false })).toMatchInlineSnapshot(`"Shift-Cmd-Ctrl-\\"`);
+    expect(keys.eventKeyName({ code: "Backslash", shiftKey: true, metaKey: true, ctrlKey: true, altKey: false })).toMatchInlineSnapshot(
+      `"Shift-Cmd-Ctrl-\\"`,
+    );
   });
   it("returns null for keys no binding uses", () => {
     expect(keys.eventKeyName({ code: "NumpadAdd", shiftKey: false, metaKey: false, ctrlKey: false, altKey: false })).toBeNull();
@@ -112,7 +116,9 @@ describe("text-server keybindings: trim / unique line chords", () => {
     expect(index.get("Shift-Alt-Delete").action).toMatchInlineSnapshot(`"uniqueLines"`);
   });
   it("names the forward Delete key from its physical code", () => {
-    expect(keys.eventKeyName({ code: "Delete", shiftKey: true, metaKey: false, ctrlKey: true, altKey: false })).toMatchInlineSnapshot(`"Shift-Ctrl-Delete"`);
+    expect(keys.eventKeyName({ code: "Delete", shiftKey: true, metaKey: false, ctrlKey: true, altKey: false })).toMatchInlineSnapshot(
+      `"Shift-Ctrl-Delete"`,
+    );
   });
   it("strips trailing spaces and tabs but keeps leading indent", () => {
     expect(keys.trimTrailingLines(["  a  ", "b\t \t", "", "c"])).toMatchInlineSnapshot(`

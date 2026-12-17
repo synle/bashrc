@@ -246,7 +246,7 @@ describe("_getZedKeymap > terminal-context mirroring", () => {
   it("should not append a Terminal entry when the input has no OS-modifier bindings", () => {
     const zed = loadZed();
     const result = zed._getZedKeymap([{ bindings: { f5: "editor::ReloadFile" } }], false);
-    expect((result).length).toMatchInlineSnapshot(`1`);
+    expect(result.length).toMatchInlineSnapshot(`1`);
     expect(result[0].context).toBeUndefined();
   });
 });

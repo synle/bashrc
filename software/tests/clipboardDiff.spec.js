@@ -153,7 +153,7 @@ describe("clipboard diff subprocess", () => {
     (clipboard) => {
       const result = runClipboardDiff(["right file.txt"], { clipboard });
       expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
-      expect((result.snapshots).length).toMatchInlineSnapshot(`1`);
+      expect(result.snapshots.length).toMatchInlineSnapshot(`1`);
       expect(result.snapshots[0].content).toBe(clipboard);
       expect(result.snapshots[0].mode).toBe(0o600);
     },

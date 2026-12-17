@@ -50,7 +50,7 @@ describe("SY_ROOT_FOLDER", () => {
       .split("\n")
       .filter((line) => /^\s*export\s+SY_ROOT_FOLDER=/.test(line));
 
-    expect((declarations).length).toMatchInlineSnapshot(`1`);
+    expect(declarations.length).toMatchInlineSnapshot(`1`);
     expect(declarations[0]).toContain('"$HOME/_extra"');
   });
 

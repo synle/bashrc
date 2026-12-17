@@ -230,6 +230,8 @@ exit $_status`);
   });
 
   it("never fires off macOS, where `file` spells ELF arches differently", () => {
-    expect(checkMismatch({ kernel: "Linux", machine: "x86_64" }, "ELF 64-bit LSB pie executable, ARM aarch64")).toMatchInlineSnapshot(`false`);
+    expect(checkMismatch({ kernel: "Linux", machine: "x86_64" }, "ELF 64-bit LSB pie executable, ARM aarch64")).toMatchInlineSnapshot(
+      `false`,
+    );
   });
 });

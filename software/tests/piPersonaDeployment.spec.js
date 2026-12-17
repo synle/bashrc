@@ -41,7 +41,7 @@ describe("Pi hidden persona guidance", () => {
     const tool = Object.freeze({ role: "toolResult", toolCallId: "one", content: [] });
     const first = hooks.context_with_system({ messages: [system, user] });
     const next = hooks.context_with_system({ messages: [...first.messages, tool] });
-    expect((next.messages).length).toMatchInlineSnapshot(`4`);
+    expect(next.messages.length).toMatchInlineSnapshot(`4`);
     expect(next.messages[0]).toBe(system);
     expect(next.messages[1]).toBe(user);
     expect(next.messages[2]).toBe(tool);

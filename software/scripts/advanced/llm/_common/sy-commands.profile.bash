@@ -325,8 +325,8 @@ function _sy_exec_prompt() {
   done
   local last_index=$((${#argv[@]} - 1))
   case "${argv[$last_index]}" in
-    *=) argv[$last_index]="${argv[$last_index]}$prompt" ;;
-    *) argv+=("$prompt") ;;
+  *=) argv[$last_index]="${argv[$last_index]}$prompt" ;;
+  *) argv+=("$prompt") ;;
   esac
   "${argv[@]}"
 }

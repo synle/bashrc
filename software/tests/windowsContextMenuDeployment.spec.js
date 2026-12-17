@@ -51,7 +51,7 @@ describe("final Windows Explorer maintenance deployment", () => {
     const context = loadCleanup();
     await context.doWork();
     await context.doWork();
-    expect((context.execBashSync.mock.calls).length).toMatchInlineSnapshot(`2`);
+    expect(context.execBashSync.mock.calls.length).toMatchInlineSnapshot(`2`);
     expect(decodeMaintenance(context.execBashSync.mock.calls[0][0])).toBe(MENU_SOURCE);
     expect(decodeMaintenance(context.execBashSync.mock.calls[1][0])).toBe(MENU_SOURCE);
     expect(context.deleteFile.mock.calls).toEqual([["/working/profile.ps1"], ["/working/profile.ps1"]]);

@@ -119,7 +119,7 @@ describe("git worktree layout", () => {
 
       expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
       // stdout carries the path and nothing else, so `cd "$(worktree_create x)"` works
-      expect((result.stdout.split("\n")).length).toMatchInlineSnapshot(`1`);
+      expect(result.stdout.split("\n").length).toMatchInlineSnapshot(`1`);
       expect(result.stdout).toBe(path.join(context.home, ".worktrees", "acme", "widget-store", "syle_topic_one"));
       expect(fs.existsSync(result.stdout)).toMatchInlineSnapshot(`true`);
     });

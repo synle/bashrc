@@ -10,7 +10,9 @@ describe("Windows Terminal managed PowerShell icons", () => {
       "https://raw.githubusercontent.com/PowerShell/PowerShell/master/assets/Powershell_black_64.png",
       "/mnt/c/Users/Test User/AppData/Local/Packages/Terminal/LocalState/powershell7.png",
     );
-    expect(settings.profiles.list[0].icon).toMatchInlineSnapshot(`"C:\\Users\\Test User\\AppData\\Local\\Packages\\Terminal\\LocalState\\powershell7.png"`);
+    expect(settings.profiles.list[0].icon).toMatchInlineSnapshot(
+      `"C:\\Users\\Test User\\AppData\\Local\\Packages\\Terminal\\LocalState\\powershell7.png"`,
+    );
     expect(settings.profiles.defaults).not.toHaveProperty("icon");
   });
 
@@ -61,6 +63,8 @@ describe("Windows Terminal managed PowerShell icons", () => {
 
   it("allows an offline dry-run without downloading a physical icon", async () => {
     const settings = await generateAppearance({}, true, { IS_DRY_RUN: true, pathExists: () => false });
-    expect(settings.profiles.list[0].icon).toMatchInlineSnapshot(`"C:\\Users\\Test User\\AppData\\Local\\Packages\\Terminal\\LocalState\\powershell7.png"`);
+    expect(settings.profiles.list[0].icon).toMatchInlineSnapshot(
+      `"C:\\Users\\Test User\\AppData\\Local\\Packages\\Terminal\\LocalState\\powershell7.png"`,
+    );
   });
 });

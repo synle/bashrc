@@ -64,7 +64,9 @@ describe.each(["dark", "light"])("%s native consumption evidence", (mode) => {
     expect(scopes.filter((scope) => scope.foreground === result.globals.foreground)).toHaveLength(25);
     expect(scopes.filter((scope) => scope.inheritsForeground)).toHaveLength(21);
     expect(scopes.filter((scope) => scope.inheritsForeground && scope.sourceLine !== -1)).toMatchInlineSnapshot(`[]`);
-    expect(scopes.filter((scope) => scope.inheritsForeground && scope.foreground !== result.globals.foreground)).toMatchInlineSnapshot(`[]`);
+    expect(scopes.filter((scope) => scope.inheritsForeground && scope.foreground !== result.globals.foreground)).toMatchInlineSnapshot(
+      `[]`,
+    );
     expect(result.globals.findForeground).toBe(source.globals.find_highlight_foreground);
     expect(source.globals.selection_foreground).toMatchInlineSnapshot(`"var(fg)"`);
     expect(result.globals.selectionForeground).toBe(source.variables.fg);

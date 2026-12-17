@@ -25,9 +25,7 @@ async function doWork() {
       return { hostIp, hostNames, tags };
     });
 
-  const HOSTNAMES_GROUPED_BY_ID = HOST_RECORDS.map(
-    ({ hostIp, hostNames }) => `${hostIp}\n${hostNames.join("\n")}\n`,
-  ).join("\n");
+  const HOSTNAMES_GROUPED_BY_ID = HOST_RECORDS.map(({ hostIp, hostNames }) => `${hostIp}\n${hostNames.join("\n")}\n`).join("\n");
 
   const HOSTNAMES_MAPPINGS = HOST_RECORDS.map(({ hostIp, hostNames }) =>
     hostNames.map((hostName) => `${hostIp} ${hostName}`).join("\n"),

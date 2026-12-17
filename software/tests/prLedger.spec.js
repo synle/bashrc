@@ -53,10 +53,7 @@ function activityInput(overrides = {}) {
     status: "running",
     passNumber: 1,
     dryRun: false,
-    targetUrls: [
-      "https://github.com/acme/widget-store/pull/42",
-      "https://github.com/acme/widget-store/pull/43",
-    ],
+    targetUrls: ["https://github.com/acme/widget-store/pull/42", "https://github.com/acme/widget-store/pull/43"],
     deadlineAt: "2026-01-02T11:04:05.000Z",
     nextPollAt: "2026-01-02T03:24:05.000Z",
     reason: "Initial review visit",
@@ -322,11 +319,7 @@ describe("pr_ledger SQLite contract", () => {
     const database = openLedger(databasePath);
     try {
       const run = startRun(database, { ...runInput(51), status: "reviewing" });
-      const session = startActivitySession(
-        database,
-        activityInput({ targetUrls: [run.url] }),
-        new Date("2026-01-02T03:04:05.000Z"),
-      );
+      const session = startActivitySession(database, activityInput({ targetUrls: [run.url] }), new Date("2026-01-02T03:04:05.000Z"));
       updateActivitySession(database, { sessionId: session.item.sessionId, status: "complete" }, new Date("2026-01-02T03:30:00.000Z"));
       expect(downgradeSchema(database, 3)).toMatchObject({ fromVersion: 4, toVersion: 3 });
       expect(database.prepare("PRAGMA user_version").get().user_version).toBe(3);

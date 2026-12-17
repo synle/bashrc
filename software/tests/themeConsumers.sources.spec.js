@@ -55,8 +55,12 @@ describe("native VS Code customization settings", () => {
     expect(result).not.toHaveProperty("[Default High Contrast]");
     expect(result["workbench.colorCustomizations"]["[Default High Contrast]"]["editor.background"]).toMatchInlineSnapshot(`"#0a0a0a"`);
     expect(result["editor.tokenColorCustomizations"]["[Default High Contrast]"]).toHaveProperty("textMateRules");
-    expect(result["editor.semanticTokenColorCustomizations"]["[Default High Contrast]"].rules.newOperator).toMatchInlineSnapshot(`"#e8e8e8"`);
-    expect(result["editor.semanticTokenColorCustomizations"]["[Default High Contrast Light]"].rules.newOperator).toMatchInlineSnapshot(`"#1e1e1e"`);
+    expect(result["editor.semanticTokenColorCustomizations"]["[Default High Contrast]"].rules.newOperator).toMatchInlineSnapshot(
+      `"#e8e8e8"`,
+    );
+    expect(result["editor.semanticTokenColorCustomizations"]["[Default High Contrast Light]"].rules.newOperator).toMatchInlineSnapshot(
+      `"#1e1e1e"`,
+    );
     expect(result["workbench.colorCustomizations"]["panel.border"]).toMatchInlineSnapshot(`"#123456"`);
     expect(result["[javascript]"]).toMatchInlineSnapshot(`
       {

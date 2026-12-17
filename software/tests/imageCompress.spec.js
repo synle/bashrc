@@ -110,7 +110,7 @@ describe("image_compress", () => {
     const oldOutput = fixture.file("photos/out/old.jpg", "old output");
     const result = fixture.run(["--purge=no", "photos", "photos/out"]);
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
-    expect((fixture.calls()).length).toMatchInlineSnapshot(`1`);
+    expect(fixture.calls().length).toMatchInlineSnapshot(`1`);
     expect(fs.existsSync(path.join(fixture.root, "photos/out/a.png"))).toMatchInlineSnapshot(`true`);
     expect(fs.readFileSync(previous, "utf8")).toMatchInlineSnapshot(`"previous output"`);
     expect(fs.readFileSync(oldOutput, "utf8")).toMatchInlineSnapshot(`"old output"`);

@@ -251,13 +251,13 @@ Before rendering, resolve your own handle once (`gh api user --jq .login`) and c
 
 Where the author goes, per format:
 
-| Format     | Placement                                                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `short`    | Group heading only — `## NEEDS ATTENTION (2 — @me 1, @alice 1)`. **URL lines stay bare.**                                 |
-| `long`     | In the description line, right after the repo: `#123 [owner/repo] @alice — <title> — <status>`                            |
-| `table`    | A dedicated `Author` column, inserted after `Repo`                                                                        |
-| `links`    | Nowhere — `links` is pure machine input and carries no author, heading, or summary line                                   |
-| `clusters` | Cluster heading carries author counts; each PR line carries its author and title after the handle.                         |
+| Format     | Placement                                                                                          |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| `short`    | Group heading only — `## NEEDS ATTENTION (2 — @me 1, @alice 1)`. **URL lines stay bare.**          |
+| `long`     | In the description line, right after the repo: `#123 [owner/repo] @alice — <title> — <status>`     |
+| `table`    | A dedicated `Author` column, inserted after `Repo`                                                 |
+| `links`    | Nowhere — `links` is pure machine input and carries no author, heading, or summary line            |
+| `clusters` | Cluster heading carries author counts; each PR line carries its author and title after the handle. |
 
 **`short` URL lines are machine input — never decorate them.** Keep each URL line undecorated.
 

@@ -162,7 +162,7 @@ describe("clean safety backup", () => {
     const result = runCleanScenario({ CONFIRM_STATUS: "1", LOCK: "file" });
 
     expect(result.status).toMatchInlineSnapshot(`1`);
-    expect((result.stdout.match(/^CONFIRM:/gm)).length).toMatchInlineSnapshot(`1`);
+    expect(result.stdout.match(/^CONFIRM:/gm).length).toMatchInlineSnapshot(`1`);
     expect(result.stdout).toContain("LOCK_PRESENT");
     expect(result.stdout).toContain("TRACKED:staged\nunstaged\nUNTRACKED_PRESENT");
     expect(result.stdout).not.toContain("EFFECTS_PRESENT");

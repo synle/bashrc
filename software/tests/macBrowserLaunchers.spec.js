@@ -142,7 +142,9 @@ describe("Mac browser app launchers", () => {
     expect(fileSystem["/Applications/Browser Chrome with Flags.app/Contents/Info.plist"]).toContain(
       "<key>CFBundleIconFile</key><string>app.icns</string>",
     );
-    expect(fileSystem["/Applications/Browser Chrome with Flags.app/Contents/Resources/app.icns"]).toMatchInlineSnapshot(`"mock browser icon bytes"`);
+    expect(fileSystem["/Applications/Browser Chrome with Flags.app/Contents/Resources/app.icns"]).toMatchInlineSnapshot(
+      `"mock browser icon bytes"`,
+    );
     expect(mockExecCommands.filter((command) => command.includes("codesign --force --sign -"))).toHaveLength(3);
 
     const syntax = spawnSync("/bin/bash", ["-n"], { input: chromeLauncher, encoding: "utf8" });
@@ -201,7 +203,9 @@ describe("Mac browser app launchers", () => {
       timeout: 5000,
     });
     expect(shell.status).toMatchInlineSnapshot(`1`);
-    expect(shell.stdout.trim()).toMatchInlineSnapshot(`"update is aliased to \`command brew update && command brew upgrade --greedy && command brew cleanup'"`);
+    expect(shell.stdout.trim()).toMatchInlineSnapshot(
+      `"update is aliased to \`command brew update && command brew upgrade --greedy && command brew cleanup'"`,
+    );
     expect(shell.stderr.trim()).toMatchInlineSnapshot(`"Error: Chrome browser not installed."`);
   });
 

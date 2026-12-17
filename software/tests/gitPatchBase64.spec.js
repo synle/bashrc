@@ -138,7 +138,7 @@ describe("Base64 patch transfer integration", () => {
     expect(digest).toBe(createHash("sha256").update(lines.join("\n")).digest("hex"));
     expect(lines.join("\n")).toContain("# download \u2014 Download");
     const shared = fs.readdirSync(path.join(folder, ".git/shared"));
-    expect((shared).length).toMatchInlineSnapshot(`1`);
+    expect(shared.length).toMatchInlineSnapshot(`1`);
     expect(shared[0]).toMatch(/\.patch\.b64$/);
     expect(fs.readFileSync(path.join(folder, ".git/shared", shared[0]), "utf8")).toBe(encoded);
     expect(result.stdout).toContain(encoded);

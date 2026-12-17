@@ -156,14 +156,14 @@ describe("processInlineMarkers", () => {
     const { content, changed, warnings } = processInlineMarkers(input, testMap, "test.jsonc");
     expect(changed).toMatchInlineSnapshot(`false`);
     expect(content).toBe(input);
-    expect((warnings).length).toMatchInlineSnapshot(`1`);
+    expect(warnings.length).toMatchInlineSnapshot(`1`);
     expect(warnings[0]).toContain("unknown.key");
   });
 
   it("should warn on unknown key in valid map", () => {
     const input = '"val": "#000000", // {{dark.nonexistent}}';
     const { warnings } = processInlineMarkers(input, testMap, "test.jsonc");
-    expect((warnings).length).toMatchInlineSnapshot(`1`);
+    expect(warnings.length).toMatchInlineSnapshot(`1`);
     expect(warnings[0]).toContain("dark.nonexistent");
   });
 

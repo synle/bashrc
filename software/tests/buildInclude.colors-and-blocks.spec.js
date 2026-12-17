@@ -287,14 +287,14 @@ describe("processSCSSInlineMarkers", () => {
     const { content, changed, warnings } = processSCSSInlineMarkers(input, testMap, "test.scss");
     expect(changed).toMatchInlineSnapshot(`false`);
     expect(content).toBe(input);
-    expect((warnings).length).toMatchInlineSnapshot(`1`);
+    expect(warnings.length).toMatchInlineSnapshot(`1`);
     expect(warnings[0]).toContain("unknown.key");
   });
 
   it("should warn on unknown key in valid map", () => {
     const input = "  color: red; // {{dark.nonexistent}}";
     const { warnings } = processSCSSInlineMarkers(input, testMap, "test.scss");
-    expect((warnings).length).toMatchInlineSnapshot(`1`);
+    expect(warnings.length).toMatchInlineSnapshot(`1`);
     expect(warnings[0]).toContain("dark.nonexistent");
   });
 

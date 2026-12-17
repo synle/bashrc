@@ -143,7 +143,7 @@ describe("bash-fzf.profile.bash (direct)", () => {
       expect(results).toContain("index.js");
       expect(results).toContain("src/");
       expect(results).toContain("src/app.ts");
-      expect((results).length).toMatchInlineSnapshot(`5`);
+      expect(results.length).toMatchInlineSnapshot(`5`);
     });
   });
 

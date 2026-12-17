@@ -120,7 +120,9 @@ describe("manual snapshot refresh", () => {
     `);
     expect(WORKFLOW.jobs.publish.needs).toMatchInlineSnapshot(`"refresh"`);
     expect(WORKFLOW.jobs.publish.if).toMatchInlineSnapshot(`"needs.refresh.outputs.changed == 'true'"`);
-    expect(WORKFLOW.jobs.refresh.steps.find((step) => step.name === "Reset all inline snapshots").run).toMatchInlineSnapshot(`"npm run resetTestSnapshots"`);
+    expect(WORKFLOW.jobs.refresh.steps.find((step) => step.name === "Reset all inline snapshots").run).toMatchInlineSnapshot(
+      `"npm run resetTestSnapshots"`,
+    );
     expect(TEST_SNAPSHOT_WORKFLOW.jobs.publish.steps.at(-1).run).toContain("branch='automation/reset_snapshot'");
     expect(WORKFLOW.jobs.publish.steps.at(-1).run).toContain("branch='automation/reset_snapshot'");
     expect(TEST_SNAPSHOT_WORKFLOW.jobs.publish.steps.at(-1).run).toContain("gh pr edit");
@@ -158,7 +160,9 @@ describe("manual snapshot refresh", () => {
       }
     `);
     expect(git(data.remote, "show", "automation/reset_snapshot:software/tests/root.spec.js")).toMatchInlineSnapshot(`"new root"`);
-    expect(git(data.remote, "show", "automation/reset_snapshot:software/tests/integration/nested.spec.js")).toMatchInlineSnapshot(`"new nested"`);
+    expect(git(data.remote, "show", "automation/reset_snapshot:software/tests/integration/nested.spec.js")).toMatchInlineSnapshot(
+      `"new nested"`,
+    );
     expect(git(data.remote, "show", "automation/reset_snapshot:README.md")).toMatchInlineSnapshot(`"unchanged"`);
     expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).toContain(`--base\n${base}\n--head\nautomation/reset_snapshot\n`);
     expect(fs.readFileSync(path.join(data.folder, "summary"), "utf8")).toBe("Pull request: https://example.invalid/pull/1\n");
@@ -178,7 +182,9 @@ describe("manual snapshot refresh", () => {
     const secondRun = run(data, publish);
 
     expect(secondRun.status).toMatchInlineSnapshot(`0`);
-    expect(git(data.remote, "for-each-ref", "--format=%(refname)", "refs/heads/automation/")).toMatchInlineSnapshot(`"refs/heads/automation/reset_snapshot"`);
+    expect(git(data.remote, "for-each-ref", "--format=%(refname)", "refs/heads/automation/")).toMatchInlineSnapshot(
+      `"refs/heads/automation/reset_snapshot"`,
+    );
     expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).toContain("edit");
     expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).not.toContain("create");
     expect(fs.readFileSync(path.join(data.folder, "summary"), "utf8")).toContain("Pull request: https://example.invalid/pull/42");
@@ -200,7 +206,9 @@ describe("manual snapshot refresh", () => {
     data.env.EXISTING_PR_URL = "https://example.invalid/pull/42";
     expect(run(data, publish).status).toMatchInlineSnapshot(`0`);
 
-    expect(git(data.remote, "for-each-ref", "--format=%(refname)", "refs/heads/automation/")).toMatchInlineSnapshot(`"refs/heads/automation/reset_snapshot"`);
+    expect(git(data.remote, "for-each-ref", "--format=%(refname)", "refs/heads/automation/")).toMatchInlineSnapshot(
+      `"refs/heads/automation/reset_snapshot"`,
+    );
     expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).toContain("edit");
     expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).not.toContain("create");
     expect(fs.readFileSync(path.join(data.folder, "summary"), "utf8")).toContain("Pull request: https://example.invalid/pull/42");

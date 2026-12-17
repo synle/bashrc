@@ -73,7 +73,8 @@ describe("bare selector fallback", () => {
     proc.env.BASHRC_BARE_ARGS = "vim*";
     proc.env.PRESETS_JSON = JSON.stringify({ vim: { files: ["preset-only.js"] } });
     const confirmations = [];
-    expect(resolveBare(["vim*"], ["software/scripts/vim-config.js", "software/scripts/vim-jetpack.sh"], confirmations)).toMatchInlineSnapshot(`
+    expect(resolveBare(["vim*"], ["software/scripts/vim-config.js", "software/scripts/vim-jetpack.sh"], confirmations))
+      .toMatchInlineSnapshot(`
       [
         "vim*",
       ]

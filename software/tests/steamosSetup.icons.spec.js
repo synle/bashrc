@@ -70,7 +70,9 @@ describe("Steam icon archives", () => {
     expect(result.stdout).toContain("Skipping restore");
     const backup = result.stdout.match(/Steam icons backup saved: (.+)/)[1];
     expect(path.basename(backup)).toMatch(/^grid-\d{4}-\d{2}-\d{2}\.tar\.gz$/);
-    expect(execFileSync("tar", ["-xOzf", backup, "grid/icon with spaces.png"], { encoding: "utf8" })).toMatchInlineSnapshot(`"current icons"`);
+    expect(execFileSync("tar", ["-xOzf", backup, "grid/icon with spaces.png"], { encoding: "utf8" })).toMatchInlineSnapshot(
+      `"current icons"`,
+    );
     expect(execFileSync("tar", ["-xOzf", backup, "grid/.hidden"], { encoding: "utf8" })).toMatchInlineSnapshot(`"hidden icon"`);
     expect(fs.readFileSync(path.join(home, "Desktop/grid/icon with spaces.png"), "utf8")).toMatchInlineSnapshot(`"current icons"`);
   });
@@ -91,7 +93,9 @@ describe("Steam icon archives", () => {
       "newest icons",
     );
     const backup = result.stdout.match(/Steam icons backup saved: (.+)/)[1];
-    expect(execFileSync("tar", ["-xOzf", backup, "grid/icon with spaces.png"], { encoding: "utf8" })).toMatchInlineSnapshot(`"newest icons"`);
+    expect(execFileSync("tar", ["-xOzf", backup, "grid/icon with spaces.png"], { encoding: "utf8" })).toMatchInlineSnapshot(
+      `"newest icons"`,
+    );
   });
 
   it("preserves existing dated backups on rerun", () => {

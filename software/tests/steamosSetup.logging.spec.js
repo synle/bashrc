@@ -140,7 +140,7 @@ describe("SteamOS shortcut registration diagnostics (subprocess)", () => {
       command stdout
       "
     `);
-    expect((result.stderr.match(/command finished; exit status 0/g)).length).toMatchInlineSnapshot(`2`);
+    expect(result.stderr.match(/command finished; exit status 0/g).length).toMatchInlineSnapshot(`2`);
     expect(fs.existsSync(result.argumentsPath)).toMatchInlineSnapshot(`true`);
   });
 });

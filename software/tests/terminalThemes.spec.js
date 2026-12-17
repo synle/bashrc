@@ -155,7 +155,7 @@ describe("ghostty theme", () => {
       it("should keep every marker bound to COLOR_MAP", () => expectMarkersBound(file));
 
       it("should carry a full 16-entry ANSI ramp", () => {
-        expect((spec.palette).length).toMatchInlineSnapshot(`16`);
+        expect(spec.palette.length).toMatchInlineSnapshot(`16`);
         for (const hex of spec.palette) expect(hex).toMatch(/^#[0-9a-f]{6}$/);
       });
 
@@ -227,7 +227,7 @@ describe("termux theme", () => {
   it("should keep every marker bound to COLOR_MAP", () => expectMarkersBound(file));
 
   it("should carry a full 16-entry ANSI ramp", () => {
-    expect((spec.palette).length).toMatchInlineSnapshot(`16`);
+    expect(spec.palette.length).toMatchInlineSnapshot(`16`);
     for (const hex of spec.palette) expect(hex).toMatch(/^#[0-9a-f]{6}$/);
   });
 
