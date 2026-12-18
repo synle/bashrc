@@ -61,9 +61,7 @@ for platform in android-mobile android-tv-fire; do
           'else' \
           '  _ANDROID_RVX_PUSH_STATUS=1' \
           'fi' \
-          '# --- Install local Nova Google Companion APK ---' \
           '_ANDROID_SOURCE_FOLDER=$(cd -- "$(command dirname -- "${BASH_SOURCE[0]}")/.." && pwd)' \
-          '_adb_install_apk "$_ANDROID_SOURCE_FOLDER/apk/NovaGoogleCompanion_1.1.apk" || _ANDROID_RVX_PUSH_STATUS=1' \
           'if ! _adb_push_to_downloads "_synle-bashrc-android" "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/rvx-youtube-music.txt" "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/rvx-youtube-video.txt" "$_ANDROID_SOURCE_FOLDER/preference"; then' \
           '  _ANDROID_RVX_PUSH_STATUS=1' \
           'fi' \

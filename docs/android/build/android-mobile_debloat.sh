@@ -1107,8 +1107,6 @@ com.sec.android.desktopmode.uiservice # DeX system UI
 com.sec.android.app.dexonpc # DeX for PC
 com.samsung.android.forest # Legacy Digital Wellbeing; DeX dependency
 com.samsung.android.app.appsedge # Apps Edge; preserve multi-window support
-# --- Theme and wallpaper selection ---
-com.samsung.android.themestore # Galaxy Themes | [CRITICAL] Keep enabled; Samsung theme and wallpaper selection may depend on it.
 # --- eSIM management - keep enabled so Add eSIM and SIM manager can complete ---
 com.sec.phone # Samsung core telephony | [CRITICAL] Baseband, SIM provisioning, and calling; disabling can break calls and SIM behavior. Needed for sim card
 com.samsung.android.cidmanager # Samsung Carrier ID manager | [CRITICAL] Needed for eSIM management; disabled CID data can hang SIM manager and Add eSIM.
@@ -1134,6 +1132,7 @@ com.google.android.gm # Gmail
 com.google.android.apps.maps # Google Maps
 us.zoom.videomeetings # Zoom
 "
+export APP_LINKS_PACKAGES
 
 # --- Background allowance ---
 # Debloat and restore clear prior restrictions and add Doze exemptions for the launcher.
@@ -1348,9 +1347,7 @@ if _download_latest_github_release_apk "MorpheApp/morphe-manager" "morphe-manage
 else
   _ANDROID_RVX_PUSH_STATUS=1
 fi
-# --- Install local Nova Google Companion APK ---
 _ANDROID_SOURCE_FOLDER=$(cd -- "$(command dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-_adb_install_apk "$_ANDROID_SOURCE_FOLDER/apk/NovaGoogleCompanion_1.1.apk" || _ANDROID_RVX_PUSH_STATUS=1
 if ! _adb_push_to_downloads "_synle-bashrc-android" "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/rvx-youtube-music.txt" "$_ANDROID_RVX_CONFIG_TEMP_FOLDER/rvx-youtube-video.txt" "$_ANDROID_SOURCE_FOLDER/preference"; then
   _ANDROID_RVX_PUSH_STATUS=1
 fi

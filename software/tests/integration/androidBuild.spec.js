@@ -157,8 +157,6 @@ beforeEach(() => {
   for (const config of ["rvx-youtube-music.txt", "rvx-youtube-video.txt"]) {
     fs.writeFileSync(path.join(androidFolder, config), fs.readFileSync(path.join(SOURCE_FOLDER, config)));
   }
-  fs.mkdirSync(path.join(androidFolder, "apk"));
-  fs.writeFileSync(path.join(androidFolder, "apk/NovaGoogleCompanion_1.1.apk"), "synthetic Nova APK\\n");
   fs.mkdirSync(path.join(androidFolder, "preference", "nested"), { recursive: true });
   fs.writeFileSync(path.join(androidFolder, "preference/launcher.novabackup"), "synthetic Nova backup\\n");
   fs.writeFileSync(path.join(androidFolder, "preference/nested/layout.txt"), "synthetic nested preference\\n");
@@ -240,7 +238,7 @@ describe("Android standalone builder", () => {
     expect(execution.stdout).toContain(`${platform} ${action}\n`);
   });
 
-  it("installs Nova, MicroG, PixelBoard, and Morphe before pushing both RVX configs", () => {
+  it("installs MicroG, PixelBoard, and Morphe before pushing both RVX configs", () => {
     const result = build();
     expect(result.status, result.stderr).toBe(0);
     const artifact = fs.readFileSync(path.join(androidFolder, "build/android-mobile_debloat.sh"), "utf8");
@@ -275,12 +273,12 @@ describe("Android standalone builder", () => {
     expect(fs.readFileSync(path.join(captureFolder, "downloads.txt"), "utf8")).toBe(
       "https://github.com/MorpheApp/MicroG-RE/releases/download/7.6.2/microg-7.6.2.apk\nhttps://github.com/Akshayykadam/PixelBoard/releases/download/1.4.1/PixelBoard-1.4.1.apk\nhttps://github.com/MorpheApp/morphe-manager/releases/download/v2.11.0/morphe-manager-2.11.0.apk\n",
     );
-    expect(fs.readFileSync(path.join(captureFolder, "events.txt"), "utf8")).toBe("install\ninstall\ninstall\ninstall\npush\n");
+    expect(fs.readFileSync(path.join(captureFolder, "events.txt"), "utf8")).toBe("install\ninstall\ninstall\npush\n");
     const installedFiles = fs.readFileSync(path.join(captureFolder, "installed.txt"), "utf8");
     expect(installedFiles).toContain("/tmp/synle-bashrc-android.");
     expect(installedFiles).toContain("microg.apk");
     expect(installedFiles).toContain("PixelBoard.apk");
-    expect(installedFiles).toContain("NovaGoogleCompanion_1.1.apk");
+    expect(installedFiles).not.toContain("NovaGoogleCompanion_1.1.apk");
     expect(installedFiles).toContain("morphe-manager.apk");
   });
 
