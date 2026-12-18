@@ -209,7 +209,7 @@ winget_packages=(
   "Microsoft.PowerShell"
 
   # ---- Local LLM ----
-  "ElementLabs.LMStudio" # LM Studio GUI — local LLM runner (https://lmstudio.ai)
+  # DEPRECATED: LM Studio installation disabled; remove this marker after full removal.
 
   # ---- AI / agentic CLIs ----
   "GitHub.Copilot" # `copilot` — GitHub Copilot CLI (https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli)

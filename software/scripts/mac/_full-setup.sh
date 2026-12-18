@@ -348,7 +348,7 @@ installBrewPackageInBackground powershell
 
 # --- Local LLM ---
 ((is_work_profile)) || installBrewPackageInBackground ollama
-installBrewPackageInBackground --cask --app="LM Studio.app" lm-studio
+# DEPRECATED: LM Studio installation disabled; remove this marker after full removal.
 
 # --- Observability ---
 # btop is foreground on every platform so CI can mark it as a required binary —

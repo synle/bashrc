@@ -9,13 +9,10 @@ const ZED_LIGHT_THEME_FILE = "Sy Light.json";
 
 // --- Agent / LLM auto-config (shared discovery with software/scripts/advanced/llm/opencode/setup.js) ---
 //
-// Pre-registers local LLM providers for Zed's Agent Panel so the dropdown is populated
-// the first time the user opens the panel — no manual provider setup required. Discovery
-// is delegated to `getOllamaProviderInputs()` / `getLmStudioProviderInputs()` in
-// llm-common.js (single source of truth for reachable hosts + models). We then translate
-// the generic provider inputs into Zed's settings shape: `language_models.ollama` (local
-// Ollama, auto_discover) and `language_models.openai_compatible["<Runtime> (<hostname>)"]`
-// (every LM Studio host and every remote Ollama host, explicit available_models).
+// Pre-registers reachable Ollama providers for Zed's Agent Panel. Discovery is delegated
+// to the shared helpers in llm-common.js; the retained LM Studio helper is deprecated and
+// returns no providers. The settings translator still understands legacy LM Studio input
+// so previously generated configuration can be reconciled.
 //
 // Network discovery only runs on the local-deploy code path (never for CI prebuilt artifacts),
 // so the build artifacts uploaded to binary-cache stay generic across machines.
@@ -510,10 +507,8 @@ async function doWork() {
   if (targetPath) {
     log(">>> Deploying to local Zed install:", targetPath);
 
-    // Pre-register local LLM providers for Zed's Agent Panel. Network discovery only
-    // runs here (never for CI prebuilt artifacts) so the build artifacts stay generic.
-    // Delegated to llm-common.js's provider inputs so opencode + zed share one source
-    // of truth for which hosts are reachable + what models they advertise.
+    // Pre-register reachable Ollama providers for Zed's Agent Panel. LM Studio discovery
+    // is disabled by the shared provider helper. Discovery runs only here, never for CI.
     const providers = [...(await getOllamaProviderInputs()), ...(await getLmStudioProviderInputs())];
     if (providers.length === 0) {
       log(">>> zed: no reachable local LLM hosts — leaving language_models / agent.default_model unset");

@@ -290,91 +290,14 @@ describe("getOllamaProviderInputs > tagged host discovery", () => {
   });
 });
 
-describe("getLmStudioProviderInputs > tagged host discovery", () => {
-  it("registers every reachable remote host (default first), then localhost, on port 1234", async () => {
-    const sandbox = loadLlmCommon(null, {
-      lmStudioIps: ["192.0.2.45", "192.0.2.46"],
-      modelsByHost: {
-        "192.0.2.45:1234": ["qwen/qwen3.8-27b"],
-        "192.0.2.46:1234": ["qwen/qwen3.8-27b"],
-        "127.0.0.1:1234": ["qwen/qwen3.8-27b"],
-      },
-    });
-    const providers = await sandbox.getLmStudioProviderInputs();
-    expect(sandbox.probedHosts).toMatchInlineSnapshot(`
-      [
-        "192.0.2.45:1234",
-        "192.0.2.46:1234",
-        "127.0.0.1:1234",
-      ]
-    `);
-    expect(providers.map((p) => p.id)).toMatchInlineSnapshot(`
-      [
-        "lm-studio-my-desktop-1",
-        "lm-studio-my-desktop-2",
-        "lm-studio-local",
-      ]
-    `);
-    expect(providers[0].baseURL).toMatchInlineSnapshot(`"http://192.0.2.45:1234/v1"`);
-    expect(providers[0].models).toMatchInlineSnapshot(`
-      [
-        {
-          "name": "qwen/qwen3.8-27b",
-        },
-      ]
-    `);
-  });
-
-  it("drops embedding models that cannot serve chat completions", async () => {
-    const sandbox = loadLlmCommon(null, {
-      lmStudioIps: [],
-      modelsByHost: {
-        "127.0.0.1:1234": ["qwen/qwen3.8-27b", "text-embedding-nomic-embed-text-v1.5"],
-      },
-    });
-    const providers = await sandbox.getLmStudioProviderInputs();
-    expect(providers.map((p) => p.models)).toEqual([[{ name: "qwen/qwen3.8-27b" }]]);
-  });
-
-  it("skips hosts that are unreachable or serve only embedding models", async () => {
+describe("getLmStudioProviderInputs > deprecated integration", () => {
+  it("returns no providers and probes no configured hosts", async () => {
     const sandbox = loadLlmCommon(null, {
       lmStudioIps: ["192.0.2.45"],
-      modelsByHost: { "127.0.0.1:1234": ["text-embedding-nomic-embed-text-v1.5"] },
-    });
-    expect(await sandbox.getLmStudioProviderInputs()).toMatchInlineSnapshot(`[]`);
-  });
-
-  it("probes both runtimes independently when the same host serves them", async () => {
-    const sandbox = loadLlmCommon(null, {
       modelsByHost: {
-        "192.0.2.45:11434": ["qwen2.5-coder:3b"],
         "192.0.2.45:1234": ["qwen/qwen3.8-27b"],
+        "127.0.0.1:1234": ["qwen/qwen3.8-27b"],
       },
-    });
-    expect((await sandbox.getOllamaProviderInputs()).map((p) => p.id)).toMatchInlineSnapshot(`
-      [
-        "ollama-my-desktop-1",
-      ]
-    `);
-    expect((await sandbox.getLmStudioProviderInputs()).map((p) => p.id)).toMatchInlineSnapshot(`
-      [
-        "lm-studio-my-desktop-1",
-      ]
-    `);
-    expect(sandbox.probedHosts).toMatchInlineSnapshot(`
-      [
-        "192.0.2.45:11434",
-        "127.0.0.1:11434",
-        "192.0.2.45:1234",
-        "127.0.0.1:1234",
-      ]
-    `);
-  });
-
-  it("returns no providers and probes no endpoints on a work profile", async () => {
-    const sandbox = loadLlmCommon(null, {
-      isWorkProfile: true,
-      modelsByHost: { "192.0.2.45:1234": ["qwen/qwen3.8-27b"], "127.0.0.1:1234": ["qwen/qwen3.8-27b"] },
     });
     expect(await sandbox.getLmStudioProviderInputs()).toMatchInlineSnapshot(`[]`);
     expect(sandbox.probedHosts).toMatchInlineSnapshot(`[]`);

@@ -340,9 +340,8 @@ async function _updateDevcontainerExtensions() {
 // --- Copilot Chat: chatLanguageModels.json ---
 
 /**
- * Merges discovered local LLM providers (Ollama + LM Studio) into VS Code's
- * `chatLanguageModels.json` — the file Copilot Chat reads to populate its BYOK provider
- * list (Manage Models... UI writes here too).
+ * Merges discovered Ollama providers into VS Code's `chatLanguageModels.json` and removes
+ * stale managed LM Studio rows. LM Studio discovery is disabled; the UI may still add providers.
  *
  * Schema (observed; not officially documented — see CAVEAT below):
  *   [
@@ -355,14 +354,12 @@ async function _updateDevcontainerExtensions() {
  *     Code, opencode, and Zed all label the same backend with the same string.
  *   - Ollama rows use `vendor: "ollama"` and the native root URL (Copilot Chat hits that
  *     runtime's `/api/tags` and `/api/show` endpoints itself).
- *   - LM Studio rows use `vendor: "openai"` and keep the `/v1` suffix from discovery —
- *     LM Studio only speaks the OpenAI-compatible protocol. The BYOK vendor string for
- *     OpenAI-compatible servers is inferred from the UI's vendor registry, not published
- *     in a stable spec (same caveat below).
+ *   - Legacy LM Studio rows use `vendor: "openai"` and keep the `/v1` suffix. Discovery
+ *     is disabled, but the builder retains this translation for cleanup compatibility.
  *
  * Existing-entries policy:
- *   - All `vendor: "ollama"` entries and managed LM Studio rows (`vendor: "openai"` with a
- *     `lm-studio-` name) are dropped and re-derived from discovery.
+ *   - All `vendor: "ollama"` entries and legacy managed LM Studio rows are replaced from
+ *     discovery; disabled LM Studio discovery therefore removes old managed rows.
  *   - Other entries (Anthropic / OpenAI / Azure / etc. added via the UI) pass through
  *     untouched — we only manage the local LLM subset.
  *
@@ -424,7 +421,8 @@ async function doWork() {
   const windowsKeyBindings = (await readJson`software/scripts/advanced/vs-code-keys.windows.jsonc`) || [];
 
   // --- Local LLM BYOK discovery (only for local-deploy; CI prebuilt artifact stays generic) ---
-  // Probe the tagged Ollama and LM Studio hosts via the shared helpers in llm-common.js.
+  // Probe tagged Ollama hosts via the shared helper in llm-common.js. The retained
+  // LM Studio helper returns no providers and performs no network probes.
   // We register EVERY reachable host (not just the first) directly in `chatLanguageModels.json`
   // below. Empty array means no host responded, in which case we leave
   // chatLanguageModels.json alone except for stripping stale managed rows (so a
@@ -449,8 +447,8 @@ async function doWork() {
     await backupConfigFile(keybindingsPath);
     await writeJson(keybindingsPath, localKeybindings);
 
-    // Copilot Chat's BYOK provider list. We rewrite managed Ollama/LM Studio rows from
-    // discovery and pass through other vendors (Anthropic / Azure / etc. added via UI).
+    // Copilot Chat's BYOK provider list. We rewrite managed Ollama rows, remove stale
+    // LM Studio rows, and pass through other vendors (Anthropic / Azure / etc. added via UI).
     // See `_buildChatLanguageModels` JSDoc for the full schema + caveat about Microsoft not
     // publishing a stable spec for this file.
     const chatModelsPath = path.join(userPath, "chatLanguageModels.json");
