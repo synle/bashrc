@@ -22,7 +22,7 @@ Each worker returns a concise checkpoint and terminal brief for its PR. Include 
 
 1. **Determine which PR to review:**
    - If `$ARGUMENTS` supplies PR URLs or references, resolve the explicit list before reviewing.
-   - If no explicit PR references are supplied and both `condition=<text>` and `scope=<context-file>` are present, read the scope's repository inventory and discover candidates with the `sy-pr-list` skill. Use `pr_list_other_open --json` with every listed repository, then apply the condition and normal review eligibility rules.
+   - If no explicit PR references are supplied and both `condition=<text>` and `scope=<context-file>` are present, follow the scoped review discovery procedure in **Explicit PR lists**. Read the selected inventory and applicable eligibility rules before querying. Show the eligible queue before ranking, ledger setup, or worker dispatch.
    - If explicit PR references are supplied, keep that list fixed. Apply any condition only to those references.
    - If no references are supplied without both condition and scope, use the current branch's PR. Resolve its repository from `git remote get-url origin`, then use `gh pr view --json number,title,url,headRefName,baseRefName`. If no current-branch PR exists, tell the user and stop.
 

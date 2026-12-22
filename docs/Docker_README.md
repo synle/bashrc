@@ -25,8 +25,7 @@ A thorough, beginner-friendly reference covering everything you need to know abo
 17. [Docker in CI/CD](#docker-in-cicd)
 18. [Container Orchestration Overview](#container-orchestration-overview)
 19. [Common Pitfalls](#common-pitfalls)
-20. [VS Code Extensions for Docker](#vs-code-extensions-for-docker)
-21. [Cheat Sheet](#cheat-sheet)
+20. [Cheat Sheet](#cheat-sheet)
 
 ---
 

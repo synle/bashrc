@@ -221,11 +221,17 @@ _put_setting_checked() {
   _namespace=$1
   _key=$2
   _value=$3
-  _adb_shell settings put "$_namespace" "$_key" "$_value" > /dev/null 2>&1
-  _actual=$(_adb_shell settings get "$_namespace" "$_key" 2> /dev/null)
+  if ! _adb_shell settings put "$_namespace" "$_key" "$_value" > /dev/null 2>&1; then
+    _log_error "WARNING: failed to set $_namespace/$_key=$_value"
+    return 1
+  fi
+  _actual=$(_adb_shell settings get "$_namespace" "$_key" 2> /dev/null) || {
+    _log_error "WARNING: failed to read back $_namespace/$_key"
+    return 1
+  }
   _actual=${_actual%$'\r'}
   if [ "$_actual" != "$_value" ]; then
-    _log_error "WARNING: $_key expected=$_value actual=$_actual"
+    _log_error "WARNING: $_namespace/$_key expected=$_value actual=$_actual"
   fi
 }
 

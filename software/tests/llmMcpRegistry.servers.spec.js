@@ -290,14 +290,52 @@ describe("getOllamaProviderInputs > tagged host discovery", () => {
   });
 });
 
-describe("getLmStudioProviderInputs > deprecated integration", () => {
-  it("returns no providers and probes no configured hosts", async () => {
+describe("getLmStudioProviderInputs > tagged host discovery", () => {
+  it("probes /v1/models on tagged hosts and drops embedding models", async () => {
     const sandbox = loadLlmCommon(null, {
       lmStudioIps: ["192.0.2.45"],
       modelsByHost: {
-        "192.0.2.45:1234": ["qwen/qwen3.8-27b"],
+        "192.0.2.45:1234": ["qwen/qwen3.8-27b", "text-embedding-nomic-embed-text-v1.5"],
         "127.0.0.1:1234": ["qwen/qwen3.8-27b"],
       },
+    });
+    expect(await sandbox.getLmStudioProviderInputs()).toMatchInlineSnapshot(`
+      [
+        {
+          "baseURL": "http://192.0.2.45:1234/v1",
+          "id": "lm-studio-my-desktop-1",
+          "models": [
+            {
+              "name": "qwen/qwen3.8-27b",
+            },
+          ],
+          "name": "LM Studio (my-desktop-1)·192.0.2.45:1234",
+        },
+        {
+          "baseURL": "http://127.0.0.1:1234/v1",
+          "id": "lm-studio-local",
+          "models": [
+            {
+              "name": "qwen/qwen3.8-27b",
+            },
+          ],
+          "name": "LM Studio (local)·127.0.0.1:1234",
+        },
+      ]
+    `);
+    expect(sandbox.probedHosts).toMatchInlineSnapshot(`
+      [
+        "192.0.2.45:1234",
+        "127.0.0.1:1234",
+      ]
+    `);
+  });
+
+  it("returns no providers and probes no endpoints on a work profile", async () => {
+    const sandbox = loadLlmCommon(null, {
+      isWorkProfile: true,
+      lmStudioIps: ["192.0.2.45"],
+      modelsByHost: { "192.0.2.45:1234": ["qwen/qwen3.8-27b"], "127.0.0.1:1234": ["qwen/qwen3.8-27b"] },
     });
     expect(await sandbox.getLmStudioProviderInputs()).toMatchInlineSnapshot(`[]`);
     expect(sandbox.probedHosts).toMatchInlineSnapshot(`[]`);

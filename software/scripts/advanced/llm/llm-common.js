@@ -406,7 +406,7 @@ async function deploySharedMcpServers(targetPath, managedConfig = {}, format = "
   await writeJson(targetPath, merged);
 }
 
-// --- Local LLM Provider Discovery (Ollama + deprecated LM Studio compatibility) ---
+// --- Local LLM Provider Discovery (Ollama + LM Studio) ---
 
 /**
  * Default Ollama HTTP port (upstream default).
@@ -667,13 +667,22 @@ async function getOllamaProviderInputs() {
 }
 
 /**
- * Keeps the retired LM Studio provider API available while preventing endpoint probes.
+ * Discovers reachable LM Studio providers and their chat models. Hosts are selected
+ * by the `LM_STUDIO_REMOTE` / `LM_STUDIO_DEFAULT_SERVER` tags from `ip-address.config`,
+ * with `127.0.0.1` always appended. Provider ids use the `lm-studio-` prefix so every
+ * consumer can distinguish them from Ollama providers.
  * @returns {Promise<Array<{id: string, name: string, baseURL: string, models: Array<{name: string}>}>>}
- *   Always an empty array while LM Studio support is deprecated.
+ *   Empty array if no host is reachable or every host only serves embedding models.
  */
 async function getLmStudioProviderInputs() {
-  // DEPRECATED: LM Studio is disabled. Remove this compatibility stub after full removal.
-  return [];
+  return _getLocalLlmProviderInputs({
+    label: "lm studio",
+    cachePath: LM_STUDIO_DISCOVERY_CACHE_PATH,
+    port: LM_STUDIO_PORT,
+    idPrefix: "lm-studio",
+    displayName: (hostname, ip) => `LM Studio (${hostname})·${ip}:${LM_STUDIO_PORT}`,
+    getReachableHosts: getReachableLmStudioHosts,
+  });
 }
 
 /** Returns the Windows user home for WSL setup, or the current home elsewhere. */

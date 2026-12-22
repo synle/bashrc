@@ -25,8 +25,7 @@ A comprehensive guide to Kubernetes — from core concepts to deploying full-sta
 17. [Helm](#helm)
 18. [Monitoring and Logging](#monitoring-and-logging)
 19. [Common Pitfalls](#common-pitfalls)
-20. [VS Code Extensions for Kubernetes](#vs-code-extensions-for-kubernetes)
-21. [Glossary](#glossary)
+20. [Glossary](#glossary)
 
 ---
 

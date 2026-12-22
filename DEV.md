@@ -107,8 +107,8 @@ Use `refresh_profiles --help` for usage, or rerun `./run` to regenerate the comp
 
 `software/bootstrap/safe-source.bash` owns the full implementation persisted by `run.sh` in `~/.bash_syle_common` and included in `common-functions.bash`.
 The managed `.bash_profile` entry contains only a direct `. '<bashrc>'` command.
-Only `.bashrc` defines the minimal syntax-check-and-source loader, without an outer function-availability check, until the common profile installs the full loader.
-The fallback rejects file symlinks and protected requested or physical-parent paths; full-loader calls retain canonical symlink support.
+The managed `.bashrc` entry sources the common profile directly. The common profile defines the full loader before the cached list calls it.
+The full loader supports canonical symlinks and rejects protected requested or resolved paths.
 `safe_source` tracks successful canonical local paths and URL identities per Bash process.
 Repeated full-loader calls return success, skip execution, and print a warning to stderr; failed loads remain retryable.
 The recursion guard prevents a source cycle from repeatedly executing an active script.
