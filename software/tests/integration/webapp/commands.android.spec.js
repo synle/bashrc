@@ -42,7 +42,7 @@ describe("command snapshots", () => {
           "title": "docs/android/android-mobile.restore.sh",
         },
         {
-          "hash": "bea2aac7d5b762dc215bce54b81aa3a7",
+          "hash": "cdb4c5fdb8151ca4bcf53e78f7c15e6e",
           "title": "docs/android/android-mobile.sh",
         },
         {
