@@ -16,6 +16,17 @@ const piHome = "/mock/home/.pi/agent";
 const ocHome = "/mock/home";
 const geminiHome = "/mock/home/.gemini";
 
+/** Seeds the generated PR Ledger bundle and source manifest needed by OpenCode setup tests.
+ * @returns {void} Provides only the package inputs required by the deployment seam.
+ */
+function seedOpenCodeSidebarBundle() {
+  fileSystem[".build/pr-ledger-opencode-plugin.mjs"] = "// AUTO-GENERATED - DO NOT EDIT";
+  fileSystem["software/scripts/advanced/llm/opencode/pr-ledger-sidebar/package.json"] = JSON.stringify({
+    name: "sy-pr-ledger-sidebar",
+    exports: { "./tui": "./pr-ledger-opencode-plugin.mjs" },
+  });
+}
+
 describe("Pi native theme deployment", () => {
   it("writes both appearances and a light-first automatic selection on headless hosts", async () => {
     await getIndexFunction("_doPiSettingsWork")(piHome);
@@ -82,6 +93,7 @@ describe("Pi native theme deployment", () => {
 
 describe("OpenCode paired native themes", () => {
   it("persists a complete paired theme and selects its filename ID", async () => {
+    seedOpenCodeSidebarBundle();
     await getIndexFunction("_writeOpencodeTuiConfig")(ocHome, false);
     const theme = JSON.parse(fileSystem[`${ocHome}/.config/opencode/themes/sy.json`]);
     expect(theme.theme.text).toMatchInlineSnapshot(`
@@ -94,6 +106,7 @@ describe("OpenCode paired native themes", () => {
     expect(JSON.parse(fileSystem[`${ocHome}/.config/opencode/tui.json`]).theme).toMatchInlineSnapshot(`"sy"`);
   });
   it("preserves a foreign ID and unrelated TUI configuration", async () => {
+    seedOpenCodeSidebarBundle();
     fileSystem[`${ocHome}/.config/opencode/tui.json`] = JSON.stringify({ theme: "foreign", userPreference: false });
     await getIndexFunction("_writeOpencodeTuiConfig")(ocHome, false);
     const settings = JSON.parse(fileSystem[`${ocHome}/.config/opencode/tui.json`]);
@@ -110,6 +123,7 @@ describe("OpenCode paired native themes", () => {
     expect(Object.keys(fileSystem)).toMatchInlineSnapshot(`[]`);
   });
   it("rejects mismatched appearances before writing the theme or TUI settings", async () => {
+    seedOpenCodeSidebarBundle();
     fileSystem["theme/sy/opencode_light.jsonc"] = '{"theme":{"text":"#1e1e1e"}}';
     const original = JSON.stringify({ theme: "foreign" });
     fileSystem[`${ocHome}/.config/opencode/tui.json`] = original;

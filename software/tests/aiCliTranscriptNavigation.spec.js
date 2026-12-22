@@ -20,6 +20,11 @@ beforeEach(() => {
   loadScriptHelpers("software/scripts/advanced/llm/gemini/setup.js");
   loadScriptHelpers("software/scripts/advanced/llm/opencode/setup.js");
   for (const source of KEYMAPS) fileSystem[source] = readFileSync(source, "utf8");
+  fileSystem[".build/pr-ledger-opencode-plugin.mjs"] = "// AUTO-GENERATED - DO NOT EDIT";
+  fileSystem["software/scripts/advanced/llm/opencode/pr-ledger-sidebar/package.json"] = JSON.stringify({
+    name: "sy-pr-ledger-sidebar",
+    exports: { "./tui": "./pr-ledger-opencode-plugin.mjs" },
+  });
 });
 
 describe("AI CLI transcript navigation deployment", () => {
