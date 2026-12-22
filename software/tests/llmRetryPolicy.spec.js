@@ -7,12 +7,9 @@ import { fileSystem, getIndexConstant, getIndexFunction, loadScriptHelpers, setS
 const HOME = "/mock/home";
 /** Persisted Pi retry extension destination. */
 const PI_RETRY_EXTENSION = `${HOME}/.pi/agent/extensions/sy-499-retry.js`;
-/** Persisted OpenCode retry plugin destination. */
-// const OPENCODE_RETRY_PLUGIN = `${HOME}/.config/opencode/plugins/sy-499-retry/index.ts`;
 
 beforeAll(() => {
   loadScriptHelpers("software/scripts/advanced/llm/_common/retry-policy.common.js");
-  // loadScriptHelpers("software/scripts/advanced/llm/opencode/setup.js");
   loadScriptHelpers("software/scripts/advanced/llm/pi/setup.js");
   setSandboxGlobal("getLLMConfigHome", () => HOME);
 });
@@ -95,60 +92,6 @@ describe("shared LLM retry policy", () => {
     ).toBe(1);
   });
 });
-
-// TODO: Deprecated OpenCode v2 tests. Keep these disabled while v1 is active.
-// describe("OpenCode 499 retry plugin", () => {
-//   it("retries 499 with shared delay and leaves other statuses to native policy", async () => {
-//     await getIndexFunction("_doOpencodeRetryPluginWork")();
-//     const source = fileSystem[OPENCODE_RETRY_PLUGIN];
-//     const program = source
-//       .replace('import { Plugin } from "@opencode/plugin";', "")
-//       .replace("export default Plugin.define({", "globalThis.retryPlugin = Plugin.define({");
-//     const math = Object.create(Math);
-//     math.random = () => 0.5;
-//     const sandbox = { Math: math, Plugin: { define: (plugin) => plugin } };
-//     vm.runInNewContext(program, sandbox);
-//     const hooks = {};
-//     await sandbox.retryPlugin.setup({ session: { hook: async (name, handler) => (hooks[name] = handler) } });
-//
-//     const retry = { error: { status: 499 }, attempt: 2, decision: { retry: false } };
-//     hooks.retry(retry);
-//     expect(retry.decision).toMatchInlineSnapshot(`
-//       {
-//         "delay": 2000,
-//         "retry": true,
-//       }
-//     `);
-//
-//     const nativeStatus = { error: { status: 502 }, attempt: 1, decision: { retry: false } };
-//     hooks.retry(nativeStatus);
-//     expect(nativeStatus.decision).toMatchInlineSnapshot(`
-//       {
-//         "retry": false,
-//       }
-//     `);
-//   });
-//
-//   it("stops after the configured 499 retry budget", async () => {
-//     await getIndexFunction("_doOpencodeRetryPluginWork")();
-//     const program = fileSystem[OPENCODE_RETRY_PLUGIN]
-//       .replace('import { Plugin } from "@opencode/plugin";', "")
-//       .replace("export default Plugin.define({", "globalThis.retryPlugin = Plugin.define({");
-//     const sandbox = { Plugin: { define: (plugin) => plugin } };
-//     vm.runInNewContext(program, sandbox);
-//     let retryHook;
-//     await sandbox.retryPlugin.setup({ session: { hook: async (_name, handler) => (retryHook = handler) } });
-//
-//     const finalAttempt = { error: { status: 499 }, attempt: 7, decision: { retry: true, delay: 0 } };
-//     retryHook(finalAttempt);
-//     expect(finalAttempt.decision).toMatchInlineSnapshot(`
-//       {
-//         "retry": false,
-//       }
-//     `);
-//   });
-// });
-//
 
 describe("Pi 499 continuation recovery", () => {
   it("continues after a provider 499 without replaying completed tool calls", async () => {

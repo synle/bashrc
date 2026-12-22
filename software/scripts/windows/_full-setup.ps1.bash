@@ -605,9 +605,6 @@ $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [En
 # Keep this list aligned with the npm_install_global calls in
 # software/scripts/advanced/llm/*/ (claude, copilot, gemini, ollama, opencode).
 $npmAiPackages = @(
-    # TODO: Deprecated OpenCode v2 bootstrap. Keep this disabled until v2 is stable.
-    # @{ pkg = "@opencode/cli@2.5.1"; bin = "opencode"; approvedScripts = "@opencode/cli" },
-    # NOTE: OpenCode v1 bootstrap.
     @{ pkg = "opencode-ai@1.19.6"; bin = "opencode"; approvedScripts = "opencode-ai" },
     @{ pkg = "@google/gemini-cli"; bin = "gemini" }
 )
@@ -633,13 +630,6 @@ if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
             if ($LASTEXITCODE -ne 0) { throw "npm exited with code $LASTEXITCODE" }
             if ($isOpenCode) {
                 $version = (& opencode --version 2>$null | Select-Object -First 1)
-                # TODO: Deprecated OpenCode v2 bootstrap. Keep this disabled until v2 is stable.
-                # if ($LASTEXITCODE -ne 0 -or $version -notmatch '^2\.') {
-                # throw "OpenCode 2 verification failed: $version"
-                # }
-                # npm uninstall -g opencode-ai
-                # if ($LASTEXITCODE -ne 0) { throw "Failed to remove legacy opencode-ai package" }
-                # NOTE: OpenCode v1 bootstrap.
                 if ($LASTEXITCODE -ne 0 -or $version -notmatch '^(opencode\s+)?v?1\.19\.6$') {
                     throw "OpenCode 1.19.6 verification failed: $version"
                 }

@@ -114,9 +114,6 @@
 # Adding a CLI is ONE record here and nothing else. Order matters only in that
 # the first record is the default CLI (see _SY_DEFAULT_LLM below).
 _SY_LLM_SPECS=(
-  # TODO: Deprecated OpenCode v2 bootstrap. Keep this disabled until v2 is stable.
-  # "opencode|--prompt=|run --|slash|--prompt||"
-  # NOTE: OpenCode v1 bootstrap.
   "opencode|--prompt=|run --|slash|--prompt|command|run --command"
   "pi||-p|skill||||"
   "claude||-p|slash||slash|-p"

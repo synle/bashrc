@@ -918,7 +918,7 @@ Run `/reload` in an existing Pi session after deployment to apply the keybinding
 
 Four terminal AI clients are deployed: **Claude Code**, **OpenCode**, **GitHub Copilot CLI** (the [official `gh.io/copilot-install` distribution](https://gh.io/copilot-install), not the deprecated `@github/copilot-cli` package), and **Google Gemini CLI**. Where possible the input-layer chords are aligned to Claude's conventions so muscle memory carries across tools.
 
-**OpenCode v1 setup:** The installer pins OpenCode 1.19.6. Setup writes server settings to `opencode.json` and terminal settings to `tui.json`. V2 configuration and plugin sources are retained for future use.
+**OpenCode v1 setup:** The installer pins OpenCode 1.19.6. Setup writes server settings to `opencode.json` and terminal settings to `tui.json`.
 
 **Shared engineering principles:** `software/scripts/advanced/llm/_common/v_current/instructions.md` is the single source of truth and gets deployed to `~/.claude/CLAUDE.md`, `~/.copilot/copilot-instructions.md`, and `~/.gemini/GEMINI.md` (one per `setup.js`). OpenCode reads `~/.claude/CLAUDE.md` directly via its global fallback, so it's automatically covered.
 
