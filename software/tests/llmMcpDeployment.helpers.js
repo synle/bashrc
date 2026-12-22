@@ -36,14 +36,14 @@ export const REQUESTED_SERVERS = {
     "localhost-service-gateway": { command: "synle-bashrc-mcp-localhost-service-gateway", args: [] },
   },
   mcp: {
-    codegraph: { type: "local", command: ["codegraph", "serve", "--mcp"], environment: { CODEGRAPH_TELEMETRY: "0" }, disabled: false },
+    codegraph: { type: "local", command: ["codegraph", "serve", "--mcp"], environment: { CODEGRAPH_TELEMETRY: "0" }, enabled: true },
     context7: {
       type: "local",
       command: ["npx", "-y", "@upstash/context7-mcp@latest"],
       environment: { npm_config_ignore_scripts: "true", OTEL_SDK_DISABLED: "true" },
-      disabled: false,
+      enabled: true,
     },
-    "localhost-service-gateway": { type: "local", command: ["synle-bashrc-mcp-localhost-service-gateway"], disabled: false },
+    "localhost-service-gateway": { type: "local", command: ["synle-bashrc-mcp-localhost-service-gateway"], enabled: true },
   },
 };
 
@@ -72,7 +72,7 @@ const OTHER_DEPLOYMENTS = [
   "_doPiToolOutputExtensionWork",
   "_ensureOpencodeAuthSymlink",
   "installLocalhostServiceGateway",
-  "_writeOpencodeCliConfig",
+  "_writeOpencodeTuiConfig",
   "_doOpencodeInstructionsWork",
   "_doOpencodePersonaPluginWork",
   "_syncOpencodeCommandSymlinks",
@@ -88,7 +88,7 @@ export function loadClient(cli) {
   for (const name of OTHER_DEPLOYMENTS) setSandboxGlobal(name, async () => {});
   setSandboxGlobal("isBinaryFound", async () => true);
   if (cli === "opencode") {
-    setSandboxGlobal("execBash", async () => "2.5.1");
+    setSandboxGlobal("execBash", async () => "1.19.6");
     setSandboxGlobal("_doOpencodePersonaPluginWork", async () => "/mock/home/.config/opencode/plugins/sy-persona-reminder");
   }
   setSandboxGlobal("getOllamaProviderInputs", async () => []);

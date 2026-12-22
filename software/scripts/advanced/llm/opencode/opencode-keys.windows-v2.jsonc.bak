@@ -1,0 +1,16 @@
+// OpenCode Windows-only keybindings.
+// Replace common `super` chords with `alt` to match the repo's Windows OS_KEY
+// convention. These values replace each command's common chord list, so no
+// `super` aliases or duplicate bindings remain on Windows. `alt+p` stays
+// reserved for Windows Terminal tab search, so OpenCode keeps only `ctrl+p`.
+{
+  "keybinds": {
+    // Ctrl+Home/End belong to transcript navigation on every platform.
+    "input.buffer.home": "alt+home",
+    "input.buffer.end": "alt+end",
+    "session.compact": "ctrl+l,alt+l,<leader>c",
+    "input.undo": "alt+z,ctrl+-",
+    "command.palette.show": "ctrl+p",
+    "session.sidebar.toggle": "ctrl+\\,alt+\\",
+  },
+}

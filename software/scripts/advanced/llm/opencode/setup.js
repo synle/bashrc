@@ -26,13 +26,13 @@
 
 // SOURCE software/scripts/advanced/llm/llm-common.js
 // SOURCE software/scripts/advanced/llm/_common/retry-policy.common.js
-// SOURCE software/scripts/advanced/editor.common.js
 // SOURCE software/scripts/advanced/llm/mcp/localhost-service-gateway.install.common.js
+// SOURCE software/scripts/advanced/editor.common.js
 
 /**
  * Stream timeouts, in milliseconds, applied to every provider's `options`. Without
  * these a dead SSE stream waits forever, which is indistinguishable from a hang;
- * with them requests abort rather than wait indefinitely. Pinned to
+ * with them the request aborts and `opencode-auto-continue` can retry. Pinned to
  * 5 minutes for both, matching the current upstream default:
  * long enough for slow reasoning models and a cold Ollama load over LAN, and pinned
  * explicitly so older opencode builds (no default) still get a finite timeout.
@@ -46,12 +46,6 @@ const PROVIDER_STREAM_TIMEOUTS = { chunkTimeout: 300000, headerTimeout: 300000 }
  * @type {string}
  */
 const OPENCODE_SMALL_MODEL = "github-copilot/gpt-5.5";
-
-/**
- * Recovery settings explicitly passed to the OpenCode 2 auto-resume plugin.
- * @type {{ chunkTimeoutMs: number, maxRetries: number }}
- */
-const OPENCODE_AUTO_RESUME_OPTIONS = { chunkTimeoutMs: 180000, maxRetries: LLM_RETRY_POLICY.maxRetries };
 
 /**
  * Tokens held back from the context window so compaction has room to run.
@@ -168,18 +162,27 @@ function _buildOpencodeConfig(providersArray) {
     // Disable opencode's startup auto-update prompt. The "Update Available …
     // Skip / Confirm" modal is a distraction; we update opencode out-of-band
     // (homebrew / installer). Documented at https://opencode.ai/docs/config/.
-    update: "disable",
-    // Restore the previous allow-all behavior; V2's default still asks before reading `.env` files.
-    permissions: [{ action: "*", resource: "*", effect: "allow" }],
+    autoupdate: false,
+    // Allow all tools, paths, and URLs without prompting — matches the
+    // `--allow-dangerously-skip-permissions` (Claude) / `--allow-all` (Copilot)
+    // convention used across the other AI CLI configs in this repo. The bare
+    // string is the documented "allow everything" form; the object shape keys on
+    // real tool names (read, edit, bash, …), so `{"*": "allow"}` was a no-op that
+    // silently left the defaults in place.
+    permission: "allow",
     // Primary → general dispatcher → worker; depth 2 still blocks further nesting.
-    // OpenCode 2 requires this experimental setting for nested delegation.
-    // Reserve room for the V2 compaction summary while retaining the default tail behavior.
+    // The dispatcher also needs an explicit task permission in AGENT_TO_MODEL_MAP.
+    subagent_depth: 2,
+    // Compaction stays on with opencode's default tail_turns. An explicit low
+    // value (we used to pin 4) throws away almost everything on each compaction,
+    // so the model re-reads the same files, refills the window, and compacts
+    // again — a death spiral that reads as a mid-task freeze. `prune` is the
+    // surgical version of that: drop stale tool output, keep the conversation,
+    // which matters given the raised `tool_output.max_lines` below.
     compaction: {
       auto: true,
-      buffer: COMPACTION_RESERVED_TOKENS,
-    },
-    experimental: {
-      subagent_depth: 2,
+      prune: true,
+      reserved: COMPACTION_RESERVED_TOKENS,
     },
     // Allow more tool output lines before truncation (default: 2000) so the
     // agent sees fuller command output before falling back to the saved-to-disk
@@ -191,9 +194,14 @@ function _buildOpencodeConfig(providersArray) {
     },
     // Cheap side tasks (titles, summaries, compaction) run here instead of on the
     // primary model, where compaction latency shows up as an unexplained pause.
-    agents: {
-      title: { model: OPENCODE_SMALL_MODEL },
-    },
+    small_model: OPENCODE_SMALL_MODEL,
+    // Enable opencode's built-in LSP servers. NOT a no-op default: per
+    // https://opencode.ai/docs/config/#lsp-servers, omitting the key leaves LSP
+    // DISABLED, so the agent gets zero diagnostics, hovers, or go-to-definition
+    // and has to infer type errors from a build run. `true` keeps every built-in
+    // and adds none of our own overrides. tradeoff: language servers spawn per
+    // project and cost RAM. risk: low.
+    lsp: true,
     // Disable opencode's built-in formatters. They can pick a tool the repo does
     // not use (e.g. prettier in an oxfmt repo) and reformat mid-edit, breaking the
     // agent's next exact-match edit. Instead, the shared instructions require the
@@ -219,22 +227,56 @@ function _buildOpencodeConfig(providersArray) {
     watcher: {
       ignore: _buildOpencodeWatcherIgnore(),
     },
-    // OpenCode 2 enables Code Mode by default. It does not run LSP servers, so repository checks provide diagnostics.
+    // Enable opencode's experimental batch tool so the agent can fan out
+    // parallel tool calls within a single turn (read three files at once,
+    // run two greps concurrently, etc.) instead of serializing them. Matches
+    // the parallelization rule in CLAUDE.md §37 ("independent changes → one
+    // message, multiple sub-agent calls") that's already native in Claude
+    // Code. Gated behind `experimental` because upstream may rename / restage
+    // the flag — re-check `https://opencode.ai/config.json` if a future run
+    // logs an unknown-key warning. tradeoff: experimental schema, may move.
+    // risk: low — opencode ignores unknown experimental keys silently.
+    experimental: {
+      batch_tool: true,
+      // Keep this disable flag false: long pastes should collapse into a compact
+      // placeholder instead of flooding the input box; the full text is still sent.
+      // A saved TUI override wins: select "Enable paste summary" in the command palette.
+      disable_paste_summary: false,
+    },
     // Others tried and dropped as buggy or silent no-ops: supermemory,
     // subagent-statusline, notify, worktree, snip. snip (VincentHardouin/opencode-snip)
     // was added twice and reverted twice — its tool.execute.before hook prepends `snip`
     // to the agent's command, which mangles compound commands (for/do/done → invalid
     // bash) and corrupts machine-readable output (a `--json` result the agent parses is
     // filtered). Do not re-add; snip's interactive shell wrappers cover the human path.
-    plugins: [],
-    providers,
+    plugin: [
+      [
+        "opencode-auto-resume@1.2.17",
+        {
+          chunkTimeoutMs: 180000,
+          maxRetries: LLM_RETRY_POLICY.maxRetries,
+          maxRecoveryRetries: LLM_RETRY_POLICY.maxRetries,
+          streamingFailureMessagePatterns: [
+            String.raw`\b(?:HTTP\s*|API\s+error\s*\(|status(?:\s+code)?\s*)(?:${LLM_RETRY_POLICY.retryableStatusCodes.join("|")})\b`,
+            "stream.*fail",
+            "connection.*reset",
+            "connection.*closed",
+            "aborted due to timeout",
+          ],
+        },
+      ],
+    ],
+    provider: providers,
   };
 
-  // Role models and permissions come from AGENT_TO_MODEL_MAP, keyed by client folder.
-  // OpenCode omits `local` when no discovered provider serves a preferred model.
+  // Per-role agents (build / general / plan / review / local) come from AGENT_TO_MODEL_MAP in
+  // llm-common.js — the single registry shared with every other LLM CLI, keyed by CLI
+  // folder name so opencode reads its own row and nothing else. The `local` agent
+  // resolves against the Ollama providers discovered above and is dropped when no host
+  // serves any of its models, so the key is only written when something resolved.
   const agents = resolveOpencodeAgentConfig(opencodeProviders);
   if (Object.keys(agents).length > 0) {
-    out.agents = { ...out.agents, ...agents };
+    out.agent = agents;
   }
 
   return out;
@@ -280,85 +322,52 @@ async function _doOpencodeThemeWork(configHome, selected) {
 }
 
 /**
- * Writes OpenCode 2 CLI settings and keybinds to the global `cli.json` file.
- * Preserves unrelated settings and applies only documented V2 fields.
+ * Writes managed TUI defaults, keybinds, and a native startup-preference plugin.
+ * Keybinds belong in tui.json (the TUI config), not in opencode.json (the
+ * provider/config schema at https://opencode.ai/config.json which has no
+ * keybinds field). Schema: https://opencode.ai/tui.json.
+ *
+ * Preserves unrelated plugins, keybindings, and settings, strips invalid legacy title/animations,
+ * and applies seven managed KV preferences through OpenCode's own startup API.
+ * Never writes kv.json while another session may own it.
  * @param {string} [configHome=getLLMConfigHome()] - Base configuration home.
  * @param {boolean} [isWindowsConfig=is_os_windows] - Whether to use Windows keybindings.
- * @returns {Promise<void>} Resolves after backing up and writing the CLI configuration.
- * @throws {TypeError} If existing plugin or keybind values are malformed.
+ * @returns {Promise<void>} Resolves after backing up and writing TUI configuration and its plugin.
+ * @throws {TypeError} If an existing plugin list is malformed; no files are written.
  * @throws {Error} If theme validation or configuration IO fails.
  */
-async function _writeOpencodeCliConfig(configHome = getLLMConfigHome(), isWindowsConfig = is_os_windows) {
-  const cliPath = path.join(configHome, ".config/opencode/cli.json");
-  const legacyTuiPath = path.join(configHome, ".config/opencode/tui.json");
+async function _writeOpencodeTuiConfig(configHome = getLLMConfigHome(), isWindowsConfig = is_os_windows) {
+  const tuiPath = path.join(configHome, ".config/opencode/tui.json");
   /** @type {Record<string, any>} */
-  const existing = (await readJson`${cliPath}`) || {};
-  /** @type {Record<string, any>} V1 settings used only as a migration source. */
-  const legacy = (await readJson`${legacyTuiPath}`) || {};
-  if (existing.plugins !== undefined && !Array.isArray(existing.plugins)) {
-    throw new TypeError("OpenCode CLI plugins must be an array");
+  const existing = (await readJson`${tuiPath}`) || {};
+  if (existing.plugin !== undefined && !Array.isArray(existing.plugin)) {
+    throw new TypeError("OpenCode TUI plugin must be an array");
   }
-  const legacyKeybindIds = {
-    session_rename: "session.rename",
-    editor_open: "prompt.editor",
-    messages_first: "session.first",
-    messages_last: "session.last",
-    messages_copy: "messages.copy",
-    input_newline: "input.newline",
-    input_line_home: "input.line.home",
-    input_line_end: "input.line.end",
-    input_buffer_home: "input.buffer.home",
-    input_buffer_end: "input.buffer.end",
-    input_clear: "prompt.clear",
-    session_compact: "session.compact",
-    input_undo: "input.undo",
-    input_paste: "prompt.paste",
-    input_delete_word_backward: "input.delete.word.backward",
-    command_list: "command.palette.show",
-    sidebar_toggle: "session.sidebar.toggle",
-    history_previous: "prompt.history.previous",
-  };
-  const legacyKeybinds = Object.fromEntries(
-    Object.entries(legacy.keybinds || {}).map(([name, value]) => [legacyKeybindIds[name] || name, value]),
-  );
-  const legacyTheme = typeof legacy.theme === "string" ? legacy.theme : undefined;
-  const theme = await _doOpencodeThemeWork(configHome, existing.theme?.name ?? legacyTheme);
+  /** Stable native plugin identity, also used for its deployed filename. */
+  const pluginId = "sy-ui-preferences";
+  /** Absolute plugin path; native configuration resolves and URL-encodes file entries. */
+  const pluginPath = path.join(configHome, ".config/opencode", `${pluginId}.mjs`);
+  // Strip invalid legacy top-level fields not in the tui.json schema
+  delete existing.title;
+  delete existing.animations;
+  const theme = await _doOpencodeThemeWork(configHome, existing.theme);
   /** @type {Record<string, any>} */
   const keybinds = await _loadOpencodeKeybinds(isWindowsConfig);
-  const previousLedgerPluginPaths = new Set([
-    path.join(configHome, ".config/opencode/plugins/sy-pr-ledger-sidebar"),
-    path.join(LLM_SHARED_ROOT_FOLDER, "plugins/sy-pr-ledger-sidebar"),
-  ]);
-  const plugins = (existing.plugins ?? []).filter((entry) => {
-    const packagePath = typeof entry === "string" ? entry : entry?.package;
-    return !previousLedgerPluginPaths.has(packagePath);
-  });
-  const ledgerPluginPath = path.join(LLM_SHARED_ROOT_FOLDER, "plugins/sy-pr-ledger-sidebar");
-  plugins.push({
-    package: ledgerPluginPath,
-    options: {
-      ledgerCommand: path.join(BASE_HOMEDIR_LINUX, ".local/bin/pr_ledger"),
-      listPrsCommand: path.join(BASE_HOMEDIR_LINUX, ".local/bin/list_prs"),
-      ledgerRoot: LLM_SHARED_ROOT_FOLDER,
-    },
-  });
   /** @type {Record<string, any>} */
   const out = {
-    $schema: "https://opencode.ai/v2/cli.json",
+    $schema: "https://opencode.ai/tui.json",
     ...existing,
-    theme: { ...existing.theme, name: theme },
-    plugins,
-    mouse: existing.mouse ?? legacy.mouse ?? true,
+    theme,
+    plugin: [...(existing.plugin ?? []).filter((entry) => entry !== pluginPath), pluginPath],
+    mouse: true,
     // Force single-column stacked diff rendering instead of the default "auto"
     // (which flips to side-by-side on wide terminals). Stacked diffs read
     // cleanly in tmux splits, VS Code's integrated terminal pane, and any
     // half-width terminal where side-by-side cramming truncates both columns.
     // Trade for full-width terminals: lose the simultaneous before/after view.
     // tradeoff: less info density on wide screens. risk: none.
-    // `single: false` keeps every changed file in the tree instead of collapsing
-    // to the selected patch alone, so multi-file reviews stay navigable.
-    diffs: { ...existing.diffs, view: "unified", wrap: "word", single: false },
-    scroll: { ...existing.scroll, speed: 3, acceleration: true },
+    diff_style: "stacked",
+    scroll_speed: 3,
     // Solid, non-blinking block cursor. Default is `"default"` (whatever the
     // terminal is set to), which across iTerm2 / Ghostty / VS Code's integrated
     // terminal means the prompt cursor looks different in every one of them.
@@ -374,33 +383,17 @@ async function _writeOpencodeCliConfig(configHome = getLLMConfigHome(), isWindow
     // opencode-keys.common.jsonc), and the stock timeout drops the second key
     // often enough to feel like a missed keypress. tradeoff: a stray leader
     // press swallows the next 1.5s of typing. risk: low.
-    leader: { ...existing.leader, timeout: 1500 },
-    // `thinking: "hide"` keeps reasoning blocks out of the transcript by default;
-    // the thinking keybind reveals them per session. `verbosity: "low"` summarizes
-    // each run of tools/thoughts instead of opening every exploration group.
-    // `tps: false` drops the streaming throughput counter, and
-    // `markdown: "rendered"` conceals Markdown syntax markers.
-    // `permissions: "autoaccept"` approves permission requests without prompting.
-    // This is deliberate for unattended local agent runs; switch it back to
-    // "prompt" on shared or production hosts.
-    session: {
-      ...existing.session,
-      scrollbar: true,
-      sidebar: "auto",
-      image_preview: true,
-      thinking: "hide",
-      verbosity: "low",
-      tps: false,
-      markdown: "rendered",
-      permissions: "autoaccept",
+    leader_timeout: 1500,
+    // Cap the prompt textarea height. Pasting a stack trace or a diff otherwise
+    // grows the input box until it owns the screen and the transcript scrolls
+    // out of view; past 20 lines it scrolls inside the box instead.
+    // tradeoff: long pastes are not visible in full while composing. risk: none.
+    prompt: {
+      max_height: 20,
     },
-    prompt: { ...existing.prompt, paste: "compact", image_preview: true },
-    terminal: { ...existing.terminal, title: true },
-    // Release highlights only appear once after an OpenCode update; off keeps the
-    // first run after an upgrade clean. Keep the session tab strip hidden while
-    // retaining status indicators if the user later enables tabs in OpenCode.
-    highlights: false,
-    tabs: { ...existing.tabs, mode: "off", indicators: "status" },
+    scroll_acceleration: {
+      enabled: true,
+    },
     // Attention block: visual + OS-notification still on; audio chime OFF
     // because parallel-session workflows (e.g. running claude / copilot /
     // gemini / opencode side-by-side via `./run --preset=llm`) make
@@ -410,33 +403,51 @@ async function _writeOpencodeCliConfig(configHome = getLLMConfigHome(), isWindow
     // opencode's in-app chime. volume is moot when sound is off but kept at
     // 0.4 so flipping sound:true later doesn't blast at 100%.
     attention: {
-      ...legacy.attention,
-      ...existing.attention,
+      enabled: true,
       notifications: true,
       sound: false,
       volume: 0.4,
     },
   };
   if (keybinds && Object.keys(keybinds).length > 0) {
-    out.keybinds = { ...legacyKeybinds, ...existing.keybinds, ...keybinds };
+    out.keybinds = { ...existing.keybinds, ...keybinds };
   }
-  // OpenCode 2 exposes managed preferences as native `cli.json` settings.
-  await backupConfigFile(cliPath);
-  await writeJson(cliPath, out);
-  log(">> opencode cli.json written:", cliPath);
-
-  if (!IS_DRY_RUN) {
-    for (const legacyPath of [
-      legacyTuiPath,
-      path.join(configHome, ".config/opencode/plugins/sy-persona-reminder.js"),
-      path.join(configHome, ".config/opencode/sy-ui-preferences.mjs"),
-    ]) {
-      if (!fs.existsSync(legacyPath)) continue;
-      await backupConfigFile(legacyPath);
-      fs.unlinkSync(legacyPath);
-      log(">> opencode: retired V1-only artifact:", legacyPath);
+  // OpenCode 1.19.3 exposes these command-palette preferences only through KV.
+  // A TUI plugin uses the application's own locking and preserves other choices.
+  /** Native startup module; no dependencies, network access, or direct state-file writes. */
+  const pluginSource = `/** Applies managed command-palette preferences at TUI startup. */
+export default {
+  id: ${JSON.stringify(pluginId)},
+  /**
+   * Applies managed values while preserving unrelated saved preferences.
+   * @param {import("@opencode-ai/plugin/tui").TuiPluginApi} api - Native TUI state and command API.
+   * @returns {Promise<void>} Resolves after native commands and KV updates.
+   */
+  async tui(api) {
+    /** Explicit bootstrap-owned preferences; Ctrl+P changes last until the next startup. */
+    const preferences = {
+      diff_wrap_mode: "word",
+      scrollbar_visible: true,
+      paste_summary_enabled: true,
+      timestamps: "show",
+      terminal_title_enabled: true,
+      sidebar: "hide",
+      tool_details_visibility: true,
+    };
+    // These two controls capture startup values in local signals rather than reacting to KV.
+    if (!api.kv.get("paste_summary_enabled", true)) api.keymap.dispatchCommand("app.toggle.paste_summary");
+    if (!api.kv.get("terminal_title_enabled", true)) api.keymap.dispatchCommand("terminal.title.toggle");
+    for (const [key, value] of Object.entries(preferences)) {
+      if (api.kv.get(key) !== value) api.kv.set(key, value);
     }
-  }
+  },
+};
+`;
+  await backupConfigFile(pluginPath);
+  await writeText(pluginPath, pluginSource);
+  await backupConfigFile(tuiPath);
+  await writeJson(tuiPath, out);
+  log(">> opencode tui.json written:", tuiPath);
 }
 
 /**
@@ -793,179 +804,49 @@ async function _doOpencodeInstructionsWork() {
  * @returns {Promise<void>} Resolves after writing the managed plugin.
  */
 async function _doOpencodePersonaPluginWork() {
-  const pluginFolder = path.join(getLLMConfigHome(), ".config/opencode/plugins/sy-persona-reminder");
-  const targetPath = path.join(pluginFolder, "index.ts");
+  const targetPath = path.join(getLLMConfigHome(), ".config/opencode/plugins/sy-persona-reminder.js");
   const rules = await getLLMPersonaRules();
   const runtime = createLLMPersonaRuntime.toString();
-  const content = `import { Plugin } from "@opencode/plugin";
-
-/** Reinforces chat style while preserving policy and artifact prose. */
-const createRuntime = ${runtime};
-export default Plugin.define({
-  id: "sy-persona-reminder",
-  async setup(ctx) {
-    const persona = createRuntime(${JSON.stringify(rules)});
-    const previous = new Map();
-    const statusModes = new Map();
-    await ctx.session.hook("prompt", (event) => {
-      const id = event.sessionID ?? "default";
-      const result = persona.update(id, event.prompt.text);
-      if (result.status) statusModes.set(id, result.mode);
-    });
-    await ctx.session.hook("context", (event) => {
-      const id = event.sessionID ?? "default";
+  const content = `/** Reinforces chat style while preserving policy and artifact prose. */
+export default async function () {
+  const createRuntime = ${runtime};
+  const persona = createRuntime(${JSON.stringify(rules)});
+  const previous = new Map();
+  return {
+    "chat.message": async (input, output) => {
+      const prompt = output.parts.filter((part) => part.type === "text").map((part) => part.text).join("\\n");
+      const result = persona.update(input.sessionID, prompt);
+      if (result.status) output.parts.push({ type: "text", text: "Current persona mode: " + result.mode + ". Report this without switching modes." });
+    },
+    "experimental.chat.system.transform": async (input, output) => {
+      const id = input.sessionID ?? "default";
+      const reminder = persona.context(id);
       const old = previous.get(id);
-      if (old) event.system.splice(0, event.system.length, ...event.system.filter((entry) => entry !== old));
-      if (statusModes.has(id)) {
-        event.system.push({
-          type: "text",
-          text: "Current persona mode: " + statusModes.get(id) + ". Report this without switching modes.",
-        });
-        statusModes.delete(id);
-      }
-      const reminder = { type: "text", text: persona.context(id) };
-      event.system.push(reminder);
+      // OpenCode retains the original array after this hook; never replace it.
+      output.system.splice(0, output.system.length, ...output.system.filter((entry) => entry !== old && entry !== reminder));
+      output.system.push(reminder);
       previous.set(id, reminder);
-    });
-    await ctx.session.hook("compaction", (event) => {
-      const reminder = { type: "text", text: persona.context(event.sessionID ?? "default") };
-      if (!event.system.some((entry) => entry.type === "text" && entry.text === reminder.text)) event.system.push(reminder);
-    });
-    const controller = new AbortController();
-    void (async () => {
-      for await (const event of ctx.event.subscribe({ signal: controller.signal })) {
-        if (event.type === "session.deleted") {
-          persona.forget(event.data.sessionID);
-          previous.delete(event.data.sessionID);
-          statusModes.delete(event.data.sessionID);
-        }
-      }
-    })();
-    return () => controller.abort();
-  },
-});
-`;
-  await mkdir(pluginFolder);
-  await writeText(targetPath, content);
-  return pluginFolder;
-}
-
-/**
- * Deploys a local OpenCode plugin that retries bounded provider HTTP 499 failures.
- * @returns {Promise<string>} The deployed plugin folder.
- */
-async function _doOpencodeRetryPluginWork() {
-  const pluginFolder = path.join(getLLMConfigHome(), ".config/opencode/plugins/sy-499-retry");
-  const targetPath = path.join(pluginFolder, "index.ts");
-  const content = `import { Plugin } from "@opencode/plugin";
-
-/** Retries explicit provider HTTP 499 failures with bounded shared backoff. */
-const LLM_RETRY_POLICY = Object.freeze(${JSON.stringify(LLM_RETRY_POLICY)});
-const getRetryDelayMs = ${getLLMRetryDelayMs.toString()};
-
-export default Plugin.define({
-  id: "sy-499-retry",
-  async setup(ctx) {
-    await ctx.session.hook("retry", (event) => {
-      if (event.error.status !== 499) return;
-      const retryNumber = event.attempt - 1;
-      if (!Number.isSafeInteger(retryNumber) || retryNumber < 1 || retryNumber > LLM_RETRY_POLICY.maxRetries) {
-        event.decision = { retry: false };
-        return;
-      }
-      event.decision = { retry: true, delay: getRetryDelayMs(retryNumber) };
-    });
-  },
-});
-`;
-  await mkdir(pluginFolder);
-  await writeText(targetPath, content);
-  return pluginFolder;
-}
-
-/**
- * Deploys the OpenCode sidebar from local bundles or repository raw-file content.
- * Removes prior source modules only when their markers prove Sy ownership.
- * @returns {Promise<string>} The deployed plugin folder.
- * @throws {Error} If an artifact is missing or an existing file is unowned.
- */
-async function _doOpencodePrLedgerPluginWork() {
-  const pluginFolder = path.join(LLM_SHARED_ROOT_FOLDER, "plugins/sy-pr-ledger-sidebar");
-  const files = [
-    {
-      source: ".build/pr-ledger-opencode-plugin.mjs",
-      name: "pr-ledger-opencode-plugin.mjs",
-      marker: "sy-pr-ledger-sidebar",
     },
-    {
-      source: ".build/pr-ledger-opencode-plugin.package.json",
-      name: "package.json",
-      marker: '"name": "sy-pr-ledger-sidebar"',
+    "experimental.session.compacting": async (input, output) => {
+      const reminder = persona.context(input.sessionID ?? "default");
+      if (!output.context.includes(reminder)) output.context.push(reminder);
     },
-  ];
-  const staleFiles = [
-    { name: "model.mjs", marker: "Sy-managed PR ledger sidebar model" },
-    { name: "status.cjs", marker: "Shared PR status labels" },
-    { name: "status.common.cjs", marker: "Shared PR status labels and logic" },
-    { name: "tui.tsx", marker: "Sy-managed PR ledger sidebar" },
-  ];
-  const builtFiles = await Promise.all(
-    files.map(async (file) => {
-      const sourcePath = path.resolve(file.source);
-      const content = fs.existsSync(sourcePath) ? fs.readFileSync(sourcePath, "utf8") : await readText`${getGitHubRawUrl(file.source)}`;
-      if (!content.includes(file.marker)) throw new Error(`OpenCode PR ledger build artifact is missing or invalid: ${file.source}`);
-      return { ...file, content };
-    }),
-  );
-
-  for (const file of [...files, ...staleFiles]) {
-    const targetPath = path.join(pluginFolder, file.name);
-    if (fs.existsSync(targetPath) && !fs.readFileSync(targetPath, "utf8").includes(file.marker)) {
-      throw new Error(`OpenCode PR ledger plugin target is not managed: ${file.name}`);
-    }
-  }
-
-  await mkdir(pluginFolder);
-  for (const file of builtFiles) {
-    await writeText(path.join(pluginFolder, file.name), file.content);
-  }
-  for (const file of staleFiles) {
-    const targetPath = path.join(pluginFolder, file.name);
-    if (fs.existsSync(targetPath)) await deleteFile(targetPath);
-  }
-  return pluginFolder;
+    event: async ({ event }) => {
+      if (event.type === "session.deleted") {
+        persona.forget(event.properties.info.id);
+        previous.delete(event.properties.info.id);
+      }
+    },
+  };
+}
+`;
+  await mkdir(path.dirname(targetPath));
+  await writeText(targetPath, content);
 }
 
 /**
- * Moves an isolated OpenCode 2 preview prefix into a dated backup.
- * @returns {Promise<void>} Resolves when no preview prefix remains active.
- * @throws {Error} If the canonical V2 binary is missing or the move fails.
- */
-async function _retireLegacyOpencodePreviewInstall() {
-  const legacyPrefix = path.join(BASE_HOMEDIR_LINUX, ".local/opencode-2");
-  if (!fs.existsSync(legacyPrefix)) return;
-
-  const canonicalBinary = path.join(BASE_HOMEDIR_LINUX, ".local/bin/opencode");
-  if (!fs.existsSync(canonicalBinary) && !fs.isSymbolicLink(canonicalBinary)) {
-    throw new Error("OpenCode 2 preview cleanup stopped: canonical ~/.local/bin/opencode is missing");
-  }
-  if (IS_DRY_RUN) {
-    log(`<<<< [DryRun] Would back up retired OpenCode preview prefix ${legacyPrefix}`);
-    return;
-  }
-
-  const backupRoot = path.join(BASE_HOMEDIR_LINUX, ".local/opencode-migrations");
-  await mkdir(backupRoot);
-  const backupPath = path.join(backupRoot, `opencode-2-${new Date().toISOString().replace(/[:.]/g, "-")}`);
-  if (fs.existsSync(backupPath)) throw new Error("OpenCode 2 preview backup already exists");
-  fs.renameSync(legacyPrefix, backupPath);
-  log(">> opencode: moved retired preview prefix into backup:", backupPath);
-}
-
-/**
- * Configures installed OpenCode: discovered providers, MCP, CLI settings, instructions,
- * persona and supported auto-resume plugins, command/skill links, retired-agent cleanup, and auth-store linking.
- * `OPENCODE_PR_LEDGER_PLUGIN_ONLY=1` deploys only the managed sidebar plugin without touching auth stores.
+ * Configures installed OpenCode: discovered providers, MCP, TUI, instructions,
+ * persona plugin, command/skill links, retired-agent cleanup, and the existing auth-store link.
  * Omits local LLM providers when discovery returns none; skips if OpenCode is absent.
  * @returns {Promise<void>} Resolves after deployment; MCP validation and IO errors propagate.
  */
@@ -976,17 +857,10 @@ async function doWork() {
   }
 
   const version = await execBash("opencode --version");
-  /** @type {boolean} Whether the command reports a supported OpenCode 2 version. */
-  const isVersion2 = /^(?:opencode\s+)?v?2\./.test(version.trim());
-  if (!isVersion2) {
-    log(">> Skipped opencode setup: OpenCode 2 is required; found", version || "no version output");
+  if (!/^(?:opencode\s+)?v?1\./.test(version.trim())) {
+    log(">> Skipped opencode setup: OpenCode v1 is required; found", version || "no version output");
     return;
   }
-  if (process.env.OPENCODE_PR_LEDGER_PLUGIN_ONLY === "1") {
-    await _doOpencodePrLedgerPluginWork();
-    return;
-  }
-  await _retireLegacyOpencodePreviewInstall();
   await installLocalhostServiceGateway();
   const targetPath = path.join(getLLMConfigHome(), ".config/opencode/opencode.json");
   await mkdir(path.dirname(targetPath));
@@ -997,7 +871,7 @@ async function doWork() {
   await _ensureOpencodeAuthSymlink();
 
   /** @type {Array<{id: string, name: string, baseURL: string, models: Array<{name: string}>}>} */
-  const providerInputs = [...(await getOllamaProviderInputs()), ...(await getLmStudioProviderInputs())];
+  const providerInputs = await getOllamaProviderInputs();
   if (providerInputs.length === 0) {
     log(">> opencode: no reachable local LLM hosts — writing config without provider entries");
   }
@@ -1011,26 +885,13 @@ async function doWork() {
   // self-corrects on the second run.
   await deploySharedLLMInstructions();
 
-  const personaPluginFolder = await _doOpencodePersonaPluginWork();
-  await _doOpencodePrLedgerPluginWork();
-  const managedConfig = _buildOpencodeConfig(providerInputs);
-  managedConfig.plugins = [personaPluginFolder];
-  // V2 delivers plugin options through object entries only from OpenCode 2.0.5 onward.
-  const autoResumeVersion = /^(?:opencode\s+)?v?2\.(\d+)\.(\d+)/i.exec(version.trim());
-  const supportsAutoResume = autoResumeVersion !== null && (Number(autoResumeVersion[1]) > 0 || Number(autoResumeVersion[2]) >= 5);
-  if (supportsAutoResume) {
-    const retryPluginFolder = await _doOpencodeRetryPluginWork();
-    managedConfig.plugins.push(retryPluginFolder);
-    managedConfig.plugins.push({ package: "opencode-auto-resume", options: OPENCODE_AUTO_RESUME_OPTIONS });
-  } else {
-    log(">> opencode: skipping retry recovery plugins; OpenCode 2.0.5+ is required");
-  }
-  await deploySharedMcpServers(targetPath, managedConfig, "opencode", "opencode");
+  await deploySharedMcpServers(targetPath, _buildOpencodeConfig(providerInputs), "opencode", "opencode");
   log(">> opencode config written:", targetPath);
 
-  await _writeOpencodeCliConfig();
+  await _writeOpencodeTuiConfig();
 
   await _doOpencodeInstructionsWork();
+  await _doOpencodePersonaPluginWork();
 
   await _syncOpencodeCommandSymlinks();
 

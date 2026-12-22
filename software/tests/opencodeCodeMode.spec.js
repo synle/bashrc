@@ -1,4 +1,4 @@
-/** Verifies the OpenCode 2 wrapper forwards file prompts through --prompt and preserves aliases. */
+/** Verifies the OpenCode v1 wrapper forwards file prompts through --prompt and preserves aliases. */
 
 import fs from "fs";
 import os from "os";
@@ -47,9 +47,9 @@ function runWrapper(flag, invocation, refreshDue = false) {
 }
 
 describe("OpenCode Code Mode wrapper", () => {
-  it("leaves Code Mode at OpenCode's default without setting the environment flag", () => {
+  it("enables Code Mode by default", () => {
     expect(runWrapper(undefined, 'opencode run "two words"').output).toMatchInlineSnapshot(`
-      "mode=unset
+      "mode=1
       <run>
       <two words>
       parent=unset
@@ -75,18 +75,18 @@ describe("OpenCode Code Mode wrapper", () => {
     `);
   });
 
-  it("preserves an empty override without changing the caller", () => {
+  it("defaults an empty override without changing the caller", () => {
     expect(runWrapper("", "opencode --version").output).toMatchInlineSnapshot(`
-      "mode=
+      "mode=1
       <--version>
       parent=
       "
     `);
   });
 
-  it("leaves Code Mode at OpenCode's default through the op alias", () => {
+  it("enables Code Mode through the op alias", () => {
     expect(runWrapper(undefined, "eval 'op --version'").output).toMatchInlineSnapshot(`
-      "mode=unset
+      "mode=1
       <--version>
       parent=unset
       "
@@ -94,7 +94,7 @@ describe("OpenCode Code Mode wrapper", () => {
   });
 
   it.each([
-    [undefined, "unset", "unset"],
+    [undefined, "1", "unset"],
     ["0", "0", "0"],
   ])("forwards readable-file prompts with caller flag %s", (flag, expected, parent) => {
     expect(runWrapper(flag, 'opencode "$PROMPT_FILE"').output).toBe(
@@ -106,10 +106,10 @@ describe("OpenCode Code Mode wrapper", () => {
     const result = runWrapper(undefined, 'opencode "$PROMPT_FILE"', true);
 
     expect(result.output).toMatchInlineSnapshot(`
-      "mode=unset
+      "mode=1
       <models>
       <--refresh>
-      mode=unset
+      mode=1
       <--prompt>
       <Read this prompt.
       Keep both lines.>

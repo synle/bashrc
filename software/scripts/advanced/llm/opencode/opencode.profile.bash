@@ -1,8 +1,10 @@
 # opencode: wrapper around the `opencode` binary.
 #
 # Ergonomic shortcut: when called with exactly one argument that resolves to a
-# readable file, send its contents through OpenCode 2's `--prompt` flag.
-# All other invocations pass through unchanged.
+# readable file, rewrite to `opencode --prompt "$(cat <file>)"` so the file
+# contents are sent as the initial prompt instead of opencode treating the
+# path as a positional `project` arg. All other invocations passthrough.
+# SOURCE | software/bootstrap/common-functions.bash
 function opencode() {
   if ! type -P opencode > /dev/null 2>&1; then
     printf '%s\n' "opencode is not installed" >&2
@@ -15,7 +17,12 @@ function opencode() {
     return 1
   fi
 
-  # OpenCode 2 reads this process flag for Bash calls without an explicit timeout.
+  # TODO: EXPERIMENTAL Code Mode in OpenCode 1.19.3; recheck this flag when upstream stabilizes it.
+  # Keep the default local to this invocation; an explicit 0 disables it.
+  local OPENCODE_EXPERIMENTAL_CODE_MODE="${OPENCODE_EXPERIMENTAL_CODE_MODE:-1}"
+  export OPENCODE_EXPERIMENTAL_CODE_MODE
+
+  # OpenCode 1.19.5 reads this process flag for Bash calls without an explicit timeout.
   # Keep caller overrides and avoid changing the parent shell's environment.
   local OPENCODE_EXPERIMENTAL_BASH_DEFAULT_TIMEOUT_MS="${OPENCODE_EXPERIMENTAL_BASH_DEFAULT_TIMEOUT_MS:-1200000}"
   export OPENCODE_EXPERIMENTAL_BASH_DEFAULT_TIMEOUT_MS
@@ -28,7 +35,7 @@ function opencode() {
       cache_lastrun_mark opencode-models-refresh
     fi
 
-    # Single-arg + arg is a readable file -> pass its contents with `--prompt`.
+    # Single-arg + arg is a readable file -> pipe contents in as the prompt.
     command opencode --prompt "$(command cat "$1")"
     return
   fi
@@ -38,13 +45,13 @@ function opencode() {
 
 alias op='opencode'
 
-# opencode_edit: open the ~/.config/opencode/ config dir (opencode.json, cli.json, AGENTS.md, commands/) in the editor
+# opencode_edit: open the ~/.config/opencode/ config dir (opencode.json, tui.json, AGENTS.md, commands/) in the editor
 function opencode_edit() {
   if is_help_arg "${1:-}"; then
     printf '%s\n' "opencode_edit: open ~/.config/opencode/ in the editor via view_file
   Usage: opencode_edit
 
-Opens the whole ~/.config/opencode/ config dir so opencode.json, cli.json,
+Opens the whole ~/.config/opencode/ config dir so opencode.json, tui.json,
 AGENTS.md, and commands/ are all reachable in the same session.
 
 Files inside ~/.config/opencode/ worth knowing about:
@@ -53,10 +60,10 @@ Files inside ~/.config/opencode/ worth knowing about:
                      tool_output truncation. \$schema:
                      https://opencode.ai/config.json. Managed defaults are
                      seeded by opencode/setup.js.
-  cli.json         - OpenCode 2 keybindings + terminal behavior (mouse, scroll speed,
+  tui.json         - keybindings + TUI behavior (mouse capture, scroll speed,
                      attention/notifications). Generated from
                      software/scripts/advanced/llm/opencode/opencode-keys.common.jsonc
-                     and the native OpenCode 2 settings in opencode/setup.js.
+                     and the inline TUI defaults in opencode/setup.js.
   AGENTS.md        - user-level engineering rules (sourced from
                      software/scripts/advanced/llm/_common/v_current/instructions.md).
   commands/*.md    - slash command definitions, symlinked from
@@ -119,7 +126,7 @@ folder), opencode_edit_rule_global (global rules file)."
 # Sub-agent prompts are EXCLUDED. opencode gives every dispatched subagent its
 # own row in `session` carrying a non-null `parent_id`, and the "user" messages
 # inside those child sessions are orchestration text the PARENT agent generated
-# ("Run /sy-pr-babysit ... INLINE in this job ..."), never anything a human
+# ("Run /sy-babysit-pr ... INLINE in this job ..."), never anything a human
 # typed. Only root sessions (`parent_id IS NULL`) hold real typed prompts.
 function _opencode_list_prompts_ts() {
   local db="$HOME/.local/share/opencode/opencode.db"

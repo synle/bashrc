@@ -1,6 +1,5 @@
 /** Verifies shared MCP deployment through native setup destinations and owned-name reconciliation. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import path from "path";
 import { fetchResponses, fileSystem, getIndexConstant, getIndexFunction, mockFsExistence, setSandboxGlobal } from "./setup.js";
 
 import { CLIENTS, REGISTRY, REQUESTED_SERVERS, SHIPPED_REGISTRY, loadClient } from "./llmMcpDeployment.helpers.js";
@@ -8,22 +7,7 @@ import { CLIENTS, REGISTRY, REQUESTED_SERVERS, SHIPPED_REGISTRY, loadClient } fr
 /** Original backup implementation, restored after safety-test spies. */
 const ORIGINAL_BACKUP = getIndexFunction("backupConfigFile");
 
-/** Returns each client's native MCP server map, including OpenCode 2's nested servers object. */
-function getServers(result, cli, key) {
-  return cli === "opencode" ? result.mcp.servers : result[key];
-}
-
 beforeEach(() => {
-  const bundlePath = path.resolve(".build/pr-ledger-opencode-plugin.mjs");
-  const manifestPath = path.resolve(".build/pr-ledger-opencode-plugin.package.json");
-  fileSystem[bundlePath] = 'Plugin.define({ id: "sy-pr-ledger-sidebar" });';
-  fileSystem[manifestPath] = JSON.stringify(
-    { name: "sy-pr-ledger-sidebar", exports: { "./tui": "./pr-ledger-opencode-plugin.mjs" } },
-    null,
-    2,
-  );
-  mockFsExistence[bundlePath] = true;
-  mockFsExistence[manifestPath] = true;
   setSandboxGlobal("backupConfigFile", ORIGINAL_BACKUP);
   setSandboxGlobal("is_os_mac", false);
   setSandboxGlobal("is_os_wsl", false);
@@ -51,15 +35,15 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
 
     const result = JSON.parse(fileSystem[target]);
     expect(result.customSetting).toMatchInlineSnapshot(`"kept"`);
-    expect(getServers(result, cli, key)).toEqual(
+    expect(result[key]).toEqual(
       cli === "opencode"
         ? {
-            personal: { type: "local", command: ["personal-server"], disabled: false },
-            captain: { type: "local", command: ["captain", "start"], disabled: false },
-            "browser-extra": { type: "local", command: ["user-server"], disabled: false },
-            "custom-sy-browser": { type: "local", command: ["user-server"], disabled: false },
-            "sy-mcp-browser": { type: "local", command: ["npx", "browser", "--headless"], environment: { MODE: "test" }, disabled: false },
-            "sy-mcp-docs": { type: "remote", url: "https://example.com/mcp", disabled: false },
+            personal: { type: "local", command: ["personal-server"], enabled: true },
+            captain: { type: "local", command: ["captain", "start"], enabled: true },
+            "browser-extra": { type: "local", command: ["user-server"], enabled: true },
+            "custom-sy-browser": { type: "local", command: ["user-server"], enabled: true },
+            "sy-mcp-browser": { type: "local", command: ["npx", "browser", "--headless"], environment: { MODE: "test" }, enabled: true },
+            "sy-mcp-docs": { type: "remote", url: "https://example.com/mcp", enabled: true },
           }
         : {
             personal: { command: "personal-server" },
@@ -95,7 +79,7 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
 
     const result = JSON.parse(fileSystem[target]);
     expect(result.customSetting).toMatchInlineSnapshot(`"kept"`);
-    const servers = getServers(result, cli, key);
+    const servers = result[key];
     expect(Object.keys(servers).sort()).toEqual(
       cli === "pi"
         ? ["personal", "sy-mcp-codegraph", "sy-mcp-context7", "sy-mcp-localhost-service-gateway", "sy-mcp-playwright"]
@@ -105,12 +89,12 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
       cli === "pi"
         ? undefined
         : cli === "opencode"
-          ? { type: "local", command: ["pi-lens-mcp"], disabled: false }
+          ? { type: "local", command: ["pi-lens-mcp"], enabled: true }
           : { command: "pi-lens-mcp", args: [] },
     );
     expect(servers["sy-mcp-codegraph"]).toEqual(REQUESTED_SERVERS[key].codegraph);
     expect(servers.personal).toEqual(
-      cli === "opencode" ? { type: "local", command: ["personal-server"], disabled: false } : { command: "personal-server" },
+      cli === "opencode" ? { type: "local", command: ["personal-server"], enabled: true } : { command: "personal-server" },
     );
     expect(servers["sy-mcp-context7"]).toEqual(REQUESTED_SERVERS[key].context7);
     expect(servers).not.toHaveProperty("sy-mcp-anydoc");
@@ -132,9 +116,9 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
     loadClient(cli);
     await getIndexFunction("doWork")();
     const result = JSON.parse(fileSystem[target]);
-    expect(getServers(result, cli, key)["sy-mcp-browser"]).toEqual(
+    expect(result[key]["sy-mcp-browser"]).toEqual(
       cli === "opencode"
-        ? { type: "local", command: ["npx", "browser", "--headless"], environment: { MODE: "test" }, disabled: false }
+        ? { type: "local", command: ["npx", "browser", "--headless"], environment: { MODE: "test" }, enabled: true }
         : { command: "npx", args: ["browser", "--headless"], env: { MODE: "test" } },
     );
   });
@@ -145,10 +129,10 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
     mockFsExistence[target] = true;
     fileSystem[target] = JSON.stringify({ [key]: { personal: { command: "personal-server" } } });
     await getIndexFunction("doWork")();
-    const servers = getServers(JSON.parse(fileSystem[target]), cli, key);
+    const servers = JSON.parse(fileSystem[target])[key];
     expect(servers).toEqual(
       cli === "opencode"
-        ? { personal: { type: "local", command: ["personal-server"], disabled: false } }
+        ? { personal: { type: "local", command: ["personal-server"], enabled: true } }
         : { personal: { command: "personal-server" } },
     );
   });
@@ -159,180 +143,220 @@ describe.each(CLIENTS)("$cli native MCP deployment", ({ cli, target, key }) => {
     mockFsExistence[target] = true;
     fileSystem[target] = JSON.stringify({ [key]: { "sy-mcp-retired": { command: "old" }, captain: { command: "captain" } } });
     await getIndexFunction("doWork")();
-    const servers = getServers(JSON.parse(fileSystem[target]), cli, key);
+    const servers = JSON.parse(fileSystem[target])[key];
     expect(servers).toEqual(
-      cli === "opencode" ? { captain: { type: "local", command: ["captain"], disabled: false } } : { captain: { command: "captain" } },
+      cli === "opencode" ? { captain: { type: "local", command: ["captain"], enabled: true } } : { captain: { command: "captain" } },
     );
   });
 });
 
-describe("OpenCode V2 version detection", () => {
-  it("deploys MCP config when version output includes the executable prefix", async () => {
+// TODO: Deprecated OpenCode v2 tests. Keep these disabled while v1 is active.
+// describe("OpenCode V2 version detection", () => {
+//   it("deploys MCP config when version output includes the executable prefix", async () => {
+//     loadClient("opencode");
+//     setSandboxGlobal("execBash", async () => "opencode v2.5.1");
+//
+//     await getIndexFunction("doWork")();
+//
+//     const target = "/mock/home/.config/opencode/opencode.json";
+//     expect(fileSystem[target]).toBeDefined();
+//     const config = JSON.parse(fileSystem[target]);
+//     expect(config.mcp.servers["sy-mcp-browser"]).toEqual({
+//       type: "local",
+//       command: ["npx", "browser", "--headless"],
+//       environment: { MODE: "test" },
+//       disabled: false,
+//     });
+//   });
+//
+//   it("skips setup when version output reports OpenCode 1", async () => {
+//     loadClient("opencode");
+//     setSandboxGlobal("execBash", async () => "opencode v1.19.6");
+//
+//     await getIndexFunction("doWork")();
+//
+//     expect(fileSystem).not.toHaveProperty("/mock/home/.config/opencode/opencode.json");
+//   });
+// });
+//
+// describe("OpenCode V2 version detection", () => {
+//   it("deploys MCP config when version output includes the executable prefix", async () => {
+//     loadClient("opencode");
+//     setSandboxGlobal("execBash", async () => "opencode v2.5.1");
+//
+//     await getIndexFunction("doWork")();
+//
+//     const target = "/mock/home/.config/opencode/opencode.json";
+//     expect(fileSystem[target]).toBeDefined();
+//     const config = JSON.parse(fileSystem[target]);
+//     expect(config.mcp.servers["sy-mcp-browser"]).toEqual({
+//       type: "local",
+//       command: ["npx", "browser", "--headless"],
+//       environment: { MODE: "test" },
+//       disabled: false,
+//     });
+//   });
+//
+//   it("skips setup when version output reports OpenCode 1", async () => {
+//     loadClient("opencode");
+//     setSandboxGlobal("execBash", async () => "opencode v1.19.6");
+//
+//     await getIndexFunction("doWork")();
+//
+//     expect(fileSystem).not.toHaveProperty("/mock/home/.config/opencode/opencode.json");
+//   });
+//
+//   it("registers auto-resume with v2 options on OpenCode 2.0.5", async () => {
+//     loadClient("opencode");
+//     setSandboxGlobal("execBash", async () => "opencode v2.0.5");
+//
+//     await getIndexFunction("doWork")();
+//
+//     const config = JSON.parse(fileSystem["/mock/home/.config/opencode/opencode.json"]);
+//     expect(config.plugins).toEqual([
+//       "/mock/home/.config/opencode/plugins/sy-persona-reminder",
+//       "/mock/home/.config/opencode/plugins/sy-499-retry",
+//       { package: "opencode-auto-resume", options: { chunkTimeoutMs: 180000, maxRetries: 5 } },
+//     ]);
+//   });
+//
+//   it("does not register auto-resume before OpenCode 2.0.5", async () => {
+//     loadClient("opencode");
+//     setSandboxGlobal("execBash", async () => "opencode v2.0.4");
+//
+//     await getIndexFunction("doWork")();
+//
+//     const config = JSON.parse(fileSystem["/mock/home/.config/opencode/opencode.json"]);
+//     expect(config.plugins).toEqual(["/mock/home/.config/opencode/plugins/sy-persona-reminder"]);
+//   });
+// });
+//
+// describe("OpenCode 2 V1 config migration", () => {
+//   it("converts supported providers, agents, permissions, and nested settings", async () => {
+//     loadClient("opencode");
+//     const target = "/mock/home/.config/opencode/opencode.json";
+//     mockFsExistence[target] = true;
+//     fileSystem[target] = JSON.stringify({
+//       provider: {
+//         personal: { npm: "@ai-sdk/openai-compatible", name: "Personal", options: { baseURL: "http://127.0.0.1/v1" }, models: {} },
+//       },
+//       providers: { existingV2: { name: "Existing V2 provider" } },
+//       agent: {
+//         personal: {
+//           description: "Personal worker",
+//           mode: "subagent",
+//           prompt: "Use the personal workflow.",
+//           model: "local/model",
+//           variant: "high",
+//           disable: true,
+//           permission: { bash: "deny" },
+//           tools: { edit: false },
+//         },
+//       },
+//       agents: { existingV2: { description: "Existing V2 agent", mode: "subagent" } },
+//       permission: { bash: { "git push *": "deny" }, task: "ask", write: "deny", patch: { "secrets/*": "deny" } },
+//       permissions: [{ action: "read", resource: "*.env", effect: "deny" }],
+//       tools: { websearch: false, read: true },
+//       plugin: ["v1-plugin"],
+//       plugins: ["user-v2-plugin", "/mock/home/.config/opencode/plugins/sy-persona-reminder"],
+//       autoupdate: false,
+//       small_model: "legacy/title-model",
+//       subagent_depth: 1,
+//       lsp: true,
+//       experimental: { batch_tool: true, disable_paste_summary: false, location_idle_timeout: "3 hours" },
+//       compaction: { auto: false, prune: true, reserved: 8192, tail_turns: 6 },
+//     });
+//
+//     await getIndexFunction("doWork")();
+//
+//     const config = JSON.parse(fileSystem[target]);
+//     expect(config.providers.personal).toEqual({
+//       npm: "@ai-sdk/openai-compatible",
+//       name: "Personal",
+//       options: { baseURL: "http://127.0.0.1/v1" },
+//       models: {},
+//     });
+//     expect(config.providers.existingV2).toEqual({ name: "Existing V2 provider" });
+//     expect(config.agents.personal).toEqual({
+//       description: "Personal worker",
+//       mode: "subagent",
+//       system: "Use the personal workflow.",
+//       model: "local/model#high",
+//       disabled: true,
+//       permissions: [
+//         { action: "shell", resource: "*", effect: "deny" },
+//         { action: "edit", resource: "*", effect: "deny" },
+//       ],
+//     });
+//     expect(config.agents.existingV2).toEqual({ description: "Existing V2 agent", mode: "subagent" });
+//     expect(config.permissions).toContainEqual({ action: "shell", resource: "git push *", effect: "deny" });
+//     expect(config.permissions).toContainEqual({ action: "subagent", resource: "*", effect: "ask" });
+//     expect(config.permissions).toContainEqual({ action: "edit", resource: "*", effect: "deny" });
+//     expect(config.permissions).toContainEqual({ action: "edit", resource: "secrets/*", effect: "deny" });
+//     expect(config.permissions).toContainEqual({ action: "websearch", resource: "*", effect: "deny" });
+//     expect(config.permissions).toContainEqual({ action: "read", resource: "*.env", effect: "deny" });
+//     expect(config.experimental).toEqual({ location_idle_timeout: "3 hours", subagent_depth: 2 });
+//     expect(config.compaction).toEqual({ tail_turns: 6, auto: true, buffer: 12000 });
+//     expect(config.plugins).toEqual([
+//       "user-v2-plugin",
+//       "/mock/home/.config/opencode/plugins/sy-persona-reminder",
+//       "/mock/home/.config/opencode/plugins/sy-499-retry",
+//       { package: "opencode-auto-resume", options: { chunkTimeoutMs: 180000, maxRetries: 5 } },
+//     ]);
+//     for (const key of ["agent", "autoupdate", "permission", "plugin", "provider", "small_model", "subagent_depth", "tools", "lsp"])
+//       expect(config).not.toHaveProperty(key);
+//   });
+//
+//   it("rejects malformed V2 MCP nesting before writing", async () => {
+//     loadClient("opencode");
+//     const target = "/mock/home/.config/opencode/opencode.json";
+//     const original = JSON.stringify({ mcp: { servers: [] } });
+//     mockFsExistence[target] = true;
+//     fileSystem[target] = original;
+//
+//     await expect(getIndexFunction("deploySharedMcpServers")(target, {}, "opencode", "opencode")).rejects.toThrow(
+//       "OpenCode MCP servers must be an object",
+//     );
+//     expect(fileSystem[target]).toBe(original);
+//   });
+// });
+//
+
+// NOTE: OpenCode v1 rollback coverage.
+describe("OpenCode v1 rollback", () => {
+  it("leaves config untouched when only v2 is installed", async () => {
     loadClient("opencode");
     setSandboxGlobal("execBash", async () => "opencode v2.5.1");
-
     await getIndexFunction("doWork")();
+    expect(fileSystem[CLIENTS.find(({ cli }) => cli === "opencode").target]).toBeUndefined();
+  });
 
-    const target = "/mock/home/.config/opencode/opencode.json";
-    expect(fileSystem[target]).toBeDefined();
-    const config = JSON.parse(fileSystem[target]);
-    expect(config.mcp.servers["sy-mcp-browser"]).toEqual({
-      type: "local",
-      command: ["npx", "browser", "--headless"],
-      environment: { MODE: "test" },
-      disabled: false,
+  it("backs up v2 settings and restores portable settings to the v1 schema", async () => {
+    loadClient("opencode");
+    const { target } = CLIENTS.find(({ cli }) => cli === "opencode");
+    const original = JSON.stringify({
+      providers: { custom: {} },
+      agents: { custom: { model: "custom/model", system: "Keep me" } },
+      permissions: [{ action: "shell", resource: "*", effect: "ask" }],
+      plugins: [{ package: "v2-only" }],
+      mcp: { servers: { personal: { type: "local", command: ["mine"], disabled: true } } },
     });
-  });
-
-  it("skips setup when version output reports OpenCode 1", async () => {
-    loadClient("opencode");
-    setSandboxGlobal("execBash", async () => "opencode v1.19.6");
-
-    await getIndexFunction("doWork")();
-
-    expect(fileSystem).not.toHaveProperty("/mock/home/.config/opencode/opencode.json");
-  });
-});
-
-describe("OpenCode V2 version detection", () => {
-  it("deploys MCP config when version output includes the executable prefix", async () => {
-    loadClient("opencode");
-    setSandboxGlobal("execBash", async () => "opencode v2.5.1");
-
-    await getIndexFunction("doWork")();
-
-    const target = "/mock/home/.config/opencode/opencode.json";
-    expect(fileSystem[target]).toBeDefined();
-    const config = JSON.parse(fileSystem[target]);
-    expect(config.mcp.servers["sy-mcp-browser"]).toEqual({
-      type: "local",
-      command: ["npx", "browser", "--headless"],
-      environment: { MODE: "test" },
-      disabled: false,
-    });
-  });
-
-  it("skips setup when version output reports OpenCode 1", async () => {
-    loadClient("opencode");
-    setSandboxGlobal("execBash", async () => "opencode v1.19.6");
-
-    await getIndexFunction("doWork")();
-
-    expect(fileSystem).not.toHaveProperty("/mock/home/.config/opencode/opencode.json");
-  });
-
-  it("registers auto-resume with v2 options on OpenCode 2.0.5", async () => {
-    loadClient("opencode");
-    setSandboxGlobal("execBash", async () => "opencode v2.0.5");
-
-    await getIndexFunction("doWork")();
-
-    const config = JSON.parse(fileSystem["/mock/home/.config/opencode/opencode.json"]);
-    expect(config.plugins).toEqual([
-      "/mock/home/.config/opencode/plugins/sy-persona-reminder",
-      "/mock/home/.config/opencode/plugins/sy-499-retry",
-      { package: "opencode-auto-resume", options: { chunkTimeoutMs: 180000, maxRetries: 5 } },
-    ]);
-  });
-
-  it("does not register auto-resume before OpenCode 2.0.5", async () => {
-    loadClient("opencode");
-    setSandboxGlobal("execBash", async () => "opencode v2.0.4");
-
-    await getIndexFunction("doWork")();
-
-    const config = JSON.parse(fileSystem["/mock/home/.config/opencode/opencode.json"]);
-    expect(config.plugins).toEqual(["/mock/home/.config/opencode/plugins/sy-persona-reminder"]);
-  });
-});
-
-describe("OpenCode 2 V1 config migration", () => {
-  it("converts supported providers, agents, permissions, and nested settings", async () => {
-    loadClient("opencode");
-    const target = "/mock/home/.config/opencode/opencode.json";
-    mockFsExistence[target] = true;
-    fileSystem[target] = JSON.stringify({
-      provider: {
-        personal: { npm: "@ai-sdk/openai-compatible", name: "Personal", options: { baseURL: "http://127.0.0.1/v1" }, models: {} },
-      },
-      providers: { existingV2: { name: "Existing V2 provider" } },
-      agent: {
-        personal: {
-          description: "Personal worker",
-          mode: "subagent",
-          prompt: "Use the personal workflow.",
-          model: "local/model",
-          variant: "high",
-          disable: true,
-          permission: { bash: "deny" },
-          tools: { edit: false },
-        },
-      },
-      agents: { existingV2: { description: "Existing V2 agent", mode: "subagent" } },
-      permission: { bash: { "git push *": "deny" }, task: "ask", write: "deny", patch: { "secrets/*": "deny" } },
-      permissions: [{ action: "read", resource: "*.env", effect: "deny" }],
-      tools: { websearch: false, read: true },
-      plugin: ["v1-plugin"],
-      plugins: ["user-v2-plugin", "/mock/home/.config/opencode/plugins/sy-persona-reminder"],
-      autoupdate: false,
-      small_model: "legacy/title-model",
-      subagent_depth: 1,
-      lsp: true,
-      experimental: { batch_tool: true, disable_paste_summary: false, location_idle_timeout: "3 hours" },
-      compaction: { auto: false, prune: true, reserved: 8192, tail_turns: 6 },
-    });
-
-    await getIndexFunction("doWork")();
-
-    const config = JSON.parse(fileSystem[target]);
-    expect(config.providers.personal).toEqual({
-      npm: "@ai-sdk/openai-compatible",
-      name: "Personal",
-      options: { baseURL: "http://127.0.0.1/v1" },
-      models: {},
-    });
-    expect(config.providers.existingV2).toEqual({ name: "Existing V2 provider" });
-    expect(config.agents.personal).toEqual({
-      description: "Personal worker",
-      mode: "subagent",
-      system: "Use the personal workflow.",
-      model: "local/model#high",
-      disabled: true,
-      permissions: [
-        { action: "shell", resource: "*", effect: "deny" },
-        { action: "edit", resource: "*", effect: "deny" },
-      ],
-    });
-    expect(config.agents.existingV2).toEqual({ description: "Existing V2 agent", mode: "subagent" });
-    expect(config.permissions).toContainEqual({ action: "shell", resource: "git push *", effect: "deny" });
-    expect(config.permissions).toContainEqual({ action: "subagent", resource: "*", effect: "ask" });
-    expect(config.permissions).toContainEqual({ action: "edit", resource: "*", effect: "deny" });
-    expect(config.permissions).toContainEqual({ action: "edit", resource: "secrets/*", effect: "deny" });
-    expect(config.permissions).toContainEqual({ action: "websearch", resource: "*", effect: "deny" });
-    expect(config.permissions).toContainEqual({ action: "read", resource: "*.env", effect: "deny" });
-    expect(config.experimental).toEqual({ location_idle_timeout: "3 hours", subagent_depth: 2 });
-    expect(config.compaction).toEqual({ tail_turns: 6, auto: true, buffer: 12000 });
-    expect(config.plugins).toEqual([
-      "user-v2-plugin",
-      "/mock/home/.config/opencode/plugins/sy-persona-reminder",
-      "/mock/home/.config/opencode/plugins/sy-499-retry",
-      { package: "opencode-auto-resume", options: { chunkTimeoutMs: 180000, maxRetries: 5 } },
-    ]);
-    for (const key of ["agent", "autoupdate", "permission", "plugin", "provider", "small_model", "subagent_depth", "tools", "lsp"])
-      expect(config).not.toHaveProperty(key);
-  });
-
-  it("rejects malformed V2 MCP nesting before writing", async () => {
-    loadClient("opencode");
-    const target = "/mock/home/.config/opencode/opencode.json";
-    const original = JSON.stringify({ mcp: { servers: [] } });
-    mockFsExistence[target] = true;
     fileSystem[target] = original;
-
-    await expect(getIndexFunction("deploySharedMcpServers")(target, {}, "opencode", "opencode")).rejects.toThrow(
-      "OpenCode MCP servers must be an object",
-    );
-    expect(fileSystem[target]).toBe(original);
+    mockFsExistence[target] = true;
+    const backup = vi.fn();
+    setSandboxGlobal("backupConfigFile", backup);
+    await getIndexFunction("doWork")();
+    expect(backup).toHaveBeenCalledWith(target);
+    const config = JSON.parse(fileSystem[target]);
+    expect(config.provider).toHaveProperty("custom");
+    expect(config.agent.custom.prompt).toBe("Keep me");
+    expect(config.permission.bash["*"]).toBe("ask");
+    expect(config.mcp.personal.enabled).toBe(false);
+    expect(config).not.toHaveProperty("plugins");
+    expect(config.mcp).not.toHaveProperty("servers");
+    const first = fileSystem[target];
+    await getIndexFunction("doWork")();
+    expect(fileSystem[target]).toBe(first);
   });
 });
 

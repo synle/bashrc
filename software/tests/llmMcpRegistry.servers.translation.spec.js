@@ -1,4 +1,4 @@
-/** Verifies OpenCode 2 MCP server translation. */
+/** Verifies MCP translation into native OpenCode configuration. */
 import { beforeAll, describe, it, expect } from "vitest";
 import { getIndexFunction, loadScriptHelpers } from "./setup.js";
 
@@ -7,7 +7,7 @@ beforeAll(() => {
 });
 
 describe("translateMcpServersForOpencode", () => {
-  it("translates a local stdio entry to OpenCode's `disabled: false` shape", async () => {
+  it("translates a local stdio entry to opencode's `{ type, command, environment, enabled }` shape", async () => {
     const out = getIndexFunction("translateMcpServersForOpencode")({
       myserver: { command: "node", args: ["server.js"], env: { K: "V" } },
     });
@@ -18,7 +18,7 @@ describe("translateMcpServersForOpencode", () => {
             "node",
             "server.js",
           ],
-          "disabled": false,
+          "enabled": true,
           "environment": {
             "K": "V",
           },
@@ -28,7 +28,7 @@ describe("translateMcpServersForOpencode", () => {
     `);
   });
 
-  it("translates a local entry with no args or environment to a disabled-false server", async () => {
+  it("translates a local entry with no args / no env to `{ type, command: [command], enabled }`", async () => {
     const out = getIndexFunction("translateMcpServersForOpencode")({ bare: { command: "uvx" } });
     expect(out).toMatchInlineSnapshot(`
       {
@@ -36,21 +36,21 @@ describe("translateMcpServersForOpencode", () => {
           "command": [
             "uvx",
           ],
-          "disabled": false,
+          "enabled": true,
           "type": "local",
         },
       }
     `);
   });
 
-  it("translates a remote URL entry to OpenCode's disabled-false shape", async () => {
+  it("translates a remote URL entry to opencode's `{ type: 'remote', url, headers, enabled }` shape", async () => {
     const out = getIndexFunction("translateMcpServersForOpencode")({
       remote: { url: "https://example.com/mcp", headers: { Authorization: "Bearer x" } },
     });
     expect(out).toMatchInlineSnapshot(`
       {
         "remote": {
-          "disabled": false,
+          "enabled": true,
           "headers": {
             "Authorization": "Bearer x",
           },
@@ -66,7 +66,7 @@ describe("translateMcpServersForOpencode", () => {
     expect(out).toMatchInlineSnapshot(`
       {
         "r": {
-          "disabled": false,
+          "enabled": true,
           "type": "remote",
           "url": "https://example.com/mcp",
         },

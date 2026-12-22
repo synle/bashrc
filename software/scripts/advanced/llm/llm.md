@@ -51,7 +51,7 @@ Register a checkout with `pr_ledger register --path "$(git rev-parse --show-topl
 
 `pr_ledger activity start` accepts `--workflow review|babysit`, repeated `--target-url <url>` values, optional `--started-at <ISO>`, and exactly one of `--budget-hours <N>` or `--deadline-at <ISO>`. The budget must be an integer from 1 through 24; workflow skills must also enforce the configured shared cap. `max-hours=<N>` may shorten but never extend that cap. Optional `--pass-number`, `--dry-run`, and `--reason` record current context. An active session with the same workflow, run mode, and normalized target URLs returns `attached: true` and keeps its original deadline. `activity update` and `activity get` use `--session-id`; update supports `running`, `waiting`, `parked`, `complete`, `paused`, `cancelled`, and `failed`, plus pass, next poll, and reason. `activity list` accepts optional workflow and repository filters and returns active sessions only.
 
-The OpenCode sidebar runs `pr_ledger repo_list --path <workspace-root>`, `pr_ledger activity list`, `list_prs --all --json --cwd`, and both PR listing functions concurrently. `activity list` returns active invocation sessions with their workflow, state, pass, fixed PR URLs, start/update timestamps, next poll, deadline, and short reason. The collapsible `Current PR Activity` panel is read-only. `repo_list` returns registered repo/path pairs without timestamps; the sidebar merges them with `worktree_list --raw` and the active Git root. It deduplicates and renders each pair on one `owner/repo · ~/path` row. The repository and folder remain separate click targets. A repo appears only when an open PR has `updatedAt` within the previous 28 days. `pr_list_other_need_attention --cwd` supplies PR Review, and `pr_list_my_need_attention --cwd` supplies PR Babysit. Each function discovers repos under the active folder instead of receiving repo identities from `repo_list`.
+The archived OpenCode v2 sidebar runs `pr_ledger repo_list --path <workspace-root>`, `pr_ledger activity list`, `list_prs --all --json --cwd`, and both PR listing functions concurrently. `activity list` returns active invocation sessions with their workflow, state, pass, fixed PR URLs, start/update timestamps, next poll, deadline, and short reason. The collapsible `Current PR Activity` panel is read-only. `repo_list` returns registered repo/path pairs without timestamps; the sidebar merges them with `worktree_list --raw` and the active Git root. It deduplicates and renders each pair on one `owner/repo · ~/path` row. The repository and folder remain separate click targets. A repo appears only when an open PR has `updatedAt` within the previous 28 days. `pr_list_other_need_attention --cwd` supplies PR Review, and `pr_list_my_need_attention --cwd` supplies PR Babysit. Each function discovers repos under the active folder instead of receiving repo identities from `repo_list`.
 
 Migrations from schema versions 2 and 3 preserve per-PR run history. Before the first version 4 CLI run, stop ledger clients and make a timestamped copy of `ledger.sqlite`. To downgrade, stop ledger clients and run `pr_ledger downgrade --to-version 3`; this removes only workflow-session metadata and refuses while a session remains active. Restore the backup to recover the activity history or before using the older CLI. Existing client deployments remain unchanged until OpenCode setup and the Git command installer run again.
 
@@ -107,7 +107,7 @@ Run a single one:
 | Claude   | `~/.claude/CLAUDE.md`                                          | `~/.claude/skills/`                              | `~/.claude/keybindings.json`                                                     | `~/.claude/settings.json`                                                            | `~/.claude.json::mcpServers`             |
 | Copilot  | `~/.copilot/copilot-instructions.md`                           | `~/.copilot/skills/`                             | Build artifact only                                                              | `~/.copilot/settings.json`                                                           | `~/.copilot/mcp-config.json::mcpServers` |
 | Gemini   | `~/.gemini/GEMINI.md`                                          | `~/.agents/skills/`                              | `~/.gemini/keybindings.json`                                                     | `~/.gemini/settings.json`                                                            | `~/.gemini/settings.json::mcpServers`    |
-| OpenCode | `~/.config/opencode/AGENTS.md`                                 | `~/.config/opencode/skills/` plus command mirror | `~/.config/opencode/cli.json::keybinds`                                          | `~/.config/opencode/opencode.json`                                                   | `opencode.json::mcp.servers`             |
+| OpenCode | `~/.config/opencode/AGENTS.md`                                 | `~/.config/opencode/skills/` plus command mirror | `~/.config/opencode/tui.json::keybinds`                                          | `~/.config/opencode/opencode.json`                                                   | `opencode.json::mcp`                     |
 | Pi       | `~/.pi/agent/AGENTS.md`                                        | `~/.agents/skills/`                              | `~/.pi/agent/keybindings.json`                                                   | `~/.pi/agent/settings.json`                                                          | `~/.pi/agent/mcp.json::mcpServers`       |
 | Zed      | `~/.config/zed/AGENTS.md` (Windows: `%APPDATA%/Zed/AGENTS.md`) | —                                                | `~/.config/zed/keymap.json` (macOS/Linux), `%APPDATA%/Zed/keymap.json` (Windows) | `~/.config/zed/settings.json` (macOS/Linux), `%APPDATA%/Zed/settings.json` (Windows) | `settings.json::context_servers`         |
 
@@ -316,43 +316,19 @@ The agent registry remains empty. Each client setup still calls the shared deplo
 Cleanup preserves foreign files, folders, and links. Restart clients after deployment before checking their discovery inventories.
 The chat-style persona and its reminder hooks remain separate and unchanged.
 
-### OpenCode 2 Code Mode
+### OpenCode v1 setup
 
-OpenCode 2 enables Code Mode by default for MCP tools. The `opencode` wrapper does not set a separate Code Mode flag.
-Use OpenCode's exposed tool schema for Code Mode calls. Pi's `tools.read(...)` and `text(...)` examples are not verified OpenCode APIs.
+The installer pins OpenCode 1.19.6. Setup writes server settings to `opencode.json` and terminal settings to `tui.json`.
+It backs up the server config before converting portable v2 settings. It leaves `cli.json`, sessions, and credentials in place.
+The v2 sidebar and in-flight retry hook are not deployed. Their source remains available for a future v2 rollout.
+V1 uses the pinned `opencode-auto-resume` plugin to recover after reported streaming failures, including HTTP 499.
+It uses the shared retry count and transient status list. Native retries still apply before session recovery.
 
-### OpenCode 2 terminal settings
+The shell wrapper enables experimental Code Mode by default. Set `OPENCODE_EXPERIMENTAL_CODE_MODE=0` to opt out.
+The generated server config uses `subagent_depth: 2` and grants `agent.general.permission.task` explicitly.
+The review agent inherits the active model and denies edits.
 
-`opencode/install.sh` removes the V1 `tui.json` and its `.bak_original` / `.bak_latest` files before installing OpenCode 2.
-This cleanup does not migrate V1 theme or keybind values; the V2 setup writes managed terminal settings to `~/.config/opencode/cli.json`.
-Other files in `~/.config/opencode/` remain untouched.
-
-| V2 terminal setting  | Managed value                 |
-| -------------------- | ----------------------------- |
-| Diff wrapping        | `diffs.wrap: "word"`          |
-| Scrollbar            | `session.scrollbar: true`     |
-| Paste summary        | `prompt.paste: "compact"`     |
-| Prompt image preview | `prompt.image_preview: true`  |
-| Terminal title       | `terminal.title: true`        |
-| Sidebar              | `session.sidebar: "hide"`     |
-| Transcript images    | `session.image_preview: true` |
-| Session tabs         | `tabs.mode: "off"`            |
-| Scroll acceleration  | `scroll.acceleration: true`   |
-| Leader timeout       | `leader.timeout: 1500`        |
-
-Timestamps and tool-detail preferences are not carried forward because no verified native V2 settings exist for them.
-The setup preserves unrelated V2 settings and user plugins in `cli.json`.
-
-Refresh with `./run --files="advanced/llm/opencode/setup.js"` or the broader `./run --preset=llm`, then restart OpenCode.
-Existing sessions keep their loaded plugins and local state.
-
-### OpenCode nested dispatch
-
-The generated server config uses `experimental.subagent_depth: 2` and a V2 `agents.general.permissions` rule for subagent dispatch.
-`AGENT_TO_MODEL_MAP` in `llm-common.js` owns role models and permissions; `opencode/setup.js` writes the V2 schema.
-The setup preserves reviewer edit denial and model inheritance for the general dispatcher.
-
-Refresh with `./run --files="advanced/llm/opencode/setup.js"` or `./run --preset=llm`, then restart OpenCode.
+Refresh with `./run --files="software/scripts/advanced/llm/opencode/install.sh,software/scripts/advanced/llm/opencode/setup.js"` or `./run --preset=llm`, then restart OpenCode.
 
 ### Using MarkItDown CLI and local document conversion
 
@@ -395,7 +371,7 @@ The upstream `markitdown-mcp` server remains unused. Legacy bare `markitdown` en
 - `~/.claude/settings.json`: `mcpServers.markitdown`
 - `~/.copilot/mcp-config.json`: `mcpServers.markitdown`
 - `~/.gemini/settings.json`: `mcpServers.markitdown`
-- `~/.config/opencode/opencode.json`: `mcp.servers.markitdown`
+- `~/.config/opencode/opencode.json`: `mcp.markitdown`
 
 Preserve the remaining configuration and restart the affected CLI after cleanup.
 
@@ -438,13 +414,13 @@ own `webapp/` or any web task.
   - Claude / Gemini → `mcpServers.playwright` in `~/.claude/settings.json` /
     `~/.gemini/settings.json`
   - Copilot → `mcpServers.playwright` in `~/.copilot/mcp-config.json`
-  - OpenCode → `mcp.servers.playwright` in `~/.config/opencode/opencode.json`
-    (translated `{ type: "local", command: ["npx", …], disabled: false }` shape)
+  - OpenCode → `mcp.playwright` in `~/.config/opencode/opencode.json`
+    (translated `{ type: "local", command: ["npx", …], enabled: true }` shape)
 
 ### Shell dispatchers (`sy-*` and `<cli>_skill_*` from the terminal)
 
 The OpenCode wrapper defaults omitted Bash tool timeouts to 20 minutes through `OPENCODE_EXPERIMENTAL_BASH_DEFAULT_TIMEOUT_MS=1200000`.
-OpenCode 2 reads this flag; explicit caller overrides and per-tool-call timeouts retain precedence.
+OpenCode v1 reads this flag; explicit caller overrides and per-tool-call timeouts retain precedence.
 The wrapper keeps the default local to its invocation, including readable-file prompts, without changing the parent environment.
 Reload the managed shell profile and restart OpenCode for new launches to inherit it; direct executable launches bypass the wrapper.
 
@@ -521,7 +497,7 @@ sy_llm_run_print__review-pr <pr-url>     # native + print output
 opencode_skill_run_review_pr <pr-url>              # same print behavior, pinned
 ```
 
-Native support and both execution argv live once in `_SY_LLM_SPECS`. Gemini, OpenCode, and Pi use inline skill bodies for non-interactive runs because their run interfaces have no verified native skill-command route.
+Native support and both execution argv live once in `_SY_LLM_SPECS`. Gemini and Pi use inline skill bodies for non-interactive runs because their run interfaces have no verified native skill-command route.
 
 | CLI        | Interactive native route         | Non-interactive native route                |
 | ---------- | -------------------------------- | ------------------------------------------- |
@@ -686,8 +662,8 @@ its own `~/.config/opencode/AGENTS.md` is missing** (per
 | `~/.claude/CLAUDE.md`                    | `~/.config/opencode/AGENTS.md`                           | Copy verbatim — same Markdown-as-system-prompt model. OpenCode falls through to Claude's file if absent.                                      |
 | `~/.claude/commands/*.md`                | `~/.config/opencode/commands/*.md`                       | Same file format. Symlinking is safe and is what this repo does.                                                                              |
 | `~/_extra/ai_llm/skills/<name>/SKILL.md` | `~/.config/opencode/skills/<name>` (symlink)             | One physical skill, per-skill symlinks into every CLI. Model-invoked; `opencode/setup.js` also mirrors it as `/name` in the commands slot.    |
-| `~/.claude/keybindings.json`             | `keybinds: { ... }` inside `~/.config/opencode/cli.json` | Schema differs; chord syntax is OpenCode-specific. Re-author rather than mechanically translate.                                              |
-| `~/.claude/settings.json`                | top-level keys inside `~/.config/opencode/opencode.json` | V2 server config holds providers, models, permissions, MCP, and agent definitions.                                                            |
+| `~/.claude/keybindings.json`             | `keybinds: { ... }` inside `~/.config/opencode/tui.json` | Schema differs; chord syntax is OpenCode-specific. Re-author rather than mechanically translate.                                              |
+| `~/.claude/settings.json`                | top-level keys inside `~/.config/opencode/opencode.json` | V1 server config holds providers, models, permissions, MCP, and agent definitions.                                                            |
 | `<repo>/CLAUDE.md`                       | `<repo>/AGENTS.md`                                       | OpenCode looks for `AGENTS.md` first. If you keep `CLAUDE.md` only, fallback works but is brittle.                                            |
 | `<repo>/.claude/skills/<name>/SKILL.md`  | ✅ read natively (same path)                             | Walks up from cwd to the git worktree root. Repo-local skills also remain discoverable through `.agents/skills/` and its compatibility links. |
 | `<repo>/.claude/settings.json` hooks     | ❌ no hook system today                                  | OpenCode has no PreToolUse/Stop/PostToolUse equivalent. Skill-able as wrapper scripts but not config-driven.                                  |

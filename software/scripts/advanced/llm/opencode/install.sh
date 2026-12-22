@@ -10,37 +10,15 @@
 # step for the Windows side. See CLAUDE.md "LLM CLIs" exception for the policy.
 printf '%s\n' '> Installing opencode'
 
-# OpenCode 2 uses cli.json; discard only the old V1 TUI config and its known backups.
-legacy_tui_config="$HOME/.config/opencode/tui.json"
-for legacy_path in "$legacy_tui_config" "${legacy_tui_config}.bak_original" "${legacy_tui_config}.bak_latest"; do
-  if [ -f "$legacy_path" ] || [ -L "$legacy_path" ]; then
-    if ! rm -f "$legacy_path"; then
-      printf '%s\n' ">> opencode >> Could not remove legacy V1 config: $legacy_path" >&2
-      exit 1
-    fi
-    printf '%s\n' ">> opencode >> Removed legacy V1 config: $legacy_path"
-  fi
-done
-
-printf '%s' '>> opencode >> Installing OpenCode 2.5.1 as canonical command >> '
-npm_install_global @opencode/cli@2.5.1 opencode @opencode/cli true
-
-opencode_binary=$(type -P opencode 2> /dev/null || true)
-opencode_version=''
-if [ -n "$opencode_binary" ]; then
-  opencode_version=$("$opencode_binary" --version 2> /dev/null || true)
-fi
+# Require the pinned package tree so a v2 launcher cannot satisfy the freshness gate.
+npm_install_global opencode-ai@1.19.6 opencode opencode-ai true || exit "$?"
+opencode_binary=$(has_persistent_binary opencode) || exit 1
+opencode_version=$("$opencode_binary" --version </dev/null) || exit "$?"
 case "$opencode_version" in
-2.* | v2.* | "opencode 2."* | "opencode v2."*)
-  printf '%s\n' ">> opencode >> Verified OpenCode 2: $opencode_version"
-  if npm_uninstall_global opencode-ai; then
-    printf '%s\n' '>> opencode >> Removed legacy OpenCode 1 package'
-  else
-    printf '%s\n' '>> opencode >> Legacy OpenCode 1 package removal failed' >&2
-  fi
-  ;;
+1.19.6 | v1.19.6 | "opencode 1.19.6" | "opencode v1.19.6") ;;
 *)
-  printf '%s\n' ">> opencode >> OpenCode 2 verification failed; kept legacy package: ${opencode_version:-unavailable}" >&2
+  printf '%s\n' ">> opencode >> OpenCode 1.19.6 verification failed: $opencode_version" >&2
+  exit 1
   ;;
 esac
 

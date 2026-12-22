@@ -76,7 +76,7 @@ describe("Other clients retain native or user-owned context metadata", () => {
 
     try {
       const config = getIndexFunction("_buildOpencodeConfig")([]);
-      expect(JSON.parse(JSON.stringify(config.providers["github-copilot"].models))).toMatchInlineSnapshot(`
+      expect(JSON.parse(JSON.stringify(config.provider["github-copilot"].models))).toMatchInlineSnapshot(`
         {
           "catalog-model": {
             "name": "github-copilot / catalog-model",
@@ -104,7 +104,7 @@ describe("Other clients retain native or user-owned context metadata", () => {
   it("lets the OpenCode review agent inherit the active session model", () => {
     const config = getIndexFunction("_buildOpencodeConfig")([]);
 
-    expect(config.agents.review).not.toHaveProperty("model");
+    expect(config.agent.review).not.toHaveProperty("model");
   });
 
   it("sets Gemini's total attempt limit while preserving user retry and other general settings", async () => {

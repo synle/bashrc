@@ -106,7 +106,7 @@
 #   gemini    slash    installed v0.62.0 source builds auto-executing `/name`
 #                      commands that call `activate_skill`; help documents `-i`
 #                      as executing the prompt before continuing interactively.
-#   opencode  slash    V2 interactive route uses --prompt; V2 run uses inline skill text after --.
+#   opencode  slash    V1 launches with --prompt or runs a named command.
 #   pi        skill    installed v1.0.4 docs specify `/skill:name <args>` to
 #                      force-load a skill; help documents positional messages as
 #                      initial interactive prompts.
@@ -114,7 +114,10 @@
 # Adding a CLI is ONE record here and nothing else. Order matters only in that
 # the first record is the default CLI (see _SY_DEFAULT_LLM below).
 _SY_LLM_SPECS=(
-  "opencode|--prompt=|run --|slash|--prompt||"
+  # TODO: Deprecated OpenCode v2 bootstrap. Keep this disabled until v2 is stable.
+  # "opencode|--prompt=|run --|slash|--prompt||"
+  # NOTE: OpenCode v1 bootstrap.
+  "opencode|--prompt=|run --|slash|--prompt|command|run --command"
   "pi||-p|skill||||"
   "claude||-p|slash||slash|-p"
   "copilot|--interactive=|-p|slash|--interactive=|slash|-p"

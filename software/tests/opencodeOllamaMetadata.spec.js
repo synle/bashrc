@@ -3,7 +3,6 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import vm from "vm";
 import { execFileSync } from "child_process";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fileSystem, getIndexFunction, loadScriptHelpers, setSandboxGlobal } from "./setup.js";
@@ -12,31 +11,11 @@ const OPENCODE_INSTALL_SCRIPT = path.resolve("software/scripts/advanced/llm/open
 const OPENCODE_PROFILE = path.resolve("software/scripts/advanced/llm/opencode/opencode.profile.bash");
 
 /**
- * Loads the integrated preview-prefix cleanup with real filesystem operations.
- * @param {string} fakeHome - Temporary home root for the migration.
- * @returns {Record<string, any>} Sandbox containing the cleanup callback.
- */
-function loadOpencodePreviewCleanupSandbox(fakeHome) {
-  const cleanup = getIndexFunction("_retireLegacyOpencodePreviewInstall").toString();
-  const source = `${cleanup}\nthis.doWork = _retireLegacyOpencodePreviewInstall;`;
-  const sandbox = {
-    BASE_HOMEDIR_LINUX: fakeHome,
-    IS_DRY_RUN: false,
-    fs,
-    path,
-    log: () => {},
-    mkdir: async (folder) => fs.mkdirSync(folder, { recursive: true }),
-  };
-  vm.runInNewContext(source, sandbox);
-  return sandbox;
-}
-
-/**
  * Runs the OpenCode installer with package and binary operations stubbed.
- * @param {{refreshMode?: boolean, seedLegacyConfig?: boolean, seedV2Config?: boolean}} [options] - Installer mode and fixture V1/V2 configuration state.
+ * @param {{refreshMode?: boolean, seedLegacyConfig?: boolean, seedV2Config?: boolean, version?: string}} [options] - Installer mode and fixture V1/V2 configuration state.
  * @returns {{ stable: string, npm: string, uninstall: string, legacyConfigDuringInstall: string, configEntriesAfterInstall: string[] }} Observed installer effects.
  */
-function runOpencodeInstall({ refreshMode = false, seedLegacyConfig = false, seedV2Config = false } = {}) {
+function runOpencodeInstall({ refreshMode = false, seedLegacyConfig = false, seedV2Config = false, version = "1.19.6" } = {}) {
   const tempFolder = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-install-"));
   const homeFolder = path.join(tempFolder, "home");
   const v2BinaryPath = path.join(homeFolder, ".local/bin/opencode");
@@ -49,7 +28,7 @@ function runOpencodeInstall({ refreshMode = false, seedLegacyConfig = false, see
   fs.mkdirSync(installedPackagePath, { recursive: true });
   fs.mkdirSync(configFolder, { recursive: true });
   fs.writeFileSync(path.join(installedPackagePath, "package.json"), '{"name":"@opencode/cli","version":"2.5.1"}');
-  fs.writeFileSync(v2BinaryPath, "#!/bin/bash\nprintf 'opencode v2.5.1\\n'\n");
+  fs.writeFileSync(v2BinaryPath, `#!/bin/bash\nprintf 'opencode v${version}\\n'\n`);
   fs.chmodSync(v2BinaryPath, 0o755);
   if (seedLegacyConfig) {
     fs.writeFileSync(legacyConfigPath, '{"theme":"legacy"}');
@@ -68,7 +47,7 @@ function runOpencodeInstall({ refreshMode = false, seedLegacyConfig = false, see
     `PATH=${JSON.stringify(path.join(homeFolder, ".local/bin"))}:$PATH`,
     `function npm_install_global() { if [ -e ${JSON.stringify(legacyConfigPath)} ] || [ -L ${JSON.stringify(legacyConfigPath)} ]; then printf present > ${JSON.stringify(legacyConfigMarkerPath)}; else printf absent > ${JSON.stringify(legacyConfigMarkerPath)}; fi; printf '%s' "$*" > ${JSON.stringify(npmMarkerPath)}; }`,
     `function npm_uninstall_global() { printf '%s' "$*" > ${JSON.stringify(path.join(tempFolder, "uninstall-args"))}; }`,
-    "function has_persistent_binary() { return 0; }",
+    `function has_persistent_binary() { printf '%s\\n' ${JSON.stringify(v2BinaryPath)}; }`,
     `function opencode() { printf '%s' "$*" > ${JSON.stringify(path.join(tempFolder, "stable-args"))}; }`,
     `source ${JSON.stringify(OPENCODE_INSTALL_SCRIPT)}`,
   ].join("\n");
@@ -90,14 +69,14 @@ function runOpencodeInstall({ refreshMode = false, seedLegacyConfig = false, see
 }
 
 /**
- * Runs the canonical OpenCode command against a fixture v2 binary.
+ * Runs the canonical OpenCode command against a fixture v1 binary.
  * @returns {string[]} Output from the canonical command and alias.
  */
 function runOpencodeAliases() {
   const tempFolder = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-aliases-"));
   const binaryPath = path.join(tempFolder, ".local/bin/opencode");
   fs.mkdirSync(path.dirname(binaryPath), { recursive: true });
-  fs.writeFileSync(binaryPath, "#!/bin/bash\nprintf 'v2:%s\\n' \"$*\"\n");
+  fs.writeFileSync(binaryPath, "#!/bin/bash\nprintf 'v1:%s\\n' \"$*\"\n");
   fs.chmodSync(binaryPath, 0o755);
   const script = [
     `HOME=${JSON.stringify(tempFolder)}`,
@@ -133,99 +112,53 @@ describe("OpenCode Ollama metadata", () => {
     expect(result.stable).toMatchInlineSnapshot(`""`);
   });
 
-  it("installs the latest OpenCode package as the canonical command", () => {
+  it("installs the pinned OpenCode package as the canonical command", () => {
     const npmArgs = runOpencodeInstall().npm;
 
-    expect(npmArgs.trim()).toMatchInlineSnapshot(`"@opencode/cli@2.5.1 opencode @opencode/cli true"`);
+    expect(npmArgs.trim()).toMatchInlineSnapshot(`"opencode-ai@1.19.6 opencode opencode-ai true"`);
   });
 
-  it("removes the legacy package when version output includes the executable prefix", () => {
-    expect(runOpencodeInstall().uninstall).toBe("opencode-ai");
-  });
-
-  it("removes V1 config and known backups before install while preserving V2 and user files", () => {
+  it("preserves both generations of config and their backups", () => {
     const result = runOpencodeInstall({ seedLegacyConfig: true, seedV2Config: true });
-
-    expect(result.legacyConfigDuringInstall).toBe("absent");
-    expect(result.configEntriesAfterInstall).toMatchInlineSnapshot(`
-      [
-        "cli.json",
-        "opencode.json",
-        "user-note.txt",
-      ]
-    `);
+    expect(result.legacyConfigDuringInstall).toBe("present");
+    expect(result.uninstall).toBe("");
+    expect(result.configEntriesAfterInstall).toContain("tui.json.bak_latest");
+    expect(result.configEntriesAfterInstall).toContain("cli.json");
   });
 
-  it("leaves the config folder untouched when no V1 config exists", () => {
-    const result = runOpencodeInstall({ seedV2Config: true });
-
-    expect(result.legacyConfigDuringInstall).toBe("absent");
-    expect(result.configEntriesAfterInstall).toMatchInlineSnapshot(`
-      [
-        "cli.json",
-        "opencode.json",
-        "user-note.txt",
-      ]
-    `);
+  it("rejects a v2 launcher after installation", () => {
+    expect(() => runOpencodeInstall({ version: "2.5.1" })).toThrow("OpenCode 1.19.6 verification failed");
   });
 
-  it("routes opencode and op to the canonical v2 binary", () => {
+  it("routes both shell names to the same binary", () => {
     expect(runOpencodeAliases()).toMatchInlineSnapshot(`
       [
-        "v2:--version",
-        "v2:--version",
+        "v1:--version",
+        "v1:--version",
       ]
     `);
   });
 
-  it("migrates the isolated prefix into a backup without touching shared data", async () => {
-    const tempFolder = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-migration-"));
-    const legacyPrefix = path.join(tempFolder, ".local/opencode-2");
-    const canonicalBinary = path.join(tempFolder, ".local/bin/opencode");
-    fs.mkdirSync(legacyPrefix, { recursive: true });
-    fs.mkdirSync(path.dirname(canonicalBinary), { recursive: true });
-    fs.writeFileSync(canonicalBinary, "v2");
-    try {
-      await loadOpencodePreviewCleanupSandbox(tempFolder).doWork();
-      expect(fs.existsSync(legacyPrefix)).toMatchInlineSnapshot(`false`);
-      expect(fs.readdirSync(path.join(tempFolder, ".local/opencode-migrations"))).toHaveLength(1);
-      expect(fs.readFileSync(canonicalBinary, "utf-8")).toMatchInlineSnapshot(`"v2"`);
-    } finally {
-      fs.rmSync(tempFolder, { recursive: true, force: true });
-    }
+  it("configures bounded recovery for explicit transient HTTP errors", () => {
+    const [[name, options]] = getIndexFunction("_buildOpencodeConfig")([]).plugin;
+    expect(name).toBe("opencode-auto-resume@1.2.17");
+    expect(options.maxRetries).toBe(5);
+    expect(options.maxRecoveryRetries).toBe(5);
+    const matches = (message) => options.streamingFailureMessagePatterns.some((pattern) => new RegExp(pattern, "i").test(message));
+    expect(matches("github-copilot API error (499): Client Closed Request")).toBe(true);
+    expect(matches("HTTP 503 Service Unavailable")).toBe(true);
+    expect(matches("status code 429")).toBe(true);
+    expect(matches("request id 499abcd failed")).toBe(false);
+    expect(matches("HTTP 401 Unauthorized")).toBe(false);
   });
 
-  it("allows one nested dispatcher level and grants the general agent subagent access", () => {
+  it("restores v1 nested dispatch and review permissions", () => {
     const config = getIndexFunction("_buildOpencodeConfig")([]);
-
-    expect(config.experimental.subagent_depth).toBe(2);
-    expect(config.agents.general).toEqual({
-      permissions: [{ action: "subagent", resource: "*", effect: "allow" }],
-    });
-  });
-
-  it("keeps review permissions and inherits the active model when nested dispatch is enabled", () => {
-    const config = getIndexFunction("_buildOpencodeConfig")([]);
-
-    expect(config.agents.review.permissions).toEqual([
-      { action: "edit", resource: "*", effect: "deny" },
-      { action: "shell", resource: "*", effect: "allow" },
-    ]);
-    expect(config.agents.review).not.toHaveProperty("model");
-    expect(config.agents).not.toHaveProperty("local");
-  });
-
-  it("keeps CLI-only paste preferences out of the server config", () => {
-    const config = getIndexFunction("_buildOpencodeConfig")([]);
-
-    expect(config.experimental).toEqual({ subagent_depth: 2 });
-  });
-
-  it("leaves Copilot model discovery native and lets review inherit the active model", () => {
-    const config = getIndexFunction("_buildOpencodeConfig")([]);
-
-    expect(config.providers).not.toHaveProperty("github-copilot");
-    expect(config.agents.review).not.toHaveProperty("model");
+    expect(config.subagent_depth).toBe(2);
+    expect(config.agent.general.permission.task).toBe("allow");
+    expect(config.agent.review.permission.edit).toBe("deny");
+    expect(config.agent.review).not.toHaveProperty("model");
+    expect(config.experimental.disable_paste_summary).toBe(false);
   });
 
   it("pulls the requested default models on a 24 GB card", () => {
@@ -306,8 +239,8 @@ describe("OpenCode Ollama metadata", () => {
       },
     ]);
 
-    expect(config.agents.local.model).toMatchInlineSnapshot(`"ol-local/qwen3.8:latest"`);
-    expect(config.providers["ol-local"].models["qwen3.8:latest"]).not.toHaveProperty("limit");
+    expect(config.agent.local.model).toMatchInlineSnapshot(`"ol-local/qwen3.8:latest"`);
+    expect(config.provider["ol-local"].models["qwen3.8:latest"]).not.toHaveProperty("limit");
   });
 
   it("shows the short host name, model, and Ollama address without duplicate labels", () => {
@@ -321,10 +254,10 @@ describe("OpenCode Ollama metadata", () => {
       },
     ]);
 
-    expect(config.providers["ol-my-desktop"].name).toMatchInlineSnapshot(`"ol-my-desktop"`);
-    expect(config.providers["ol-my-desktop"].models["gpt-oss:20b"].name).toMatchInlineSnapshot(`"gpt-oss:20b / 192.168.1.45:11434"`);
-    expect(config.agents.local.model).toMatchInlineSnapshot(`"ol-my-desktop/gpt-oss:20b"`);
-    expect(config.providers["ollama-my-desktop"]).toBeUndefined();
+    expect(config.provider["ol-my-desktop"].name).toMatchInlineSnapshot(`"ol-my-desktop"`);
+    expect(config.provider["ol-my-desktop"].models["gpt-oss:20b"].name).toMatchInlineSnapshot(`"gpt-oss:20b / 192.168.1.45:11434"`);
+    expect(config.agent.local.model).toMatchInlineSnapshot(`"ol-my-desktop/gpt-oss:20b"`);
+    expect(config.provider["ollama-my-desktop"]).toBeUndefined();
   });
 
   it("maps LM Studio providers to the lm- prefix and keeps the /v1 base URL", () => {
@@ -338,9 +271,9 @@ describe("OpenCode Ollama metadata", () => {
       },
     ]);
 
-    const provider = config.providers["lm-my-desktop"];
+    const provider = config.provider["lm-my-desktop"];
     expect(provider.options.baseURL).toMatchInlineSnapshot(`"http://192.0.2.45:1234/v1"`);
     expect(provider.models["qwen/qwen3.8-27b"].name).toMatchInlineSnapshot(`"qwen/qwen3.8-27b / 192.0.2.45:1234"`);
-    expect(config.providers["lm-studio-my-desktop"]).toBeUndefined();
+    expect(config.provider["lm-studio-my-desktop"]).toBeUndefined();
   });
 });

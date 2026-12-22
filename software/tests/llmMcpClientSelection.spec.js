@@ -166,9 +166,9 @@ describe("MCP client selection", () => {
     await getIndexFunction("deploySharedMcpServers")("/mock/mcp.json", {}, "opencode", "pi");
     const result = JSON.parse(fileSystem["/mock/mcp.json"]);
     expect(result.keep).toBe(true);
-    expect(result.mcp.servers).toEqual({
-      "pi-lens-extra": { type: "local", command: ["personal"], disabled: false },
-      captain: { type: "local", command: ["captain"], disabled: false },
+    expect(result.mcp).toEqual({
+      "pi-lens-extra": { type: "local", command: ["personal"], enabled: true },
+      captain: { type: "local", command: ["captain"], enabled: true },
     });
     expect(fileSystem["/mock/mcp.json.bak_original"]).toBe(original);
   });
@@ -218,13 +218,13 @@ describe("MCP client selection", () => {
       },
     });
     await getIndexFunction("deploySharedMcpServers")("/mock/mcp.json", {}, "opencode", "pi");
-    expect(JSON.parse(fileSystem["/mock/mcp.json"]).mcp.servers).toEqual({
-      Playwright: { type: "local", command: ["custom"], disabled: false },
-      "SY-MCP-playwright": { type: "local", command: ["custom"], disabled: false },
-      "sy-MCP-playwright": { type: "local", command: ["custom"], disabled: false },
-      "sy-playwright": { type: "local", command: ["custom"], disabled: false },
-      "playwright-extra": { type: "local", command: ["custom"], disabled: false },
-      "custom-sy-mcp-playwright": { type: "local", command: ["custom"], disabled: false },
+    expect(JSON.parse(fileSystem["/mock/mcp.json"]).mcp).toEqual({
+      Playwright: { type: "local", command: ["custom"], enabled: true },
+      "SY-MCP-playwright": { type: "local", command: ["custom"], enabled: true },
+      "sy-MCP-playwright": { type: "local", command: ["custom"], enabled: true },
+      "sy-playwright": { type: "local", command: ["custom"], enabled: true },
+      "playwright-extra": { type: "local", command: ["custom"], enabled: true },
+      "custom-sy-mcp-playwright": { type: "local", command: ["custom"], enabled: true },
     });
   });
 
@@ -251,10 +251,10 @@ describe("MCP client selection", () => {
       mcp: { PLAYWrite: { command: "old" }, playwrite: { command: "custom" }, captain: { command: "captain" } },
     });
     await getIndexFunction("deploySharedMcpServers")("/mock/mcp.json", {}, "opencode");
-    expect(JSON.parse(fileSystem["/mock/mcp.json"]).mcp.servers).toEqual({
-      playwrite: { type: "local", command: ["custom"], disabled: false },
-      captain: { type: "local", command: ["captain"], disabled: false },
-      "sy-mcp-playwrite": { type: "local", command: ["CaseSensitiveBinary", "MixedCase"], disabled: false },
+    expect(JSON.parse(fileSystem["/mock/mcp.json"]).mcp).toEqual({
+      playwrite: { type: "local", command: ["custom"], enabled: true },
+      captain: { type: "local", command: ["captain"], enabled: true },
+      "sy-mcp-playwrite": { type: "local", command: ["CaseSensitiveBinary", "MixedCase"], enabled: true },
     });
   });
 
