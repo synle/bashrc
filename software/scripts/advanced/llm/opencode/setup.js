@@ -361,10 +361,7 @@ async function _writeOpencodeTuiConfig(configHome = getLLMConfigHome(), isWindow
   } catch {
     throw new Error("OpenCode PR Ledger plugin package manifest is missing or invalid");
   }
-  if (
-    sidebarManifest.name !== "sy-pr-ledger-sidebar" ||
-    sidebarManifest.exports?.["./tui"] !== "./pr-ledger-opencode-plugin.mjs"
-  ) {
+  if (sidebarManifest.name !== "sy-pr-ledger-sidebar" || sidebarManifest.exports?.["./tui"] !== "./pr-ledger-opencode-plugin.mjs") {
     throw new Error("OpenCode PR Ledger plugin package manifest is missing or invalid");
   }
   /** Local package folder resolved by OpenCode v1's TUI plugin loader. */

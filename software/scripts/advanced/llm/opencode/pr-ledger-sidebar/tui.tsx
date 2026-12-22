@@ -57,378 +57,372 @@ export default {
  * @returns {import("solid-js").JSX.Element} Sidebar contents.
  */
 function PrLedgerSidebar({ api, options }) {
-    const [reviewOutput, setReviewOutput] = createSignal([]);
-    const [babysitOutput, setBabysitOutput] = createSignal([]);
-    const [message, setMessage] = createSignal("");
-    const [activitySessions, setActivitySessions] = createSignal([]);
-    const [activityExpanded, setActivityExpanded] = createSignal(false);
-    const [activityShowAll, setActivityShowAll] = createSignal(false);
-    const [ledgerExpanded, setLedgerExpanded] = createSignal(true);
-    const [ledgerScope, setLedgerScope] = createSignal({ pwd: "", registrations: [] });
-    const [reviewExpanded, setReviewExpanded] = createSignal(false);
-    const [reviewShowAll, setReviewShowAll] = createSignal(false);
-    const [babysitExpanded, setBabysitExpanded] = createSignal(false);
-    const [babysitShowAll, setBabysitShowAll] = createSignal(false);
-    const [refreshingPanels, setRefreshingPanels] = createSignal(new Set());
-    let disposed = false;
-    const refreshesInFlight = new Set();
+  const [reviewOutput, setReviewOutput] = createSignal([]);
+  const [babysitOutput, setBabysitOutput] = createSignal([]);
+  const [message, setMessage] = createSignal("");
+  const [activitySessions, setActivitySessions] = createSignal([]);
+  const [activityExpanded, setActivityExpanded] = createSignal(false);
+  const [activityShowAll, setActivityShowAll] = createSignal(false);
+  const [ledgerExpanded, setLedgerExpanded] = createSignal(true);
+  const [ledgerScope, setLedgerScope] = createSignal({ pwd: "", registrations: [] });
+  const [reviewExpanded, setReviewExpanded] = createSignal(false);
+  const [reviewShowAll, setReviewShowAll] = createSignal(false);
+  const [babysitExpanded, setBabysitExpanded] = createSignal(false);
+  const [babysitShowAll, setBabysitShowAll] = createSignal(false);
+  const [refreshingPanels, setRefreshingPanels] = createSignal(new Set());
+  let disposed = false;
+  const refreshesInFlight = new Set();
 
-    /** Resets both PR sections when the active repository scope changes. */
-    function resetPrViews() {
-      setReviewOutput([]);
-      setBabysitOutput([]);
-      setReviewExpanded(false);
-      setReviewShowAll(false);
-      setBabysitExpanded(false);
-      setBabysitShowAll(false);
-    }
+  /** Resets both PR sections when the active repository scope changes. */
+  function resetPrViews() {
+    setReviewOutput([]);
+    setBabysitOutput([]);
+    setReviewExpanded(false);
+    setReviewShowAll(false);
+    setBabysitExpanded(false);
+    setBabysitShowAll(false);
+  }
 
-    /** Tracks panel loading state while allowing independent refreshes to proceed.
-     * @param {string} key Panel or workspace refresh identity.
-     * @param {() => Promise<void>} task Asynchronous panel read.
-     * @returns {Promise<void>} Resolves when the task finishes or an equivalent refresh is already active.
-     */
-    async function refreshPanel(key, task) {
-      if (refreshesInFlight.has(key)) return;
-      refreshesInFlight.add(key);
-      setRefreshingPanels((current) => new Set(current).add(key));
-      try {
-        await task();
-      } finally {
-        refreshesInFlight.delete(key);
-        setRefreshingPanels((current) => {
-          const next = new Set(current);
-          next.delete(key);
-          return next;
-        });
-      }
-    }
-
-    /** Resolves the active workspace, falling back to the process folder when OpenCode has none.
-     * @returns {string} Active workspace path or current process folder.
-     */
-    function currentDirectory() {
-      return api.state.path.directory || process.cwd();
-    }
-
-    /** Refreshes all four panels without replacing their current content while reads run.
-     * @returns {Promise<void>} Resolves after all available panel reads finish.
-     */
-    async function refresh() {
-      await refreshPanel("all", refreshWorkspace);
-    }
-
-    /** Refreshes the current workspace and starts its four independent data reads.
-     * @returns {Promise<void>} Resolves after the four panel reads finish.
-     */
-    async function refreshWorkspace() {
-      const directory = api.state.path.directory;
-      if (!directory) {
-        resetPrViews();
-        setLedgerScope({ pwd: "unavailable", registrations: [] });
-        await refreshPanel("activity", () => refreshActivitySessions(options, process.cwd()));
-        return;
-      }
-      const previousScope = ledgerScope();
-      const retainPrevious = previousScope.pwd === directory;
-      if (!retainPrevious) resetPrViews();
-      setLedgerScope({
-        pwd: directory,
-        registrations: retainPrevious ? previousScope.registrations : [],
+  /** Tracks panel loading state while allowing independent refreshes to proceed.
+   * @param {string} key Panel or workspace refresh identity.
+   * @param {() => Promise<void>} task Asynchronous panel read.
+   * @returns {Promise<void>} Resolves when the task finishes or an equivalent refresh is already active.
+   */
+  async function refreshPanel(key, task) {
+    if (refreshesInFlight.has(key)) return;
+    refreshesInFlight.add(key);
+    setRefreshingPanels((current) => new Set(current).add(key));
+    try {
+      await task();
+    } finally {
+      refreshesInFlight.delete(key);
+      setRefreshingPanels((current) => {
+        const next = new Set(current);
+        next.delete(key);
+        return next;
       });
-      await Promise.all([
-        refreshPanel("activity", () => refreshActivitySessions(options, directory)),
-        refreshPanel("ledger", () => refreshPrLedger(options, directory)),
-        refreshPanel("review", () => refreshPrListing(directory, "review", setReviewOutput)),
-        refreshPanel("babysit", () => refreshPrListing(directory, "babysit", setBabysitOutput)),
-      ]);
     }
+  }
 
-    /** Starts one panel refresh from its local Refresh link.
-     * @param {string} key Panel refresh identity.
-     * @param {(directory: string) => Promise<void>} task Read operation for the active workspace.
-     * @returns {void} Starts the refresh without blocking UI rendering.
-     */
-    function refreshCurrentPanel(key, task) {
-      void refreshPanel(key, () => task(currentDirectory()));
+  /** Resolves the active workspace, falling back to the process folder when OpenCode has none.
+   * @returns {string} Active workspace path or current process folder.
+   */
+  function currentDirectory() {
+    return api.state.path.directory || process.cwd();
+  }
+
+  /** Refreshes all four panels without replacing their current content while reads run.
+   * @returns {Promise<void>} Resolves after all available panel reads finish.
+   */
+  async function refresh() {
+    await refreshPanel("all", refreshWorkspace);
+  }
+
+  /** Refreshes the current workspace and starts its four independent data reads.
+   * @returns {Promise<void>} Resolves after the four panel reads finish.
+   */
+  async function refreshWorkspace() {
+    const directory = api.state.path.directory;
+    if (!directory) {
+      resetPrViews();
+      setLedgerScope({ pwd: "unavailable", registrations: [] });
+      await refreshPanel("activity", () => refreshActivitySessions(options, process.cwd()));
+      return;
     }
-
-    /** Loads and filters repo/path rows by recent open-PR updates.
-     * @param {Object} options Plugin command configuration.
-     * @param {string} directory Active workspace path.
-     * @returns {Promise<void>} Resolves after repository discovery and recency lookup finish.
-     */
-    async function refreshPrLedger(options, directory) {
-      try {
-        const [discovery, recentPrListing] = await Promise.all([
-          readWorkspaceRepoFolders(options, directory),
-          readRecentPrListing(options, directory),
-        ]);
-        if (disposed) return;
-        const recentRepos = getRecentlyUpdatedRepos(recentPrListing);
-        const registrations = discovery.registrations.filter((registration) => recentRepos.has(registration.repo));
-        setLedgerScope({ pwd: directory, registrations });
-      } catch {
-        if (!disposed) process.stderr.write("OpenCode PR Ledger refresh failed\n");
-      }
-    }
-
-    /** Loads one PR workflow listing without clearing the last successful output.
-     * @param {string} directory Active workspace path.
-     * @param {"review"|"babysit"} workflow Sidebar workflow name.
-     * @param {(value: Array<object>) => void} setOutput Setter for that workflow's rows.
-     * @returns {Promise<void>} Resolves after the workflow listing finishes.
-     */
-    async function refreshPrListing(directory, workflow, setOutput) {
-      try {
-        const output = await readPrList(directory, workflow);
-        if (disposed) return;
-        setOutput(output);
-        setMessage("");
-      } catch {
-        if (!disposed) process.stderr.write(`OpenCode ${workflow} PR refresh failed\n`);
-      }
-    }
-
-    /** Loads current activity sessions without making the sidebar a writer. */
-    async function refreshActivitySessions(options, directory) {
-      try {
-        const sessions = await readActivitySessions(options, directory);
-        if (!disposed) setActivitySessions(sessions);
-      } catch {
-        if (!disposed) process.stderr.write("OpenCode PR activity refresh failed\n");
-      }
-    }
-
-    void refresh();
-    const timer = setInterval(() => void refresh(), REFRESH_INTERVAL_MS);
-    onCleanup(() => {
-      disposed = true;
-      clearInterval(timer);
+    const previousScope = ledgerScope();
+    const retainPrevious = previousScope.pwd === directory;
+    if (!retainPrevious) resetPrViews();
+    setLedgerScope({
+      pwd: directory,
+      registrations: retainPrevious ? previousScope.registrations : [],
     });
-    const theme = api.theme.current;
-    const isDark = api.theme.mode() === "dark";
-    const mutedForeground = theme.textMuted;
-    const headerForeground = theme.text;
-    const foreground = theme.text;
-    const linkForeground = isDark ? "#93c5fd" : "#1e3a8a";
-    const branchForeground = isDark ? "#c084fc" : "#7e22ce";
-    /** Theme foregrounds keyed by the shared semantic status-tag tones. */
-    const statusForeground = {
-      error: theme.error,
-      warning: theme.warning,
-      success: theme.success,
-    };
-    const currentReviewOutput = reviewOutput();
-    const currentBabysitOutput = babysitOutput();
-    const currentActivitySessions = activitySessions();
-    const currentMessage = message();
-    const formatActivityTimestamp = (value) => (value ? value.replace("T", " ").replace(".000Z", "Z") : "not scheduled");
-        const currentScope = ledgerScope();
-        const ledgerLabel = `${ledgerExpanded() ? "▼" : "▶"} PR Ledger (${currentScope.registrations.length})`;
-        const renderLedgerSection = () => (
-          <box flexDirection="column">
-            <box flexDirection="row">
-              <box onMouseDown={() => setLedgerExpanded((value) => !value)}>
-                <text fg={headerForeground}>{ledgerLabel}</text>
+    await Promise.all([
+      refreshPanel("activity", () => refreshActivitySessions(options, directory)),
+      refreshPanel("ledger", () => refreshPrLedger(options, directory)),
+      refreshPanel("review", () => refreshPrListing(directory, "review", setReviewOutput)),
+      refreshPanel("babysit", () => refreshPrListing(directory, "babysit", setBabysitOutput)),
+    ]);
+  }
+
+  /** Starts one panel refresh from its local Refresh link.
+   * @param {string} key Panel refresh identity.
+   * @param {(directory: string) => Promise<void>} task Read operation for the active workspace.
+   * @returns {void} Starts the refresh without blocking UI rendering.
+   */
+  function refreshCurrentPanel(key, task) {
+    void refreshPanel(key, () => task(currentDirectory()));
+  }
+
+  /** Loads and filters repo/path rows by recent open-PR updates.
+   * @param {Object} options Plugin command configuration.
+   * @param {string} directory Active workspace path.
+   * @returns {Promise<void>} Resolves after repository discovery and recency lookup finish.
+   */
+  async function refreshPrLedger(options, directory) {
+    try {
+      const [discovery, recentPrListing] = await Promise.all([
+        readWorkspaceRepoFolders(options, directory),
+        readRecentPrListing(options, directory),
+      ]);
+      if (disposed) return;
+      const recentRepos = getRecentlyUpdatedRepos(recentPrListing);
+      const registrations = discovery.registrations.filter((registration) => recentRepos.has(registration.repo));
+      setLedgerScope({ pwd: directory, registrations });
+    } catch {
+      if (!disposed) process.stderr.write("OpenCode PR Ledger refresh failed\n");
+    }
+  }
+
+  /** Loads one PR workflow listing without clearing the last successful output.
+   * @param {string} directory Active workspace path.
+   * @param {"review"|"babysit"} workflow Sidebar workflow name.
+   * @param {(value: Array<object>) => void} setOutput Setter for that workflow's rows.
+   * @returns {Promise<void>} Resolves after the workflow listing finishes.
+   */
+  async function refreshPrListing(directory, workflow, setOutput) {
+    try {
+      const output = await readPrList(directory, workflow);
+      if (disposed) return;
+      setOutput(output);
+      setMessage("");
+    } catch {
+      if (!disposed) process.stderr.write(`OpenCode ${workflow} PR refresh failed\n`);
+    }
+  }
+
+  /** Loads current activity sessions without making the sidebar a writer. */
+  async function refreshActivitySessions(options, directory) {
+    try {
+      const sessions = await readActivitySessions(options, directory);
+      if (!disposed) setActivitySessions(sessions);
+    } catch {
+      if (!disposed) process.stderr.write("OpenCode PR activity refresh failed\n");
+    }
+  }
+
+  void refresh();
+  const timer = setInterval(() => void refresh(), REFRESH_INTERVAL_MS);
+  onCleanup(() => {
+    disposed = true;
+    clearInterval(timer);
+  });
+  const theme = api.theme.current;
+  const isDark = api.theme.mode() === "dark";
+  const mutedForeground = theme.textMuted;
+  const headerForeground = theme.text;
+  const foreground = theme.text;
+  const linkForeground = isDark ? "#93c5fd" : "#1e3a8a";
+  const branchForeground = isDark ? "#c084fc" : "#7e22ce";
+  /** Theme foregrounds keyed by the shared semantic status-tag tones. */
+  const statusForeground = {
+    error: theme.error,
+    warning: theme.warning,
+    success: theme.success,
+  };
+  const currentReviewOutput = reviewOutput();
+  const currentBabysitOutput = babysitOutput();
+  const currentActivitySessions = activitySessions();
+  const currentMessage = message();
+  const formatActivityTimestamp = (value) => (value ? value.replace("T", " ").replace(".000Z", "Z") : "not scheduled");
+  const currentScope = ledgerScope();
+  const ledgerLabel = `${ledgerExpanded() ? "▼" : "▶"} PR Ledger (${currentScope.registrations.length})`;
+  const renderLedgerSection = () => (
+    <box flexDirection="column">
+      <box flexDirection="row">
+        <box onMouseDown={() => setLedgerExpanded((value) => !value)}>
+          <text fg={headerForeground}>{ledgerLabel}</text>
+        </box>
+        <text fg={linkForeground} onMouseDown={() => refreshCurrentPanel("ledger", (directory) => refreshPrLedger(options, directory))}>
+          {refreshingPanels().has("ledger") ? " ♻ Refresh..." : " ♻ Refresh"}
+        </text>
+      </box>
+      {ledgerExpanded() ? (
+        <box flexDirection="column">
+          <For each={currentScope.registrations}>
+            {(registration, index) => (
+              <box flexDirection="row">
+                <text fg={mutedForeground}>{index() + 1}. </text>
+                <text
+                  fg={linkForeground}
+                  onMouseDown={() => openRepositoryPulls(registration.repo, () => setMessage("Could not open repository pull requests"))}
+                >
+                  {trimBeforeSlash(registration.repo, 20)}
+                </text>
+                <text fg={mutedForeground}> </text>
+                <text
+                  fg={linkForeground}
+                  onMouseDown={() => openRepositoryFolder(registration.path, () => setMessage("Could not open repository folder"))}
+                >
+                  Repo Pwd
+                </text>
               </box>
-              <text
-                fg={linkForeground}
-                onMouseDown={() => refreshCurrentPanel("ledger", (directory) => refreshPrLedger(options, directory))}
-              >
-                {refreshingPanels().has("ledger") ? " ♻ Refresh..." : " ♻ Refresh"}
-              </text>
-            </box>
-            {ledgerExpanded() ? (
-              <box flexDirection="column">
-                <For each={currentScope.registrations}>
-                  {(registration, index) => (
-                    <box flexDirection="row">
-                      <text fg={mutedForeground}>{index() + 1}. </text>
-                      <text
-                        fg={linkForeground}
-                        onMouseDown={() =>
-                          openRepositoryPulls(registration.repo, () => setMessage("Could not open repository pull requests"))
-                        }
-                      >
-                        {trimBeforeSlash(registration.repo, 20)}
-                      </text>
-                      <text fg={mutedForeground}> </text>
-                      <text
-                        fg={linkForeground}
-                        onMouseDown={() => openRepositoryFolder(registration.path, () => setMessage("Could not open repository folder"))}
-                      >
-                        Repo Pwd
-                      </text>
-                    </box>
-                  )}
-                </For>
-              </box>
-            ) : null}
+            )}
+          </For>
+        </box>
+      ) : null}
+    </box>
+  );
+  const renderActivitySection = () => {
+    const label = (activityExpanded() ? "▼ " : "▶ ") + "Current PR Activity (" + currentActivitySessions.length + ")";
+    return (
+      <box flexDirection="column">
+        <box flexDirection="row">
+          <box onMouseDown={() => setActivityExpanded((value) => !value)}>
+            <text fg={headerForeground}>{label}</text>
           </box>
-        );
-        const renderActivitySection = () => {
-          const label = (activityExpanded() ? "▼ " : "▶ ") + "Current PR Activity (" + currentActivitySessions.length + ")";
-          return (
-            <box flexDirection="column">
-              <box flexDirection="row">
-                <box onMouseDown={() => setActivityExpanded((value) => !value)}>
-                  <text fg={headerForeground}>{label}</text>
-                </box>
-                <text
-                  fg={linkForeground}
-                  onMouseDown={() => refreshCurrentPanel("activity", (directory) => refreshActivitySessions(options, directory))}
-                >
-                  {refreshingPanels().has("activity") ? " ♻ Refresh..." : " ♻ Refresh"}
-                </text>
-              </box>
-              {activityExpanded() ? (
-                <box flexDirection="column">
-                  <For each={currentActivitySessions}>
-                    {(session) => {
-                      const mode = session.workflow === "review" ? "reviewing" : "babysitting";
-                      const deadlinePassed = Date.parse(session.deadlineAt) <= Date.now();
-                      const state = deadlinePassed ? `${session.status} · deadline passed` : session.status;
-                      const visibleTargets = activityShowAll() ? session.targets : session.targets.slice(0, MAX_VISIBLE_ACTIVITY_TARGETS);
-                      const hasMoreTargets = session.targets.length > MAX_VISIBLE_ACTIVITY_TARGETS;
-                      return (
-                        <box flexDirection="column">
-                          <text fg={headerForeground}>{`- Status: ${mode} · ${state}${session.dryRun ? " · dry-run" : ""}`}</text>
-                          <text fg={foreground}>{`- Pass: ${session.passNumber}`}</text>
-                          <text fg={foreground}>{`- PRs in scope: ${session.targets.length}`}</text>
-                          <text fg={foreground}>{`- First started: ${formatActivityTimestamp(session.startedAt)}`}</text>
-                          <text fg={foreground}>{`- Last update: ${formatActivityTimestamp(session.updatedAt)}`}</text>
-                          <text fg={foreground}>{`- Next poll: ${formatActivityTimestamp(session.nextPollAt)}`}</text>
-                          <text fg={foreground}>{`- Deadline: ${formatActivityTimestamp(session.deadlineAt)}`}</text>
-                          <text fg={foreground}>{`- Reason: ${session.reason || "No blocker reported"}`}</text>
-                          <For each={visibleTargets}>
-                            {(target) => (
-                              <text
-                                fg={linkForeground}
-                                onMouseDown={() => openHostTarget(target.url, "url", () => setMessage("Could not open pull request"))}
-                              >
-                                {"- " + target.repo + " PR " + target.number}
-                              </text>
-                            )}
-                          </For>
-                          {hasMoreTargets ? (
-                            <text fg={linkForeground} onMouseDown={() => setActivityShowAll((value) => !value)}>
-                              {activityShowAll() ? "Show fewer PRs" : "Show all " + session.targets.length + " scoped PRs"}
-                            </text>
-                          ) : null}
-                        </box>
-                      );
-                    }}
-                  </For>
-                </box>
-              ) : null}
-            </box>
-          );
-        };
-        /** Renders one PR workflow panel with structured rows and a local refresh action.
-         * @param {string} title Visible panel title.
-         * @param {Array<object>} listing Parsed PR rows.
-         * @param {boolean} sectionExpanded Whether PR rows are visible.
-         * @param {(value: boolean | ((current: boolean) => boolean)) => void} setSectionExpanded Expanded-state setter.
-         * @param {boolean} showAll Whether to show every PR row.
-         * @param {(value: boolean | ((current: boolean) => boolean)) => void} setShowAll Visibility setter.
-         * @param {"review"|"babysit"} workflow Panel refresh identity.
-         * @param {(value: Array<object>) => void} setOutput Parsed row setter.
-         * @returns {import("solid-js").JSX.Element} Rendered panel.
-         */
-        const renderSection = (title, listing, sectionExpanded, setSectionExpanded, showAll, setShowAll, workflow, setOutput) => {
-          const entries = listing;
-          const hasMore = entries.length > MAX_VISIBLE_PRS;
-          const visibleEntries = showAll ? entries : entries.slice(0, MAX_VISIBLE_PRS);
-          const label = (sectionExpanded ? "▼ " : "▶ ") + title + " (" + entries.length + " PR" + (entries.length === 1 ? "" : "s") + ")";
-          return (
-            <box flexDirection="column">
-              <box flexDirection="row">
-                <box onMouseDown={() => setSectionExpanded((value) => !value)}>
-                  <text fg={headerForeground}>{label}</text>
-                </box>
-                <text
-                  fg={linkForeground}
-                  onMouseDown={() => refreshCurrentPanel(workflow, (directory) => refreshPrListing(directory, workflow, setOutput))}
-                >
-                  {refreshingPanels().has(workflow) ? " ♻ Refresh..." : " ♻ Refresh"}
-                </text>
-              </box>
-              {sectionExpanded ? (
-                <box flexDirection="column">
-                  {visibleEntries.length > 0 ? (
-                    <For each={visibleEntries}>
-                      {(entry) => (
-                        <box flexDirection="column">
-                          <text fg={foreground}>{entry.titleDisplay}</text>
-                          {entry.branchDisplay ? <text fg={branchForeground}>{entry.branchDisplay}</text> : null}
-                          <text
-                            fg={linkForeground}
-                            onMouseDown={() => openHostTarget(entry.url, "url", () => setMessage("Could not open pull request"))}
-                          >
-                            {trimBeforeSlash(entry.linkDisplay)}
-                          </text>
-                          {entry.tags.length > 0 ? (
-                            <text fg={foreground}>
-                              <For each={entry.tags}>
-                                {(tag, index) => (
-                                  <>
-                                    {index() > 0 ? <span fg={foreground}> · </span> : null}
-                                    <span fg={statusForeground[tag.tone] ?? foreground}>{tag.label}</span>
-                                  </>
-                                )}
-                              </For>
-                            </text>
-                          ) : null}
-                          <text fg={mutedForeground}> </text>
-                        </box>
+          <text
+            fg={linkForeground}
+            onMouseDown={() => refreshCurrentPanel("activity", (directory) => refreshActivitySessions(options, directory))}
+          >
+            {refreshingPanels().has("activity") ? " ♻ Refresh..." : " ♻ Refresh"}
+          </text>
+        </box>
+        {activityExpanded() ? (
+          <box flexDirection="column">
+            <For each={currentActivitySessions}>
+              {(session) => {
+                const mode = session.workflow === "review" ? "reviewing" : "babysitting";
+                const deadlinePassed = Date.parse(session.deadlineAt) <= Date.now();
+                const state = deadlinePassed ? `${session.status} · deadline passed` : session.status;
+                const visibleTargets = activityShowAll() ? session.targets : session.targets.slice(0, MAX_VISIBLE_ACTIVITY_TARGETS);
+                const hasMoreTargets = session.targets.length > MAX_VISIBLE_ACTIVITY_TARGETS;
+                return (
+                  <box flexDirection="column">
+                    <text fg={headerForeground}>{`- Status: ${mode} · ${state}${session.dryRun ? " · dry-run" : ""}`}</text>
+                    <text fg={foreground}>{`- Pass: ${session.passNumber}`}</text>
+                    <text fg={foreground}>{`- PRs in scope: ${session.targets.length}`}</text>
+                    <text fg={foreground}>{`- First started: ${formatActivityTimestamp(session.startedAt)}`}</text>
+                    <text fg={foreground}>{`- Last update: ${formatActivityTimestamp(session.updatedAt)}`}</text>
+                    <text fg={foreground}>{`- Next poll: ${formatActivityTimestamp(session.nextPollAt)}`}</text>
+                    <text fg={foreground}>{`- Deadline: ${formatActivityTimestamp(session.deadlineAt)}`}</text>
+                    <text fg={foreground}>{`- Reason: ${session.reason || "No blocker reported"}`}</text>
+                    <For each={visibleTargets}>
+                      {(target) => (
+                        <text
+                          fg={linkForeground}
+                          onMouseDown={() => openHostTarget(target.url, "url", () => setMessage("Could not open pull request"))}
+                        >
+                          {"- " + target.repo + " PR " + target.number}
+                        </text>
                       )}
                     </For>
-                  ) : null}
-                  {hasMore ? (
-                    <text fg={linkForeground} onMouseDown={() => setShowAll((value) => !value)}>
-                      {showAll ? "Show fewer PRs" : "Show all " + entries.length + " PRs"}
-                    </text>
-                  ) : null}
-                </box>
-              ) : null}
-            </box>
-          );
-        };
-        return (
-          <box flexDirection="column">
-            <text fg={linkForeground} onMouseDown={() => void refresh()}>
-              {refreshingPanels().has("all") ? "♻ Refresh PR Ledger..." : "♻ Refresh PR Ledger"}
-            </text>
-            {renderActivitySection()}
-            {renderLedgerSection()}
-            {currentMessage ? <text fg={foreground}>{currentMessage}</text> : null}
-            <box flexDirection="column">
-              {renderSection(
-                "PR Review",
-                currentReviewOutput,
-                reviewExpanded(),
-                setReviewExpanded,
-                reviewShowAll(),
-                setReviewShowAll,
-                "review",
-                setReviewOutput,
-              )}
-              {renderSection(
-                "PR Babysit",
-                currentBabysitOutput,
-                babysitExpanded(),
-                setBabysitExpanded,
-                babysitShowAll(),
-                setBabysitShowAll,
-                "babysit",
-                setBabysitOutput,
-              )}
-            </box>
+                    {hasMoreTargets ? (
+                      <text fg={linkForeground} onMouseDown={() => setActivityShowAll((value) => !value)}>
+                        {activityShowAll() ? "Show fewer PRs" : "Show all " + session.targets.length + " scoped PRs"}
+                      </text>
+                    ) : null}
+                  </box>
+                );
+              }}
+            </For>
           </box>
-        );
+        ) : null}
+      </box>
+    );
+  };
+  /** Renders one PR workflow panel with structured rows and a local refresh action.
+   * @param {string} title Visible panel title.
+   * @param {Array<object>} listing Parsed PR rows.
+   * @param {boolean} sectionExpanded Whether PR rows are visible.
+   * @param {(value: boolean | ((current: boolean) => boolean)) => void} setSectionExpanded Expanded-state setter.
+   * @param {boolean} showAll Whether to show every PR row.
+   * @param {(value: boolean | ((current: boolean) => boolean)) => void} setShowAll Visibility setter.
+   * @param {"review"|"babysit"} workflow Panel refresh identity.
+   * @param {(value: Array<object>) => void} setOutput Parsed row setter.
+   * @returns {import("solid-js").JSX.Element} Rendered panel.
+   */
+  const renderSection = (title, listing, sectionExpanded, setSectionExpanded, showAll, setShowAll, workflow, setOutput) => {
+    const entries = listing;
+    const hasMore = entries.length > MAX_VISIBLE_PRS;
+    const visibleEntries = showAll ? entries : entries.slice(0, MAX_VISIBLE_PRS);
+    const label = (sectionExpanded ? "▼ " : "▶ ") + title + " (" + entries.length + " PR" + (entries.length === 1 ? "" : "s") + ")";
+    return (
+      <box flexDirection="column">
+        <box flexDirection="row">
+          <box onMouseDown={() => setSectionExpanded((value) => !value)}>
+            <text fg={headerForeground}>{label}</text>
+          </box>
+          <text
+            fg={linkForeground}
+            onMouseDown={() => refreshCurrentPanel(workflow, (directory) => refreshPrListing(directory, workflow, setOutput))}
+          >
+            {refreshingPanels().has(workflow) ? " ♻ Refresh..." : " ♻ Refresh"}
+          </text>
+        </box>
+        {sectionExpanded ? (
+          <box flexDirection="column">
+            {visibleEntries.length > 0 ? (
+              <For each={visibleEntries}>
+                {(entry) => (
+                  <box flexDirection="column">
+                    <text fg={foreground}>{entry.titleDisplay}</text>
+                    {entry.branchDisplay ? <text fg={branchForeground}>{entry.branchDisplay}</text> : null}
+                    <text
+                      fg={linkForeground}
+                      onMouseDown={() => openHostTarget(entry.url, "url", () => setMessage("Could not open pull request"))}
+                    >
+                      {trimBeforeSlash(entry.linkDisplay)}
+                    </text>
+                    {entry.tags.length > 0 ? (
+                      <text fg={foreground}>
+                        <For each={entry.tags}>
+                          {(tag, index) => (
+                            <>
+                              {index() > 0 ? <span fg={foreground}> · </span> : null}
+                              <span fg={statusForeground[tag.tone] ?? foreground}>{tag.label}</span>
+                            </>
+                          )}
+                        </For>
+                      </text>
+                    ) : null}
+                    <text fg={mutedForeground}> </text>
+                  </box>
+                )}
+              </For>
+            ) : null}
+            {hasMore ? (
+              <text fg={linkForeground} onMouseDown={() => setShowAll((value) => !value)}>
+                {showAll ? "Show fewer PRs" : "Show all " + entries.length + " PRs"}
+              </text>
+            ) : null}
+          </box>
+        ) : null}
+      </box>
+    );
+  };
+  return (
+    <box flexDirection="column">
+      <text fg={linkForeground} onMouseDown={() => void refresh()}>
+        {refreshingPanels().has("all") ? "♻ Refresh PR Ledger..." : "♻ Refresh PR Ledger"}
+      </text>
+      {renderActivitySection()}
+      {renderLedgerSection()}
+      {currentMessage ? <text fg={foreground}>{currentMessage}</text> : null}
+      <box flexDirection="column">
+        {renderSection(
+          "PR Review",
+          currentReviewOutput,
+          reviewExpanded(),
+          setReviewExpanded,
+          reviewShowAll(),
+          setReviewShowAll,
+          "review",
+          setReviewOutput,
+        )}
+        {renderSection(
+          "PR Babysit",
+          currentBabysitOutput,
+          babysitExpanded(),
+          setBabysitExpanded,
+          babysitShowAll(),
+          setBabysitShowAll,
+          "babysit",
+          setBabysitOutput,
+        )}
+      </box>
+    </box>
+  );
 }
-
 
 /** Resolves distinct repository/path rows from the ledger, local worktrees, and the active Git root.
  * @param {Object} options Plugin command configuration.

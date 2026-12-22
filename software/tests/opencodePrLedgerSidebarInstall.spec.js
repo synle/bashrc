@@ -75,10 +75,7 @@ describe("OpenCode v1 PR Ledger sidebar deployment", () => {
 
     expect(fileSystem[TUI_PATH]).toBe(config);
     expect(fileSystem[`${PLUGIN_FOLDER}/pr-ledger-opencode-plugin.mjs`]).toBe(bundle);
-    expect(JSON.parse(fileSystem[TUI_PATH]).plugin).toEqual([
-      `${HOME}/.config/opencode/sy-ui-preferences.mjs`,
-      PLUGIN_FOLDER,
-    ]);
+    expect(JSON.parse(fileSystem[TUI_PATH]).plugin).toEqual([`${HOME}/.config/opencode/sy-ui-preferences.mjs`, PLUGIN_FOLDER]);
   });
 
   it("fails before writing config when the generated plugin bundle is missing", async () => {
