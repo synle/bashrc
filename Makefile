@@ -482,26 +482,34 @@ nuke:
 	  rm -f /tmp/.bash_syle_ts
 	fi
 	rm -rf \
-	  ~/.nvm \
+	  /tmp/*
+	  ~/.bash_history.tmp.* \
+	  ~/.bash_history_backups* \
 	  ~/.bash_syle_* \
 	  ~/.bash_syle_common \
-	  ~/.local/share/fnm \
-	  ~/.hushlogin \
-	  ~/.syle* \
-	  ~/.fzf \
-	  ~/.fzf.bash \
-	  ~/.powershell_syle \
 	  ~/.bashrc.bak* \
-	  ~/.bash_history_backups* \
-	  ~/.bash_history.tmp.* \
+	  ~/.deno \
+	  ~/.fzf \
+	  ~/.fzf-tab-completion \
+	  ~/.fzf.bash \
 	  ~/.gitconfig.bak_* \
 	  ~/.gitignore_global.bak_* \
+	  ~/.hushlogin \
 	  ~/.inputrc.bak_* \
-	  ~/.vimrc.bak_* \
-	  ~/.deno \
-	  ~/.fzf-tab-completion \
 	  ~/.local/bin/synle-bashrc-mcp-localhost-service-gateway \
 	  ~/.local/lib/node_modules/synle-bashrc-mcp-localhost-service-gateway \
+	  ~/.local/share/fnm \
+	  ~/.nvm \
+	  ~/.powershell_syle \
+	  ~/.syle* \
+	  ~/.vimrc.bak_* \
+	  ~/.claude/keybindings.json \
+	  ~/.config/opencode/cli.json \
+	  ~/.config/opencode/tui.json \
+	  ~/.gemini/keybindings.json \
+	  ~/.gemini/settings.json \
+	  ~/.pi/agent/keybindings.json \
+	  ~/.pi/agent/settings.json \
 	  "$$LLM_ROOT_FOLDER/mcp/synle-bashrc-mcp-localhost-service-gateway" \
 	  "$$LLM_ROOT_FOLDER/agents" \
 	  "$$LLM_ROOT_FOLDER/hooks" \
@@ -510,7 +518,7 @@ nuke:
 	  "$$LLM_ROOT_FOLDER/upstream" \
 	  && printf '%s\n' 'Done cleaning up folders'
 	# Keep other MCP packages; remove the parent only when empty.
-	rmdir "$$LLM_ROOT_FOLDER/mcp" 2> /dev/null || true
+	rm -rf "$$LLM_ROOT_FOLDER/mcp" 2> /dev/null || true
 	# ~/.bash_syle_* above also sweeps the legacy pre-_extra locations
 	# ~/.bash_syle_paths.* and ~/.bash_syle_recent_files.* left by the one-time
 	# migration to $SY_ROOT_FOLDER. The live copies live under ~/_extra and are spared.
