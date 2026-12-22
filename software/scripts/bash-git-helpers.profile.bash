@@ -2185,6 +2185,66 @@ function pr_list_other_need_attention() {
   _pr_list_run "pr_list_other_need_attention" 0 0 "$@"
 }
 
+# pr_refresh_pending: refresh pending review or babysit PRs through one dispatcher.
+# Args: optional mode, known project context, explicit repo list, or pwd fallback.
+# Returns dispatcher status. Never performs a global PR search.
+function pr_refresh_pending() {
+  local mode= scope= parallel= action= launcher=sy_llm_run_interactive__pr-refresh-pending
+  local mode_seen=0 scope_seen=0 parallel_seen=0 action_seen=0
+  local -a forwarded=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+    --help|-h)
+      printf '%s\n' 'pr_refresh_pending: refresh, retry, or poll pending PRs in a scoped repo set.'
+      printf '%s\n' 'Usage: pr_refresh_pending [mode=babysit|review] [scope=<context-file|repo-list|pwd>] [refresh|retry|poll]'
+      printf '%s\n' 'Unknown scope falls back to Git repos under the current directory; it never searches globally.'
+      return 0
+      ;;
+    mode=*)
+      ((mode_seen == 0)) || { printf '%s\n' 'mode may be specified once.' >&2; return 2; }
+      mode_seen=1
+      mode="${1#mode=}"
+      case "$mode" in babysit|review) ;; *) printf '%s\n' 'mode must be babysit or review.' >&2; return 2 ;; esac
+      shift
+      ;;
+    scope=*)
+      ((scope_seen == 0)) || { printf '%s\n' 'scope may be specified once.' >&2; return 2; }
+      scope_seen=1
+      scope="${1#scope=}"
+      [ -n "$scope" ] || { printf '%s\n' 'scope must not be empty.' >&2; return 2; }
+      shift
+      ;;
+    parallel=*)
+      ((parallel_seen == 0)) || { printf '%s\n' 'parallel may be specified once.' >&2; return 2; }
+      parallel_seen=1
+      parallel="${1#parallel=}"
+      case "$parallel" in on|off) ;; *) printf '%s\n' 'parallel must be on or off.' >&2; return 2 ;; esac
+      shift
+      ;;
+    refresh|retry|poll)
+      ((action_seen == 0)) || { printf '%s\n' 'Use only one of refresh, retry, or poll.' >&2; return 2; }
+      action_seen=1
+      action="$1"
+      shift
+      ;;
+    *)
+      forwarded+=("$1")
+      shift
+      ;;
+    esac
+  done
+
+  [ -z "$mode" ] || forwarded+=("mode=$mode")
+  [ -z "$scope" ] || forwarded+=("scope=$scope")
+  [ -z "$parallel" ] || forwarded+=("parallel=$parallel")
+  [ -z "$action" ] || forwarded+=("$action")
+  if ! declare -F "$launcher" >/dev/null; then
+    printf 'Required launcher is unavailable: %s\n' "$launcher" >&2
+    return 1
+  fi
+  "$launcher" opencode "${forwarded[@]}"
+}
+
 ## the bare name is the one you reach for most: everything of mine that is open
 alias pr_list='pr_list_my_open'
 

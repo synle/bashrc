@@ -1,4 +1,4 @@
-[Sy] List open pull requests across repos, grouped by readiness. Defaults to `short` format (just full links).
+[Sy] Pull open pull requests into the foreground across scoped repos, grouped by readiness. Defaults to `short` format (just full links).
 
 ## Inputs
 

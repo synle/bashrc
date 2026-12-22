@@ -295,7 +295,7 @@ Do not invoke MCP rebuild or mutation tools merely to test connectivity.
 
 ### Explicit pull request work
 
-Use `sy-pr-babysit` for owned PRs and `sy-pr-review` for other authors' PRs. Both rank explicit lists once and keep the parent in the foreground. `parallel=on|off` controls per-PR subagent dispatch and defaults to `on`; `parallel=off` processes targets sequentially. Parallel dispatch uses one worker per eligible PR, within the harness concurrency limit.
+Use `sy-pr-babysit` for owned PRs and `sy-pr-review` for other authors' PRs. Both bring selected PRs into the foreground and rank explicit lists once. `parallel=on|off` controls per-PR subagent dispatch and defaults to `on`; `parallel=off` processes targets sequentially. Parallel dispatch uses one worker per eligible PR, within the harness concurrency limit.
 
 `sy-pr-list-pending` accepts `mode=babysit|review`, defaulting to `babysit`, and supports explicit project or repository scope. Without a known scope, it searches Git repositories under PWD only; it never searches globally. Invoke `sy-pr-refresh-pending` for `refresh`, `retry`, or `poll` requests. It compares current-head fingerprints and routes new, changed, or eligible incomplete PRs to `sy-pr-review` or `sy-pr-babysit`. It reuses only workers with verified PR identity, mode, fingerprint, and live host state. It does not schedule another pass or create a separate worker ledger.
 

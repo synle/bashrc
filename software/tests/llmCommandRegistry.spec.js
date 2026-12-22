@@ -150,7 +150,6 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
         "sy-list-prs",
         "sy-list-prs-pending",
         "sy-review-pr",
-        "sy-pr-pending-list-refresh",
         "sy-pr-list-pending-refresh-and-start-over",
       ]),
     );
@@ -161,17 +160,39 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
     const refresh = fs.readFileSync(sourcePath("refresh-pending"), "utf-8");
 
     expect(pending).toContain("mode=babysit|review");
-    expect(pending).toContain("default is `babysit`");
+    expect(pending).toContain("default mode is `babysit`");
     expect(pending).toContain("clusters pending reviewable scope=other");
-    expect(refresh).toContain("one refresh pass");
+    expect(refresh).toContain("runs one pass");
     expect(refresh).toContain("parallel=off");
-    expect(refresh).toContain("never do a global search");
-    expect(refresh).toContain("under PWD");
+    expect(refresh).toContain("Never fall back to a global GitHub search");
+    expect(refresh).toContain("at or below the current working directory");
     expect(refresh).toContain("current fingerprint");
     expect(refresh).toContain("retry");
     expect(refresh).toContain("poll");
     expect(refresh).toContain("sy-pr-review");
     expect(refresh).toContain("sy-pr-babysit");
+  });
+
+  it("routes refresh requests through known project scopes before PWD fallback", () => {
+    const instructionsPath = path.join(ROOT, "software/scripts/advanced/llm/_common/v_current/instructions-pr-workflow.md");
+    const instructions = fs.readFileSync(instructionsPath, "utf-8");
+    const prompt = fs.readFileSync(path.join(ROOT, "software/scripts/advanced/llm/llm.md"), "utf-8");
+
+    expect(instructions).toContain("For `refresh`, `retry`, or `poll` requests, use `sy-pr-refresh-pending`");
+    expect(instructions).toContain("never search globally as a fallback");
+    expect(prompt).toContain("Without a known scope, it searches Git repositories under PWD only");
+    expect(prompt).toContain("routes new, changed, or eligible incomplete PRs");
+  });
+
+  it("keeps a repository bootstrap wrapper on the shared refresh dispatcher", () => {
+    const helperPath = path.join(ROOT, "software/scripts/bash-git-helpers.profile.bash");
+    const helper = fs.readFileSync(helperPath, "utf-8");
+
+    expect(helper).toContain("function pr_refresh_pending()");
+    expect(helper).toContain("launcher=sy_llm_run_interactive__pr-refresh-pending");
+    expect(helper).toContain("Unknown scope falls back to Git repos under the current directory");
+    expect(helper).toContain("Never performs a global PR search.");
+    expect(helper).toContain("parallel_seen=0 action_seen=0");
   });
 
   it("routes both PR workflows through the shared reconciliation pass", () => {

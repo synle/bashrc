@@ -236,6 +236,38 @@ function runWrapper(command) {
   }
 }
 
+function runRefreshWrapper(args) {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "list-prs-refresh-wrap-"));
+  try {
+    const bin = path.join(work, "bin");
+    fs.mkdirSync(bin);
+    const log = path.join(work, "refresh.log");
+    fs.writeFileSync(log, "");
+    const launcher = `function sy_llm_run_interactive__pr-refresh-pending() { printf '%s\\n' "$*" >> ${JSON.stringify(log)}; }`;
+    const script = [
+      "shopt -s expand_aliases",
+      IS_HELP_ARG,
+      IS_TRUTHY,
+      `source ${JSON.stringify(GIT_HELPERS_PROFILE)}`,
+      launcher,
+      `pr_refresh_pending ${args}`,
+    ].join("\n");
+    let status = 0;
+    let stdout = "";
+    let stderr = "";
+    try {
+      stdout = execFileSync(BASH, ["-c", script], { encoding: "utf-8", cwd: work, stdio: ["ignore", "pipe", "pipe"] });
+    } catch (error) {
+      status = error.status ?? 1;
+      stdout = error.stdout || "";
+      stderr = error.stderr || "";
+    }
+    return { status, stdout, stderr, launched: fs.readFileSync(log, "utf-8").trim() };
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+}
+
 describe("list_prs \u2014 output shape", () => {
   it("emits the full documented JSON contract per row", () => {
     const row = rowFor(AWAITING_REVIEW);
@@ -331,6 +363,28 @@ describe("list_prs \u2014 output shape", () => {
 
     expect(regular).not.toHaveProperty("headSha");
     expect(activity.headSha).toBe("0123456789abcdef0123456789abcdef01234567");
+  });
+
+  it("routes scoped refresh controls to the shared interactive dispatcher", () => {
+    const result = runRefreshWrapper("mode=review scope=acme/api parallel=off retry");
+
+    expect(result.status).toBe(0);
+    expect(result.launched).toBe("opencode mode=review scope=acme/api parallel=off retry");
+  });
+
+  it("rejects duplicate refresh controls before dispatch", () => {
+    const result = runRefreshWrapper("mode=review mode=babysit");
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("mode may be specified once");
+    expect(result.launched).toBe("");
+  });
+
+  it("routes explicit refresh PR targets to the dispatcher without discovering others", () => {
+    const result = runRefreshWrapper("https://github.com/acme/api/pull/42 mode=review");
+
+    expect(result.status).toBe(0);
+    expect(result.launched).toBe("opencode https://github.com/acme/api/pull/42 mode=review");
   });
 
   it("keeps activity enrichment opt-in", () => {

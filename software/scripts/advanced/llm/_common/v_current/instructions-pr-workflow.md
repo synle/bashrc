@@ -108,7 +108,7 @@ A caller may provide explicit PR references, a `condition=<text>` filter, and a 
 
 For scoped review discovery, follow the applicable **Scoped PR discovery** rule from the user's work instructions or the selected context's reference to that rule. Otherwise, use `pr_list_other_open --json <owner>/<repo>...` from `sy-pr-list`. For scoped babysitting discovery, use `pr_list_my_open --json <owner>/<repo>...` from `sy-pr-list`.
 
-For `refresh`, `retry`, or `poll` requests, use `sy-pr-refresh-pending`. Preserve explicit PR targets and known project scope. If scope is unknown, scan Git repositories under PWD only; never search globally as a fallback. The refresh skill owns fingerprint comparison and routes eligible targets to `sy-pr-review` or `sy-pr-babysit`.
+For `refresh`, `retry`, or `poll` requests, use `sy-pr-refresh-pending`. Preserve explicit PR targets and known project scope. If scope is unknown, scan Git repositories under PWD only; never search globally as a fallback. The refresh skill owns fingerprint comparison and routes eligible targets to `sy-pr-review` or `sy-pr-babysit`. The repo shell wrapper `pr_refresh_pending` uses the same skill.
 
 Rank the fixed target set once and announce the order with reasons. For babysitting, prioritize verified local pending work, actionable human feedback, completed CI failures or conflicts, other actionable work, then waiting-only PRs. For reviewing, prioritize direct review requests, first reviews, changed repeat reviews, then unchanged repeats. Break ties by newest meaningful activity across commits, comments, reviews, and CI. If evidence is incomplete, report the fallback to PR update time. Revalidate each PR before acting.
 

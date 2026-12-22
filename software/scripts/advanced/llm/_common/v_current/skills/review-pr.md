@@ -1,4 +1,4 @@
-[Sy] Review other authors' pull requests through the shared PR watch loop. Review the current head even when approval is blocked. Post only material changes.
+[Sy] Bring an explicitly selected PR to the foreground and review other authors' changes through the shared PR watch loop. Review the current head even when approval is blocked. Post only material changes.
 
 Argument: `$ARGUMENTS` accepts optional PR references, `scope=<context-file>`, `parallel=on|off`, and `max-hours=<N>`. A trailing `condition=<text>` is supported under **Explicit PR lists**. Parallel mode defaults to `on`. Parse controls before references. Reject empty, duplicate, or invalid values before PR mutations. Follow **Explicit PR lists** for each combination. Keep the parent in the foreground. Preserve dry-run aliases and approval rules.
 

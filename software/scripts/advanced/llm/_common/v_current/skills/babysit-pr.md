@@ -1,4 +1,4 @@
-[Sy] Repair and monitor explicitly selected PRs you authored through the shared PR watch loop.
+[Sy] Bring an explicitly selected owned PR to the foreground and repair it through the shared PR watch loop.
 
 ## Scope and deadline
 

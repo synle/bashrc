@@ -1,4 +1,4 @@
-[Sy] List pending pull requests for babysitting or review, grouped by feature and numbered `pr1`, `pr2`, …; exclude fully clear PRs and placeholder drafts.
+[Sy] Pull pending pull requests into the foreground for babysitting or review, grouped by feature and numbered `pr1`, `pr2`, ….
 
 Arguments: optional `mode=babysit|review` and `scope=<context-file|repo-list|pwd>`; default mode is `babysit`. Use a recognized project inventory when present; otherwise scope to Git repositories at or below PWD. Never do a global search. Reject duplicate or invalid values before listing. Format is always `clusters`. Babysit lists current-user PRs; review lists other authors' PRs.
 
@@ -6,11 +6,11 @@ Arguments: optional `mode=babysit|review` and `scope=<context-file|repo-list|pwd
 
 ## Steps
 
-1. Resolve scope first. For `mode=babysit`, use `sy-pr-list` with `clusters pending` plus the resolved scope. For `mode=review`, use `sy-pr-list` with `clusters pending reviewable scope=other` and the same repo scope. Project inventories take precedence over PWD fallback.
+1. Resolve scope first. For `scope=<context-file>`, read its repository inventory and pass every repository to `sy-pr-list`. For `scope=<repo-list>`, parse comma-separated `owner/repo` entries and pass each explicitly. Otherwise use `pwd`; never run globally. Babysit uses `clusters pending`; review uses `clusters pending reviewable scope=other`. Project inventories take precedence over PWD fallback.
 
 2. Keep `READY TO MERGE (with comments)` because unresolved threads still need attention. Apply filters before clustering, so cluster rank and repo lists describe only work that remains.
 
-3. Persist ranked candidates before printing. Use the current GitHub results from `sy-pr-list` for eligibility and status; existing ledger rows and snapshots are historical hints only.
+3. Before printing, query existing runs for each candidate URL and workflow. Reuse an active `pr<N>` ranked run instead of starting another. Use current GitHub results for eligibility; ledger rows and snapshots are historical hints only.
    - For each PR line, call `pr_ledger start --workflow <review|babysit> --pr-url <URL> --title <title> --author <author> --pr-state OPEN --status ranked --rank <rank> --rank-reason <status> --description <description>`. The PR URL supplies the repository identity.
    - Capture the returned JSON `runId` for later updates. If any ledger write fails, report the failed URL and do not claim the inventory was saved.
    - Use the `pr<N>` handle only as rank. Never store it as PR identity.
