@@ -44,7 +44,7 @@ describe("Pi Ollama provider refresh", () => {
     `);
   });
 
-  it("migrates managed names and model headers to overrides without replacing native metadata", async () => {
+  it("removes Pi-generated display names while preserving headers and user metadata", async () => {
     mockFsExistence[PI_MODELS_PATH] = true;
     fileSystem[PI_MODELS_PATH] = JSON.stringify({
       providers: {
@@ -54,6 +54,11 @@ describe("Pi Ollama provider refresh", () => {
             { id: "gpt-6.1-sol", name: "GitHub Copilot / gpt-6.1-sol" },
             { id: "claude-opus-4.8", name: "GitHub Copilot / claude-opus-4.8", headers: { "anthropic-beta": "test-beta" } },
           ],
+          modelOverrides: {
+            "gpt-6-luna": { name: "GitHub Copilot / gpt-6-luna", contextWindow: 1048576 },
+            "gpt-6-astra": { name: "GitHub Copilot / gpt-6-astra" },
+            "gpt-5.6-sol": { name: "My custom label" },
+          },
         },
       },
     });
@@ -72,10 +77,12 @@ describe("Pi Ollama provider refresh", () => {
             "headers": {
               "anthropic-beta": "test-beta",
             },
-            "name": "GitHub Copilot / claude-opus-4.8",
           },
-          "gpt-6.1-sol": {
-            "name": "GitHub Copilot / gpt-6.1-sol",
+          "gpt-5.6-sol": {
+            "name": "My custom label",
+          },
+          "gpt-6-luna": {
+            "contextWindow": 1048576,
           },
         },
       }
@@ -84,6 +91,22 @@ describe("Pi Ollama provider refresh", () => {
     const firstRun = fileSystem[PI_MODELS_PATH];
     await getIndexFunction("_doPiModelsWork")([]);
     expect(fileSystem[PI_MODELS_PATH]).toBe(firstRun);
+  });
+
+  it("removes modelOverrides when they contain only Pi-generated display names", async () => {
+    mockFsExistence[PI_MODELS_PATH] = true;
+    fileSystem[PI_MODELS_PATH] = JSON.stringify({
+      providers: {
+        "github-copilot": {
+          modelOverrides: { "gpt-6.2-sol": { name: "GitHub Copilot / gpt-6.2-sol" } },
+        },
+      },
+    });
+
+    await getIndexFunction("_doPiModelsWork")([]);
+
+    const copilot = JSON.parse(fileSystem[PI_MODELS_PATH]).providers["github-copilot"];
+    expect(copilot).not.toHaveProperty("modelOverrides");
   });
 
   it("preserves custom definitions and explicit overrides when migrating legacy entries", async () => {
@@ -140,7 +163,7 @@ describe("Pi Ollama provider refresh", () => {
     `);
   });
 
-  it("generates registry names and fast headers as overrides while retaining user model headers", async () => {
+  it("generates fast headers without overriding Pi model names", async () => {
     const registry = getIndexConstant("LLM_COPILOT_MODEL_EXTENSIONS");
     setSandboxGlobal("LLM_COPILOT_MODEL_EXTENSIONS", {
       "catalog-model": {},
@@ -163,16 +186,12 @@ describe("Pi Ollama provider refresh", () => {
             "Editor-Version": "vscode/1.107.0",
           },
           "modelOverrides": {
-            "catalog-model": {
-              "name": "GitHub Copilot / catalog-model",
-            },
             "fast-model": {
               "contextWindow": 500000,
               "headers": {
                 "X-Fast": "enabled",
                 "X-User": "kept",
               },
-              "name": "GitHub Copilot / fast-model",
             },
           },
         }

@@ -114,21 +114,14 @@ const PI_LOCAL_LLM_COMPAT = {
 };
 
 /**
- * Builds display-name and header overrides without replacing Pi's native model capabilities.
- * Use modelOverrides, not full models entries: renaming through models replaces native metadata
- * and resets omitted context windows to defaults (reported regression: 100k instead of 1.1 million tokens).
- * Override only names and required headers; let Pi retain its catalog's context and output limits.
- * @returns {Record<string, {name: string, headers?: Record<string, string>}>} Overrides keyed by model ID; no IO.
+ * Builds required fast-model header overrides without replacing Pi's native model names or capabilities.
+ * @returns {Record<string, {headers: Record<string, string>}>} Overrides keyed by model ID; no IO.
  */
 function _getPiCopilotModelOverrides() {
   return Object.fromEntries(
-    Object.entries(LLM_COPILOT_MODEL_EXTENSIONS).map(([id, config]) => [
-      id,
-      {
-        name: `GitHub Copilot / ${id}`,
-        ...(config.fast ? { headers: config.fast.headers } : {}),
-      },
-    ]),
+    Object.entries(LLM_COPILOT_MODEL_EXTENSIONS)
+      .filter(([, config]) => config.fast)
+      .map(([id, config]) => [id, { headers: config.fast.headers }]),
   );
 }
 
@@ -298,7 +291,7 @@ async function _doPiKeybindingsWork(agentDir) {
 }
 
 /**
- * Replaces discovered local LLM providers and migrates managed Copilot names and headers to modelOverrides.
+ * Replaces discovered local LLM providers and migrates legacy Copilot headers without overriding Pi model names.
  * Preserves custom definitions, explicit overrides, and provider headers without replacing native model capabilities.
  * Always writes the Copilot header configuration, even when no local LLM host is reachable.
  * @param {string} agentDir - Target pi agent folder.
@@ -315,7 +308,7 @@ async function _doPiModelsWork(agentDir, providerInputs) {
 
   /** @type {Record<string, any>} Providers discovered this run. */
   const discovered = _buildPiLocalLlmProviders(providerInputs);
-  /** @type {Record<string, any>} Managed display names and model headers. */
+  /** @type {Record<string, any>} Required headers for verified fast models. */
   const copilotOverrides = _getPiCopilotModelOverrides();
 
   log(">> pi Models:", targetPath);
@@ -336,8 +329,14 @@ async function _doPiModelsWork(agentDir, providerInputs) {
   };
   /** @type {Record<string, any>} Copilot configuration retaining unrelated user settings. */
   const copilot = discovered[LLM_COPILOT_PROVIDER_ID];
-  /** @type {Record<string, any>} Existing explicit overrides take precedence over legacy entries. */
+  /** @type {Record<string, any>} Existing explicit overrides after generated names are removed. */
   const modelOverrides = { ...copilot.modelOverrides };
+  for (const [id, override] of Object.entries(modelOverrides)) {
+    if (override?.name !== `GitHub Copilot / ${id}`) continue;
+    const { name: _managedName, ...remaining } = override;
+    if (Object.keys(remaining).length === 0) delete modelOverrides[id];
+    else modelOverrides[id] = remaining;
+  }
 
   // Only migrate our former name/header-only entries; explicit custom model capabilities remain untouched.
   if (Array.isArray(copilot.models)) {
@@ -345,11 +344,10 @@ async function _doPiModelsWork(agentDir, providerInputs) {
       if (model.name !== `GitHub Copilot / ${model.id}` || !Object.keys(model).every((key) => ["id", "name", "headers"].includes(key)))
         return true;
       const previous = modelOverrides[model.id];
-      modelOverrides[model.id] = {
-        name: model.name,
-        ...previous,
-        ...(model.headers || previous?.headers ? { headers: { ...model.headers, ...previous?.headers } } : {}),
-      };
+      const migrated = { ...previous };
+      if (model.headers || previous?.headers) migrated.headers = { ...model.headers, ...previous?.headers };
+      if (Object.keys(migrated).length > 0) modelOverrides[model.id] = migrated;
+      else delete modelOverrides[model.id];
       return false;
     });
     if (copilot.models.length === 0) delete copilot.models;
@@ -363,6 +361,7 @@ async function _doPiModelsWork(agentDir, providerInputs) {
     };
   }
   if (Object.keys(modelOverrides).length > 0) copilot.modelOverrides = modelOverrides;
+  else delete copilot.modelOverrides;
 
   // `ollama-*` is reserved for providers generated from ip-address.config. Rebuild
   // that namespace from current discovery so removed models and unavailable hosts

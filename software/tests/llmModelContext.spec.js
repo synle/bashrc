@@ -125,12 +125,34 @@ describe("Other clients retain native or user-owned context metadata", () => {
     `);
   });
 
-  it("leaves Copilot model selection unchanged through settings writes", async () => {
+  it("seeds captured Copilot preferences without changing user model selection", async () => {
     fileSystem["/mock/home/.copilot/settings.json"] = JSON.stringify({ model: "user-model" });
 
     await getIndexFunction("_doCopilotSettingsWork")("/mock/home/.copilot");
 
-    expect(JSON.parse(fileSystem["/mock/home/.copilot/settings.json"]).model).toMatchInlineSnapshot(`"user-model"`);
+    const settings = JSON.parse(fileSystem["/mock/home/.copilot/settings.json"]);
+    expect(settings.model).toBe("user-model");
+    expect({
+      notifications: settings.notifications,
+      screenReader: settings.screenReader,
+      telemetry: settings.telemetry,
+    }).toMatchInlineSnapshot(`
+      {
+        "notifications": false,
+        "screenReader": false,
+        "telemetry": {
+          "capture": {
+            "identity": false,
+            "policyDetail": false,
+            "prompts": false,
+            "responses": false,
+            "toolArguments": false,
+            "toolOutput": false,
+          },
+          "captureContent": false,
+        },
+      }
+    `);
     expect(getIndexConstant("COPILOT_MANAGED_SETTINGS")).not.toHaveProperty("model");
     expect(getIndexConstant("GEMINI_MANAGED_SETTINGS")).not.toHaveProperty("model");
   });

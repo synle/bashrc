@@ -295,13 +295,21 @@ const COPILOT_MANAGED_SETTINGS = {
   // (`--reset-author`) targets only the author header, not the trailer.
   // tradeoff: none — exception explicitly carved out in rule §2. risk: none.
   includeCoAuthoredBy: true,
-  // Desktop notification when the agent needs attention or finishes a long run.
-  // Upstream default is OFF (the bundled app.js gates it on `notifications === true`),
-  // and `beep: false` above kills the only other cue — so without this a long
-  // `effortLevel: "xhigh"` run finishes silently in a background tab. Restores
-  // parity with opencode's `attention.notifications: true` (opencode/setup.js).
-  // tradeoff: an OS notification per attention event. risk: none.
-  notifications: true,
+  // Match the captured deployed preference; disable desktop attention notifications.
+  notifications: false,
+  screenReader: false,
+  // Match the deployed preference; disable content and event-field capture.
+  telemetry: {
+    capture: {
+      identity: false,
+      policyDetail: false,
+      prompts: false,
+      responses: false,
+      toolArguments: false,
+      toolOutput: false,
+    },
+    captureContent: false,
+  },
   // Print per-tool wall-clock durations in the transcript. Real key (read as
   // `showToolDurations !== false` in the bundle, so upstream default is already
   // on) — pinned for explicit intent, and it is what makes a slow shell command
