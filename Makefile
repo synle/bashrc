@@ -471,7 +471,7 @@ clean_include:
 clean_artifacts:
 	rm -rf ./dist ./software/types/* ./.build/*
 
-# Remove bashrc config, shared LLM instructions/skills, and repo-generated artifacts
+# Remove bashrc config, shared LLM deployments, and repo-generated artifacts
 nuke:
 	$(_BUILD_ENV)
 	: "$${LLM_ROOT_FOLDER:?LLM_ROOT_FOLDER is not configured}"
@@ -503,9 +503,14 @@ nuke:
 	  ~/.local/bin/synle-bashrc-mcp-localhost-service-gateway \
 	  ~/.local/lib/node_modules/synle-bashrc-mcp-localhost-service-gateway \
 	  "$$LLM_ROOT_FOLDER/mcp/synle-bashrc-mcp-localhost-service-gateway" \
+	  "$$LLM_ROOT_FOLDER/agents" \
+	  "$$LLM_ROOT_FOLDER/hooks" \
 	  "$$LLM_ROOT_FOLDER/instructions" \
 	  "$$LLM_ROOT_FOLDER/skills" \
+	  "$$LLM_ROOT_FOLDER/upstream" \
 	  && printf '%s\n' 'Done cleaning up folders'
+	# Keep other MCP packages; remove the parent only when empty.
+	rmdir "$$LLM_ROOT_FOLDER/mcp" 2> /dev/null || true
 	# ~/.bash_syle_* above also sweeps the legacy pre-_extra locations
 	# ~/.bash_syle_paths.* and ~/.bash_syle_recent_files.* left by the one-time
 	# migration to $SY_ROOT_FOLDER. The live copies live under ~/_extra and are spared.
@@ -513,8 +518,8 @@ nuke:
 	# .inputrc, …) are left in place: backupConfigFile() already drops a redundant
 	# .bak_latest on each run, and the .bak_original is the pristine pre-setup
 	# snapshot worth keeping for a restore.
-	# ~/_extra is not nuked wholesale: it is the personal root (SY_ROOT_FOLDER), and
-	# ai_llm/plans holds authored files. Only the gateway package is removed explicitly.
+	# ~/_extra is not nuked wholesale: it is the personal root (SY_ROOT_FOLDER).
+	# Preserve authored plans and PR state under the shared LLM root.
 	# Wipe every pulled Ollama model (the multi-GB blobs) via the recipe documented in
 	# llm-common.js; ollama.exe covers WSL, where models live on the Windows host.
 	# The binary itself stays. No daemon / no binary → nothing to remove.

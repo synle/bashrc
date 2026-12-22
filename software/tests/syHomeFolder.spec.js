@@ -139,5 +139,19 @@ describe("SY_ROOT_FOLDER", () => {
       .join("\n");
 
     expect(commands).not.toMatch(/~\/_extra/);
+
+    const recursiveLlmTargets = [...commands.matchAll(/^\s+"\$\$LLM_ROOT_FOLDER\/([^"]+)" \\/gm)].map((match) => match[1]).sort();
+    expect(recursiveLlmTargets).toMatchInlineSnapshot(`
+      [
+        "agents",
+        "hooks",
+        "instructions",
+        "mcp/synle-bashrc-mcp-localhost-service-gateway",
+        "skills",
+        "upstream",
+      ]
+    `);
+    expect(commands).toContain('rmdir "$$LLM_ROOT_FOLDER/mcp"');
+    expect(commands).not.toMatch(/"\$\$LLM_ROOT_FOLDER\/?"/);
   });
 });
