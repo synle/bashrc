@@ -121,7 +121,7 @@ If a reference is ambiguous — a shared detection rule, a guard another OS also
 Before declaring success, confirm and report:
 
 - the reference search from Step 1 re-run and now empty for `is_os_<name>`
-- `make format && make precommit` run, with its result quoted, not paraphrased; run `make validate` only when explicitly requested
+- the regeneration and local checks required by `AGENTS.md` §14.1, with results quoted
 - which OSes had detection rules adjusted because they depended on this one
 - what was deliberately left behind (stale release assets, generated files awaiting the next build) and why
 

@@ -95,35 +95,17 @@ If the tool belongs to a named bundle (`editors`, `terminal`, `llm`, …), add i
 
 ```bash
 npx vitest run --config vitest.config.js software/tests/presets.spec.js
-./run --preset=<preset> --dryrun
 ```
 
 ### 8. Register a new `.sh` script in the profile-syntax spec
 
 If step 1 or 2 created a new `.sh` / `.bash` file, add it to the file list in `software/tests/profileSyntax.spec.js` — unregistered shell files are never `bash -n`'d.
 
-### 9. Run it, then validate
+### 9. Validate the package change
 
-Run the script you actually touched — twice, to prove idempotency (AGENTS.md §14):
+Follow `AGENTS.md` §14.1 for scoped checks and required regeneration. Leave routine installer and dry-run checks to CI.
 
-```bash
-./run --files="<name>.js"        # or "mac/<name>.sh", etc.
-./run --files="<name>.js"        # second run must be a clean no-op
-```
-
-Package-manager-only changes (no new script) are exercised by the dry run instead:
-
-```bash
-./run --dryrun --setup
-```
-
-Then run the required local gate:
-
-```bash
-make precommit
-```
-
-Run `make validate` only when the user explicitly requests the full local gate; CI owns routine integration, profile, dry-run, and shellcheck suites.
+If the user explicitly requests installer execution, run the changed installer twice on the target OS and verify the second run is idempotent. Use `./run --files="<name>.js"` for a discoverable script.
 
 If you created or modified files in `software/scripts/`, write or update unit tests in `software/tests/`.
 
@@ -144,7 +126,6 @@ Stop and ask if installer provenance, package identity, or supported-platform sc
 
 Before declaring success, confirm and report:
 
-- `./run --files="<the script>"` run twice, second run idempotent — or `./run --dryrun --setup` for a package-manager-only change
-- `make format && make precommit` run, with its result quoted, not paraphrased; run `make validate` only when explicitly requested
-- a fresh shell starts clean and the binary resolves via `type -P`
+- the required local checks and any explicitly requested installer checks, with results quoted
+- if installed on the target host, a fresh shell starts clean and the binary resolves via `type -P`
 - which platforms actually got the package, and which were deliberately skipped and why

@@ -243,6 +243,12 @@ describe("shared writing checklist", () => {
     expect(source).toContain(`\`${checklistPath}\``);
   });
 
+  it("includes the short checklist only once in the always-loaded block", () => {
+    const source = fs.readFileSync(`${SOURCE_FOLDER}/instructions.md`, "utf8");
+
+    expect(source.split(WRITING_CHECKLIST).length - 1).toBe(1);
+  });
+
   it.each(["instructions.md", "instructions-persona.md", "skills/migrate-cross-agent-skills-and-context.md"])(
     "renders a usable full-checklist path in %s",
     (sourceName) => {

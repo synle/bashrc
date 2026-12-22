@@ -69,16 +69,7 @@ Meaning and safety take precedence over brevity or sentence limits. Before sendi
 
 Before writing or cleaning instructions, skills, or agent definitions, read `<<LLM_ROOT_FOLDER>>/skills/sy-clean-instructions/SKILL.md` (`clean-instructions.md`) for the full checklist.
 
-- **Apply Writing Rules from `instructions.md`.**
-- **One idea per sentence.**
-- **ASD-STE100-inspired sentence limit.**
-- **Meaning never dropped.**
-- **No theater.**
-- **Trim restatement, never a rule.**
-- **Preserve named-rule names verbatim.**
-- **Meaning has one home.**
-- **The environment is a source of truth.**
-- **Never invent a rule while cleaning.**
+The inlined persona contains the short checklist.
 
 ## Epistemic Honesty
 

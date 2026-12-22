@@ -146,23 +146,11 @@ make format_build_include
 grep -n LIMITED_SUPPORT_OSES run.sh software/bootstrap/common-env.sh   # both lines must match
 ```
 
-### 8. Run it, then validate
+### 8. Validate the new OS
 
-Prove the new folder actually executes before running the full gate:
+Follow `AGENTS.md` §14.1 for scoped checks and required regeneration. Leave routine installer and dry-run checks to CI.
 
-```bash
-./run --dryrun --setup              # confirms the new folder is discovered and guarded
-./run --files="<name>/_init.js"     # run on real hardware for the platform
-./run --files="<name>/_init.js"     # second run must be a clean no-op (idempotency)
-```
-
-Then run the required local gate:
-
-```bash
-make precommit
-```
-
-Run `make validate` only when the user explicitly requests the full local gate; CI owns routine integration, profile, dry-run, and shellcheck suites.
+If the user explicitly requests installer execution, run `./run --files="<name>/_init.js"` twice on the target OS and verify the second run is idempotent. Report unavailable target-host checks.
 
 ## Safety
 
@@ -180,8 +168,7 @@ If detection would overlap an existing OS (a derivative distro, a variant sharin
 
 Before declaring success, confirm and report:
 
-- `./run --files="<a script in the new folder>"` run twice, second run idempotent
-- `make format && make precommit` run, with its result quoted, not paraphrased; run `make validate` only when explicitly requested
+- the required local checks and any explicitly requested installer checks, with results quoted
 - the new case in `software/tests/osDetection.spec.js` asserts no other distro flag leaks
 - `/bin/bash -n` clean on every new `.sh` file — a bare `bash -n` is Homebrew 5.x on macOS and will not catch a 3.2 break
 - what was deliberately skipped (CI build, `LIMITED_SUPPORT_OSES` entry) and why

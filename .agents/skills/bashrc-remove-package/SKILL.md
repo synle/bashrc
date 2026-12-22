@@ -125,8 +125,8 @@ If a block, PATH entry, or preset is shared with another tool, stop and ask rath
 Before declaring success, confirm and report:
 
 - the reference search from Step 1 re-run and now empty, or every remaining hit explained
-- `make format && make precommit` run, with its result quoted, not paraphrased; run `make validate` only when explicitly requested
-- a fresh shell starts clean — no missing-binary or missing-completion error from the removed tool
+- the regeneration and local checks required by `AGENTS.md` §14.1, with results quoted
+- if local uninstall ran, a fresh shell starts without missing-binary or missing-completion errors from the removed tool
 - what was deliberately left behind (generated files awaiting the next build, a shared helper) and why
 
 ## Notes
