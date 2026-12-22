@@ -12,20 +12,20 @@ Use this field order, separated by middle dots (`·`):
 [<repo>] #<PR> · <emoji> <STATUS> · step <N>/<M> - <current step> · <details>
 ```
 
-For PR review and babysit runs, add a pass/outcome field before the step field:
+For PR review and babysit runs, add a round and its outcome before the step field:
 
 ```text
-[<repo>] #<PR> · <emoji> <STATUS> · pass <N> · <outcome> · step <N>/<M> - <current step> · <details>
+[<repo>] #<PR> · <emoji> <STATUS> · Round <N> · <outcome> · step <N>/<M> - <current step> · <details>
 ```
 
-The counter is invocation-wide. Pass 1 covers initial visits; increment it for each later revisit sweep of unfinished targets. Keep the same number for every checkpoint in one sweep.
+Round numbers are invocation-wide. Round 1 covers initial visits. Increment the number for each later sweep, including empty or unchanged sweeps. Keep the same number for every checkpoint in a sweep. Use `Round` when naming the counter in user-facing updates. Preserve machine-readable field names.
 
-Summarize verified outcomes from that pass. Identify changed targets as `<owner>/<repo> PR <number>`; use one bullet per changed PR and include its full verified URL once. For review, report the exact posted verdict or state that no write occurred. For babysitting, report repairs, feedback dispositions, or check states. Never describe a proposed review as posted. Keep the full sentence within the shared sentence limit. If several outcomes do not fit, summarize them briefly and use the bullets for target details.
+Summarize verified outcomes from that round. Identify changed targets as `<owner>/<repo> PR <number>`; use one bullet per changed PR and include its full verified URL once. For review, report the exact posted verdict or state that no write occurred. For babysitting, report repairs, feedback dispositions, or check states. Never describe a proposed review as posted. Keep the full sentence within the shared sentence limit. If several outcomes do not fit, summarize them briefly and use the bullets for target details.
 
 Example:
 
 ```text
-[acme/widget-store] · 🟡 IN PROGRESS · pass 2 · PR 21: COMMENT posted · step 3/4 - collecting checkpoints · four targets remain active.
+[acme/widget-store] · 🟡 IN PROGRESS · Round 2 · PR 21: COMMENT posted · step 3/4 - collecting checkpoints · four targets remain active.
 ```
 
 Use the verified repository name; include its owner when needed to distinguish repositories.
@@ -63,6 +63,18 @@ Examples:
 Use `DONE` only after assigned work and required checks pass. State the result and checks. Do not use `DONE` for a partial handoff.
 
 Use `BLOCKED` only when this agent cannot proceed on its assignment. Name the cause and required action. A blocked subagent does not block unrelated work owned by the main agent.
+
+## PR watch countdown
+
+End each between-round wait update with one countdown line, after any context footer. Use the same format after empty, unchanged, and changed rounds.
+
+```text
+⏭️ Next: Round <N+1>[ of <TOTAL>] — <scope and task> — in <wait>, at <local time and zone> (Watch deadline: <local time and zone>)
+```
+
+Use the verified project or repository scope and name the task, such as scoped PR review or PR babysit. Show the remaining wait from now until the next round. Include the local date when either timestamp is not on today's local date. Omit `of <TOTAL>` for deadline-based watches without a fixed round count. Do not infer a total from the deadline and maximum poll interval.
+
+Use the renderer's blue accent when available. Otherwise, use bold Markdown or plain text and retain the emoji. Never emit raw ANSI or OSC escapes in chat. Do not repeat the countdown in the status sentence or a separate next-poll line. If no further round will run, report why instead of emitting the countdown.
 
 ## Worktree context
 

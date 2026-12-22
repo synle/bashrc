@@ -56,16 +56,29 @@ describe("shared milestone status guidance", () => {
     expect(rendered).toContain("/instructions/progress-updates.md");
   });
 
-  it("adds a pass outcome before the step field for PR workflows", () => {
+  it("adds a round outcome before the step field for PR workflows", () => {
     const source = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-progress-updates.md"), "utf8");
     const rendered = getIndexFunction("resolveLLMDocPlaceholders")(source);
 
-    expect(rendered).toContain("For PR review and babysit runs, add a pass/outcome field before the step field:");
     expect(rendered).toContain(
-      "[<repo>] #<PR> \u00b7 <emoji> <STATUS> \u00b7 pass <N> \u00b7 <outcome> \u00b7 step <N>/<M> - <current step> \u00b7 <details>",
+      "[<repo>] #<PR> \u00b7 <emoji> <STATUS> \u00b7 Round <N> \u00b7 <outcome> \u00b7 step <N>/<M> - <current step> \u00b7 <details>",
     );
-    expect(rendered).toContain("Pass 1 covers initial visits; increment it for each later revisit sweep of unfinished targets.");
+    expect(rendered).toContain("Round 1 covers initial visits.");
+    expect(rendered).not.toContain("pass <N>");
     expect(rendered).toContain("Never describe a proposed review as posted.");
+  });
+
+  it("gives PR watches one countdown line without inventing a total", () => {
+    const source = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-progress-updates.md"), "utf8");
+    const workflow = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-pr-workflow.md"), "utf8");
+    const rendered = getIndexFunction("resolveLLMDocPlaceholders")(source);
+
+    expect(rendered).toContain(
+      "\u23ed\ufe0f Next: Round <N+1>[ of <TOTAL>] \u2014 <scope and task> \u2014 in <wait>, at <local time and zone> (Watch deadline: <local time and zone>)",
+    );
+    expect(rendered).toContain("Omit `of <TOTAL>` for deadline-based watches without a fixed round count.");
+    expect(rendered).toContain("Do not repeat the countdown in the status sentence or a separate next-poll line.");
+    expect(workflow).toContain("emit the line from **PR watch countdown** in `instructions-progress-updates.md`");
   });
 
   it("starts non-repository updates with the status emoji and no placeholder prefix", () => {
