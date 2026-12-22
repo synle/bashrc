@@ -1,11 +1,12 @@
-[Sy] Find code that changed without test coverage, ranked by risk, and write the missing tests. Not a coverage-percentage chase — targets the specific untested paths that matter.
+[Sy] Audit test gaps in changed behavior. Write tests only when requested.
 
 Argument: $ARGUMENTS (PR, commit range, path, `staged`, or `unstaged`). Default to the current branch versus its base.
 An explicit `loop` token, optionally with `max=<n>`, selects the bounded task loop after discovery.
+Use `audit-only` or an explicit audit-only request to stop after the ranked report. A `loop` token does not override audit-only or grant permission to write tests.
 
 ## Purpose
 
-Read `<<LLM_ROOT_FOLDER>>/upstream/ADAPTERS.md`, `<<UPSTREAM_KHASKY>>/skills/awesome-test-gap-audit/SKILL.md`, and `<<UPSTREAM_KHASKY>>/skills/awesome-test-writing/SKILL.md` completely.
+Read `<<LLM_ROOT_FOLDER>>/upstream/ADAPTERS.md` and `<<UPSTREAM_KHASKY>>/skills/awesome-test-gap-audit/SKILL.md` completely. Read `<<UPSTREAM_KHASKY>>/skills/awesome-test-writing/SKILL.md` only before authorized test writing.
 Compose two distinct phases: read-only discovery first, then writing tests for the authorized worklist. The audit alone never writes tests.
 
 ## Steps
@@ -35,6 +36,8 @@ Before writing, report each gap's file, function, precise branch/condition, risk
 The user's explicit target and approved worklist establish the test seams; ask only when the seam choice materially changes scope or a public contract.
 
 ### Writing
+
+Stop after the report unless the user requested test writing. A coverage gap is not a failing-behavior diagnosis; route a concrete failure to `sy-debug`.
 
 Apply upstream test-writing through the repository's existing public seams, runner, fixture isolation, and assertion conventions.
 For every test, break the covered behavior or remove the fix, observe red, restore, and observe green.

@@ -1,4 +1,6 @@
-[Sy] Pull open pull requests into the foreground across scoped repos, grouped by readiness. Defaults to `short` format (just full links).
+[Sy] List open PRs by readiness across scoped repositories. Report only; never start review or repair.
+
+Report only. Do not write to GitHub or the PR ledger, dispatch workers, or start a watch. Listing a URL or rank does not select it for execution.
 
 ## Inputs
 

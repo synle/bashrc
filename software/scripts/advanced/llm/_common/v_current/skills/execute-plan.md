@@ -1,4 +1,4 @@
-[Sy] Execute an existing implementation plan through verified pieces and PR publication checkpoints. Use when asked to carry a plan through implementation, validation, and CI/reviewer feedback.
+[Sy] Execute a selected implementation plan in verified steps. Publish checkpoints only when authorized.
 
 ## Purpose
 
@@ -14,15 +14,17 @@ Never enter the upstream finish/merge/discard flow; the publication controller a
 
 Argument: $ARGUMENTS — the plan file path, optionally followed by `max=<n>`. If absent or unexpanded, use the explicitly selected plan from the request; otherwise ask for its path and stop.
 
+Do not draft a new plan or start design critique. Use the selected plan as the durable record. If an unresolved decision blocks implementation, record it there and stop that piece instead of inventing a decision.
+
 Read the selected plan, `<<LLM_ROOT_FOLDER>>/skills/sy-loop/SKILL.md`, and `<<LLM_ROOT_FOLDER>>/instructions/pr-workflow.md` in full before acting.
 Before implementation or other work against an existing PR, apply **Fresh PR state** to verify current upstream state and code against the selected local checkout. Treat ledger and memory state as historical evidence, not current truth.
 Apply the loop inline; this adapter changes only publication/verification ordering and final completion, not its iteration cap, stall detection, scope, or safety rules.
 Use **PR publication milestones** as the authority for synchronization, title transitions, checks, reconciliation timing, and completion.
-Apply shared **Execution routing** before assigning repositories to workers. For eligible **Fast-track PRs**, publish the reviewable change before optional setup or local checks.
+Apply shared **Execution routing** before assigning repositories to workers. When publication is authorized, for eligible **Fast-track PRs**, publish the reviewable change before optional setup or local checks.
 That fast path overrides baseline, placeholder, and title sequencing below; resume applicable verification and wrap-up after sharing the PR URL.
 
 An explicit request to execute a plan with checkpoint publication authorizes its milestone pushes without repeated prompts.
-Skill selection alone does not grant publication authority. Honor local-only requests: implement and validate locally, skip PR creation, pushes, and remote reconciliation, and report those omissions.
+Skill selection alone does not grant publication authority. Without it, implement and validate locally. Skip PR creation, pushes, and remote reconciliation, and report those omissions.
 
 ## Steps
 
@@ -39,6 +41,8 @@ Skill selection alone does not grant publication authority. Honor local-only req
 
 ### 2. Implementation — execute, sync, and push reviewable pieces
 
+Without publication authority, apply loop Phase 1 locally and verify each piece before moving on. Record progress in the plan. Skip the PR checkpoint actions in this section.
+
 - Apply loop Phase 1 with publication inserted before its verification substep: reread durable state, execute exactly one piece through the upstream procedure, and publish as soon as it is reviewable.
   Preserve authorized implementation-before-validation checkpoints when upstream ordering differs; repository-required gates and safety still win.
   Then verify the piece and save progress before the next iteration; verification must not delay the implementation push.
@@ -52,8 +56,8 @@ Skill selection alone does not grant publication authority. Honor local-only req
 
 ### 3. Validation — test, handle existing feedback, sync, and push
 
-- After all implementation pieces finish, apply loop Phase 2's final proof and the shared **Validation checkpoint**.
-  Format changed files, then run required tests, changed-code coverage where available, and the repository gate; do not repeat accepted checks on unchanged code.
+- After all implementation pieces finish, apply loop Phase 2's final proof. Format changed files, then run required tests, changed-code coverage where available, and the repository gate. Do not repeat accepted checks on unchanged code.
+- Without publication authority, record the local result and skip all remaining PR actions in Steps 3 and 4. With publication authority, continue through the shared **Validation checkpoint**.
 - Before working against an existing PR, follow `instructions-pr-workflow.md` → **Fresh PR state**. Fetch fresh, fully paginated PR feedback and latest-head checks, inspect current upstream code, and compare it with the selected local checkout. Treat `pr_ledger` and per-PR memory as history, not current truth. Address actionable comments already present under the shared disposition rules.
   Batch compatible fixes, rerun affected checks after edits, and preserve unresolved decisions as blockers rather than claiming validation complete.
 - Commit validation or feedback changes, delegate sync, rerun checks affected by sync, and push the validated result.

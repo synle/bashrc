@@ -1,10 +1,14 @@
-[Sy] Bring an explicitly selected owned PR to the foreground and repair it through the shared PR watch loop.
+[Sy] Repair and watch explicitly selected PRs you own. Report status only when repair is not authorized.
 
 ## Scope and deadline
 
 Argument: `$ARGUMENTS` accepts optional PR references, `scope=<context-file>`, `parallel=on|off`, and `max-hours=<N>`. A trailing `condition=<text>` is supported under **Explicit PR lists**. Parallel mode defaults to `on`. Parse controls before references. Reject empty, duplicate, or invalid values before PR mutations. Follow **Explicit PR lists** for each combination. Verify ownership and publication authority before modifying a PR. Skip closed, merged, and placeholder-draft PRs.
 
 At invocation start, resolve `max-hours=<N>` as a cap that cannot exceed the configured budget. Follow `instructions-pr-workflow.md` → **PR watch loop**. Record and propagate one absolute deadline. Pushes, retries, and moving between PRs never reset it.
+
+Before any session creation, ledger write, worker dispatch, or repair, announce the verified fixed target list, absolute deadline, and authorized actions. State separately whether local repairs, commits, pushes, and GitHub feedback actions are authorized. Verify each permission against the request and repository rules. Ownership, skill selection, and a PR URL grant none of these permissions by themselves.
+
+For status, preview, or unspecified repair authority, run one foreground read-only pass. Report current heads, checks, threads, and proposed next actions. Do not create worktrees, edit, commit, push, write GitHub or workflow state, dispatch, or start a watch. Request only the missing authority needed for a proposed action.
 
 After resolving and deduplicating the fixed target list, create or attach to one activity session before worker dispatch or PR actions. Follow `instructions-pr-workflow.md` → **Activity sessions**. If the command returns `attached: true`, act only as an observer. Do not dispatch workers or write to GitHub, per-PR ledger rows, or the attached activity session.
 

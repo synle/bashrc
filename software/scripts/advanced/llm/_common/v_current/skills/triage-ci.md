@@ -1,4 +1,4 @@
-[Sy] Triage a red CI run that has no PR behind it — default-branch breakage, a nightly, a scheduled job, or a release workflow. Identifies the breaking change, then fixes forward or reverts.
+[Sy] Triage a failed CI run with no PR. Use for default-branch, scheduled, or release failures.
 
 Argument: $ARGUMENTS (optional — a run URL, a run ID, a workflow name, or a branch. If empty, take the most recent failing run on the default branch.)
 

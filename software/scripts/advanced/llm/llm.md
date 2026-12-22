@@ -295,11 +295,13 @@ Do not invoke MCP rebuild or mutation tools merely to test connectivity.
 
 ### Explicit pull request work
 
-Use `sy-pr-babysit` for owned PRs and `sy-pr-review` for other authors' PRs. Both bring selected PRs into the foreground and rank explicit lists once. `parallel=on|off` controls per-PR subagent dispatch and defaults to `on`; `parallel=off` processes targets sequentially. Parallel dispatch uses one worker per eligible PR, within the harness concurrency limit.
+Use `sy-pr-babysit` for owned PRs and `sy-pr-review` for other authors' PRs. Review defaults to one read-only preview. `post` authorizes eligible review writes, and `watch` additionally requests ongoing review when paired with post authority. Babysit requires authority for each kind of repair or write. Status-only babysitting reports once without starting a watch.
 
-`sy-pr-list-pending` accepts `mode=babysit|review`, defaulting to `babysit`, and supports explicit project or repository scope. Without a known scope, it searches Git repositories under PWD only; it never searches globally. Invoke `sy-pr-refresh-pending` for `refresh`, `retry`, or `poll` requests. It compares current-head fingerprints and routes new, changed, or eligible incomplete PRs to `sy-pr-review` or `sy-pr-babysit`. It reuses only workers with verified PR identity, mode, fingerprint, and live host state. It does not schedule another pass or create a separate worker ledger.
+Authorized runs bring selected PRs into the foreground and rank explicit lists once. `parallel=on|off` controls per-PR subagent dispatch and defaults to `on`; `parallel=off` processes targets sequentially. Parallel dispatch uses one worker per eligible PR, within the harness concurrency limit.
 
-Review and babysit use the shared PR watch loop. Both complete every initial visit before polling and use its absolute deadline and quiet interval. Review does not wait for base synchronization; babysit checks and syncs its full floor/default and open-ancestor chain within existing authority. Deployment removes managed copies of retired skills. Implementation work still follows the separate publication reconciliation checkpoint.
+`sy-pr-list-pending` accepts `mode=babysit|review`, defaulting to `babysit`, and supports explicit project or repository scope. Without a known scope, it searches Git repositories under PWD only; it never searches globally. Invoke `sy-pr-refresh-pending` for `refresh`, `retry`, or `poll` requests. It compares current-head fingerprints and reports the queue without writing state. With `dispatch` or an explicit request to start work, it routes new, changed, or eligible incomplete PRs to `sy-pr-review` or `sy-pr-babysit`. It reuses only workers with verified PR identity, mode, fingerprint, and live host state. It does not schedule another pass or create a separate worker ledger.
+
+Authorized review and babysit watches use the shared PR watch loop. Both complete every initial visit before polling and use its absolute deadline and quiet interval. Review does not wait for base synchronization; babysit checks and syncs its full floor/default and open-ancestor chain within existing authority. Deployment removes managed copies of retired skills. Implementation work still follows the separate publication reconciliation checkpoint.
 
 ### Execution routing and publication
 

@@ -1,8 +1,10 @@
-[Sy] Systematic bug hunt: reproduce, shrink, bisect, then test one hypothesis at a time and prove the fix is load-bearing. Repo-, language-, and framework-agnostic.
+[Sy] Diagnose a reproducible local or runtime failure. Isolate the cause and verify the fix.
 
 Argument: $ARGUMENTS (optional bug, failing command, error, stack, or issue). If empty, ask for the symptom and triggering command.
 
 ## Purpose
+
+Route a failed CI run without a PR to `sy-triage-ci`. Route an authorized owned-PR repair to `sy-pr-babysit`. Use this skill for a concrete symptom requiring root-cause analysis, not a coverage audit.
 
 Use the installed Superpowers systematic-debugging procedure rather than maintaining another debugging algorithm.
 Read `<<LLM_ROOT_FOLDER>>/upstream/ADAPTERS.md` and `<<UPSTREAM_SUPERPOWERS>>/skills/systematic-debugging/SKILL.md` completely before acting.

@@ -1,9 +1,10 @@
-[Sy] Work a goal to completion in a bounded, self-checking loop — one task per iteration, verified before the next, with all state in a durable file so the run survives context loss. A Ralph-style loop, repo- and language-agnostic.
+[Sy] Execute a finite work list in a bounded loop with a machine-checkable exit. No publication workflow.
 
 Argument: $ARGUMENTS (the goal — "fix all failing tests", "migrate every call site off the old client", a plan file path, or a plain-English objective. May end with `max=<n>` to override the iteration cap. If the placeholder arrives unexpanded or empty, ask for the goal and the command that proves it done, then stop.)
 
 ## When to use
 
+- Use this for bounded local work or a caller-owned execution framework. Use `sy-execute-plan` when the request is to carry a selected implementation plan through its delivery checkpoints.
 - A goal that is one sentence to state and many small edits to reach: fix every failing test, remove a deprecated API from every call site, add missing docstrings across a module, work a checklist someone already wrote.
 - The finish line is **machine-checkable** — a command exists that goes from red to green, or a list exists that goes from N items to zero.
 - The work is repetitive enough that deciding what to do next is cheaper than doing it.

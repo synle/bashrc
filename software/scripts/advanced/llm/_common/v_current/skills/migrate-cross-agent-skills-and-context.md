@@ -1,4 +1,4 @@
-[Sy] Migrate a repository's agent context and skills to AGENTS.md and .agents/skills while preserving rules, scope, and discovery. Use when consolidating vendor-specific guidance into one cross-agent source.
+[Sy] Consolidate existing vendor-specific guidance into portable rules and skills. Preserve scope and discovery.
 
 **Response style.** Read `<<LLM_ROOT_FOLDER>>/instructions/~persona.md` before replying. Preserve required checkpoints, exact output formats, and standard prose for deliverables.
 
@@ -38,9 +38,8 @@ A successful migration with changes produces exactly one new local commit withou
 
 ### Crawl guidance and consumers
 
-- Enumerate tracked files and non-ignored untracked files, including hidden folders, across every nested scope. Inspect known agent-guidance locations separately so ignored guidance is reported rather than silently missed; do not indiscriminately read ignored contents.
-- Look for `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, agent instruction files, `SKILL.md`, flat skill/command Markdown, agent definitions, and references in tool configuration. Include `.agents`, `.claude`, `.github`, `.pi`, `.gemini`, and `.opencode` when present, plus other locations declared by the repo. Vendor-specific commands, agents, hooks, settings, and plugins are not automatically portable skills.
-- Inventory symlinks without recursively following them; record their resolved targets, ownership, and dangling or cyclic state. Do not cross into another repository, submodule, home folder, generated/vendor tree, or external target without explicit scope approval. Record those boundaries and all unreadable or skipped paths.
+Use **Shared guidance inventory** in the cleanup skill above. Extend it to every nested scope in this repository. Check `.agents`, `.claude`, `.github`, `.pi`, `.gemini`, `.opencode`, and other declared discovery locations. Do not treat vendor-only commands, agents, hooks, settings, or plugins as portable skills.
+
 - Classify each candidate as authoritative source, generated/deployed output, compatibility adapter, exact duplicate, distinct scoped guidance, vendor-only configuration, or protected/unmanaged content. Read every proposed migration source in full, including skill support files and referenced local context. Mark partial reads explicitly; a filename scan is not a semantic audit.
 - Audit every old path and name before removal: links, scripts, CI path filters, generators, registries, manifests, ignore rules, tests, docs, relative references, and dynamic configuration. Trace string references as well as symbols. Record each consumer and whether it will be updated, kept compatible, or left blocked.
 

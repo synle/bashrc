@@ -1,4 +1,4 @@
-[Sy] Tighten rules, instructions, skills, and agent definitions across all concerns. Use when guidance grows, duplicates policy, conflicts, goes stale, or approaches its context budget.
+[Sy] Clean existing guidance without changing policy. Use for overlap, stale references, or context budgets.
 
 Argument: $ARGUMENTS (optional paths or glob; if empty or unexpanded, use the scope in the request, otherwise the repo's complete source guidance corpus).
 
@@ -43,7 +43,15 @@ Reduce context load after additions, resolve duplicate or stale guidance, and mo
 
 ### 1. Inventory
 
-Inventory repo rules, shared/on-demand instructions, local/deployed skill sources, agent definitions, and deployment seams in scope. Count characters against declared budgets. Mark each file read fully, partially, or not read; a header scan is not a semantic audit.
+Use the shared inventory procedure below before editing. Include relevant shared and on-demand guidance, managed sources, deployed copies, and deployment seams only within scope. Count characters against declared budgets.
+
+#### Shared guidance inventory
+
+Reuse a caller-supplied inventory only after matching the repository root, requested scope, and evidence revision. Check the current worktree and relevant paths for changes. Inspect missing, stale, or newly in-scope evidence only. If no suitable inventory exists, build one once and pass it to dependent phases.
+
+List tracked and non-ignored untracked candidates in scope, including hidden guides. Check known discovery locations separately for ignored candidates without reading ignored contents indiscriminately. Look for context, skill and command bodies, agent definitions, discovery links, and configuration references.
+
+Record each path, owner, scope, source or generated status, link target and state, and read status: full, partial, or not read. A filename scan is not a semantic audit. Record blocked and skipped paths. Inventory symlinks without recursing through them. Do not cross repository, submodule, home, generated/vendor, or external-target boundaries without applicable scope approval.
 
 ### 2. Hunt no-ops, sentence by sentence
 

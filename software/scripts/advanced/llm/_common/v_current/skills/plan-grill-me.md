@@ -1,4 +1,4 @@
-[Sy] Stress-test a plan, design, or decision with calibrated pressure, one question at a time and a recommended answer, until the plan is clear and defensible.
+[Sy] Critique an existing plan or decision. Ask one question at a time and recommend an answer.
 
 Argument: $ARGUMENTS (topic to examine). If absent and context has no target, ask what plan, design, or decision to examine.
 
@@ -8,6 +8,8 @@ Read `<<LLM_ROOT_FOLDER>>/upstream/ADAPTERS.md` and `<<UPSTREAM_ADDY>>/skills/in
 Reuse upstream hypothesis-led, one-question interviewing while retaining Sy calibration and critique of an existing plan.
 
 ## Steps
+
+Critique the selected artifact in place as evidence. Report recommended changes without rewriting the plan or implementing it unless the user separately requests that work.
 
 - If context already contains the plan, summarize it in 3–6 bullets and invite correction; do not restart discovery unnecessarily.
 - Read answers available in code, files, documentation, or logs before asking the user.

@@ -1,4 +1,4 @@
-[Sy] Generate the rules + map docs (AGENTS.md, ARCHITECTURE.md, DEV.md) for a repo that lacks them, by reading the actual codebase. Never invents conventions — every claim traces to a file.
+[Sy] Create missing repository rules or maps from verified evidence. Leave existing documents intact.
 
 Argument: $ARGUMENTS (repository and/or `rules`, `architecture`, `dev`, or `all`). Default to the current repository and all missing documents.
 
@@ -11,7 +11,8 @@ Use upstream mapping, command discovery, pattern mining, and verification for AG
 
 ### Survey and rules
 
-Resolve repository identity and scope, then apply upstream evidence gathering and its required pattern/format references.
+Use **Shared guidance inventory** in `<<LLM_ROOT_FOLDER>>/skills/sy-clean-instructions/SKILL.md` to identify existing guidance and missing documents. Apply **Skill invocation**; use only the inventory procedure, not cleanup.
+Resolve repository identity and scope, then apply upstream evidence gathering and its required pattern/format references. Reuse matching inventory evidence rather than repeating discovery.
 Inspect real manifests, lockfiles, runtime pins, CI, formatters, test configuration, entry points, representative source, and history.
 Report languages, frameworks, entry points, runner, package manager, CI, size, and monorepo scope before generation.
 

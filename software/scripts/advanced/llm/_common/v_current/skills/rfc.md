@@ -1,4 +1,4 @@
-[Sy] Draft a concise, evidence-based RFC for a nontrivial feature or implementation before code changes begin. Use when a decision carries meaningful complexity, risk, cost, or cross-team coordination.
+[Sy] Draft an evidence-based RFC for an unresolved engineering decision. Stop at the decision document.
 
 Argument: $ARGUMENTS (topic, issue, request, or notes). Use current context when absent; ask for the engineering decision if none exists.
 
@@ -8,6 +8,8 @@ Read `<<LLM_ROOT_FOLDER>>/upstream/ADAPTERS.md` and `<<UPSTREAM_KHASKY>>/skills/
 Use upstream requirements, alternatives, recommendation, risk inversion, and rollout reasoning; preserve the Sy RFC output contract below.
 
 ## Steps
+
+An RFC proposes a decision; it does not start implementation or publish anything. If the caller wants critique of an existing plan rather than a new decision document, use `sy-plan-grill-me`. Reuse an existing plan as evidence when supplied; do not rewrite it as a side effect.
 
 Use an RFC for meaningful complexity, operational/security/privacy/cost risk, an expensive-to-reverse decision, or multi-stakeholder alignment.
 Skip straightforward low-risk work with an obvious approach and explain why an issue or short plan is enough.
