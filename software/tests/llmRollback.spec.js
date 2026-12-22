@@ -97,4 +97,18 @@ describe("explicit PR workflow contracts", () => {
     expect(workflow).toContain("Before polling, complete the initial visit for every target.");
     expect(workflow).toContain("Mark unfinished targets `paused`, not `complete`.");
   });
+
+  it("keeps an evidence-blocked PR eligible for a later sweep after a bounded read retry", () => {
+    const workflow = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-pr-workflow.md"), "utf8");
+    expect(workflow).toContain("retry an interrupted per-PR evidence read once within its time budget");
+    expect(workflow).toContain("Count that outcome as an initial checkpoint, not a completed review or repair.");
+    expect(workflow).toContain("Continue other targets and retry the blocked target on the next sweep.");
+  });
+
+  it("recovers a failed watch wait without a browser or a new deadline", () => {
+    const workflow = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-pr-workflow.md"), "utf8");
+    expect(workflow).toContain("Never use Playwright or another browser tool as a timer.");
+    expect(workflow).toContain("try one supported fallback toward the same poll time and deadline");
+    expect(workflow).toContain("If no supported wait can continue the invocation, report the watch as incomplete");
+  });
 });

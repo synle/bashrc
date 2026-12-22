@@ -122,6 +122,8 @@ This loop applies only to authorized review and babysit watches, including read-
 
 Before polling, complete the initial visit for every target. The parent must also receive every assigned worker's initial checkpoint. Keep the target list fixed unless **Scoped PR watch** applies. A worker checkpoint or terminal brief, first pass, no-write review, unchanged fingerprint, or `needs_user` blocker does not complete the parent invocation.
 
+If the watch remains active and cancellation is not confirmed, retry an interrupted per-PR evidence read once within its time budget and the original deadline. Do not retry writes under this rule. If evidence remains unavailable, report the affected PR and missing evidence. Count that outcome as an initial checkpoint, not a completed review or repair. Continue other targets and retry the blocked target on the next sweep. This rule does not override discovery retry limits or the shared circuit breaker for systemic failures.
+
 ### Activity sessions
 
 For a write-enabled watch, create a `pr_ledger` activity session for the fixed, nonempty target list before dispatch or PR actions. Follow `llm.md` → **PR activity ledger** for CLI syntax. Record workflow, exact target URLs, dry-run mode, pass, start time, deadline, next poll, status, and a concise reason. Pass the invocation's recorded start time and exact deadline, or a matching budget, to `activity start`; never start a fresh budget there. Never store comment bodies or secrets in the reason.
@@ -132,7 +134,9 @@ If `activity start` returns `attached: true`, the parent uses that session ID an
 
 Update the reason when work changes or blocks, using a short status such as `waiting for CI` or `needs author response`. Mark the session `complete` only when every target is complete or ineligible. Use `paused` at deadline, `cancelled` on user cancellation, and `failed` only for an invocation failure. If activity-session writes fail, report the tracking gap and continue under the same deadline; do not claim the sidebar reflects the run.
 
-Use one interactive PR-skill invocation for the full watch. Do not launch print-only passes, respawn the skill between passes, or sleep in a shell wrapper. Poll within the same invocation at intervals no longer than `<<SY_CI_WAIT_MINUTES>>` minutes. Before each wait, report its next poll time and arm a supported same-invocation wakeup or bounded foreground wait. Bound the wait by the original deadline. A progress message is not a wakeup. If neither mechanism is available, report the watch as incomplete; do not claim a poll is scheduled. A deadline is a maximum runtime, not a scheduled rerun.
+Use one interactive PR-skill invocation for the full watch. Do not launch print-only passes, respawn the skill between passes, or sleep in a shell wrapper. Poll within the same invocation at intervals no longer than `<<SY_CI_WAIT_MINUTES>>` minutes. Report the next poll time, then immediately arm a supported same-invocation wakeup or call the foreground shell tool with a bounded `sleep`. Bound the wait by the original deadline and the shell tool's timeout. Never use Playwright or another browser tool as a timer. A progress message is not a wakeup.
+
+If a wait fails or returns early, check the clock and cancellation state. If the poll is due and the watch is still active, run the sweep. Otherwise, if the watch is still active, try one supported fallback toward the same poll time and deadline, such as shorter foreground shell waits. If no supported wait can continue the invocation, report the watch as incomplete and do not claim a poll is scheduled. A deadline is a maximum runtime, not a scheduled rerun.
 
 After the initial barrier, revisit every unfinished target in ranked order, including targets parked at `needs_user` or another external blocker. At every poll, revalidate parked blockers without repeating actions that need user input. Refresh each target's full evidence and apply its workflow.
 
