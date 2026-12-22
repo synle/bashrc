@@ -9,6 +9,8 @@ import { fileURLToPath } from "url";
 /** Checkout root containing the shipped shell profile. */
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 /** Core predicates needed by the shipped comparison functions. */
+/** Canonical help predicate for the isolated shell fixture. */
+const HELP = readFileSync(path.join(ROOT, "software/bootstrap/help-arg.bash"), "utf8");
 const CORE = readFileSync(path.join(ROOT, "software/bootstrap/profile-core.sh"), "utf8");
 /** Full comparison section, including explicit alias registrations. */
 const DIFF = readFileSync(path.join(ROOT, "software/bootstrap/profile-advanced.sh"), "utf8")
@@ -46,10 +48,7 @@ function runClipboardDiff(
   const sandbox = mkdtempSync(path.join(os.tmpdir(), "clipboard-diff-"));
   try {
     const source = path.join(sandbox, "profile.bash");
-    writeFileSync(
-      source,
-      `${CORE.match(/function is_help_arg\(\) \{[\s\S]*?\n\}/)[0]}\n${CORE.match(/function is_runnable_command\(\) \{[\s\S]*?\n\}/)[0]}\n${DIFF}`,
-    );
+    writeFileSync(source, `${HELP}\n${CORE.match(/function is_runnable_command\(\) \{[\s\S]*?\n\}/)[0]}\n${DIFF}`);
     writeFileSync(path.join(sandbox, "clipboard"), clipboard);
     writeFileSync(path.join(sandbox, "right file.txt"), "file line\n");
     writeFileSync(path.join(sandbox, "-dash.txt"), "file line\n");

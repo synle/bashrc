@@ -11,9 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 /** Full utility partial, loaded as a real shell profile. */
 const PROFILE = readFileSync(path.join(ROOT, "software/scripts/bash-file-utils.profile.bash"), "utf8");
 /** Actual help predicate without bootstrap side effects. */
-const HELP = readFileSync(path.join(ROOT, "software/bootstrap/profile-core.sh"), "utf8").match(
-  /^function is_help_arg\(\) \{[\s\S]*?^\}/m,
-)[0];
+const HELP = readFileSync(path.join(ROOT, "software/bootstrap/help-arg.bash"), "utf8").match(/^function is_help_arg\(\) \{[\s\S]*?^\}/m)[0];
 /** Actual convenience alias, isolated from the network-facing PR implementation. */
 const PR_LIST_ALIAS = readFileSync(path.join(ROOT, "software/scripts/bash-git-helpers.profile.bash"), "utf8").match(
   /^alias pr_list=.*$/m,

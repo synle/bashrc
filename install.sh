@@ -34,7 +34,8 @@ cp "$CODESPACE_DOTFILES_DIR/.build/inputrc" ~/.inputrc
 cp "$CODESPACE_DOTFILES_DIR/.build/vs-code-keys-combined" ~/.vscode-server/data/Machine/keybindings.json
 cp "$CODESPACE_DOTFILES_DIR/.build/vs-code-config" ~/.vscode-server/data/Machine/settings.json
 
-# Append shell profiles to bashrc
+# Codespaces appends raw templates without expanding SOURCE markers.
+command cat "$CODESPACE_DOTFILES_DIR/software/bootstrap/help-arg.bash" >> ~/.bashrc
 cat "$CODESPACE_DOTFILES_DIR/software/bootstrap/profile-core.sh" >> ~/.bashrc
 cat "$CODESPACE_DOTFILES_DIR/software/bootstrap/profile-advanced.sh" >> ~/.bashrc
 

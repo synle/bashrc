@@ -6,13 +6,12 @@
  * exist for performance (avoid sourcing common-functions.bash on every
  * interactive shell) while common-functions.bash is the source of truth
  * for scripts:
- *   is_help_arg:   profile-core.sh ←→ common-functions.bash
- *   prompt_yes_no: profile-advanced.sh ←→ common-functions.bash
- *   get_native_arch:    profile-core.sh ←→ common-functions.bash
- *   is_arch_translated: profile-core.sh ←→ common-functions.bash
- *   run_native:         profile-core.sh ←→ common-functions.bash
+ *   prompt_yes_no: profile-advanced.sh <-> common-functions.bash
+ *   get_native_arch:    profile-core.sh <-> common-functions.bash
+ *   is_arch_translated: profile-core.sh <-> common-functions.bash
+ *   run_native:         profile-core.sh <-> common-functions.bash
  *
- * Any divergence between a pair is a bug — interactive shell and script
+ * Any divergence between a pair is a bug - interactive shell and script
  * callers would see different behavior for the same function.
  */
 import { describe, it, expect } from "vitest";
@@ -45,7 +44,6 @@ function extractFunction(file, name) {
 
 /** @type {[string, string, string, string][]} */
 const PAIRS = [
-  ["is_help_arg", "profile-core.sh", PROFILE_CORE, "common-functions.bash", COMMON_FUNCTIONS],
   ["prompt_yes_no", "profile-advanced.sh", PROFILE_ADVANCED, "common-functions.bash", COMMON_FUNCTIONS],
   ["get_native_arch", "profile-core.sh", PROFILE_CORE, "common-functions.bash", COMMON_FUNCTIONS],
   ["is_arch_translated", "profile-core.sh", PROFILE_CORE, "common-functions.bash", COMMON_FUNCTIONS],
@@ -54,7 +52,7 @@ const PAIRS = [
 
 describe("mirrored function parity (byte-identical bodies)", () => {
   for (const [name, labelA, bodyA, labelB, bodyB] of PAIRS) {
-    it(`${name}: ${labelA} ←→ ${labelB} identical`, () => {
+    it(`${name}: ${labelA} <-> ${labelB} identical`, () => {
       expect(bodyA).toBe(bodyB);
     });
   }

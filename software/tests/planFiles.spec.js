@@ -9,9 +9,7 @@ import { fileURLToPath } from "url";
 /** Checkout root containing the actual shared shell source. */
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 /** Production help predicate, loaded without unrelated profile startup effects. */
-const HELP = readFileSync(path.join(ROOT, "software/bootstrap/profile-core.sh"), "utf8").match(
-  /function is_help_arg\(\) \{[\s\S]*?\n\}/,
-)[0];
+const HELP = readFileSync(path.join(ROOT, "software/bootstrap/help-arg.bash"), "utf8").match(/function is_help_arg\(\) \{[\s\S]*?\n\}/)[0];
 /** Production profile partial, sourced twice to exercise safe repeated loading. */
 const PROFILE = path.join(ROOT, "software/scripts/advanced/llm/_common/llm-prompts.profile.bash");
 

@@ -6,7 +6,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const PROFILE_CORE = path.join(ROOT_DIR, "software/bootstrap/profile-core.sh");
+const HELP_ARG = path.join(ROOT_DIR, "software/bootstrap/help-arg.bash");
 const PROFILE_ADVANCED = path.join(ROOT_DIR, "software/bootstrap/profile-advanced.sh");
 
 /**
@@ -39,10 +39,10 @@ function extractSection(source, startMarker, endMarker) {
   return source.slice(start, end);
 }
 
-const coreSource = fs.readFileSync(PROFILE_CORE, "utf8");
+const helpSource = fs.readFileSync(HELP_ARG, "utf8");
 const advancedSource = fs.readFileSync(PROFILE_ADVANCED, "utf8");
 const helperSource = [
-  extractSimpleFunction(coreSource, "is_help_arg"),
+  extractSimpleFunction(helpSource, "is_help_arg"),
   extractSection(advancedSource, "function _truncate_at()", "function pwd2()"),
   extractSimpleFunction(advancedSource, "tldr"),
 ].join("\n");

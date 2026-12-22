@@ -77,10 +77,13 @@ function navigate(folders, query, options = {}) {
     writeFileSync(path.join(folder, "regular-file"), "not a folder\n");
     symlinkSync(".", path.join(folder, "outside-link"));
     writeFileSync(path.join(folder, "blocked.cjs"), 'require("fs").promises.readdir = () => new Promise(() => {});\n');
-    const helpers = ["is_help_arg", "to_windows_path", "print_action_summary"]
+    const helpers = ["to_windows_path", "print_action_summary"]
       .map((name) => CORE.match(new RegExp(`^function ${name}\\(\\) \\{[\\s\\S]*?^\\}`, "m"))[0])
       .join("\n");
-    writeFileSync(path.join(folder, "navigation.bash"), `${helpers}\n${SEPARATOR_HELPERS}\n${NAVIGATION}`);
+    writeFileSync(
+      path.join(folder, "navigation.bash"),
+      `${readFileSync("software/bootstrap/help-arg.bash", "utf8")}\n${helpers}\n${SEPARATOR_HELPERS}\n${NAVIGATION}`,
+    );
     const script = `START_FOLDER="$PWD"
 . ./navigation.bash
 . ./navigation.bash

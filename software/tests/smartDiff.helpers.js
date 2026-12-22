@@ -8,6 +8,8 @@ import { fileURLToPath } from "url";
 /** Checkout root containing the canonical profile sources. */
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 /** Core helpers used by the comparison dispatcher. */
+/** Canonical help predicate for the isolated shell fixture. */
+const HELP = readFileSync(path.join(ROOT, "software/bootstrap/help-arg.bash"), "utf8");
 const CORE = readFileSync(path.join(ROOT, "software/bootstrap/profile-core.sh"), "utf8");
 /** Exact advanced section, including aliases and inherited-alias cleanup. */
 const DIFF = readFileSync(path.join(ROOT, "software/bootstrap/profile-advanced.sh"), "utf8")
@@ -49,10 +51,7 @@ export function runDiff(
   try {
     const source = path.join(sandbox, "profile.bash");
     const aliasSource = path.join(sandbox, "inherited-alias.bash");
-    writeFileSync(
-      source,
-      `${CORE.match(/function is_help_arg\(\) \{[\s\S]*?\n\}/)[0]}\n${CORE.match(/function is_runnable_command\(\) \{[\s\S]*?\n\}/)[0]}\n${DIFF}`,
-    );
+    writeFileSync(source, `${HELP}\n${CORE.match(/function is_runnable_command\(\) \{[\s\S]*?\n\}/)[0]}\n${DIFF}`);
     writeFileSync(aliasSource, "alias diff='command diff --inherited'\n");
     symlinkSync("/usr/bin/tr", path.join(sandbox, "tr"));
     // Repository probes emit Git's plain-text boolean shape; NUL-delimited argv belongs only to command recording.

@@ -5,6 +5,8 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+/** Canonical help predicate required by the raw template. */
+const HELP_ARG = path.join(ROOT_DIR, "software/bootstrap/help-arg.bash");
 const PROFILE_CORE = path.join(ROOT_DIR, "software/bootstrap/profile-core.sh");
 
 /**
@@ -13,9 +15,17 @@ const PROFILE_CORE = path.join(ROOT_DIR, "software/bootstrap/profile-core.sh");
  * @returns {string} Trimmed stdout of the snippet
  */
 function run(script) {
-  return execFileSync("bash", ["-c", `source "${PROFILE_CORE}" > /dev/null 2>&1\n${script}`], {
-    encoding: "utf8",
-  }).trim();
+  return execFileSync(
+    "bash",
+    [
+      "-c",
+      `source "${HELP_ARG}"
+source "${PROFILE_CORE}" > /dev/null 2>&1\n${script}`,
+    ],
+    {
+      encoding: "utf8",
+    },
+  ).trim();
 }
 
 // A throwaway family to decorate. `demo_one` echoes back everything the

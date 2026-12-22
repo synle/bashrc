@@ -1,4 +1,4 @@
-/** Tests for is_help_arg in profile-core.sh and common-functions.bash. */
+/** Tests for is_help_arg in the canonical helper and its bootstrap include. */
 import { describe, it, expect } from "vitest";
 import { execSync } from "child_process";
 import fs from "fs";
@@ -6,11 +6,12 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const PROFILE_CORE = path.join(ROOT_DIR, "software/bootstrap/profile-core.sh");
+/** Canonical help predicate source. */
+const HELP_ARG = path.join(ROOT_DIR, "software/bootstrap/help-arg.bash");
 const COMMON_FUNCTIONS = path.join(ROOT_DIR, "software/bootstrap/common-functions.bash");
 
 /**
- * Pull just the `is_help_arg` function body out of a file by line markers — the
+ * Pull just the `is_help_arg` function body out of a file by line markers - the
  * surrounding scripts contain top-level statements (debug-tracing, env exports,
  * sourcing) that cannot run in a hermetic test harness.
  * @param {string} file - absolute path to the source file
@@ -27,13 +28,13 @@ function extractIsHelpArg(file) {
   return lines.slice(start, close + 1).join("\n");
 }
 
-const PROFILE_CORE_BODY = extractIsHelpArg(PROFILE_CORE);
+const HELP_ARG_BODY = extractIsHelpArg(HELP_ARG);
 const COMMON_FUNCTIONS_BODY = extractIsHelpArg(COMMON_FUNCTIONS);
 
 /**
  * Source the extracted function in bash, call it with one argument, exit with
  * the function's status. Pipes the script via stdin (not `bash -c "..."`) so
- * real newlines are preserved — `bash -c` over a JSON-stringified multi-line
+ * real newlines are preserved - `bash -c` over a JSON-stringified multi-line
  * string sees `\n` as literal backslash-n and fails to parse.
  * @param {string} body - extracted is_help_arg function definition
  * @param {string} arg - the argument to pass to is_help_arg
@@ -57,21 +58,21 @@ function runBashScript(script) {
   }
 }
 
-describe("is_help_arg — profile-core.sh + common-functions.bash mirrored helper", () => {
+describe("is_help_arg - help-arg.bash + common-functions.bash mirrored helper", () => {
   it("the two copies have byte-identical bodies (any drift breaks consistency)", () => {
-    expect(COMMON_FUNCTIONS_BODY).toBe(PROFILE_CORE_BODY);
+    expect(COMMON_FUNCTIONS_BODY).toBe(HELP_ARG_BODY);
   });
 
-  // Run every case against both copies — guarantees divergence shows up as a test
+  // Run every case against both copies - guarantees divergence shows up as a test
   // failure, not a runtime surprise on whichever shell sourced the wrong copy.
   for (const [label, body] of [
-    ["profile-core.sh", PROFILE_CORE_BODY],
+    ["help-arg.bash", HELP_ARG_BODY],
     ["common-functions.bash", COMMON_FUNCTIONS_BODY],
   ]) {
     describe(label, () => {
       describe("recognized triggers (lowercase)", () => {
         for (const arg of ["help", "--help", "-help", "/help", "-h", "?", "-?", "/?"]) {
-          it(`'${arg}' → match`, () => {
+          it(`'${arg}' -> match`, () => {
             expect(callIsHelpArg(body, arg)).toMatchInlineSnapshot(`true`);
           });
         }
@@ -79,7 +80,7 @@ describe("is_help_arg — profile-core.sh + common-functions.bash mirrored helpe
 
       describe("recognized triggers (case-insensitive)", () => {
         for (const arg of ["HELP", "Help", "--HELP", "--Help", "-HELP", "/HELP", "-H"]) {
-          it(`'${arg}' → match`, () => {
+          it(`'${arg}' -> match`, () => {
             expect(callIsHelpArg(body, arg)).toMatchInlineSnapshot(`true`);
           });
         }
@@ -101,7 +102,7 @@ describe("is_help_arg — profile-core.sh + common-functions.bash mirrored helpe
           "/",
           "help me",
         ]) {
-          it(`'${arg}' → no match`, () => {
+          it(`'${arg}' -> no match`, () => {
             expect(callIsHelpArg(body, arg)).toMatchInlineSnapshot(`false`);
           });
         }
@@ -109,13 +110,13 @@ describe("is_help_arg — profile-core.sh + common-functions.bash mirrored helpe
 
       describe("edge cases the case-insensitive lowering must handle", () => {
         // tr-based lowercasing is locale-aware on some systems. Pure ASCII input
-        // must always work regardless of LC_ALL — these tests catch any
+        // must always work regardless of LC_ALL - these tests catch any
         // accidental switch to a parameter expansion that requires bash 4.
         it("'-h' with weird LC_ALL still matches", () => {
           expect(runBashScript(`LC_ALL=C\n${body}\nis_help_arg "-h"`)).toMatchInlineSnapshot(`true`);
         });
 
-        it("missing arg (zero positional params) → no match", () => {
+        it("missing arg (zero positional params) -> no match", () => {
           expect(runBashScript(`${body}\nis_help_arg`)).toMatchInlineSnapshot(`false`);
         });
       });
