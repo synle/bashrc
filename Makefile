@@ -523,7 +523,7 @@ nuke:
 	  "$$LLM_ROOT_FOLDER/upstream" \
 	  && printf '%s\n' 'Done cleaning up folders'
 	# Keep other MCP packages; remove the parent only when empty.
-	rm -rf "$$LLM_ROOT_FOLDER/mcp" 2> /dev/null || true
+	rmdir "$$LLM_ROOT_FOLDER/mcp" 2> /dev/null || true
 	# ~/.bash_syle_* above also sweeps the legacy pre-_extra locations
 	# ~/.bash_syle_paths.* and ~/.bash_syle_recent_files.* left by the one-time
 	# migration to $SY_ROOT_FOLDER. The live copies live under ~/_extra and are spared.
