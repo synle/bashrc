@@ -322,19 +322,19 @@ async function _doOpencodeThemeWork(configHome, selected) {
 }
 
 /**
- * Writes managed TUI defaults, keybinds, and a native startup-preference plugin.
+ * Writes managed TUI defaults and deploys OpenCode's startup-preference and PR Ledger plugins.
  * Keybinds belong in tui.json (the TUI config), not in opencode.json (the
  * provider/config schema at https://opencode.ai/config.json which has no
  * keybinds field). Schema: https://opencode.ai/tui.json.
  *
  * Preserves unrelated plugins, keybindings, and settings, strips invalid legacy title/animations,
- * and applies seven managed KV preferences through OpenCode's own startup API.
+ * applies seven managed KV preferences through OpenCode's startup API, and registers the v1 sidebar package.
  * Never writes kv.json while another session may own it.
  * @param {string} [configHome=getLLMConfigHome()] - Base configuration home.
  * @param {boolean} [isWindowsConfig=is_os_windows] - Whether to use Windows keybindings.
- * @returns {Promise<void>} Resolves after backing up and writing TUI configuration and its plugin.
+ * @returns {Promise<void>} Resolves after writing TUI configuration and both local plugins.
  * @throws {TypeError} If an existing plugin list is malformed; no files are written.
- * @throws {Error} If theme validation or configuration IO fails.
+ * @throws {Error} If a generated sidebar artifact is missing, its manifest is invalid, or theme/configuration IO fails.
  */
 async function _writeOpencodeTuiConfig(configHome = getLLMConfigHome(), isWindowsConfig = is_os_windows) {
   const tuiPath = path.join(configHome, ".config/opencode/tui.json");
@@ -343,6 +343,32 @@ async function _writeOpencodeTuiConfig(configHome = getLLMConfigHome(), isWindow
   if (existing.plugin !== undefined && !Array.isArray(existing.plugin)) {
     throw new TypeError("OpenCode TUI plugin must be an array");
   }
+  /** Generated sidebar bundle, built with the repository's tool-bundle target. */
+  const sidebarBundleSource = ".build/pr-ledger-opencode-plugin.mjs";
+  /** Generated module content required by OpenCode v1. */
+  const sidebarBundle = await readText`${sidebarBundleSource}`;
+  if (!sidebarBundle.includes("AUTO-GENERATED - DO NOT EDIT")) {
+    throw new Error("Generated OpenCode PR Ledger plugin bundle is missing or invalid");
+  }
+  /** Source package manifest defines OpenCode v1's native TUI export. */
+  const sidebarManifestSource = "software/scripts/advanced/llm/opencode/pr-ledger-sidebar/package.json";
+  /** Raw manifest bytes copied into the deployed plugin package. */
+  const sidebarManifestText = await readText`${sidebarManifestSource}`;
+  /** Parsed package manifest with the OpenCode v1 TUI entry export. */
+  let sidebarManifest;
+  try {
+    sidebarManifest = JSON.parse(sidebarManifestText);
+  } catch {
+    throw new Error("OpenCode PR Ledger plugin package manifest is missing or invalid");
+  }
+  if (
+    sidebarManifest.name !== "sy-pr-ledger-sidebar" ||
+    sidebarManifest.exports?.["./tui"] !== "./pr-ledger-opencode-plugin.mjs"
+  ) {
+    throw new Error("OpenCode PR Ledger plugin package manifest is missing or invalid");
+  }
+  /** Local package folder resolved by OpenCode v1's TUI plugin loader. */
+  const sidebarFolder = path.join(configHome, ".config/opencode/plugins/sy-pr-ledger-sidebar");
   /** Stable native plugin identity, also used for its deployed filename. */
   const pluginId = "sy-ui-preferences";
   /** Absolute plugin path; native configuration resolves and URL-encodes file entries. */
@@ -358,7 +384,7 @@ async function _writeOpencodeTuiConfig(configHome = getLLMConfigHome(), isWindow
     $schema: "https://opencode.ai/tui.json",
     ...existing,
     theme,
-    plugin: [...(existing.plugin ?? []).filter((entry) => entry !== pluginPath), pluginPath],
+    plugin: [...(existing.plugin ?? []).filter((entry) => entry !== pluginPath && entry !== sidebarFolder), pluginPath, sidebarFolder],
     mouse: true,
     // Force single-column stacked diff rendering instead of the default "auto"
     // (which flips to side-by-side on wide terminals). Stacked diffs read
@@ -445,6 +471,15 @@ export default {
 `;
   await backupConfigFile(pluginPath);
   await writeText(pluginPath, pluginSource);
+  await mkdir(sidebarFolder);
+  /** Deployed generated module path. */
+  const sidebarBundlePath = path.join(sidebarFolder, "pr-ledger-opencode-plugin.mjs");
+  /** Deployed package manifest path. */
+  const sidebarManifestPath = path.join(sidebarFolder, "package.json");
+  await backupConfigFile(sidebarBundlePath);
+  await writeText(sidebarBundlePath, sidebarBundle);
+  await backupConfigFile(sidebarManifestPath);
+  await writeText(sidebarManifestPath, sidebarManifestText);
   await backupConfigFile(tuiPath);
   await writeJson(tuiPath, out);
   log(">> opencode tui.json written:", tuiPath);

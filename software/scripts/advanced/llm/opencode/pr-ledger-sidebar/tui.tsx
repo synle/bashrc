@@ -4,8 +4,7 @@
 
 import { execFile } from "child_process";
 import path from "path";
-import { For, createSignal } from "solid-js";
-import { Plugin } from "@opencode/plugin/tui";
+import { For, createSignal, onCleanup } from "solid-js";
 import {
   getRepositoryPullsUrl,
   parseGithubRepoRemote,
@@ -35,10 +34,29 @@ const MAX_VISIBLE_PRS = 20;
 /** Bounds browser and file-manager launch processes. */
 const OPEN_TARGET_TIMEOUT_MS = 10000;
 
-/** Registers a collapsed-by-default PR accordion and refreshes it without blocking rendering. */
-export default Plugin.define({
+/** Registers the PR Ledger sidebar through OpenCode v1's TUI plugin contract. */
+export default {
   id: "sy-pr-ledger-sidebar",
-  setup(context) {
+  /**
+   * Registers the sidebar renderer in OpenCode v1's native sidebar slot.
+   * @param {Object} api OpenCode v1 TUI API.
+   * @param {Record<string, unknown>} [options={}] Plugin options for local command names and paths.
+   * @returns {Promise<void>} Resolves after registering the sidebar renderer.
+   */
+  async tui(api, options = {}) {
+    api.slots.register({
+      slots: {
+        sidebar_content: () => <PrLedgerSidebar api={api} options={options} />,
+      },
+    });
+  },
+};
+
+/** Renders the PR Ledger sidebar and owns its refresh state.
+ * @param {{api: Object, options: Record<string, unknown>}} props OpenCode v1 TUI context.
+ * @returns {import("solid-js").JSX.Element} Sidebar contents.
+ */
+function PrLedgerSidebar({ api, options }) {
     const [reviewOutput, setReviewOutput] = createSignal([]);
     const [babysitOutput, setBabysitOutput] = createSignal([]);
     const [message, setMessage] = createSignal("");
@@ -90,8 +108,7 @@ export default Plugin.define({
      * @returns {string} Active workspace path or current process folder.
      */
     function currentDirectory() {
-      const location = context.location ?? context.data.location.default();
-      return location?.directory || process.cwd();
+      return api.state.path.directory || process.cwd();
     }
 
     /** Refreshes all four panels without replacing their current content while reads run.
@@ -105,12 +122,11 @@ export default Plugin.define({
      * @returns {Promise<void>} Resolves after the four panel reads finish.
      */
     async function refreshWorkspace() {
-      const location = context.location ?? context.data.location.default();
-      const directory = location?.directory;
+      const directory = api.state.path.directory;
       if (!directory) {
         resetPrViews();
         setLedgerScope({ pwd: "unavailable", registrations: [] });
-        await refreshPanel("activity", () => refreshActivitySessions(context.options, process.cwd()));
+        await refreshPanel("activity", () => refreshActivitySessions(options, process.cwd()));
         return;
       }
       const previousScope = ledgerScope();
@@ -121,8 +137,8 @@ export default Plugin.define({
         registrations: retainPrevious ? previousScope.registrations : [],
       });
       await Promise.all([
-        refreshPanel("activity", () => refreshActivitySessions(context.options, directory)),
-        refreshPanel("ledger", () => refreshPrLedger(context.options, directory)),
+        refreshPanel("activity", () => refreshActivitySessions(options, directory)),
+        refreshPanel("ledger", () => refreshPrLedger(options, directory)),
         refreshPanel("review", () => refreshPrListing(directory, "review", setReviewOutput)),
         refreshPanel("babysit", () => refreshPrListing(directory, "babysit", setBabysitOutput)),
       ]);
@@ -186,25 +202,28 @@ export default Plugin.define({
 
     void refresh();
     const timer = setInterval(() => void refresh(), REFRESH_INTERVAL_MS);
-    const unregister = context.ui.slot({
-      append: "sidebar.content",
-      render: () => {
-        const mutedForeground = context.themeMode === "dark" ? "#333" : "#999";
-        const currentReviewOutput = reviewOutput();
-        const currentBabysitOutput = babysitOutput();
-        const currentActivitySessions = activitySessions();
-        const currentMessage = message();
-        const formatActivityTimestamp = (value) => (value ? value.replace("T", " ").replace(".000Z", "Z") : "not scheduled");
-        const headerForeground = context.theme.text.base;
-        const foreground = context.themeMode === "dark" ? "#ccc" : "#666";
-        const linkForeground = context.themeMode === "dark" ? "#93c5fd" : "#1e3a8a";
-        const branchForeground = context.themeMode === "dark" ? "#c084fc" : "#7e22ce";
-        /** Theme foregrounds keyed by the shared semantic status-tag tones. */
-        const statusForeground = {
-          error: context.theme.text.feedback.error.base,
-          warning: context.theme.text.feedback.warning.base,
-          success: context.theme.text.feedback.success.base,
-        };
+    onCleanup(() => {
+      disposed = true;
+      clearInterval(timer);
+    });
+    const theme = api.theme.current;
+    const isDark = api.theme.mode() === "dark";
+    const mutedForeground = theme.textMuted;
+    const headerForeground = theme.text;
+    const foreground = theme.text;
+    const linkForeground = isDark ? "#93c5fd" : "#1e3a8a";
+    const branchForeground = isDark ? "#c084fc" : "#7e22ce";
+    /** Theme foregrounds keyed by the shared semantic status-tag tones. */
+    const statusForeground = {
+      error: theme.error,
+      warning: theme.warning,
+      success: theme.success,
+    };
+    const currentReviewOutput = reviewOutput();
+    const currentBabysitOutput = babysitOutput();
+    const currentActivitySessions = activitySessions();
+    const currentMessage = message();
+    const formatActivityTimestamp = (value) => (value ? value.replace("T", " ").replace(".000Z", "Z") : "not scheduled");
         const currentScope = ledgerScope();
         const ledgerLabel = `${ledgerExpanded() ? "▼" : "▶"} PR Ledger (${currentScope.registrations.length})`;
         const renderLedgerSection = () => (
@@ -215,7 +234,7 @@ export default Plugin.define({
               </box>
               <text
                 fg={linkForeground}
-                onMouseDown={() => refreshCurrentPanel("ledger", (directory) => refreshPrLedger(context.options, directory))}
+                onMouseDown={() => refreshCurrentPanel("ledger", (directory) => refreshPrLedger(options, directory))}
               >
                 {refreshingPanels().has("ledger") ? " ♻ Refresh..." : " ♻ Refresh"}
               </text>
@@ -258,7 +277,7 @@ export default Plugin.define({
                 </box>
                 <text
                   fg={linkForeground}
-                  onMouseDown={() => refreshCurrentPanel("activity", (directory) => refreshActivitySessions(context.options, directory))}
+                  onMouseDown={() => refreshCurrentPanel("activity", (directory) => refreshActivitySessions(options, directory))}
                 >
                   {refreshingPanels().has("activity") ? " ♻ Refresh..." : " ♻ Refresh"}
                 </text>
@@ -408,16 +427,8 @@ export default Plugin.define({
             </box>
           </box>
         );
-      },
-    });
+}
 
-    return () => {
-      disposed = true;
-      clearInterval(timer);
-      unregister();
-    };
-  },
-});
 
 /** Resolves distinct repository/path rows from the ledger, local worktrees, and the active Git root.
  * @param {Object} options Plugin command configuration.

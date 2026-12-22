@@ -1,6 +1,6 @@
 /** Verifies explicit OpenCode startup preferences without writing a running session's state file. */
 import vm from "vm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { fileSystem, getIndexFunction, loadScriptHelpers } from "./setup.js";
 
 /** Fixture configuration home with spaces to exercise local plugin paths. */
@@ -9,6 +9,16 @@ const HOME = "/mock/home with spaces";
 const TUI_PATH = `${HOME}/.config/opencode/tui.json`;
 /** Generated local plugin loaded by the native TUI. */
 const PLUGIN_PATH = `${HOME}/.config/opencode/sy-ui-preferences.mjs`;
+/** Local PR Ledger package folder registered beside the startup-preferences plugin. */
+const SIDEBAR_FOLDER = `${HOME}/.config/opencode/plugins/sy-pr-ledger-sidebar`;
+
+beforeEach(() => {
+  fileSystem[".build/pr-ledger-opencode-plugin.mjs"] = "// AUTO-GENERATED - DO NOT EDIT";
+  fileSystem["software/scripts/advanced/llm/opencode/pr-ledger-sidebar/package.json"] = JSON.stringify({
+    name: "sy-pr-ledger-sidebar",
+    exports: { "./tui": "./pr-ledger-opencode-plugin.mjs" },
+  });
+});
 
 beforeAll(() => {
   loadScriptHelpers("software/scripts/advanced/llm/opencode/setup.js");
@@ -83,6 +93,7 @@ describe("OpenCode explicit UI preferences", () => {
             },
           ],
           "/mock/home with spaces/.config/opencode/sy-ui-preferences.mjs",
+          "/mock/home with spaces/.config/opencode/plugins/sy-pr-ledger-sidebar",
         ],
         "userPreference": 0,
       }
@@ -153,7 +164,7 @@ describe("OpenCode explicit UI preferences", () => {
     await getIndexFunction("_writeOpencodeTuiConfig")(HOME, false);
     expect(fileSystem[TUI_PATH]).toBe(config);
     expect(fileSystem[PLUGIN_PATH]).toBe(plugin);
-    expect(JSON.parse(fileSystem[TUI_PATH]).plugin).toEqual([PLUGIN_PATH]);
+    expect(JSON.parse(fileSystem[TUI_PATH]).plugin).toEqual([PLUGIN_PATH, SIDEBAR_FOLDER]);
   });
 
   it("does not toggle enabled features off on repeated startup", async () => {
@@ -180,6 +191,9 @@ describe("OpenCode explicit UI preferences", () => {
     const existing = JSON.stringify({ plugin });
     fileSystem[TUI_PATH] = existing;
     await expect(getIndexFunction("_writeOpencodeTuiConfig")(HOME, false)).rejects.toThrow("OpenCode TUI plugin must be an array");
-    expect(fileSystem).toEqual({ [TUI_PATH]: existing });
+    expect(fileSystem[TUI_PATH]).toBe(existing);
+    expect(fileSystem).not.toHaveProperty(PLUGIN_PATH);
+    expect(fileSystem).not.toHaveProperty(`${SIDEBAR_FOLDER}/package.json`);
+    expect(fileSystem).not.toHaveProperty(`${SIDEBAR_FOLDER}/pr-ledger-opencode-plugin.mjs`);
   });
 });
