@@ -4,7 +4,6 @@
 # readable file, rewrite to `opencode --prompt "$(cat <file>)"` so the file
 # contents are sent as the initial prompt instead of opencode treating the
 # path as a positional `project` arg. All other invocations passthrough.
-# SOURCE | software/bootstrap/common-functions.bash
 function opencode() {
   if ! type -P opencode > /dev/null 2>&1; then
     printf '%s\n' "opencode is not installed" >&2
