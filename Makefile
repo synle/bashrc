@@ -456,6 +456,7 @@ clean_autogen_notes:
 	echo '>> clean_autogen_notes'
 	git ls-files | while read -r file; do
 	  [ "$$file" = "software/index.js" ] && continue
+	  [ ! -L "$$file" ] && [ -f "$$file" ] || continue
 	  head -1 "$$file" | grep -q 'NOTE: STOP - do not edit by hand - this file is auto-generated' || continue
 	  prefix=$$(head -1 "$$file" | grep -o '^[/#]*')
 	  tail -n +2 "$$file" > "$$file.tmp" && mv "$$file.tmp" "$$file"
