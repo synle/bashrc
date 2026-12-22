@@ -10,7 +10,7 @@ Argument: optional `mode=babysit|review`; default is `babysit`. Reject duplicate
 
 2. Keep `READY TO MERGE (with comments)` because unresolved threads still need attention. Apply filters before clustering, so cluster rank and repo lists describe only work that remains.
 
-3. Persist ranked candidates before printing.
+3. Persist ranked candidates before printing. Use the current GitHub results from `sy-pr-list` for eligibility and status; existing ledger rows and snapshots are historical hints only.
    - For each PR line, call `pr_ledger start --workflow <review|babysit> --pr-url <URL> --title <title> --author <author> --pr-state OPEN --status ranked --rank <rank> --rank-reason <status> --description <description>`. The PR URL supplies the repository identity.
    - Capture the returned JSON `runId` for later updates. If any ledger write fails, report the failed URL and do not claim the inventory was saved.
    - Use the `pr<N>` handle only as rank. Never store it as PR identity.
@@ -33,4 +33,4 @@ Argument: optional `mode=babysit|review`; default is `babysit`. Reject duplicate
 - **Never re-implement repo discovery here.** Copy the resulting URLs into the review or babysit workflow as explicit targets.
 - **Grouping is the value; ranking is the order.** The same feature landing in three repos is three PRs one merge order applies to, so they print together with their repo list, and the cluster carrying the most urgent PR prints first. Never re-sort by repo after clustering.
 - **`pr<N>` handles are per-render pointers, not identifiers.** They exist so the next message can say "babysit pr2 and pr4"; they change on every run and are never stored, quoted back later, or written into a PR body.
-- **Output stays paste-clean** — `###` headings and the `—` annotation tail are the only decoration. Every PR line starts with its full URL, so it remains clickable and greppable.
+- **Output stays paste-clean** — `###` headings and the `—` annotation tail are the only decoration. Every PR appears on its own bullet and starts with one full URL, so it remains clickable and greppable.

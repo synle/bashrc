@@ -5,8 +5,8 @@ Argument: optional `mode=babysit|review`; default `babysit`. In review mode, acc
 ## Steps
 
 1. **Refresh the target list.** Invoke `sy-pr-list-pending` with the selected mode. Extract each full PR URL from the output. Ignore `pr<N>` handles because they change on every render. Do not discover targets outside this list.
-2. **Build current fingerprints.** For each URL, verify the stable PR identity and current evidence. Include the full head SHA, base identity and revision, title and body, review and thread state, latest check attempts and outcomes, mergeability, and approval evidence. Compare all relevant fields, not only the rendered status. Read the matching per-PR memory owned by the selected review or babysit workflow.
-3. **Reconcile existing workers.** Read `pr_ledger get` for each URL with the selected workflow. Use its run ID, fingerprint, and last status as durable history. Inspect host-managed run state before claiming that a worker is alive or reusing it. Match a worker only when its assigned full PR URL and workflow mode are verified. Do not identify workers by title, handle, or skill name alone.
+2. **Build current fingerprints.** For each URL, fetch current GitHub state and complete relevant reviews, comments, threads, and checks. Include the full head SHA, base identity and revision, title and body, latest check attempts and outcomes, mergeability, and approval evidence. Read the current diff/source at that head and compare it with the selected local checkout; never treat a mismatched checkout as current PR code. Compare all relevant fields, not only the rendered status. Read matching per-PR memory as history and revalidate every saved claim.
+3. **Reconcile existing workers.** Read `pr_ledger get` for each URL with the selected workflow only after building the live fingerprint. Use its run ID and prior status as workflow history, not current PR truth. Treat a stored fingerprint as a comparison hint, not proof that upstream is unchanged. Inspect host-managed run state before claiming that a worker is alive or reusing it. Match a worker only when its assigned full PR URL and workflow mode are verified. Do not identify workers by title, handle, or skill name alone.
    - Reuse an active worker when its verified target and fingerprint match. Do not launch a duplicate.
    - When the fingerprint changed, ask the assigned worker to checkpoint and revalidate its evidence. Reuse it if it can continue safely. Otherwise, stop or replace it only after its task reaches a safe checkpoint and no side effect remains in flight.
    - Resume a paused or completed worker only when the host confirms that it is resumable and its assigned target matches. Reuse a completed worker's result when its fingerprint is unchanged and its workflow completed successfully.
@@ -20,7 +20,7 @@ Argument: optional `mode=babysit|review`; default `babysit`. In review mode, acc
 ## Rules
 
 - This is a one-shot refresh, not a scheduled monitor. The user runs it again to refresh the list.
-- Use the per-PR memory, `pr_ledger`, and host-managed run state. Never create a second dispatcher ledger. A ledger row alone does not prove that a worker is still running.
+- Use per-PR memory and `pr_ledger` for history and coordination, and host-managed run state for worker liveness. Neither ledger rows nor memories establish current PR state. Never create a second dispatcher ledger.
 - Stop only workers whose exact ownership and PR target are verified. Never stop all subagents or unrelated workers.
 - Keep every worker within the existing review or babysit authority. Never grant merge, automerge, or publication authority that the caller did not grant.
 - If the host cannot expose reliable worker state, do not claim reuse or safe cancellation. Report the limitation and avoid duplicate dispatch.

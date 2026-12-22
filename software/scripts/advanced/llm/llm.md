@@ -37,7 +37,7 @@ them, so a placeholder there would never expand. The `llmInstructionsSplit.budge
 build on a hardcoded path in a deployed source, on a placeholder that survives resolution,
 and on a deployed doc read with bare `readText`.
 
-The SQLite PR ledger and per-PR memories are runtime state. Client setup preserves them; workflow skills update status through `pr_ledger`.
+The SQLite PR ledger and per-PR memories are runtime state. Client setup preserves them; workflow skills update status through `pr_ledger`. They record history and coordination, not current PR truth; follow `_common/v_current/instructions-pr-workflow.md` → **Fresh PR state** before PR work.
 
 ### PR activity ledger
 

@@ -271,42 +271,38 @@ Display order:
 
 ### Format: `short` (default)
 
-For each PR in each group, print just the full URL on its own line:
+For each PR in each group, print one bullet containing its full URL:
 
 ```
 ## NEEDS ATTENTION (2)
-https://github.com/owner/repo-a/pull/123
-https://github.com/owner/repo-b/pull/456
+- https://github.com/owner/repo-a/pull/123
+- https://github.com/owner/repo-b/pull/456
 
 ## READY TO MERGE (1)
-https://github.com/owner/repo-c/pull/789
+- https://github.com/owner/repo-c/pull/789
 ```
 
-Mixed-author lists carry the breakdown in the heading; the URL lines are unchanged:
+Mixed-author lists carry the breakdown in the heading; keep one URL per bullet:
 
 ```
 Mixed authors: @me (1), @alice (1)
 
 ## NEEDS ATTENTION (2 — @me 1, @alice 1)
-https://github.com/owner/repo-a/pull/123
-https://github.com/owner/repo-b/pull/456
+- https://github.com/owner/repo-a/pull/123
+- https://github.com/owner/repo-b/pull/456
 ```
 
 ### Format: `long`
 
-For each PR, print a short description line, then the full URL, then a blank line:
+For each PR, print one bullet with the full URL first, followed by its description and status:
 
 ```
 ## NEEDS ATTENTION (2)
-#123 [owner/repo-a] Add user signup flow — 🔴 CI FAILED — unit-tests
-https://github.com/owner/repo-a/pull/123
-
-#456 [owner/repo-b] Refactor auth middleware — 🔴 CHANGES REQUESTED
-https://github.com/owner/repo-b/pull/456
+- https://github.com/owner/repo-a/pull/123 — #123 [owner/repo-a] Add user signup flow — 🔴 CI FAILED — unit-tests
+- https://github.com/owner/repo-b/pull/456 — #456 [owner/repo-b] Refactor auth middleware — 🔴 CHANGES REQUESTED
 
 ## READY TO MERGE (1)
-#789 [owner/repo-c] Bump deps to latest — 🟢 CI PASSED · APPROVED
-https://github.com/owner/repo-c/pull/789
+- https://github.com/owner/repo-c/pull/789 — #789 [owner/repo-c] Bump deps to latest — 🟢 CI PASSED · APPROVED
 ```
 
 The short description line is: `#<number> [<owner/repo>] <title> — <color emoji> <status>`. On a mixed-author list, insert the author after the repo: `#<number> [<owner/repo>] @<author> — <title> — <color emoji> <status>`. Strip a leading `[<repo>] ` prefix from `<title>` when it matches the repo already printed on that line — the repo is its own field, so keeping it in the title prints it twice.
@@ -315,19 +311,16 @@ The short description line is: `#<number> [<owner/repo>] <title> — <color emoj
 
 ### Format: `table`
 
-Print one markdown table per group with these columns:
+The `table` format keyword keeps compatibility with existing requests, but renders one bullet per PR so multiple links never appear in table rows. Start each bullet with the full verified URL, then give the repository, title, CI status, approvals, comment count, and merge readiness as labeled fields.
 
-| PR | Repo | Title | Link | CI Status | Approvals | Comments | Ready to Merge? |
+On a mixed-author list, include the author field for every bullet so the entries stay comparable.
 
-On a mixed-author list, insert an `Author` column immediately after `Repo`, filled in for **every** row (including your own) so the rows stay comparable.
-
-- **PR**: Put the full verified URL in the PR cell, once. Use raw `https://github.com/<owner>/<repo>/pull/<number>` text only.
-  Do not add a display label, Markdown wrapper, branch name, or duplicate target. Never substitute a bare PR number.
+- **PR**: Put the full verified URL first and once. Use raw `https://github.com/<owner>/<repo>/pull/<number>` text only. Do not add a display label, branch name, or duplicate target. Never substitute a bare PR number.
 - **CI Status**: `CI PASSED` / `CI FAILED — <check>` / `BUILD IN PROGRESS (<n> running)`.
 - **Approvals**: `APPROVED (<n>)` / `CHANGES REQUESTED` / `AWAITING REVIEW`.
 - **Comments**: count of unresolved review threads (`0` if none).
 - **Ready to Merge?**: `🟢 yes` if group 5 (READY TO MERGE), `🟢 yes — <n> open comments` if group 4, otherwise `🔴 no — <blocker>` (CI failed / changes requested / merge conflict) or `🟡 no — <what it waits on>` (build running / awaiting review). Same three colors and the same roll-up rule: green needs CI passed **and** approved **and** no conflict; red wins over yellow.
-- In the NOT READY / WIP / DRAFT table, display the normalized `WIP: ` title and prepend `[draft]` when the PR is a draft.
+- In the NOT READY / WIP / DRAFT group, display the normalized `WIP: ` title and prepend `[draft]` when the PR is a draft.
 
 ### Format: `links`
 

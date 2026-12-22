@@ -200,7 +200,7 @@ Governs every other section.
 
 ## Source Control & PRs
 
-PR and Git rules, including review and babysit progress tables, live in `<<LLM_ROOT_FOLDER>>/instructions/pr-workflow.md` and bind as if inline.
+PR and Git rules, including review and babysit progress updates, live in `<<LLM_ROOT_FOLDER>>/instructions/pr-workflow.md` and bind as if inline.
 
 - **Read it in full before your first branch, commit, push, PR, or review action of a session**, and follow it as written.
 - Missing? Redeploy: `bash run.sh --files="claude/setup.js"`.
@@ -231,6 +231,8 @@ PR and Git rules, including review and babysit progress tables, live in `<<LLM_R
 ## Link Display
 
 - **Clickable links follow the output surface.** Use verified, complete destinations; never invent a URL, silently change its target, or hide credentials inside a link.
+- Never print a link twice in forms such as `URL (URL)`. Use one link with one visible destination.
+- When human-facing output contains multiple links, put each link in its own Markdown bullet. Never combine links in comma-separated prose or a table. Keep machine-readable payloads in their required schema.
 - Agent replies use Markdown links when the renderer supports them; keep the complete destination visible where identity matters. Otherwise print full scheme-prefixed URLs without backticks.
 - Terminal programs use real OSC 8 hyperlinks only on the final human-facing output TTY with supported terminal settings. Color helper-rendered terminal link labels blue. Never paste raw terminal escapes into agent replies.
 - Reuse existing hyperlink helpers and supported application auto modes; do not replace native commands or force escapes into pipes, logs, JSON, clipboard data, or machine-readable output.

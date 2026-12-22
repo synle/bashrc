@@ -20,7 +20,7 @@ For PR review and babysit runs, add a pass/outcome field before the step field:
 
 The counter is invocation-wide. Pass 1 covers initial visits; increment it for each later revisit sweep of unfinished targets. Keep the same number for every checkpoint in one sweep.
 
-Summarize verified outcomes from that pass. Identify changed targets as `<owner>/<repo> PR <number>`; the per-PR table carries full verified URLs. For review, report the exact posted verdict or state that no write occurred. For babysitting, report repairs, feedback dispositions, or check states. Never describe a proposed review as posted. Keep the full sentence within the shared sentence limit. If several outcomes do not fit, summarize them briefly and use the per-PR table for target details.
+Summarize verified outcomes from that pass. Identify changed targets as `<owner>/<repo> PR <number>`; use one bullet per changed PR and include its full verified URL once. For review, report the exact posted verdict or state that no write occurred. For babysitting, report repairs, feedback dispositions, or check states. Never describe a proposed review as posted. Keep the full sentence within the shared sentence limit. If several outcomes do not fit, summarize them briefly and use the bullets for target details.
 
 Example:
 
