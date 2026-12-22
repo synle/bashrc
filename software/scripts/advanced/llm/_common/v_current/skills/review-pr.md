@@ -6,7 +6,7 @@ Argument: `$ARGUMENTS` accepts optional PR references, `scope=<context-file>`, `
 
 - **Preview is the default.** `dry-run`, `manual`, `preview`, `report-only`, `no-post`, and `confirm` select preview explicitly. A request to review, a PR URL, or skill selection alone does not authorize writes.
 - **Post mode** requires the caller's `post` token or an explicit request to publish the review. This authorizes eligible review actions on the selected PRs, subject to all approval and material-delta gates. It does not authorize branch edits, pushes, merges, automerge, or unrelated comments.
-- Standing review-and-watch requires `watch` with post authority or an explicit request to keep reviewing and posting. If posting is forbidden or not authorized, do not start a watch. A post request alone authorizes one pass. Approval of specific preview items never grants standing authority.
+- `watch=scope` selects **Scoped PR watch** in `instructions-pr-workflow.md`. It runs read-only unless the caller also grants post authority. Plain `watch` still requires post authority and keeps the selected target list fixed. A post request alone authorizes one pass. Approval of specific preview items never grants standing authority.
 
 ## PR ledger
 
@@ -18,7 +18,7 @@ Before the first ledger write in a checkout, register its Git root with `pr_ledg
 
 ## Dispatch mode
 
-In preview, the parent reviews selected PRs once in order without dispatch or polling. In post mode, `parallel` defaults to `on`. Dispatch one subagent per eligible PR, up to the harness concurrency limit. Dispatch ranked batches if needed. Each subagent follows this skill without further delegation. The parent owns target resolution, ranking, authority, the absolute deadline, and the final report. Pass the exact authorized mode and scope to each worker.
+In preview, the parent reviews sequentially without dispatch. Poll only with `watch=scope`. In post mode, `parallel` defaults to `on`. Dispatch one subagent per eligible PR, up to the harness concurrency limit. Dispatch ranked batches if needed. Each subagent follows this skill without further delegation. The parent owns target resolution, ranking, authority, the absolute deadline, and the final report. Pass the exact authorized mode and scope to each worker.
 
 Only an authorized watch collects every initial checkpoint before polling. The parent accounts for each worker before returning.
 
@@ -34,7 +34,7 @@ Each worker returns a concise checkpoint and terminal brief for its PR. Include 
    - If explicit PR references are supplied, keep that list fixed. Apply any condition only to those references.
    - If no references are supplied without both condition and scope, use the current branch's PR. Resolve its repository from `git remote get-url origin`, then use `gh pr view --json number,title,url,headRefName,baseRefName`. If no current-branch PR exists, tell the user and stop.
 
-For an authorized watch, after resolving and deduplicating the fixed target list, create or attach to one activity session before worker dispatch or PR actions. Follow `instructions-pr-workflow.md` → **Activity sessions**. If the command returns `attached: true`, act only as an observer. Do not dispatch workers or write to GitHub, per-PR ledger rows, or the attached activity session.
+For a write-enabled watch, follow `instructions-pr-workflow.md` → **Activity sessions** before worker dispatch or PR actions. Read-only watches create no sessions.
 
 2. **Announce:** Repo + PR number + title + URL + author.
 
@@ -140,11 +140,11 @@ For an authorized watch, after resolving and deduplicating the fixed target list
 
 9a. **Update review memory in post mode only.** Rewrite the short snapshot after a meaningful finding, posted verdict/flag, stop-and-ask, head change, or terminal state. `## Progress` keeps only non-obvious conclusions and writes that affect later work; omit comments already self-explanatory on the PR, duplicate suppression, unchanged polls, and routine commands. `## Open Items` holds unresolved risks or `None`. `## State` carries the verified fingerprint and outstanding decisions. `## Final Snapshot` states the latest verified verdict/status, head SHA, checks, and remaining owner. Keep the file after merge or close.
 
-10. **Continue the shared PR watch loop only when authorized to watch.** Read `instructions-pr-workflow.md` → **PR watch loop** and apply its activity-session lifecycle, all-target barrier, readiness conditions, fingerprint, quiet interval, and absolute deadline. Update the parent-owned activity session before each sweep and wait. Review does not modify the branch. Base freshness is not a review completion condition; flag stale base state when relevant, but do not wait for synchronization. Re-review every material head or evidence change, and post only material deltas under Step 9. A no-write review, unchanged poll, worker checkpoint, or `needs_user` blocker is not a terminal result. Keep parked targets in the poll set and revalidate them without repeating blocked actions. Complete a target only after common review readiness holds for the full quiet interval. The parent must not signal completion or return a final report while any worker or selected target remains unfinished. Exit early only when every target is complete or ineligible; otherwise continue until the shared deadline or explicit user cancellation. At exit, mark unfinished targets `paused`. If the host ends the session early, report incomplete and state that no automatic resume is scheduled unless verified. Record the evidence snapshot after each complete evidence refresh.
+10. **Continue the shared PR watch loop only when authorized to watch.** Read `instructions-pr-workflow.md` → **PR watch loop** for polling, activity sessions, and shutdown. Base freshness is not a review completion condition; flag stale base state when relevant, but do not wait for synchronization. Re-review every material head or evidence change. Post only with authority and a material delta under Step 9. A no-write review, unchanged poll, worker checkpoint, or `needs_user` blocker is not a terminal result. In scoped mode, keep discovering eligible PRs after the current queue settles.
 
 ## Dry-run mode
 
-Preview is a one-pass review proposal, not a watch run. It writes no GitHub or workflow state. Do not start or attach to an activity session, register a checkout, write ledger rows, update per-PR memory, or dispatch workers. Read existing state only as evidence. These limits override generic write, dispatch, and polling steps elsewhere in this skill or the shared workflow.
+Preview writes no GitHub or workflow state. Do not start or attach to an activity session, register a checkout, write ledger rows, update per-PR memory, or dispatch workers. Read existing state only as evidence. Preview is one pass unless the caller explicitly selects `watch=scope`. In scoped preview, report new or changed proposals as progress and continue polling without prompting. Apply the proposal confirmation below only to one-pass previews.
 
 - **Prepare the proposal.** Apply the same eligibility, repository rules, full diff, comment de-duplication, and verdict gates as in post mode. Buffer every proposed flag, verdict, line comment, reaction, and reply in the response. Do not send any of them.
 - **Present the proposal and ask.** End by showing the user, in one message: the intended verdict (APPROVE / COMMENT / REQUEST_CHANGES) with its 1–3 sentence body, every proposed line comment (`<file>:L<line>: <text>`), every proposed author flag, every 👍 reaction (and on whose comment), and every threaded reply. If the request explicitly forbids posting, stop after reporting. Otherwise offer **post everything as-is / post a subset / edit first / cancel and post nothing**.
