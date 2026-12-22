@@ -1,31 +1,35 @@
-[Sy] Refresh pending PR targets and reuse or replace their assigned workers without duplicating work.
+[Sy] Refresh, retry, or poll pending PRs in a known project scope and route new or changed targets to review or babysit.
 
-Argument: optional `mode=babysit|review`; default `babysit`. In review mode, accept the existing dry-run aliases and pass them to review workers. Reject duplicate or invalid mode values. This command runs one refresh pass and never schedules another. Record one start time and absolute deadline for all dispatched watch workers.
+Arguments: optional `mode=babysit|review`, `scope=<context-file|repo-list|pwd>`, and `parallel=on|off`; defaults are `babysit`, inferred scope, and `on`. `refresh`, `retry`, and `poll` all request one fresh discovery and reconciliation pass. Accept the existing review dry-run aliases and pass them through. Reject duplicate or invalid values before dispatch. Never schedule another pass.
+
+Invoke this skill directly for a refresh request. Project shell wrappers should call it with their known mode and scope rather than performing one-time discovery themselves.
+
+## Scope resolution
+
+1. Use explicit PR URLs or an explicit repository scope when supplied. Explicit PR URLs fix the target set; never add other targets.
+2. Otherwise, use a recognized project context or the selected TDE/TalentHub alias inventory. Those inventories define complete project scope and override PWD fallback.
+3. If no project scope is clear or loaded, discover Git repositories at or below the current working directory and query only those repositories. Never fall back to a global GitHub search. If PWD contains no resolvable repositories, stop and ask for scope.
+4. Apply the selected mode's author and eligibility rules: babysit means current-user PRs; review means other authors' non-draft, non-WIP PRs. Keep review and babysit results separate.
 
 ## Steps
 
-1. **Refresh the target list.** Invoke `sy-pr-list-pending` with the selected mode. Extract each full PR URL from the output. Ignore `pr<N>` handles because they change on every render. Do not discover targets outside this list.
-2. **Build current fingerprints.** For each URL, fetch current GitHub state and complete relevant reviews, comments, threads, and checks. Include the full head SHA, base identity and revision, title and body, latest check attempts and outcomes, mergeability, and approval evidence. Read the current diff/source at that head and compare it with the selected local checkout; never treat a mismatched checkout as current PR code. Compare all relevant fields, not only the rendered status. Read matching per-PR memory as history and revalidate every saved claim.
-3. **Reconcile existing workers.** Read `pr_ledger get` for each URL with the selected workflow only after building the live fingerprint. Use its run ID and prior status as workflow history, not current PR truth. Treat a stored fingerprint as a comparison hint, not proof that upstream is unchanged. Inspect host-managed run state before claiming that a worker is alive or reusing it. Match a worker only when its assigned full PR URL and workflow mode are verified. Do not identify workers by title, handle, or skill name alone.
-   - Reuse an active worker when its verified target and fingerprint match. Do not launch a duplicate.
-   - When the fingerprint changed, ask the assigned worker to checkpoint and revalidate its evidence. Reuse it if it can continue safely. Otherwise, stop or replace it only after its task reaches a safe checkpoint and no side effect remains in flight.
-   - Resume a paused or completed worker only when the host confirms that it is resumable and its assigned target matches. Reuse a completed worker's result when its fingerprint is unchanged and its workflow completed successfully.
-   - For incomplete or failed work, resume from verified state when possible. Otherwise, start a replacement only after the previous worker is terminal.
-   - If a PR left the pending list, re-fetch it before closing an assigned worker. A babysit worker may finish when the PR is fully clear. Never cancel it only because the list filter removed the PR.
-   - If target ownership or worker state is uncertain, do not stop or duplicate work. Report the exact uncertainty and ask how to proceed.
-4. **Dispatch only new or changed work.** Assign exactly one PR to each worker. Apply the review or babysit workflow inline, with `parallel=off` to prevent nested fan-out. Pass the verified PR URL, current fingerprint, authority boundary, and required output. In review mode, preserve dry-run controls. Pass the same absolute deadline to every worker; replacements use only the remaining time.
-5. **Respect capacity.** Launch within the host's concurrency limit. Keep excess eligible targets queued in ranked order for the next refresh. Do not wait for long-running babysit workers or poll them in a loop.
-6. **Report the reconciliation.** List each target as reused, resumed, started, unchanged, queued, safely closed, or blocked. Include its current fingerprint summary and any worker that could not be matched or stopped safely.
+1. **Refresh the target list.** Invoke `sy-pr-list-pending` with the selected mode and resolved scope. Extract full PR URLs; `pr<N>` handles are temporary ranking labels, never identities. Preserve the list's eligibility and order.
+2. **Build current fingerprints.** For every URL, fetch current-head state. Fingerprint stable PR identity, head SHA, base identity/revision, title/body, review decision, full review/thread state, latest issue/review/thread comments, latest check attempts/outcomes, mergeability, draft state, and approval evidence. Use `sy-pr-list` activity fields as a change hint, not a complete fingerprint. Read matching per-PR memory and ledger snapshots as historical comparison data. Revalidate claims from their source.
+3. **Classify each target.** New PR or changed fingerprint means current work is new. Unchanged completed work needs no dispatch unless the user explicitly says `retry`. Unchanged incomplete, failed, or terminated work is eligible for retry. A changed PR is eligible even when its previous worker terminated. A PR that left the pending filter is re-fetched before being marked complete or ineligible.
+4. **Check active worker ownership.** Reuse only a worker whose live host state, exact PR URL, mode, and fingerprint match. If an exact active worker has changed evidence, request its checkpoint before reusing or replacing it. Never cancel or duplicate a worker when its ownership or liveness is uncertain; report the uncertainty and stop dispatch for that PR.
+5. **Dispatch through the individual skill.** Send exactly one full PR URL to `sy-pr-review` for other authors or `sy-pr-babysit` for the current user's PRs. Pass `parallel=off`, project scope, review dry-run controls, fingerprint, and existing authority. Per-PR skills own their review or watch workflow. The refresh dispatcher does not create another review/babysit session, duplicate a watch loop, or broaden publication authority.
+6. **Respect capacity and report.** Dispatch within the harness limit and keep overflow queued in rank order. Do not wait for long-running babysit workers. Report every candidate as `started`, `retried`, `active-unchanged`, `completed-unchanged`, `queued`, `ineligible`, or `blocked`, with its URL and changed fingerprint fields.
 
 ## Rules
 
-- This is a one-shot refresh, not a scheduled monitor. The user runs it again to refresh the list.
-- Use per-PR memory and `pr_ledger` for history and coordination, and host-managed run state for worker liveness. Neither ledger rows nor memories establish current PR state. Never create a second dispatcher ledger.
-- Stop only workers whose exact ownership and PR target are verified. Never stop all subagents or unrelated workers.
-- Keep every worker within the existing review or babysit authority. Never grant merge, automerge, or publication authority that the caller did not grant.
-- If the host cannot expose reliable worker state, do not claim reuse or safe cancellation. Report the limitation and avoid duplicate dispatch.
-- If delegation is unavailable and no conflicting worker exists, process targets sequentially in the parent and report reduced parallelism.
+- This skill runs one refresh pass; it does not schedule another poll. The user can say `refresh`, `retry`, or `poll` again to run a new pass.
+- Current-head GitHub evidence determines the fingerprint. Per-PR memories and `pr_ledger` provide comparison history only. Never create a second dispatcher ledger.
+- Never search globally when project scope is unknown. Use repositories under PWD as the fallback; stop when that scope is empty or unresolved.
+- Stop only workers whose exact ownership and PR target are verified. Never stop all workers or unrelated tasks.
+- Keep each worker within the existing review or babysit authority. Never grant merge, automerge, or publication authority that the caller did not grant.
+- If worker state is unavailable, do not claim reuse or safe cancellation. Avoid duplicate dispatch and report the limitation.
+- If delegation is unavailable and no conflicting worker exists, process eligible targets sequentially and report reduced parallelism.
 
 ## Verification
 
-Before dispatch, verify each PR still matches the pending list and its current fingerprint. Before closing a worker, verify its checkpoint and terminal state. Before returning, account for every listed URL and every worker this invocation managed.
+Before dispatch, verify each PR still matches the pending list and current fingerprint. Before replacing a worker, verify its safe checkpoint or terminal state. Before returning, account for every listed URL and worker this invocation managed.

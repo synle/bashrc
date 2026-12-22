@@ -248,14 +248,14 @@ function _workspace_finish_window() {
   [ -z "$target" ] || tmux select-pane -t "$target" > /dev/null 2>&1
 }
 
-# Build or attach a JSON workspace; arguments are a config and optional --force/--detach.
+# Build or attach a JSON workspace; arguments are a config and optional force/--detach flags.
 # Returns 1 on validation/build/attach errors, otherwise 0; creates tmux windows and temporary files.
 # close_on_success (boolean, session/window/pane) closes successful commands and retains failed shells.
 function workspace_create() {
   if is_help_arg "${1:-}"; then
     (
       set -- "workspace_create: build or attach a tmux session described by a JSON file
-  Usage: workspace_create <name|path.json|-> [--force] [--detach]
+  Usage: workspace_create <name|path.json|-> [-f|-fy|--force|--force-yes|-fn|--force-no] [--detach]
 
   Ways to call it:
     workspace_create my_project.json         # a file path (relative or absolute)
@@ -270,8 +270,12 @@ function workspace_create() {
     <name>  <name>.json  \$PWD/<name>.json  $WORKSPACE_CONFIG_FOLDER/<name>.json
 
   Flags (anywhere on the line - the first non-flag argument is the config):
-    --force    if the session exists, kill it and rebuild - no prompt
+    -f, -fy, --force, --force-yes
+               if the session exists, kill it and rebuild - no prompt
+    -fn, --force-no
+               if the session exists, keep it and attach - no prompt
     --detach   build (or find) the session and return instead of attaching
+    yes/no force options cannot be combined
 
   When the session already exists (matched by the config's \"session\" name,
   exactly - 'api' never matches 'api_staging'), NO second session is created:
@@ -279,8 +283,10 @@ function workspace_create() {
                                      nothing is rebuilt, no command re-runs
     interactive, answer yes          kill it (and everything running in it),
                                      then rebuild from the config
-    --force                          kill and rebuild, no prompt
-    no terminal (script / cron)      treated as no: attach, or return with --detach
+    -f / -fy / --force / --force-yes
+                                     kill and rebuild, no prompt
+    -fn / --force-no                 keep the running session, no prompt
+    no force flag                    ask; Enter, No, or no terminal keeps the session
   To run two copies side by side, change \"session\" in the config.
 
   Config keys (a tmuxp subset, JSON only):
@@ -314,7 +320,7 @@ function workspace_create() {
   Examples:
     workspace_create my_project                     # build, then attach
     workspace_create my_project --force             # rebuild the running session, no prompt
-    workspace_create my_project --force --detach    # rebuild but stay in this shell
+    workspace_create my_project -fn --detach        # keep it and stay in this shell
     workspace_create \"\$(workspace_export)\" --force   # snapshot this session, rebuild from it
     workspace_sample_json && workspace_create \$(ls -t *.json | head -1)   # scaffold, then build it"
       IFS=' '
@@ -325,10 +331,23 @@ function workspace_create() {
 
   _workspace_require || return 1
 
-  local config_file="" force=false detach=false arg
+  local config_file="" force_action="" detach=false arg
   for arg in "$@"; do
     case "$arg" in
-    --force) force=true ;;
+    -f | -fy | --force | --force-yes)
+      if [ "$force_action" = no ]; then
+        printf '%s\n' "workspace_create: yes and no force options cannot be used together" >&2
+        return 2
+      fi
+      force_action=yes
+      ;;
+    -fn | --force-no)
+      if [ "$force_action" = yes ]; then
+        printf '%s\n' "workspace_create: yes and no force options cannot be used together" >&2
+        return 2
+      fi
+      force_action=no
+      ;;
     --detach) detach=true ;;
     *) [ -n "$config_file" ] || config_file="$arg" ;;
     esac
@@ -376,12 +395,17 @@ function workspace_create() {
     return 1
   fi
 
-  ## existing session: --force rebuilds outright, otherwise ask. prompt_yes_no
-  ## defaults to no and answers no without a tty, so the unattended path and a
-  ## bare Enter both keep today's behavior: attach to what is already running.
+  ## Existing sessions rebuild only after an explicit yes or prompt confirmation.
+  ## An explicit no, bare Enter, or no terminal keeps the running session intact.
   ## "=" forces an exact match - without it "api" also matches "api_staging"
   if tmux has-session -t "=$session" 2> /dev/null; then
-    if is_truthy "$force" || prompt_yes_no "workspace_create: session '$session' already exists. Kill it and rebuild?"; then
+    local rebuild=false
+    case "$force_action" in
+    yes) rebuild=true ;;
+    no) rebuild=false ;;
+    *) prompt_yes_no "workspace_create: session '$session' already exists. Kill it and rebuild?" && rebuild=true ;;
+    esac
+    if is_truthy "$rebuild"; then
       tmux kill-session -t "=$session"
     else
       [ -z "$tmp_config" ] || command rm -f "$tmp_config"

@@ -150,6 +150,7 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
         "sy-list-prs",
         "sy-list-prs-pending",
         "sy-review-pr",
+        "sy-pr-pending-list-refresh",
         "sy-pr-list-pending-refresh-and-start-over",
       ]),
     );
@@ -164,6 +165,13 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
     expect(pending).toContain("clusters pending reviewable scope=other");
     expect(refresh).toContain("one refresh pass");
     expect(refresh).toContain("parallel=off");
+    expect(refresh).toContain("never do a global search");
+    expect(refresh).toContain("under PWD");
+    expect(refresh).toContain("current fingerprint");
+    expect(refresh).toContain("retry");
+    expect(refresh).toContain("poll");
+    expect(refresh).toContain("sy-pr-review");
+    expect(refresh).toContain("sy-pr-babysit");
   });
 
   it("routes both PR workflows through the shared reconciliation pass", () => {

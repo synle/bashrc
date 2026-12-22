@@ -125,7 +125,7 @@ folder), opencode_edit_rule_global (global rules file)."
 # Sub-agent prompts are EXCLUDED. opencode gives every dispatched subagent its
 # own row in `session` carrying a non-null `parent_id`, and the "user" messages
 # inside those child sessions are orchestration text the PARENT agent generated
-# ("Run /sy-babysit-pr ... INLINE in this job ..."), never anything a human
+# ("Run /sy-pr-babysit ... INLINE in this job ..."), never anything a human
 # typed. Only root sessions (`parent_id IS NULL`) hold real typed prompts.
 function _opencode_list_prompts_ts() {
   local db="$HOME/.local/share/opencode/opencode.db"

@@ -56,7 +56,7 @@
  *   `--verbose`    : adds the full signal and status summary to the final line.
  *   `--links`      : just the URLs, one per line — paste-clean for other tools.
  *   `--json`       : the full enriched rows as JSON.
- *   `--activity`   : add the broader `activityAt` timestamp for scheduler consumers.
+ *   `--activity`   : add the broader `activityAt` timestamp and current `headSha` for refresh consumers.
  *   Colors default to interactive TTY output. FORCE_COLOR enables styled captures;
  *   nonempty NO_COLOR, --json, and --links always keep output plain.
  *   All progress, warnings, and the summary footer go to STDERR, so STDOUT
@@ -154,7 +154,7 @@ function isTruthy(value) {
  * @property {boolean} linksOnly   Emit only URLs.
  * @property {boolean} omitUrl     Omit URL lines from human output.
  * @property {boolean} verbose     Add the per-PR metadata line.
- * @property {boolean} activity    Include activity timestamps for scheduler consumers.
+ * @property {boolean} activity    Include activity timestamps and current head SHA for refresh consumers.
  * @property {boolean|null} mine   True = only mine, false = everyone but me, null = everyone.
  * @property {string}  author      Explicit author login, or `` for none.
  * @property {number}  limit       Max PRs to fetch.
@@ -478,10 +478,10 @@ query($owner:String!,$repo:String!,$number:Int!){
 }
 `;
 
-/** Query variant that adds check and commit activity without changing default requests. */
+/** Query variant that adds the current head SHA and activity without changing default requests. */
 const ACTIVITY_QUERY = PR_QUERY.replace(
   `commits(last:1){ nodes{ commit{ statusCheckRollup`,
-  `commits(last:1){ nodes{ commit{ committedDate statusCheckRollup`,
+  `commits(last:1){ nodes{ commit{ oid committedDate statusCheckRollup`,
 ).replace(`... on CheckRun{ name status conclusion }`, `... on CheckRun{ name status conclusion startedAt completedAt }`);
 
 /**
@@ -627,6 +627,7 @@ function reasonKeyFor(state) {
  * @property {string} updatedAt
  * @property {string} lastCommentAt Latest issue, review, or inline-review comment timestamp; empty when none exists.
  * @property {string} [activityAt] Latest observed activity; present only with `--activity`.
+ * @property {string} [headSha] Current head commit SHA; present only with `--activity`.
  * @property {number} ageDays
  * @property {string} headRefName  PR branch (not returnable by `gh search prs`).
  * @property {string} baseRefName  Target branch.
@@ -736,6 +737,7 @@ function classify(raw, includeActivity = false) {
         .sort((left, right) => Date.parse(left) - Date.parse(right))
         .pop() || pr.updatedAt
     : ``;
+  const headSha = includeActivity ? (commit.commit || {}).oid || `` : ``;
 
   const decision = pr.reviewDecision || ``;
   const conflicted = pr.mergeable === `CONFLICTING`;
@@ -806,7 +808,7 @@ function classify(raw, includeActivity = false) {
     createdAt: pr.createdAt,
     updatedAt: pr.updatedAt,
     lastCommentAt,
-    ...(includeActivity ? { activityAt } : {}),
+    ...(includeActivity ? { activityAt, headSha } : {}),
     ageDays: ageInDays(pr.createdAt),
     headRefName: pr.headRefName || ``,
     baseRefName: pr.baseRefName || ``,

@@ -70,7 +70,7 @@ If that named session is missing, `monitor_logs` creates it. `workspace_append_t
 `workspace_close_task --session NAME` requires exactly one selector: `--name WINDOW_NAME` or `--index N`.
 Names must match one window exactly; duplicate names require an index. Indexes are zero-based in `tmux list-windows` order.
 Closing the final window also closes its session; use `workspace_close` when you intend to close the whole session.
-**`--force` kills the selected session and recreates its windows.** Use it only when you intend to terminate its running tasks.
+**`-f`, `-fy`, `--force`, and `--force-yes` kill the selected session and recreate its windows without prompting.** **`-fn` and `--force-no` keep the existing session without prompting.** Without a force flag, `workspace_create` asks; No, Enter, or no terminal keeps the existing session. Use a yes flag only when you intend to terminate its running tasks.
 Detaching leaves the followers running; Ctrl-C stops the follower in the current window.
 
 ## Workspace aliases

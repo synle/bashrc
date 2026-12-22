@@ -309,6 +309,30 @@ describe("list_prs \u2014 output shape", () => {
     expect(row.totalThreads).toBe(2);
   });
 
+  it("returns the current head SHA only when activity enrichment is requested", () => {
+    const regular = rowFor(AWAITING_REVIEW);
+    const activity = rowFor(
+      {
+        ...AWAITING_REVIEW,
+        commits: {
+          nodes: [
+            {
+              commit: {
+                oid: "0123456789abcdef0123456789abcdef01234567",
+                committedDate: "2026-01-04T00:00:00Z",
+                statusCheckRollup: { state: "SUCCESS", contexts: { nodes: [PASSING_CHECK] } },
+              },
+            },
+          ],
+        },
+      },
+      ["--activity"],
+    );
+
+    expect(regular).not.toHaveProperty("headSha");
+    expect(activity.headSha).toBe("0123456789abcdef0123456789abcdef01234567");
+  });
+
   it("keeps activity enrichment opt-in", () => {
     const activity = rowFor(
       {
@@ -320,6 +344,7 @@ describe("list_prs \u2014 output shape", () => {
           nodes: [
             {
               commit: {
+                oid: "0123456789abcdef0123456789abcdef01234567",
                 committedDate: "2026-01-04T00:00:00Z",
                 statusCheckRollup: { state: "SUCCESS", contexts: { nodes: [{ ...PASSING_CHECK, completedAt: "2026-01-07T00:00:00Z" }] } },
               },
