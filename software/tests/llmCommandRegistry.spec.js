@@ -133,23 +133,31 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
       babysit: DEPLOY_MAP["sy-pr-babysit"],
       list: DEPLOY_MAP["sy-pr-list"],
       pending: DEPLOY_MAP["sy-pr-list-pending"],
-      refresh: DEPLOY_MAP["sy-pr-list-pending-refresh-and-start-over"],
+      refresh: DEPLOY_MAP["sy-pr-refresh-pending"],
+      reconciliation: DEPLOY_MAP["sy-pr-reconciliation-pass"],
       review: DEPLOY_MAP["sy-pr-review"],
     }).toEqual({
       babysit: "babysit-pr",
       list: "list-prs",
       pending: "list-prs-pending",
-      refresh: "list-prs-pending-refresh-and-start-over",
+      refresh: "refresh-pending",
+      reconciliation: "pr-reconciliation-pass",
       review: "review-pr",
     });
     expect(Object.keys(DEPLOY_MAP)).not.toEqual(
-      expect.arrayContaining(["sy-babysit-pr", "sy-list-prs", "sy-list-prs-pending", "sy-review-pr"]),
+      expect.arrayContaining([
+        "sy-babysit-pr",
+        "sy-list-prs",
+        "sy-list-prs-pending",
+        "sy-review-pr",
+        "sy-pr-list-pending-refresh-and-start-over",
+      ]),
     );
   });
 
   it("shares babysit and review modes with the pending refresh dispatcher", () => {
     const pending = fs.readFileSync(sourcePath("list-prs-pending"), "utf-8");
-    const refresh = fs.readFileSync(sourcePath("list-prs-pending-refresh-and-start-over"), "utf-8");
+    const refresh = fs.readFileSync(sourcePath("refresh-pending"), "utf-8");
 
     expect(pending).toContain("mode=babysit|review");
     expect(pending).toContain("default is `babysit`");

@@ -297,7 +297,7 @@ Do not invoke MCP rebuild or mutation tools merely to test connectivity.
 
 Use `sy-pr-babysit` for owned PRs and `sy-pr-review` for other authors' PRs. Both rank explicit lists once and keep the parent in the foreground. `parallel=on|off` controls per-PR subagent dispatch and defaults to `on`; `parallel=off` processes targets sequentially. Parallel dispatch uses one worker per eligible PR, within the harness concurrency limit.
 
-`sy-pr-list-pending` accepts `mode=babysit|review`, defaulting to `babysit`. Review mode lists pending PRs by other authors and excludes drafts or WIP. `sy-pr-list-pending-refresh-and-start-over` refreshes either list once, reuses only workers matched by PR identity and evidence fingerprint, and dispatches new or changed work. It does not schedule another pass or persist a separate worker ledger.
+`sy-pr-list-pending` accepts `mode=babysit|review`, defaulting to `babysit`. Review mode lists pending PRs by other authors and excludes drafts or WIP. `sy-pr-refresh-pending` refreshes either list once, reuses only workers matched by PR identity and evidence fingerprint, and dispatches new or changed work. It does not schedule another pass or persist a separate worker ledger.
 
 Review and babysit use the shared PR watch loop. Both complete every initial visit before polling and use its absolute deadline and quiet interval. Review does not wait for base synchronization; babysit checks and syncs its full floor/default and open-ancestor chain within existing authority. Deployment removes managed copies of retired skills. Implementation work still follows the separate publication reconciliation checkpoint.
 
