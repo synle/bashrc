@@ -35,6 +35,13 @@ var TERMINAL_ACTIVITY_STATUSES = Object.freeze([
 var MAX_ACTIVITY_TARGETS = 500;
 var MAX_ACTIVITY_SESSIONS = 100;
 var MAX_ACTIVITY_REASON_LENGTH = 500;
+/** Default age for PR-ledger history pruning, in days. */
+var DEFAULT_PRUNE_AGE_DAYS = 21;
+/** Minimum and maximum ages accepted by the PR-ledger prune command. */
+var MIN_PRUNE_AGE_DAYS = 1;
+var MAX_PRUNE_AGE_DAYS = 3650;
+/** Number of milliseconds in one day. */
+var MILLISECONDS_PER_DAY = 864e5;
 /** Database filename under the shared LLM root. */
 var DATABASE_FILENAME = "ledger.sqlite";
 /** Maximum wait for another process to finish a SQLite write transaction. */
@@ -909,6 +916,76 @@ function listActivitySessions(database, options = {}) {
 		items: rows.map(({ sessionId }) => getActivitySession(database, sessionId))
 	};
 }
+/** Cancels active activity sessions, then removes expired history without pruning checkout registrations.
+* @param {DatabaseSync} database Open ledger connection.
+* @param {{olderThanDays?: number|string}} [options] Retention age in whole days; defaults to 21.
+* @param {Date|string} [now] Current time for deterministic cutoff and cancellation timestamps.
+* @returns {{schemaVersion: number, olderThanDays: number, cutoff: string, cancelledSessions: number, removed: {pullRequests: number, reviewRuns: number, babysitRuns: number, notes: number, snapshots: number, workflowSessions: number, workflowSessionTargets: number}, repoFoldersPreserved: number}} Prune counts and retention boundary.
+* @throws {TypeError|RangeError|Error} If options, session state, or database operations are invalid.
+* @sideEffects Marks active sessions cancelled, deletes older PR history, and preserves every repo-folder registration.
+*/
+function pruneLedger(database, options = {}, now = /* @__PURE__ */ new Date()) {
+	if (!options || typeof options !== "object" || Array.isArray(options)) throw new TypeError("Prune options must be an object");
+	if (Object.keys(options).some((key) => key !== "olderThanDays")) throw new TypeError("Prune accepts only olderThanDays");
+	const olderThanDays = options.olderThanDays === void 0 ? DEFAULT_PRUNE_AGE_DAYS : parsePruneAgeDays(options.olderThanDays);
+	const timestamp = normalizeTimestamp(now);
+	const cutoff = (/* @__PURE__ */ new Date(Date.parse(timestamp) - olderThanDays * MILLISECONDS_PER_DAY)).toISOString();
+	const activeSessions = listActivitySessions(database).items;
+	for (const { sessionId } of activeSessions) updateActivitySession(database, {
+		sessionId,
+		status: "cancelled",
+		nextPollAt: null
+	}, timestamp);
+	return runTransaction(database, () => {
+		if (database.prepare(`SELECT session_id FROM workflow_sessions WHERE status IN (${ACTIVE_ACTIVITY_STATUSES.map(() => "?").join(", ")}) LIMIT 1`).get(...ACTIVE_ACTIVITY_STATUSES)) throw new Error("An active activity session appeared during pruning; no records were removed");
+		const repoFoldersBefore = database.prepare("SELECT count(*) AS count FROM repo_folders").get().count;
+		const workflowSessionTargets = database.prepare(`SELECT count(*) AS count FROM workflow_session_targets t
+         JOIN workflow_sessions s ON s.session_id = t.session_id
+         WHERE julianday(s.started_at) < julianday(?)`).get(cutoff).count;
+		const reviewRuns = database.prepare("DELETE FROM review_runs WHERE julianday(updated_at) < julianday(?)").run(cutoff).changes;
+		const babysitRuns = database.prepare("DELETE FROM babysit_runs WHERE julianday(updated_at) < julianday(?)").run(cutoff).changes;
+		const notes = database.prepare("DELETE FROM pr_notes WHERE julianday(created_at) < julianday(?)").run(cutoff).changes;
+		const snapshots = database.prepare("DELETE FROM pr_snapshots WHERE julianday(checked_at) < julianday(?)").run(cutoff).changes;
+		const workflowSessions = database.prepare("DELETE FROM workflow_sessions WHERE julianday(started_at) < julianday(?)").run(cutoff).changes;
+		const pullRequests = database.prepare(`DELETE FROM pull_requests
+         WHERE julianday(updated_at) < julianday(?)
+           AND NOT EXISTS (SELECT 1 FROM review_runs r WHERE r.pr_id = pull_requests.pr_id)
+           AND NOT EXISTS (SELECT 1 FROM babysit_runs b WHERE b.pr_id = pull_requests.pr_id)
+           AND NOT EXISTS (SELECT 1 FROM pr_notes n WHERE n.pr_id = pull_requests.pr_id)
+           AND NOT EXISTS (SELECT 1 FROM pr_snapshots s WHERE s.pr_id = pull_requests.pr_id)`).run(cutoff).changes;
+		const repoFoldersPreserved = database.prepare("SELECT count(*) AS count FROM repo_folders").get().count;
+		if (repoFoldersPreserved !== repoFoldersBefore) throw new Error("Pruning changed repo-folder registrations");
+		return {
+			schemaVersion: 4,
+			olderThanDays,
+			cutoff,
+			cancelledSessions: activeSessions.length,
+			removed: {
+				pullRequests,
+				reviewRuns,
+				babysitRuns,
+				notes,
+				snapshots,
+				workflowSessions,
+				workflowSessionTargets
+			},
+			repoFoldersPreserved
+		};
+	});
+}
+/** Parses a whole-day PR-ledger retention age within the supported range.
+* @param {number|string} value Requested retention age.
+* @returns {number} Validated age in days.
+* @throws {RangeError} If the age is not an integer from 1 through 3650.
+*/
+function parsePruneAgeDays(value) {
+	let days;
+	if (typeof value === "number") days = value;
+	else if (typeof value === "string" && /^[0-9]+$/.test(value)) days = Number(value);
+	else days = NaN;
+	if (!Number.isSafeInteger(days) || days < MIN_PRUNE_AGE_DAYS || days > MAX_PRUNE_AGE_DAYS) throw new RangeError(`--older-than-days must be an integer from ${MIN_PRUNE_AGE_DAYS} through ${MAX_PRUNE_AGE_DAYS}`);
+	return days;
+}
 /** Validates and normalizes a new workflow activity session.
 * @param {object} input Raw session start values.
 * @param {Date|string} now Session start time used for deadline validation.
@@ -1020,10 +1097,12 @@ function runCli(args, context = {}) {
 		"unregister",
 		"snapshot",
 		"activity",
+		"prune",
 		"downgrade"
 	].includes(command)) throw new TypeError(`Unknown command '${command}'. Use --help for usage.`);
 	if (command === "downgrade") return runDowngradeCommand(remaining, context);
 	if (command === "activity" && (remaining[0] === "--help" || remaining[0] === "-h")) return { help: ACTIVITY_HELP_TEXT };
+	if (command === "prune" && (remaining[0] === "--help" || remaining[0] === "-h")) return { help: PRUNE_HELP_TEXT };
 	const commandArgs = [...remaining];
 	let activityAction;
 	if (command === "note" && commandArgs.shift() !== "add") throw new TypeError("Usage: pr_ledger note add --workflow ...");
@@ -1037,6 +1116,7 @@ function runCli(args, context = {}) {
 		].includes(activityAction)) throw new TypeError("Usage: pr_ledger activity {start|update|get|list} ...");
 	}
 	const parsed = parseOptions(commandArgs);
+	if (command === "prune" && Object.keys(parsed).some((key) => key !== "older-than-days")) throw new TypeError("prune accepts only --older-than-days");
 	const databasePath = context.databasePath ?? resolveDatabasePath(context.rootFolder);
 	const database = openLedger(databasePath);
 	try {
@@ -1044,6 +1124,7 @@ function runCli(args, context = {}) {
 			schemaVersion: 4,
 			databasePath
 		};
+		if (command === "prune") return pruneLedger(database, { olderThanDays: parsed["older-than-days"] }, context.now);
 		if (command === "register") return {
 			schemaVersion: 4,
 			item: registerRepoFolder(database, parsed, context.now)
@@ -1172,6 +1253,7 @@ function parseOptions(args) {
 		"reason",
 		"session-id",
 		"to-version",
+		"older-than-days",
 		"rank",
 		"rank-reason",
 		"run-id",
@@ -1441,6 +1523,12 @@ var ACTIVITY_HELP_TEXT = [
 	"pr_ledger activity get --session-id ID",
 	"pr_ledger activity list [--workflow review|babysit] [--repo OWNER/REPO ...]"
 ].join("\n");
+/** Human-readable PR-ledger pruning command contract. */
+var PRUNE_HELP_TEXT = [
+	"pr_ledger prune [--older-than-days N]",
+	"Prunes rows older than N days; N defaults to 21 and must be from 1 through 3650.",
+	"Cancels active activity sessions first. Preserves repo_folders and PR rows with remaining child history."
+].join("\n");
 /** Human-readable command contract. */
 var HELP_TEXT = [
 	"pr_ledger list [--repo OWNER/REPO ...] [--workflow review|babysit] [--active] [--incomplete] [--recent-complete N]",
@@ -1456,10 +1544,12 @@ var HELP_TEXT = [
 	"pr_ledger update --workflow review|babysit --run-id ID --status STATE [--rank N] [--rank-reason TEXT] [--fingerprint VALUE] [--description TEXT]",
 	"pr_ledger note add --workflow review|babysit --pr-url URL --note TEXT [--run-id ID]",
 	"pr_ledger activity {start|update|get|list} ...",
+	"pr_ledger prune [--older-than-days N]",
 	"pr_ledger downgrade --to-version 3",
 	"pr_ledger init",
 	"Read commands default to every repository and both workflows. Writes require an explicit workflow.",
 	"Activity sessions group one fixed PR scope per review or babysit invocation.",
+	"Pruning defaults to 21 days, accepts 1 through 3650 days, cancels active sessions first, and preserves repo_folders.",
 	"Downgrade removes only activity-session metadata; back up the ledger first."
 ].join("\n");
 /** Executes the command-line interface without printing raw exception details. */

@@ -197,7 +197,7 @@ function isTruthy(value) {
 * @property {boolean} linksOnly   Emit only URLs.
 * @property {boolean} omitUrl     Omit URL lines from human output.
 * @property {boolean} verbose     Add the per-PR metadata line.
-* @property {boolean} activity    Include activity timestamps for scheduler consumers.
+* @property {boolean} activity    Include activity timestamps and current head SHA for refresh consumers.
 * @property {boolean|null} mine   True = only mine, false = everyone but me, null = everyone.
 * @property {string}  author      Explicit author login, or `` for none.
 * @property {number}  limit       Max PRs to fetch.
@@ -460,8 +460,8 @@ query($owner:String!,$repo:String!,$number:Int!){
   }
 }
 `;
-/** Query variant that adds check and commit activity without changing default requests. */
-var ACTIVITY_QUERY = PR_QUERY.replace(`commits(last:1){ nodes{ commit{ statusCheckRollup`, `commits(last:1){ nodes{ commit{ committedDate statusCheckRollup`).replace(`... on CheckRun{ name status conclusion }`, `... on CheckRun{ name status conclusion startedAt completedAt }`);
+/** Query variant that adds the current head SHA and activity without changing default requests. */
+var ACTIVITY_QUERY = PR_QUERY.replace(`commits(last:1){ nodes{ commit{ statusCheckRollup`, `commits(last:1){ nodes{ commit{ oid committedDate statusCheckRollup`).replace(`... on CheckRun{ name status conclusion }`, `... on CheckRun{ name status conclusion startedAt completedAt }`);
 /**
 * Regex matching check names that are HUMAN approval gates (they sit pending by
 * design until a person clicks) rather than self-resolving CI. Overridable via
@@ -598,6 +598,7 @@ function reasonKeyFor(state) {
 * @property {string} updatedAt
 * @property {string} lastCommentAt Latest issue, review, or inline-review comment timestamp; empty when none exists.
 * @property {string} [activityAt] Latest observed activity; present only with `--activity`.
+* @property {string} [headSha] Current head commit SHA; present only with `--activity`.
 * @property {number} ageDays
 * @property {string} headRefName  PR branch (not returnable by `gh search prs`).
 * @property {string} baseRefName  Target branch.
@@ -635,7 +636,8 @@ function reasonKeyFor(state) {
 function classify(raw, includeActivity = false) {
 	const pr = raw && raw.data && raw.data.repository && raw.data.repository.pullRequest;
 	if (!pr) return null;
-	const contexts = ((((((pr.commits || {}).nodes || [])[0] || {}).commit || {}).statusCheckRollup || {}).contexts || {}).nodes || [];
+	const commit = ((pr.commits || {}).nodes || [])[0] || {};
+	const contexts = (((commit.commit || {}).statusCheckRollup || {}).contexts || {}).nodes || [];
 	let failedCheck = ``;
 	let running = 0;
 	let gates = 0;
@@ -685,6 +687,7 @@ function classify(raw, includeActivity = false) {
 	const totalThreads = openThreads + resolvedThreads;
 	const lastCommentAt = commentDates.filter((date) => typeof date === `string` && !Number.isNaN(Date.parse(date))).sort((left, right) => Date.parse(left) - Date.parse(right)).pop() || ``;
 	const activityAt = includeActivity ? activityDates.filter((date) => typeof date === `string` && !Number.isNaN(Date.parse(date))).sort((left, right) => Date.parse(left) - Date.parse(right)).pop() || pr.updatedAt : ``;
+	const headSha = includeActivity ? (commit.commit || {}).oid || `` : ``;
 	const decision = pr.reviewDecision || ``;
 	const conflicted = pr.mergeable === `CONFLICTING`;
 	const rawTitle = pr.title || ``;
@@ -739,7 +742,10 @@ function classify(raw, includeActivity = false) {
 		createdAt: pr.createdAt,
 		updatedAt: pr.updatedAt,
 		lastCommentAt,
-		...includeActivity ? { activityAt } : {},
+		...includeActivity ? {
+			activityAt,
+			headSha
+		} : {},
 		ageDays: ageInDays(pr.createdAt),
 		headRefName: pr.headRefName || ``,
 		baseRefName: pr.baseRefName || ``,

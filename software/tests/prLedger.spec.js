@@ -15,7 +15,9 @@ import {
   listRuns,
   openLedger,
   parseOptions,
+  pruneLedger,
   runCli,
+  savePrSnapshot,
   startActivitySession,
   startRun,
   updateActivitySession,
@@ -277,6 +279,124 @@ describe("pr_ledger SQLite contract", () => {
       expect(getActivitySession(database, started.item.sessionId).reason).toBe("Waiting for user input");
     } finally {
       database.close();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("cancels sessions before pruning expired ledger history and preserves repo registrations", () => {
+    const root = makeFolder();
+    const database = openLedger(path.join(root, "ledger.sqlite"));
+    const oldAt = new Date("2026-01-01T03:04:05.000Z");
+    const recentAt = new Date("2026-01-20T03:04:05.000Z");
+    const pruneAt = new Date("2026-02-01T03:04:05.000Z");
+    try {
+      database
+        .prepare("INSERT INTO repo_folders (canonical_path, repo, created_at, updated_at) VALUES (?, ?, ?, ?)")
+        .run("/fixture/checkout", "acme/widget-store", oldAt.toISOString(), oldAt.toISOString());
+      const expiredRun = startRun(database, runInput(60), oldAt);
+      const retainedParentRun = startRun(database, runInput(61), oldAt);
+      const recentRun = startRun(database, runInput(62), recentAt);
+      startRun(database, runInput(60, "babysit"), oldAt);
+      addNote(database, { workflow: "review", prUrl: expiredRun.url, note: "Expired note" }, oldAt);
+      addNote(database, { workflow: "review", prUrl: retainedParentRun.url, note: "Recent note" }, recentAt);
+      savePrSnapshot(
+        database,
+        {
+          "pr-url": expiredRun.url,
+          "head-sha": "abcdef0123456789",
+          "review-decision": "UNKNOWN",
+          "ci-state": "UNKNOWN",
+          mergeable: "UNKNOWN",
+          "unresolved-threads": "0",
+        },
+        oldAt,
+      );
+      savePrSnapshot(
+        database,
+        {
+          "pr-url": recentRun.url,
+          "head-sha": "1234567890abcdef",
+          "review-decision": "APPROVED",
+          "ci-state": "PASSING",
+          mergeable: "MERGEABLE",
+          "unresolved-threads": "0",
+        },
+        recentAt,
+      );
+      const expiredSession = startActivitySession(
+        database,
+        activityInput({
+          targetUrls: [expiredRun.url],
+          deadlineAt: "2026-01-01T11:04:05.000Z",
+          nextPollAt: "2026-01-01T03:24:05.000Z",
+        }),
+        oldAt,
+      );
+      const recentSession = startActivitySession(
+        database,
+        activityInput({
+          targetUrls: [recentRun.url],
+          deadlineAt: "2026-01-20T11:04:05.000Z",
+          nextPollAt: "2026-01-20T03:24:05.000Z",
+        }),
+        recentAt,
+      );
+
+      const result = pruneLedger(database, { olderThanDays: 21 }, pruneAt);
+
+      expect(result).toMatchObject({
+        schemaVersion: 4,
+        olderThanDays: 21,
+        cutoff: "2026-01-11T03:04:05.000Z",
+        cancelledSessions: 2,
+        removed: {
+          pullRequests: 1,
+          reviewRuns: 2,
+          babysitRuns: 1,
+          notes: 1,
+          snapshots: 1,
+          workflowSessions: 1,
+          workflowSessionTargets: 1,
+        },
+        repoFoldersPreserved: 1,
+      });
+      expect(getActivitySession(database, recentSession.item.sessionId)).toMatchObject({
+        status: "cancelled",
+        updatedAt: pruneAt.toISOString(),
+        nextPollAt: null,
+        completedAt: pruneAt.toISOString(),
+      });
+      expect(() => getActivitySession(database, expiredSession.item.sessionId)).toThrow("Activity session was not found");
+      expect(database.prepare("SELECT canonical_path, repo FROM repo_folders").all()).toEqual([
+        { canonical_path: "/fixture/checkout", repo: "acme/widget-store" },
+      ]);
+      expect(database.prepare("SELECT count(*) AS count FROM pr_notes").get().count).toBe(1);
+      expect(database.prepare("SELECT count(*) AS count FROM pull_requests").get().count).toBe(2);
+    } finally {
+      database.close();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("supports a bounded retention age through the prune command", () => {
+    const root = makeFolder();
+    const databasePath = path.join(root, "ledger.sqlite");
+    const context = { databasePath, now: new Date("2026-02-01T03:04:05.000Z") };
+    try {
+      expect(runCli(["prune"], context).olderThanDays).toBe(21);
+      expect(runCli(["prune", "--older-than-days", "35"], context).olderThanDays).toBe(35);
+      expect(runCli(["prune", "--help"]).help).toContain("pr_ledger prune [--older-than-days N]");
+      expect(() => runCli(["prune", "--workflow", "review"], context)).toThrow("prune accepts only --older-than-days");
+      expect(() => runCli(["prune", "--older-than-days", "0"], context)).toThrow(
+        "--older-than-days must be an integer from 1 through 3650",
+      );
+      expect(() => runCli(["prune", "--older-than-days", "3651"], context)).toThrow(
+        "--older-than-days must be an integer from 1 through 3650",
+      );
+      expect(() => runCli(["prune", "--older-than-days", "1.5"], context)).toThrow(
+        "--older-than-days must be an integer from 1 through 3650",
+      );
+    } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });

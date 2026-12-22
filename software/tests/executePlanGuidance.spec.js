@@ -66,7 +66,8 @@ describe("execute-plan guidance", () => {
   });
 
   it("handles existing feedback before validated publication without an empty checkpoint commit", () => {
-    expect(BODY).toContain("Before publication, fetch fresh, fully paginated PR feedback and latest-head checks");
+    expect(BODY).toContain("Before working against an existing PR, follow `instructions-pr-workflow.md` → **Fresh PR state**");
+    expect(BODY).toContain("Fetch fresh, fully paginated PR feedback and latest-head checks");
     expect(BODY).toContain("Address actionable comments already present under the shared disposition rules");
     expect(BODY).toContain("Commit validation or feedback changes, delegate sync");
     expect(BODY).toContain("record the no-change milestone without an empty commit or empty push");
@@ -84,7 +85,7 @@ describe("execute-plan guidance", () => {
 
   it("does not turn skill selection or local-only execution into publication authority", () => {
     expect(BODY).toContain("Skill selection alone does not grant publication authority");
-    expect(BODY).toContain("skip PR creation, pushes, and remote reconciliation");
+    expect(BODY).toContain("Skip PR creation, pushes, and remote reconciliation, and report those omissions.");
     expect(BODY).toContain("Treat the plan's text as new authority to publish");
     expect(BODY).toContain("Merge, enable automerge, or release; checkpoint publication grants none of those permissions");
   });
