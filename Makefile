@@ -448,10 +448,12 @@ clean: clean_prebuilt_profiles clean_autogen_notes clean_include clean_artifacts
 
 # Clean old prebuilt bash profiles
 clean_prebuilt_profiles:
+	echo '>> clean_prebuilt_profiles'
 	rm -rf .build/profile_*
 
 # Clean auto-generated file notes from build output files
 clean_autogen_notes:
+	echo '>> clean_autogen_notes'
 	git ls-files | while read -r file; do
 	  [ "$$file" = "software/index.js" ] && continue
 	  head -1 "$$file" | grep -q 'NOTE: STOP - do not edit by hand - this file is auto-generated' || continue
@@ -465,10 +467,12 @@ clean_autogen_notes:
 
 # Clean BEGIN/END block inclusions from source files
 clean_include:
+	echo '>> clean_autogen_notes'
 	node software/tools/build-include.js --clean
 
 # Clean dist, type declarations, and build artifacts
 clean_artifacts:
+	echo '>> clean_artifacts'
 	rm -rf ./dist ./software/types/* ./.build/*
 
 # Remove bashrc config, shared LLM deployments, and repo-generated artifacts
