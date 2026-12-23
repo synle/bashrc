@@ -105,6 +105,33 @@ describe("explicit PR workflow contracts", () => {
     expect(workflow).toContain("Continue other targets and retry the blocked target on the next sweep.");
   });
 
+  it("compares check attempts on the exact head and keeps human gates separate", () => {
+    const workflow = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-pr-workflow.md"), "utf8");
+    expect(workflow).toContain("compare the exact check run and attempt IDs, outcomes, and required status on the current head");
+    expect(workflow).toContain("Keep human gates separate from CI.");
+  });
+
+  it("tracks review evidence and blockers by identity rather than aggregate labels", () => {
+    const workflow = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-pr-workflow.md"), "utf8");
+    expect(workflow).toContain("compare the reviewer, reviewed commit, and whether the review remains active, was dismissed, or was superseded");
+    expect(workflow).toContain("verify an eligible reviewer's explicit LGTM on the current head");
+    expect(workflow).toContain("Compare the specific blockers and their owners when known");
+    expect(workflow).toContain("compare each reply's thread membership");
+    expect(workflow).toContain("compare relevant reaction types and actor identities");
+  });
+
+  it("routes evidence changes without treating an incomplete comparison as unchanged", () => {
+    const workflow = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-pr-workflow.md"), "utf8");
+    expect(workflow).toContain("Compare the exact PR title every round, even when the head SHA is unchanged.");
+    expect(workflow).toContain("recheck title-based eligibility and scope");
+    expect(workflow).toContain("recheck the live default-branch migration head and competing open migration PRs every round");
+    expect(workflow).toContain("Review the current diff when the head or diff changes.");
+    expect(workflow).toContain("Reread the affected thread when a reply or other thread evidence changes.");
+    expect(workflow).toContain("Reassess the verdict or next action when CI, approvals, or blockers change");
+    expect(workflow).toContain("report `comparison incomplete`, not `unchanged`");
+    expect(workflow).toContain("An incomplete comparison does not count toward the quiet interval.");
+  });
+
   it("recovers a failed watch wait without a browser or a new deadline", () => {
     const workflow = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-pr-workflow.md"), "utf8");
     expect(workflow).toContain("Never use Playwright or another browser tool as a timer.");
