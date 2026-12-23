@@ -6,7 +6,7 @@ const BLOCKED_HOST_SOURCE_URLS = set`
 `;
 
 /**
- * Fetches blocked ad hosts from multiple upstream sources, deduplicates and sorts them, then writes the result to a config file.
+ * Fetches blocked ad hosts and writes blocklists that exclude configured whitelist entries.
  */
 async function doWork() {
   log(LINE_BREAK_HASH);
@@ -22,9 +22,12 @@ async function doWork() {
   const whitelistBanner = "// Auto-generated from hosts-whitelisted.config — do not edit manually";
   await writeText("./software/metadata/hosts-whitelisted.consolidated.config", whitelistBanner + "\n" + whitelistedHosts.sort().join("\n"));
   log(">> Whitelisted Hosts (consolidated)", whitelistedHosts.length);
+  const whitelist = new Set(whitelistedHosts.map((host) => host.replace(/\.$/, "")));
 
   // Generate consolidated manual blocked hosts config for consumption
-  const manualBlockedHosts = consolidateHosts(await readSet`software/metadata/hosts-blocked-manual.config`);
+  const manualBlockedHosts = consolidateHosts(await readSet`software/metadata/hosts-blocked-manual.config`).filter(
+    (host) => !whitelist.has(host.replace(/\.$/, "")),
+  );
   const manualBlockedBanner = "// Auto-generated from hosts-blocked-manual.config — do not edit manually";
   await writeText(
     "./software/metadata/hosts-blocked-manual.consolidated.config",
@@ -49,14 +52,23 @@ async function doWork() {
 
   const allHosts = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
 
-  const dedupedHosts = [...new Set(allHosts)].sort((a, b) => {
-    const ha = getRootDomainFrom(a);
-    const hb = getRootDomainFrom(b);
-    return ha.localeCompare(hb) || a.localeCompare(b);
-  });
+  const dedupedHosts = [...new Set(allHosts.map((host) => host.toLowerCase()))]
+    .filter((host) => !whitelist.has(host.replace(/\.$/, "")))
+    .sort((a, b) => {
+      const ha = getRootDomainFrom(a);
+      const hb = getRootDomainFrom(b);
+      return ha.localeCompare(hb) || a.localeCompare(b);
+    });
 
   log(">> Total Hosts", dedupedHosts.length);
 
   const targetPath = "./software/metadata/hosts-blocked-ads.config";
-  writeTextIfSignificantChange(targetPath, dedupedHosts.join("\n"), 0.25);
+  const existingHosts = await readSet`${targetPath}`;
+  const hasWhitelistedHosts = existingHosts.some((host) => whitelist.has(host.toLowerCase().replace(/\.$/, "")));
+  if (hasWhitelistedHosts) {
+    await writeText(targetPath, dedupedHosts.join("\n"));
+    return;
+  }
+
+  await writeTextIfSignificantChange(targetPath, dedupedHosts.join("\n"), 0.25);
 }

@@ -136,23 +136,40 @@ $currentPath = (($currentPath -split ";") | Where-Object { $_ -ne "" } | Select-
 
 Write-Host "`n=== Updating HOSTS File ===" -ForegroundColor Cyan
 
-# Fetch blocked hosts from the central config (single source of truth for all platforms)
+# Fetch blocked hosts and the allowlist before changing the file. A missing allowlist must not block allowed traffic.
 $configUrl = "https://github.com/synle/bashrc/blob/HEAD/software/metadata/hosts-blocked-manual.consolidated.config?raw=1"
+$whitelistUrl = "https://github.com/synle/bashrc/blob/HEAD/software/metadata/hosts-whitelisted.consolidated.config?raw=1"
 try {
     $rawConfig = (Invoke-WebRequest -Uri $configUrl -UseBasicParsing).Content
 } catch {
     Write-Host "Skipped: Failed to fetch hosts config. Error: $_" -ForegroundColor Yellow
     $rawConfig = ""
 }
+try {
+    $rawWhitelist = (Invoke-WebRequest -Uri $whitelistUrl -UseBasicParsing).Content
+} catch {
+    Write-Host "Skipped: Failed to fetch hosts whitelist; hosts file will not change. Error: $_" -ForegroundColor Yellow
+    $rawWhitelist = ""
+}
 
-if ($rawConfig) {
-    # Parse config: strip // comments and blank lines, dedupe, prefix with 0.0.0.0
-    $entriesToAdd = $rawConfig -split "`n" |
+if ($rawWhitelist -and $rawWhitelist -match '(?m)^\s*[a-zA-Z0-9.-]+\s*$') {
+    $whitelistedHosts = @($rawWhitelist -split "`n" |
         ForEach-Object { $_.Trim() } |
-        Where-Object { $_ -and -not $_.StartsWith("//") } |
-        ForEach-Object { $_.ToLower() } |
-        Sort-Object -Unique |
-        ForEach-Object { "0.0.0.0 $_" }
+        Where-Object { $_ -and -not $_.StartsWith("//") -and -not $_.StartsWith("#") } |
+        ForEach-Object { $_.ToLower().TrimEnd('.') } |
+        Sort-Object -Unique)
+
+    # Parse config: strip comments and blank lines, exclude allowlisted names, dedupe, and prefix with 0.0.0.0.
+    $entriesToAdd = @()
+    if ($rawConfig) {
+        $entriesToAdd = @($rawConfig -split "`n" |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ -and -not $_.StartsWith("//") -and -not $_.StartsWith("#") } |
+            ForEach-Object { $_.ToLower().TrimEnd('.') } |
+            Where-Object { $whitelistedHosts -notcontains $_ } |
+            Sort-Object -Unique |
+            ForEach-Object { "0.0.0.0 $_" })
+    }
 
     $hostsPath = "$env:SystemRoot\System32\drivers\etc\hosts"
     $tempPath  = "C:\temp-host.txt"
@@ -165,7 +182,41 @@ if ($rawConfig) {
         $currentContent = @()
     }
 
-    $existingHostnames = $currentContent |
+    $cleanedContent = @()
+    $commentedWhitelistMappings = 0
+    foreach ($line in $currentContent) {
+        $mapping = [regex]::Match($line, '^(?<indent>\s*)(?<ip>\S+)\s+(?<hosts>[^#]*?)(?<comment>\s+#.*)?\s*$')
+        if (-not $mapping.Success -or $line.TrimStart().StartsWith('#')) {
+            $cleanedContent += $line
+            continue
+        }
+
+        $ip = $mapping.Groups['ip'].Value
+        if ($ip -notmatch '^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-fA-F:.]*:[0-9a-fA-F:.]+$') {
+            $cleanedContent += $line
+            continue
+        }
+
+        $aliases = @($mapping.Groups['hosts'].Value.Trim() -split '\s+' | Where-Object { $_ })
+        $matchingAliases = @($aliases | Where-Object { $whitelistedHosts -contains $_.ToLower().TrimEnd('.') })
+        if ($matchingAliases.Count -eq 0) {
+            $cleanedContent += $line
+            continue
+        }
+
+        $remainingAliases = @($aliases | Where-Object { $whitelistedHosts -notcontains $_.ToLower().TrimEnd('.') })
+        if ($remainingAliases.Count -gt 0) {
+            $cleanedContent += "$($mapping.Groups['indent'].Value)$ip $($remainingAliases -join ' ')$($mapping.Groups['comment'].Value)"
+        }
+        for ($aliasIndex = 0; $aliasIndex -lt $matchingAliases.Count; $aliasIndex++) {
+            $hostName = $matchingAliases[$aliasIndex]
+            $preservedComment = if ($aliasIndex -eq $matchingAliases.Count - 1) { $mapping.Groups['comment'].Value } else { '' }
+            $cleanedContent += "# $ip $hostName$preservedComment"
+            $commentedWhitelistMappings++
+        }
+    }
+
+    $existingHostnames = $cleanedContent |
         Where-Object { $_ -match '^\s*[0-9\.]+\s+(?<host>\S+)' } |
         ForEach-Object { $Matches.host.ToLower().Trim() }
     $uniqueNewEntries = @()
@@ -180,19 +231,26 @@ if ($rawConfig) {
         }
     }
 
-    if ($uniqueNewEntries.Count -gt 0) {
-        Add-Content -Path $tempPath -Value "`n# Added by windows/windows.ps1 $(Get-Date)"
-        Add-Content -Path $tempPath -Value $uniqueNewEntries
+    if ($commentedWhitelistMappings -gt 0 -or $uniqueNewEntries.Count -gt 0) {
+        if ($uniqueNewEntries.Count -gt 0) {
+            $cleanedContent += ""
+            $cleanedContent += "# Added by windows/windows.ps1 $(Get-Date)"
+            $cleanedContent += $uniqueNewEntries
+        }
+
+        [System.IO.File]::WriteAllLines($tempPath, [string[]]$cleanedContent, [System.Text.UTF8Encoding]::new($false))
         try {
             Move-Item -Path $tempPath -Destination $hostsPath -Force
-            Write-Host "Updated HOSTS file with $($uniqueNewEntries.Count) new entries." -ForegroundColor Green
+            Write-Host "Updated HOSTS file: commented $commentedWhitelistMappings allowlisted mapping(s), added $($uniqueNewEntries.Count) blocked host(s)." -ForegroundColor Green
         } catch {
             Write-Error "Failed to write to $hostsPath. Ensure you are running as Administrator."
         }
     } else {
-        Write-Host "No new unique entries to add." -ForegroundColor Gray
+        Write-Host "No whitelist mappings or new blocked hosts to add." -ForegroundColor Gray
         Remove-Item -Path $tempPath -ErrorAction SilentlyContinue
     }
+} else {
+    Write-Host "Skipped: Hosts whitelist is empty or invalid; hosts file will not change." -ForegroundColor Yellow
 }
 
 
