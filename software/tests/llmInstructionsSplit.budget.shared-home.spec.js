@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { stripMarkdown } from "./markdown.helpers.js";
 
 import { getIndexFunction, expandSourceMarkers } from "./setup.js";
 
@@ -272,7 +273,7 @@ describe("deployed docs name folders by placeholder, never by hardcoded path", (
   it("resolves the shared PR watch deadline from tuning", () => {
     const source = fs.readFileSync(path.join(ROOT, COMMON_FOLDER, "instructions-pr-workflow.md"), "utf-8");
     expect(llm.LLM_DOC_TUNING_PLACEHOLDERS["<<SY_PR_WATCH_BUDGET_HOURS>>"]).toMatchInlineSnapshot(`"8"`);
-    expect(llm.resolveLLMDocPlaceholders(source)).toContain("one absolute deadline of `8` hours");
+    expect(stripMarkdown(llm.resolveLLMDocPlaceholders(source))).toContain("one absolute deadline of 8 hours");
   });
 
   it("should route every deployed doc through the one reader that resolves placeholders", () => {

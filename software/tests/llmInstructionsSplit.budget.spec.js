@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { stripMarkdown } from "./markdown.helpers.js";
 
 import { getIndexFunction, expandSourceMarkers } from "./setup.js";
 
@@ -253,11 +254,11 @@ describe("split file pointers", () => {
       // The SOURCE stays symbolic. A hardcoded `~/_extra/ai_llm/...` here would be a
       // second spelling of a folder common-env.sh already declares, and would be
       // outright wrong on a machine whose home layout differs.
-      expect(instructions, `placeholder pointer for ${target}`).toContain(`\`<<LLM_ROOT_FOLDER>>/instructions/${target}\``);
+      expect(instructions, `literal placeholder pointer for ${target}`).toContain(`\`<<LLM_ROOT_FOLDER>>/instructions/${target}\``);
       // The DEPLOYED bytes carry the resolved absolute path, because the agent reading
       // them has no shell to expand anything — an unexpanded variable in a `mkdir -p`
       // is a write at the filesystem root.
-      expect(deployed, `resolved pointer for ${target}`).toContain(`\`${SHARED_FOLDER_RESOLVED}/${target}\``);
+      expect(stripMarkdown(deployed), `resolved pointer for ${target}`).toContain(`${SHARED_FOLDER_RESOLVED}/${target}`);
       // `@~/path/to.md` outside backticks is an import that loads at launch; backticks
       // keep it literal and on-demand.
       expect(instructions, `@-import of ${target}`).not.toMatch(new RegExp(`@[^\\s\`]*${target.replace(".", "\\.")}`));

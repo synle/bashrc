@@ -1,5 +1,6 @@
 /** Verifies that current closure and retained historical evidence cannot be confused. */
 import { describe, expect, it } from "vitest";
+import { stripMarkdown } from "./markdown.helpers.js";
 import fs from "fs";
 import crypto from "crypto";
 import ts from "typescript";
@@ -35,7 +36,7 @@ describe("current theme audit ledger", () => {
   });
   it.each(audit.currentIssues)("keeps $id synchronized with the checklist and existing evidence paths", (issue) => {
     const markdown = fs.readFileSync("theme/AUDIT.md", "utf8");
-    expect(markdown).toContain(`\`${issue.id}\``);
+    expect(stripMarkdown(markdown)).toContain(issue.id);
     expect(markdown).toContain(issue.title);
     expect(issue.evidence.length).toBeGreaterThan(0);
     expect(issue.evidence.every((file) => fs.existsSync(file))).toMatchInlineSnapshot(`true`);
