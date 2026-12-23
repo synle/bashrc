@@ -32,8 +32,11 @@ function _sanitizeWhitelistedHostMappings(content, whitelistedHosts) {
       }
 
       matchingAliases.forEach((host, index) => {
-        const preservedComment = index === matchingAliases.length - 1 ? inlineComment : "";
-        output.push(`# ${address} ${host}${preservedComment}${lineEnding}`);
+        const preservedComment =
+          index === matchingAliases.length - 1 && inlineComment
+            ? `; ${inlineComment.replace(/^\s+#\s*/, "")}`
+            : "";
+        output.push(`# ${address} ${host} # permitted${preservedComment}${lineEnding}`);
       });
       return output;
     })

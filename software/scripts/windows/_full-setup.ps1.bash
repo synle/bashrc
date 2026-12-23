@@ -210,8 +210,9 @@ if ($rawWhitelist -and $rawWhitelist -match '(?m)^\s*[a-zA-Z0-9.-]+\s*$') {
         }
         for ($aliasIndex = 0; $aliasIndex -lt $matchingAliases.Count; $aliasIndex++) {
             $hostName = $matchingAliases[$aliasIndex]
-            $preservedComment = if ($aliasIndex -eq $matchingAliases.Count - 1) { $mapping.Groups['comment'].Value } else { '' }
-            $cleanedContent += "# $ip $hostName$preservedComment"
+            $originalComment = $mapping.Groups['comment'].Value -replace '^\s+#\s*', '; '
+            $preservedComment = if ($aliasIndex -eq $matchingAliases.Count - 1) { $originalComment } else { '' }
+            $cleanedContent += "# $ip $hostName # permitted$preservedComment"
             $commentedWhitelistMappings++
         }
     }

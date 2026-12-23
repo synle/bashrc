@@ -66,7 +66,8 @@ async function doWork() {
   const existingHosts = await readSet`${targetPath}`;
   const hasWhitelistedHosts = existingHosts.some((host) => whitelist.has(host.toLowerCase().replace(/\.$/, "")));
   if (hasWhitelistedHosts) {
-    await writeText(targetPath, dedupedHosts.join("\n"));
+    const filteredExistingHosts = existingHosts.filter((host) => !whitelist.has(host.toLowerCase().replace(/\.$/, "")));
+    await writeText(targetPath, filteredExistingHosts.join("\n"));
     return;
   }
 
