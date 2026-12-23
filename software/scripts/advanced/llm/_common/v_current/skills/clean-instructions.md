@@ -4,7 +4,7 @@ Arguments: `$ARGUMENTS` may contain `mode=<value>` and optional paths or globs. 
 
 Light mode preserves current behavior: empty or unexpanded scope selects every eligible repository `.md` file; explicit paths, globs, or request scope narrow it.
 
-Full mode audits the repository's non-ignored, non-generated files as evidence and every eligible Markdown file as a cleanup target. It ignores path/glob narrowing and edits eligible Markdown only.
+Full mode checks every readable, non-ignored, non-generated repository file as evidence, including source code, configuration, tests, and documentation. Do not treat all Markdown files as equally authoritative. Identify the owning source for each claim. Check behavior claims against implementation, configuration, and tests. Audit every eligible Markdown file as a cleanup target. Ignore path/glob narrowing and edit eligible Markdown only.
 
 ## Upstream editorial component
 
