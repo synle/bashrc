@@ -276,6 +276,13 @@ describe("shared writing checklist", () => {
 });
 
 describe("guidance cleanup writing checks", () => {
+  it("defaults to all eligible repository Markdown without requiring instructions.md", () => {
+    expect(cleanup).toContain("clean every eligible `.md` file in the repository");
+    expect(cleanup).toContain("every eligible repository-owned `.md` file");
+    expect(cleanup).toContain("If no such file exists or no file is named `instructions.md`");
+    expect(cleanup).toContain("that absence is not a blocker");
+  });
+
   it("requires controlled English without inventing actors or weakening conditions", () => {
     expect(cleanup).toContain("ASD-STE100-inspired controlled English");
     expect(cleanup).toContain("active voice");

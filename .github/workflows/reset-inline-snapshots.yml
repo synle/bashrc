@@ -116,7 +116,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          branch='automation/reset_snapshot'
+          branch='automation/inline-snapshots'
           git fetch origin "$DEFAULT_BRANCH"
           git switch --detach "origin/$DEFAULT_BRANCH"
           git switch --force-create "$branch" "origin/$DEFAULT_BRANCH"

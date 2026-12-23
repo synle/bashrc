@@ -1,6 +1,6 @@
 [Sy] Clean existing guidance without changing policy. Use for overlap, stale references, or context budgets.
 
-Argument: $ARGUMENTS (optional paths or glob; if empty or unexpanded, use the scope in the request, otherwise the repo's complete source guidance corpus).
+Argument: $ARGUMENTS (optional paths or glob; if empty or unexpanded, clean every eligible `.md` file in the repository; otherwise use the explicit scope or the scope in the request).
 
 ## Upstream editorial component
 
@@ -28,7 +28,7 @@ Reduce context load after additions, resolve duplicate or stale guidance, and mo
 
 ## Checklist details
 
-- **Apply Writing Rules from `instructions.md`.** Read before writing or cleaning guidance. Apply the following checks without rewriting unrelated content.
+- **Apply Writing Rules from `instructions.md`.** Read the applicable writing rules in authoritative repository guidance before editing. If no such file exists or no file is named `instructions.md`, apply this checklist and proceed; that absence is not a blocker.
 - **One idea per sentence.** Express one idea per prose sentence. Use active voice. Use one established term per concept. Keep conditions and exceptions attached to their actions. Never invent an actor or certainty to force active voice.
 - **ASD-STE100-inspired sentence limit.** Use ASD-STE100-inspired controlled English. Write at most <<SY_PROSE_SENTENCE_MAX_WORDS>> words per prose sentence. Meaning and safety take precedence over brevity or sentence limits. Do not rewrite code, commands, quoted payloads, identifiers, paths, URLs, or machine-readable data merely to meet the word limit.
 - **Meaning never dropped.** Optional articles may go. Never drop `not`, `never`, `no`, or `only`. Keep numbers and units exact. Preserve uncertainty, conditions, ordering, exceptions, safety gates, named rules, references, and technical payloads.
@@ -45,11 +45,13 @@ Reduce context load after additions, resolve duplicate or stale guidance, and mo
 
 Use the shared inventory procedure below before editing. Include relevant shared and on-demand guidance, managed sources, deployed copies, and deployment seams only within scope. Count characters against declared budgets.
 
-#### Shared guidance inventory
+#### Markdown inventory
+
+With no explicit paths or narrower request scope, include every eligible repository-owned `.md` file, not only files named as instructions or guidance. Include README files, topical documentation, hidden Markdown, skills, and agent definitions.
 
 Reuse a caller-supplied inventory only after matching the repository root, requested scope, and evidence revision. Check the current worktree and relevant paths for changes. Inspect missing, stale, or newly in-scope evidence only. If no suitable inventory exists, build one once and pass it to dependent phases.
 
-List tracked and non-ignored untracked candidates in scope, including hidden guides. Check known discovery locations separately for ignored candidates without reading ignored contents indiscriminately. Look for context, skill and command bodies, agent definitions, discovery links, and configuration references.
+List tracked and non-ignored untracked `.md` candidates in scope. Check known discovery locations separately for ignored candidates without reading ignored contents indiscriminately. Look for context, skill and command bodies, agent definitions, discovery links, configuration references, and other Markdown content.
 
 Record each path, owner, scope, source or generated status, link target and state, and read status: full, partial, or not read. A filename scan is not a semantic audit. Record blocked and skipped paths. Inventory symlinks without recursing through them. Do not cross repository, submodule, home, generated/vendor, or external-target boundaries without applicable scope approval.
 

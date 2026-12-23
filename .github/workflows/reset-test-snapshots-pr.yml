@@ -143,7 +143,7 @@ jobs:
           RESET_OUTCOME: ${{ needs.refresh.outputs.reset-outcome }}
           VERIFY_OUTCOME: ${{ needs.refresh.outputs.verify-outcome }}
         run: |
-          branch='automation/reset_snapshot'
+          branch='automation/test-snapshots'
           pr_title="Test Snapshot Refresh $(date -u '+%Y-%m-%d %H:%M UTC')"
           git fetch origin "$DEFAULT_BRANCH"
           git switch --detach "origin/$DEFAULT_BRANCH"
