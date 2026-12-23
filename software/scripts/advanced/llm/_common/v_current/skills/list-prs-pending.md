@@ -10,7 +10,7 @@ Arguments: optional `mode=babysit|review` and `scope=<context-file|repo-list|pwd
 
 2. Keep `READY TO MERGE (with comments)` because unresolved threads still need attention. Apply filters before clustering, so cluster rank and repo lists describe only work that remains.
 
-3. Use current GitHub results for eligibility. Do not create or update ledger runs, write to GitHub, dispatch workers, or start a watch. Treat `pr<N>` handles as rank only.
+3. Use current GitHub results for eligibility. Do not create or update ledger runs, write to GitHub, dispatch workers, or start a watch. Treat `pr<N>` handles as rank only. Queue rows are not fingerprints. The selected review, babysit, or refresh workflow collects per-PR evidence with `pr_ledger fingerprint <PR-URL>`.
 4. **Print the `clusters` render and nothing else** — feature clusters first (most urgent cluster on top), each with its repo list, then the standalone block, numbered `pr1`…`pr<N>` straight through. Every line carries the same fields in the same order: URL, handle, author, title, what the PR does, status.
 
    ```text
