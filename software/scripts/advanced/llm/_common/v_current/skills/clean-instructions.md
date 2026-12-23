@@ -1,6 +1,10 @@
 [Sy] Clean existing guidance without changing policy. Use for overlap, stale references, or context budgets.
 
-Argument: $ARGUMENTS (optional paths or glob; if empty or unexpanded, clean every eligible `.md` file in the repository; otherwise use the explicit scope or the scope in the request).
+Arguments: `$ARGUMENTS` may contain `mode=<value>` and optional paths or globs. Parse the mode separately from the scope. Only exact `mode=full` selects full mode; omitted or other values select light mode.
+
+Light mode preserves current behavior: empty or unexpanded scope selects every eligible repository `.md` file; explicit paths, globs, or request scope narrow it.
+
+Full mode audits the repository's non-ignored, non-generated files as evidence and every eligible Markdown file as a cleanup target. It ignores path/glob narrowing and edits eligible Markdown only.
 
 ## Upstream editorial component
 
@@ -51,7 +55,7 @@ With no explicit paths or narrower request scope, include every eligible reposit
 
 Reuse a caller-supplied inventory only after matching the repository root, requested scope, and evidence revision. Check the current worktree and relevant paths for changes. Inspect missing, stale, or newly in-scope evidence only. If no suitable inventory exists, build one once and pass it to dependent phases.
 
-List tracked and non-ignored untracked `.md` candidates in scope. Exclude paths ignored by Git's effective ignore rules, including repository, global, and info excludes. Do not inventory, read, audit, or modify ignored paths. Exclude generated files and generated, vendor, or build outputs from cleanup. Use repository metadata, documented generators, or generated-file markers only to classify them. Do not review generated contents. If generation status is uncertain, warn and leave the candidate untouched. Search only eligible files for context, skills, command bodies, agent definitions, discovery links, configuration references, and other Markdown content.
+List tracked and non-ignored untracked `.md` candidates in scope. Exclude every path matched by Git's effective ignore rules, tracked or untracked, including repository, global, and info excludes. Do not inventory, read, audit, or modify matched paths. Exclude generated files and generated, vendor, or build outputs from cleanup. Use repository metadata, documented generators, or generated-file markers only to classify them. Do not review generated contents. If generation status is uncertain, warn and leave the candidate untouched. Search only eligible files for context, skills, command bodies, agent definitions, discovery links, configuration references, and other Markdown content.
 
 Record each eligible path's owner, purpose, intended readers, scope, source status, and link target/state. Record its read status as full, partial, unreadable, or not read. A filename scan is not a semantic audit. Record blocked and skipped paths. Inventory symlinks without following them. Do not cross repository, submodule, home, generated/vendor, or external-target boundaries without applicable scope approval. If a local repository path is missing, mark it missing, warn, and continue; do not count it as read or verified. Missing local paths alone do not block work on existing eligible files. If an eligible file cannot be read fully, mark it unreadable, warn, skip that file, and continue with the others. Do not edit an unreadable file or request narrower scope solely because one file is unavailable.
 
