@@ -1,5 +1,6 @@
 /** Source-contract checks for the plan adapter; these do not prove live agent compliance. */
 import { describe, expect, it } from "vitest";
+import { stripMarkdown } from "./markdown.helpers.js";
 import fs from "fs";
 import path from "path";
 
@@ -66,20 +67,24 @@ describe("execute-plan guidance", () => {
   });
 
   it("handles existing feedback before validated publication without an empty checkpoint commit", () => {
-    expect(BODY).toContain("Before working against an existing PR, follow `instructions-pr-workflow.md` → **Fresh PR state**");
-    expect(BODY).toContain("Use `pr_ledger fingerprint <PR-URL>` to fetch fresh, fully paginated PR feedback and latest-head checks.");
+    expect(stripMarkdown(BODY)).toContain(
+      "Before working against an existing PR, follow instructions-pr-workflow.md \u2192 Fresh PR state",
+    );
+    expect(stripMarkdown(BODY)).toContain(
+      "Use pr_ledger fingerprint <PR-URL> to fetch fresh, fully paginated PR feedback and latest-head checks.",
+    );
     expect(BODY).toContain("Address actionable comments already present under the shared disposition rules");
     expect(BODY).toContain("Commit validation or feedback changes, delegate sync");
     expect(BODY).toContain("record the no-change milestone without an empty commit or empty push");
-    expect(BODY).toContain("remove leading WIP and any remaining `Placeholder`");
-    expect(BODY).toContain("Step 4 does not restore WIP or alter `Placeholder`");
+    expect(stripMarkdown(BODY)).toContain("remove leading WIP and any remaining Placeholder");
+    expect(stripMarkdown(BODY)).toContain("Step 4 does not restore WIP or alter Placeholder");
   });
 
   it("uses the shared reconciliation clock and all-actionable repair pass", () => {
-    expect(BODY).toContain("**Feedback/CI reconciliation checkpoint**; do not wrap PR waiting in the task loop");
+    expect(stripMarkdown(BODY)).toContain("Feedback/CI reconciliation checkpoint; do not wrap PR waiting in the task loop");
     expect(BODY).toContain("Its configured wait duration and total budget are the only clock");
     expect(BODY).toContain("repair pushes restart the cycle, not that budget");
-    expect(BODY).toContain("PR-reconciliation-pass workflow with `scope=all-actionable`");
+    expect(stripMarkdown(BODY)).toContain("PR-reconciliation-pass workflow with scope=all-actionable");
     expect(BODY).not.toMatch(/\b(?:120|20)\s*(?:minutes|min|m)\b/);
   });
 

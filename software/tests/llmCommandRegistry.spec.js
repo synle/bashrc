@@ -9,6 +9,7 @@
  * and every source file is registered.
  */
 import { describe, it, expect } from "vitest";
+import { stripMarkdown } from "./markdown.helpers.js";
 import { expandSourceMarkers } from "./setup.js";
 import fs from "fs";
 import path from "path";
@@ -170,7 +171,7 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
     const refresh = fs.readFileSync(sourcePath("refresh-pending"), "utf-8");
 
     expect(pending).toContain("mode=babysit|review");
-    expect(pending).toContain("default mode is `babysit`");
+    expect(stripMarkdown(pending)).toContain("default mode is babysit");
     expect(pending).toContain("clusters pending reviewable scope=other");
     expect(refresh).toContain("runs one pass");
     expect(refresh).toContain("parallel=off");
@@ -188,7 +189,7 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
     const instructions = fs.readFileSync(instructionsPath, "utf-8");
     const prompt = fs.readFileSync(path.join(ROOT, "software/scripts/advanced/llm/llm.md"), "utf-8");
 
-    expect(instructions).toContain("For `refresh`, `retry`, or `poll` requests, use `sy-pr-refresh-pending`");
+    expect(stripMarkdown(instructions)).toContain("For refresh, retry, or poll requests, use sy-pr-refresh-pending");
     expect(instructions).toContain("never search globally as a fallback");
     expect(prompt).toContain("Without a known scope, it searches Git repositories under PWD only");
     expect(prompt).toContain("routes new, changed, or eligible incomplete PRs");

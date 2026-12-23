@@ -1,5 +1,6 @@
 /** Source integrity checks for the restored guidance; these do not prove agent runtime compliance. */
 import { describe, expect, it } from "vitest";
+import { stripMarkdown } from "./markdown.helpers.js";
 import fs from "fs";
 import path from "path";
 
@@ -12,7 +13,7 @@ describe("restored guidance integrity", () => {
   it.each(WORKFLOWS)("keeps %s independent of retired skills and named workers", (name) => {
     const body = fs.readFileSync(path.join(SOURCE_FOLDER, "skills", `${name}.md`), "utf-8");
     expect(body).not.toMatch(/sy-pr-loop|sy-execute-plan|sy-agent-pr-/);
-    expect(body).toContain("**Explicit PR lists**");
+    expect(stripMarkdown(body)).toContain("Explicit PR lists");
   });
 
   it.each(["sy-merge", "sy-release", "sy-close-stale-prs", "sy-create-pr", "sy-draft-pr"])(
@@ -37,7 +38,7 @@ describe("restored guidance integrity", () => {
     expect(workflow).toContain("upstream default branch last");
     expect(workflow).toContain("stopped-for-human");
     expect(workflow).toContain("needs-human");
-    expect(workflow).toContain("**Release is never automatic.**");
+    expect(stripMarkdown(workflow)).toContain("Release is never automatic.");
     expect(babysit).toContain("Do not merge or newly enable automerge");
   });
 
@@ -48,18 +49,18 @@ describe("restored guidance integrity", () => {
     const validation = workflow.split("\n").find((line) => line.startsWith("- **Validation checkpoint**"));
     expect(placeholder).toBeDefined();
     expect(placeholder).toContain("one empty placeholder commit");
-    expect(placeholder).toContain("both `WIP` and `Placeholder`");
-    expect(implementation).toContain("remove only `Placeholder`");
-    expect(implementation).toContain("retain `WIP`");
+    expect(stripMarkdown(placeholder)).toContain("both WIP and Placeholder");
+    expect(stripMarkdown(implementation)).toContain("remove only Placeholder");
+    expect(stripMarkdown(implementation)).toContain("retain WIP");
     expect(validation).toContain("current actionable PR feedback");
-    expect(validation).toContain("remove `WIP` and any remaining `Placeholder`");
+    expect(stripMarkdown(validation)).toContain("remove WIP and any remaining Placeholder");
   });
 
   it("routes plan publication directly through the shared placeholder checkpoint", () => {
     const execute = fs.readFileSync(path.join(SOURCE_FOLDER, "skills/execute-plan.md"), "utf8");
-    expect(execute).toContain("**Placeholder checkpoint**");
+    expect(stripMarkdown(execute)).toContain("Placeholder checkpoint");
     expect(execute).not.toContain("available draft-PR workflow");
-    expect(execute).toContain("remove only `Placeholder`");
+    expect(stripMarkdown(execute)).toContain("remove only Placeholder");
   });
 
   it("includes the active persona source rather than an archived copy", () => {
@@ -75,27 +76,29 @@ describe("explicit PR workflow contracts", () => {
     const babysit = fs.readFileSync(path.join(SOURCE_FOLDER, "skills/babysit-pr.md"), "utf8");
     const review = fs.readFileSync(path.join(SOURCE_FOLDER, "skills/review-pr.md"), "utf8");
 
-    expect(workflow).toContain("## PR watch loop");
-    expect(workflow).toContain("one absolute deadline of `<<SY_PR_WATCH_BUDGET_HOURS>>` hours");
+    expect(stripMarkdown(workflow)).toContain("PR watch loop");
+    expect(stripMarkdown(workflow)).toContain("one absolute deadline of <<SY_PR_WATCH_BUDGET_HOURS>> hours");
     expect(workflow).toContain("20-minute quiet interval");
     expect(workflow).toContain("every selected PR is complete or ineligible");
-    expect(workflow).toContain(
-      "A worker checkpoint or terminal brief, first pass, no-write review, unchanged fingerprint, or `needs_user` blocker does not complete the parent invocation.",
+    expect(stripMarkdown(workflow)).toContain(
+      "A worker checkpoint or terminal brief, first pass, no-write review, unchanged fingerprint, or needs_user blocker does not complete the parent invocation.",
     );
     expect(workflow).toContain("Never signal task completion or return a final report while any assigned worker remains active");
     expect(workflow).toContain("At every poll, revalidate parked blockers without repeating actions that need user input.");
-    expect(review).toContain("**PR watch loop**");
+    expect(stripMarkdown(review)).toContain("PR watch loop");
     expect(review).toContain("Base freshness is not a review completion condition");
-    expect(review).toContain("A no-write review, unchanged poll, worker checkpoint, or `needs_user` blocker is not a terminal result.");
-    expect(babysit).toContain("**PR watch loop**");
+    expect(stripMarkdown(review)).toContain(
+      "A no-write review, unchanged poll, worker checkpoint, or needs_user blocker is not a terminal result.",
+    );
+    expect(stripMarkdown(babysit)).toContain("PR watch loop");
     expect(babysit).toContain("floor/default branch and every open ancestor");
-    expect(babysit).toContain("A parked `needs_user` target remains in the poll set");
+    expect(stripMarkdown(babysit)).toContain("A parked needs_user target remains in the poll set");
   });
 
   it("requires all initial PR visits before either workflow starts watching", () => {
     const workflow = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-pr-workflow.md"), "utf8");
     expect(workflow).toContain("Before polling, complete the initial visit for every target.");
-    expect(workflow).toContain("Mark unfinished targets `paused`, not `complete`.");
+    expect(stripMarkdown(workflow)).toContain("Mark unfinished targets paused, not complete.");
   });
 
   it("keeps an evidence-blocked PR eligible for a later sweep after a bounded read retry", () => {
@@ -126,7 +129,7 @@ describe("explicit PR workflow contracts", () => {
     "routes %s to the shared PR fingerprint collector",
     (skill) => {
       const body = fs.readFileSync(path.join(SOURCE_FOLDER, "skills", `${skill}.md`), "utf8");
-      expect(body).toContain("`pr_ledger fingerprint <PR-URL>`");
+      expect(stripMarkdown(body)).toContain("pr_ledger fingerprint <PR-URL>");
     },
   );
 
@@ -138,11 +141,11 @@ describe("explicit PR workflow contracts", () => {
     expect(workflow).toContain("Review the current diff when the head or diff changes.");
     expect(workflow).toContain("Reread the affected thread when a reply or other thread evidence changes.");
     expect(workflow).toContain("Reassess the verdict or next action when CI, approvals, or blockers change");
-    expect(workflow).toContain("Every round, collect live evidence with `pr_ledger fingerprint <PR-URL>`");
+    expect(stripMarkdown(workflow)).toContain("Every round, collect live evidence with pr_ledger fingerprint <PR-URL>");
     expect(workflow).toContain("the same PR and fingerprint version");
-    expect(workflow).toContain("`comparisonIncomplete: true`");
+    expect(stripMarkdown(workflow)).toContain("comparisonIncomplete: true");
     expect(workflow).toContain("do not substitute a homegrown fingerprint");
-    expect(workflow).toContain("report `comparison incomplete`, not `unchanged`");
+    expect(stripMarkdown(workflow)).toContain("report comparison incomplete, not unchanged");
     expect(workflow).toContain("An incomplete comparison does not count toward the quiet interval.");
   });
 

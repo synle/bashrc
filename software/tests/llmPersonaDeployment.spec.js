@@ -1,5 +1,6 @@
 /** Verifies deployed persona hooks reinforce chat style without rewriting policy artifacts. */
 import { beforeAll, describe, expect, it } from "vitest";
+import { stripMarkdown } from "./markdown.helpers.js";
 import vm from "vm";
 import fs from "fs";
 import { fileSystem, getIndexFunction, loadScriptHelpers, setSandboxGlobal } from "./setup.js";
@@ -86,7 +87,7 @@ describe("OpenCode persona reinforcement", () => {
       </sy_persona>",
       ]
     `);
-    expect(reminder).toContain("**Before sending:**");
+    expect(stripMarkdown(reminder)).toContain("Before sending:");
     expect(reminder).toContain("Never caveman-ify");
   });
 
