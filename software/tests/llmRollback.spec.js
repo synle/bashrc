@@ -113,7 +113,9 @@ describe("explicit PR workflow contracts", () => {
 
   it("tracks review evidence and blockers by identity rather than aggregate labels", () => {
     const workflow = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-pr-workflow.md"), "utf8");
-    expect(workflow).toContain("compare the reviewer, reviewed commit, and whether the review remains active, was dismissed, or was superseded");
+    expect(workflow).toContain(
+      "compare the reviewer, reviewed commit, and whether the review remains active, was dismissed, or was superseded",
+    );
     expect(workflow).toContain("verify an eligible reviewer's explicit LGTM on the current head");
     expect(workflow).toContain("Compare the specific blockers and their owners when known");
     expect(workflow).toContain("compare each reply's thread membership");
