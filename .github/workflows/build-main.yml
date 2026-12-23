@@ -591,14 +591,15 @@ jobs:
         with:
           artifact-name: build-mac
 
-  # ---- Report allowed-to-fail distro builds ----
-  # build-arch / build-debian are continue-on-error, so their failures never fail the run
-  # (and may not show in needs.<job>.result). Runs unconditionally so the warning lands
-  # even when publish/test are skipped.
+  # ---- Report build outcomes ----
+  # Arch and Debian may fail without failing the workflow.
+  # A cancelled required build can block publish and test.
+  # Wait for prep and every OS job so the summary can report outcomes.
   report-allowed-failures:
-    needs: [build-arch, build-debian]
+    needs: [prep, build-ubuntu, build-rhel, build-arch, build-debian, build-mac]
     if: always()
     runs-on: ubuntu-latest
+    permissions: {}
     timeout-minutes: 5
     steps:
       - name: Flag allowed-to-fail build failures
@@ -627,6 +628,83 @@ jobs:
               echo ""
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Explain incomplete build pipeline
+        if: always()
+        env:
+          PREP_RESULT: ${{ needs.prep.result }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_MODE: ${{ inputs.run_mode }}
+          UBUNTU_RESULT: ${{ needs.build-ubuntu.result }}
+          RHEL_RESULT: ${{ needs.build-rhel.result }}
+          ARCH_RESULT: ${{ needs.build-arch.result }}
+          DEBIAN_RESULT: ${{ needs.build-debian.result }}
+          MAC_RESULT: ${{ needs.build-mac.result }}
+        run: |
+          has_non_success=0
+          all_skipped=1
+          {
+            printf '%s\n' '## OS build outcomes'
+            printf '%s\n' ''
+            printf '%s\n' '| Phase | Job | Result |'
+            printf '%s\n' '|---|---|---|'
+            printf '| CI Prep | `prep` | %s |\n' "$PREP_RESULT"
+            for pair in \
+              "Ubuntu:build-ubuntu:$UBUNTU_RESULT" \
+              "RHEL:build-rhel:$RHEL_RESULT" \
+              "Arch Linux:build-arch:$ARCH_RESULT" \
+              "Debian:build-debian:$DEBIAN_RESULT" \
+              "macOS:build-mac:$MAC_RESULT"; do
+              label="${pair%%:*}"
+              rest="${pair#*:}"
+              job="${rest%%:*}"
+              result="${rest#*:}"
+              printf '| %s | `%s` | %s |\n' "$label" "$job" "$result"
+              [ "$result" = "skipped" ] || all_skipped=0
+              [ "$result" = "success" ] || has_non_success=1
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$all_skipped" -eq 1 ]; then
+            {
+              printf '%s\n' ''
+              if [ "$EVENT_NAME" = "workflow_dispatch" ] \
+                && [ "$RUN_MODE" = "test_only" ]; then
+                printf '%s\n' 'Prep and builds skipped in test_only mode.'
+              elif [ "$PREP_RESULT" = "cancelled" ]; then
+                printf '%s\n' 'CI Prep cancelled; cause unknown.'
+              elif [ "$PREP_RESULT" != "success" ]; then
+                printf 'OS builds skipped; CI Prep ended `%s`.\n' "$PREP_RESULT"
+              else
+                printf '%s\n' 'All OS builds skipped; cause unavailable.'
+              fi
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ "$has_non_success" -eq 1 ]; then
+            {
+              printf '%s\n' ''
+              printf '%s\n' 'At least one OS build did not succeed.'
+              printf '%s\n' 'Publish and test need all OS builds to pass.'
+              printf '%s\n' 'They did not run.'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          for pair in \
+            "Ubuntu:build-ubuntu:$UBUNTU_RESULT" \
+            "RHEL:build-rhel:$RHEL_RESULT" \
+            "Arch Linux:build-arch:$ARCH_RESULT" \
+            "Debian:build-debian:$DEBIAN_RESULT" \
+            "macOS:build-mac:$MAC_RESULT"; do
+            rest="${pair#*:}"
+            job="${rest%%:*}"
+            result="${rest#*:}"
+            if [ "$result" = "cancelled" ]; then
+              printf 'Job `%s` cancelled; cause unknown.\n' "$job" \
+                >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
 
   # ---- Phase 3: Merge build artifacts, apply prep patch, single commit, and deploy ----
   publish:
