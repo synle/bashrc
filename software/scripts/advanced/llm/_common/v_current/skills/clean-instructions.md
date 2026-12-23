@@ -43,23 +43,23 @@ Reduce context load after additions, resolve duplicate or stale guidance, and mo
 
 ### 1. Inventory and full read
 
-Complete the inventory and read every in-scope `.md` file in full before editing any file. Treat this read as the audit baseline. Include relevant shared and on-demand guidance, managed sources, deployed copies, and deployment seams only within scope. Count characters against declared budgets.
+Build a best-effort inventory of eligible Markdown files. Read each accessible file fully before editing it. Continue with readable files when another file or evidence source is unavailable. Report each gap. Include relevant shared and on-demand guidance, managed sources, and deployment seams only within scope. Exclude generated deployed copies from the inventory. Count characters against declared budgets.
 
 #### Markdown inventory
 
-With no explicit paths or narrower request scope, include every eligible repository-owned `.md` file, not only files named as instructions or guidance. Include README files, topical documentation, hidden Markdown, skills, and agent definitions. Read each in-scope file completely before proceeding; use bounded chunks for large files and record full, partial, or unread status accurately.
+With no explicit paths or narrower request scope, include every eligible repository-owned `.md` file, not only files named as instructions or guidance. Include README files, topical documentation, hidden Markdown, skills, and agent definitions. Read each accessible in-scope file completely. Use bounded chunks for large files. Record full, partial, unreadable, or not-read status accurately.
 
 Reuse a caller-supplied inventory only after matching the repository root, requested scope, and evidence revision. Check the current worktree and relevant paths for changes. Inspect missing, stale, or newly in-scope evidence only. If no suitable inventory exists, build one once and pass it to dependent phases.
 
-List tracked and non-ignored untracked `.md` candidates in scope. Check known discovery locations separately for ignored candidates without reading ignored contents indiscriminately. Look for context, skill and command bodies, agent definitions, discovery links, configuration references, and other Markdown content.
+List tracked and non-ignored untracked `.md` candidates in scope. Exclude paths ignored by Git's effective ignore rules, including repository, global, and info excludes. Do not inventory, read, audit, or modify ignored paths. Exclude generated files and generated, vendor, or build outputs from cleanup. Use repository metadata, documented generators, or generated-file markers only to classify them. Do not review generated contents. If generation status is uncertain, warn and leave the candidate untouched. Search only eligible files for context, skills, command bodies, agent definitions, discovery links, configuration references, and other Markdown content.
 
-Record each path, owner, purpose, intended readers, scope, source or generated status, link target and state, and read status: full, partial, or not read. A filename scan is not a semantic audit. Record blocked and skipped paths. Inventory symlinks without recursing through them. Do not cross repository, submodule, home, generated/vendor, or external-target boundaries without applicable scope approval. If a listed or referenced local repository path does not exist, mark it missing, report a warning, and continue with the remaining audit; do not count it as read or verified. Missing local paths alone do not block cleanup of existing in-scope files. Do not edit until every existing in-scope file has full-read status. If an existing file cannot be read fully, report the gap and pause or ask to narrow scope.
+Record each eligible path's owner, purpose, intended readers, scope, source status, and link target/state. Record its read status as full, partial, unreadable, or not read. A filename scan is not a semantic audit. Record blocked and skipped paths. Inventory symlinks without following them. Do not cross repository, submodule, home, generated/vendor, or external-target boundaries without applicable scope approval. If a local repository path is missing, mark it missing, warn, and continue; do not count it as read or verified. Missing local paths alone do not block work on existing eligible files. If an eligible file cannot be read fully, mark it unreadable, warn, skip that file, and continue with the others. Do not edit an unreadable file or request narrower scope solely because one file is unavailable.
 
 ### 2. Verify the audit
 
-Proofread the inventory against every in-scope file. Check each recorded factual claim, path, heading, identifier, version, date, and cross-reference against its authoritative source, not only against another prose file. Check internal links and anchors against their current targets. Check external links with an approved retrieval tool when available; otherwise mark them unverified. Record evidence and mark each item verified, incorrect, or unverified. Check related files for contradictions and incorrect references.
+Proofread the inventory against every readable eligible file. Check factual claims, paths, headings, identifiers, versions, dates, cross-references, and internal links against authoritative sources when accessible. Check external links with an approved retrieval tool when available; otherwise mark them unverified. Record evidence and mark each item verified, incorrect, or unverified. Check readable related files for contradictions and incorrect references.
 
-Do not begin cleanup until every existing in-scope file has been fully read and every discovered claim and reference has a verification disposition. If a local repository path or internal link target is missing, mark it missing, report a warning, and continue; do not treat its contents or destination as verified. An external file or repository that cannot be reached is inaccessible, not confirmed absent. Treat it as present for preservation, mark related claims or links unverified, report a warning, and continue. Do not remove or rewrite related content solely because external access failed. Correct verified factual or link errors only when the correction does not change policy or public contract. If an error would change policy or public contract, report it and ask before changing it.
+Verify claims, paths, and references against authoritative evidence when available. Continue editorial cleanup when some evidence remains unavailable. Mark uncertain claims and references unverified, warn, and preserve them. Do not infer that a claim or external resource is absent. If a local path or internal link is confirmed missing, mark it missing, warn, and continue; do not treat its destination as verified. An inaccessible external file or repository is not confirmed absent. Treat it as present for preservation. Do not remove or rewrite related content solely because external access failed. Correct verified factual or link errors only when the correction does not change policy or public contract. If a correction would change that contract, skip it, report it, and continue unrelated cleanup. Ask only before applying that correction.
 
 ### 3. Plan changes
 
@@ -70,7 +70,7 @@ Before editing, create a disposition ledger for each proposed change. Record its
 Apply the upstream clarity, artifact, specificity, and language passes within the files selected by the inventory, subject to every named Sy rule below.
 Do not adopt optional style or lexicon rules that conflict with repository house style or technical meaning.
 
-Apply the **no-op test**: does this sentence add behavior beyond another authoritative rule? Cut repeated rationale and examples that teach no additional boundary. Model defaults or upstream silence alone do not prove a local rule obsolete; verify local evidence before removing it.
+Run editorial passes on every readable eligible file, even when some facts or links remain unverified. Preserve unresolved claims. Apply the **no-op test**: does this sentence add behavior beyond another authoritative rule? Cut repeated rationale and examples that teach no additional boundary. Model defaults or upstream silence alone do not prove a local rule obsolete; verify local evidence before removing it.
 
 - **Restatement tail:** remove explanation that adds no constraint or useful failure case.
 - **Weak leading word:** replace vague encouragement with its existing observable requirement, not a stronger adjective.
@@ -94,7 +94,7 @@ Keep universal rules inline and move conditional reference to a companion reache
 
 ### 9. Verify
 
-- Re-read every changed file in full. Compare it with the disposition ledger and confirm each verified correction, preserved meaning, and intended destination.
+- Re-read every changed file in full. Compare it with the disposition ledger and confirm each verified correction, preserved meaning, and intended destination. Report eligible-file coverage, exclusion categories, warnings, unresolved evidence, and skipped checks.
 - Validate Markdown structure after editing, including headings, anchors, fenced code blocks, tables, and frontmatter. Use the repository's Markdown parser or linter when available; otherwise inspect these structures directly.
 - Recheck internal links, anchors, and cross-references against current targets. Recheck external links when retrieval is available; otherwise keep them marked unverified.
 - Review before/after behavior, named-rule sets, references, and exact sizes. Record every deliberate merge or precedence resolution.
@@ -115,4 +115,4 @@ Stop and ask when a section is over budget with no restatement left to cut and n
 
 ## Verification
 
-Report coverage for every in-scope file, changed and unchanged; size deltas; preserved or merged named rules; contradiction resolutions; actual checks and deploy output; and remaining gaps. Do not present a partial audit or prompt-only persona reinforcement as guaranteed compliance.
+Report coverage for every eligible in-scope file, changed or unchanged. List exclusions by category, size deltas, preserved or merged named rules, contradiction resolutions, checks, warnings, and remaining gaps. Do not present a partial audit or prompt-only persona reinforcement as guaranteed compliance.
