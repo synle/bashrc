@@ -485,7 +485,7 @@ Profile registration is buffered: `registerProfileBlock` /
   numbered** — bullets only, cross-reference by name. Never hand-edit the generated
   global `CLAUDE.md` / `AGENTS.md` / `GEMINI.md`; edit `_common/v_current/instructions.md`.
 
-Before writing or cleaning guidance, read `software/scripts/advanced/llm/_common/v_current/skills/clean-instructions.md` for the full checklist.
+Before writing or cleaning guidance, read `software/scripts/advanced/llm/_common/v_current/skills/clean-instructions.md` for shared writing rules and focused cleanup. Use `clean-instructions-full.md` for a repository-wide evidence audit.
 
 When editing current `_common/v_current/instructions*.md`, shared `_common/v_current/skills/*.md`, or refreshing guidance, preserve the established tone. Keep archive-path guards in §3 aligned with their formatter and generator tests.
 

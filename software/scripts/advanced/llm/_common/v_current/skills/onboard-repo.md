@@ -11,7 +11,7 @@ Use upstream mapping, command discovery, pattern mining, and verification for AG
 
 ### Survey and rules
 
-Use **Shared guidance inventory** in `<<LLM_ROOT_FOLDER>>/skills/sy-clean-instructions/SKILL.md` to identify existing guidance and missing documents. Apply **Skill invocation**; use only the inventory procedure, not cleanup.
+Use **Markdown cleanup targets** in `<<LLM_ROOT_FOLDER>>/skills/sy-clean-instructions-full/SKILL.md` to identify existing guidance and missing documents. Apply **Skill invocation**; use only the inventory procedure, not cleanup.
 Resolve repository identity and scope, then apply upstream evidence gathering and its required pattern/format references. Reuse matching inventory evidence rather than repeating discovery.
 Inspect real manifests, lockfiles, runtime pins, CI, formatters, test configuration, entry points, representative source, and history.
 Report languages, frameworks, entry points, runner, package manager, CI, size, and monorepo scope before generation.

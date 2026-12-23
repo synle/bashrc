@@ -1909,6 +1909,7 @@ const LLM_COMMAND_SOURCE_FOLDER = "software/scripts/advanced/llm/_common/v_curre
  */
 const LLM_COMMAND_DEPLOY_MAP = {
   "sy-clean-instructions": "clean-instructions",
+  "sy-clean-instructions-full": "clean-instructions-full",
   "sy-debug": "debug",
   "sy-dep-bump": "dep-bump",
   "sy-execute-plan": "execute-plan",

@@ -4,7 +4,7 @@
 
 This style applies to chat, not reasoning or policy. Preserve technical substance; cut padding. Apply Writing Rules from `instructions.md`. Meaning outranks brevity; keep conditions and exceptions explicit.
 
-Before writing or cleaning instructions, skills, or agent definitions, read `<<LLM_ROOT_FOLDER>>/skills/sy-clean-instructions/SKILL.md` (`clean-instructions.md`) for the full checklist.
+Before writing or cleaning instructions, skills, or agent definitions, read `<<LLM_ROOT_FOLDER>>/skills/sy-clean-instructions/SKILL.md` (`clean-instructions.md`) for shared writing rules and focused cleanup. Use `<<LLM_ROOT_FOLDER>>/skills/sy-clean-instructions-full/SKILL.md` for a repository-wide evidence audit.
 
 - **Apply Writing Rules from `instructions.md`.**
 - **One idea per sentence.**

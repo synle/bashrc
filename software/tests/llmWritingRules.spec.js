@@ -21,13 +21,17 @@ const WRITING_CHECKLIST = [
   "- **The environment is a source of truth.**",
   "- **Never invent a rule while cleaning.**",
 ].join("\n");
-/** @type {string} Current cleanup-skill source, before deployment rendering. */
+/** @type {string} Light cleanup skill source, including its generated writing fragment. */
 const cleanup = fs.readFileSync(path.join(SOURCE_FOLDER, "skills/clean-instructions.md"), "utf-8");
+/** @type {string} Full cleanup skill source, including its generated writing fragment. */
+const cleanupFull = fs.readFileSync(path.join(SOURCE_FOLDER, "skills/clean-instructions-full.md"), "utf-8");
+/** @type {string} Canonical source shared by both cleanup skills. */
+const cleanupWriting = fs.readFileSync(path.join(SOURCE_FOLDER, "clean-instructions-writing.partial.md"), "utf-8");
 
 beforeEach(() => loadScriptHelpers("software/scripts/advanced/llm/llm-common.js"));
 
 describe("shared guidance sentence limit", () => {
-  it.each(["instructions.md", "skills/clean-instructions.md"])("renders the existing default limit in %s", (sourceName) => {
+  it.each(["instructions.md", "skills/clean-instructions.md", "skills/clean-instructions-full.md"])("renders the existing default limit in %s", (sourceName) => {
     const source = fs.readFileSync(path.join(SOURCE_FOLDER, sourceName), "utf-8");
     const rendered = getIndexFunction("resolveLLMDocPlaceholders")(source);
 
@@ -36,7 +40,7 @@ describe("shared guidance sentence limit", () => {
     expect(rendered).not.toContain(SENTENCE_LIMIT_TOKEN);
   });
 
-  it.each(["instructions.md", "skills/clean-instructions.md"])("honors a shared limit change in %s", (sourceName) => {
+  it.each(["instructions.md", "skills/clean-instructions.md", "skills/clean-instructions-full.md"])("honors a shared limit change in %s", (sourceName) => {
     const tuning = getIndexConstant("LLM_DOC_TUNING_PLACEHOLDERS");
     setSandboxGlobal("LLM_DOC_TUNING_PLACEHOLDERS", { ...tuning, [SENTENCE_LIMIT_TOKEN]: "25" });
     const source = fs.readFileSync(path.join(SOURCE_FOLDER, sourceName), "utf-8");
@@ -239,8 +243,13 @@ describe("shared skill invocation semantics", () => {
 });
 
 describe("shared writing checklist", () => {
-  it("keeps the canonical short list separate from its complete explanations", () => {
-    expect(cleanup).toContain(`## Hard rules\n\n${WRITING_CHECKLIST}\n\n## Checklist details\n`);
+  it("keeps one canonical writing fragment included in both cleanup skills", () => {
+    const include = `<!-- BEGIN ${SOURCE_FOLDER}/clean-instructions-writing.partial.md -->`;
+    expect(cleanupWriting).toContain(`## Hard rules\n\n${WRITING_CHECKLIST}\n\n## Checklist details`);
+    expect(cleanup).toContain(include);
+    expect(cleanupFull).toContain(include);
+    expect(cleanup).toContain("## Shared editorial passes");
+    expect(cleanupFull).toContain("## Shared editorial passes");
   });
 
   it.each([
@@ -263,68 +272,76 @@ describe("shared writing checklist", () => {
   });
 
   it.each(["instructions.md", "instructions-persona.md", "skills/migrate-cross-agent-skills-and-context.md"])(
-    "renders a usable full-checklist path in %s",
+    "renders usable light and full cleanup skill paths in %s",
     (sourceName) => {
       const source = fs.readFileSync(path.join(SOURCE_FOLDER, sourceName), "utf-8");
       const rendered = getIndexFunction("resolveLLMDocPlaceholders")(source);
       const skillsFolder = getIndexConstant("LLM_SHARED_SKILLS_FOLDER");
 
       expect(rendered).toContain(`\`${skillsFolder}/sy-clean-instructions/SKILL.md\``);
+      expect(rendered).toContain(`\`${skillsFolder}/sy-clean-instructions-full/SKILL.md\``);
       expect(rendered).not.toContain("<<LLM_ROOT_FOLDER>>");
     },
   );
 });
 
 describe("guidance cleanup writing checks", () => {
-  it("defaults to all eligible repository Markdown without requiring instructions.md", () => {
-    expect(cleanup).toContain("clean every eligible `.md` file in the repository");
-    expect(cleanup).toContain("every eligible repository-owned `.md` file");
-    expect(cleanup).toContain("If no such file exists or no file is named `instructions.md`");
-    expect(cleanup).toContain("that absence is not a blocker");
+  it("uses fixed light scope without mode or path arguments", () => {
+    expect(cleanup).toContain("always cleans every eligible repository-owned `.md` file");
+    expect(cleanup).toContain("accepts no mode, path, or glob arguments");
+    expect(cleanup).toContain("Use `sy-clean-instructions-full`");
+    expect(cleanup).not.toContain("mode=<value>");
   });
 
-  it("requires an evidence-backed audit and change ledger before cleanup", () => {
-    const fullReadStep = cleanup.indexOf("### 1. Inventory and full read");
-    const auditStep = cleanup.indexOf("### 2. Verify the audit");
-    const planStep = cleanup.indexOf("### 3. Plan changes");
-    const cleanupStep = cleanup.indexOf("### 4. Hunt no-ops, sentence by sentence");
-    const verifyStep = cleanup.indexOf("### 9. Verify");
+  it("uses full repository evidence only in the separately registered full skill", () => {
+    expect(cleanupFull).toContain("every readable, non-ignored, non-generated repository file as evidence");
+    expect(cleanupFull).toContain("accepts no mode, path, or glob arguments");
+    expect(cleanupFull).toContain("Use `sy-clean-instructions` for focused routine cleanup");
+    expect(cleanupFull).toContain("Review every readable, non-ignored, non-generated repository file as evidence");
+  });
+
+  it("requires an evidence-backed audit and change ledger before full cleanup", () => {
+    const fullReadStep = cleanupFull.indexOf("### 1. Inventory and full read");
+    const auditStep = cleanupFull.indexOf("### 2. Verify the audit");
+    const planStep = cleanupFull.indexOf("### 3. Plan changes");
+    const cleanupStep = cleanupFull.indexOf("### 4. Clean every eligible Markdown file");
+    const verifyStep = cleanupFull.indexOf("### 6. Verify");
 
     expect(fullReadStep).toBeGreaterThanOrEqual(0);
     expect(auditStep).toBeGreaterThan(fullReadStep);
     expect(planStep).toBeGreaterThan(auditStep);
     expect(cleanupStep).toBeGreaterThan(planStep);
     expect(verifyStep).toBeGreaterThan(cleanupStep);
-    expect(cleanup).toContain("read every in-scope `.md` file in full before editing any file");
-    expect(cleanup).toContain("Record each path, owner, purpose, intended readers");
-    expect(cleanup).toContain("Check internal links and anchors against their current targets.");
-    expect(cleanup).toContain("mark each item verified, incorrect, or unverified");
-    expect(cleanup).toContain("create a disposition ledger for each proposed change");
-    expect(cleanup).toContain("Validate Markdown structure after editing");
-    expect(cleanup).toContain("Recheck internal links, anchors, and cross-references against current targets.");
+    expect(cleanupFull).toContain("Read each accessible file fully before editing Markdown");
+    expect(cleanupFull).toContain("Record each file's owner, purpose, intended readers");
+    expect(cleanupFull).toContain("Check factual claims, paths, headings, identifiers, versions, dates");
+    expect(cleanupFull).toContain("mark each item verified, incorrect, or unverified");
+    expect(cleanupFull).toContain("create a disposition ledger for each proposed change");
+    expect(cleanupFull).toContain("Validate Markdown structure");
+    expect(cleanupFull).toContain("Recheck internal links, anchors, and cross-references against current targets.");
   });
 
   it("requires controlled English without inventing actors or weakening conditions", () => {
-    expect(cleanup).toContain("ASD-STE100-inspired controlled English");
-    expect(cleanup).toContain("active voice");
-    expect(cleanup).toContain("one established term per concept");
-    expect(cleanup).toContain("Keep conditions and exceptions attached to their actions.");
-    expect(cleanup).toContain("Never invent an actor or certainty to force active voice.");
+    expect(cleanupWriting).toContain("ASD-STE100-inspired controlled English");
+    expect(cleanupWriting).toContain("active voice");
+    expect(cleanupWriting).toContain("one established term per concept");
+    expect(cleanupWriting).toContain("Keep conditions and exceptions attached to their actions.");
+    expect(cleanupWriting).toContain("Never invent an actor or certainty to force active voice.");
   });
 
   it("preserves negation, exact numbers and units, and safety boundaries", () => {
-    expect(cleanup).toContain("**Meaning never dropped.**");
-    expect(cleanup).toContain("Optional articles may go.");
-    expect(cleanup).toContain("Never drop `not`, `never`, `no`, or `only`.");
-    expect(cleanup).toContain("Keep numbers and units exact.");
-    expect(cleanup).toContain("safety gates");
+    expect(cleanupWriting).toContain("**Meaning never dropped.**");
+    expect(cleanupWriting).toContain("Optional articles may go.");
+    expect(cleanupWriting).toContain("Never drop `not`, `never`, `no`, or `only`.");
+    expect(cleanupWriting).toContain("Keep numbers and units exact.");
+    expect(cleanupWriting).toContain("safety gates");
   });
 
   it("excludes theatrical phrasing and unnecessary chatter while retaining required checkpoints", () => {
-    expect(cleanup).toContain("**No theater.**");
-    expect(cleanup).toContain('No "me think", roleplay, or chatter between tool calls.');
-    expect(cleanup).toContain("Keep required progress checkpoints.");
-    expect(cleanup).toContain("If Caveman phrasing is not shorter, use plain prose.");
-    expect(cleanup).toContain("Write rules and skills in precise standard English.");
+    expect(cleanupWriting).toContain("**No theater.**");
+    expect(cleanupWriting).toContain('No "me think", roleplay, or chatter between tool calls.');
+    expect(cleanupWriting).toContain("Keep required progress checkpoints.");
+    expect(cleanupWriting).toContain("If Caveman phrasing is not shorter, use plain prose.");
+    expect(cleanupWriting).toContain("Write rules and skills in precise standard English.");
   });
 });

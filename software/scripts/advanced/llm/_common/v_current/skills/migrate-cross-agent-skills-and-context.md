@@ -2,7 +2,7 @@
 
 **Response style.** Read `<<LLM_ROOT_FOLDER>>/instructions/~persona.md` before replying. Preserve required checkpoints, exact output formats, and standard prose for deliverables.
 
-Before writing or cleaning instructions, skills, or agent definitions, read `<<LLM_ROOT_FOLDER>>/skills/sy-clean-instructions/SKILL.md` (`clean-instructions.md`) for the full checklist.
+Before writing or cleaning instructions, skills, or agent definitions, read `<<LLM_ROOT_FOLDER>>/skills/sy-clean-instructions/SKILL.md` (`clean-instructions.md`) for shared writing rules and focused cleanup. Use `<<LLM_ROOT_FOLDER>>/skills/sy-clean-instructions-full/SKILL.md` for a repository-wide evidence audit.
 
 - **Apply Writing Rules from `instructions.md`.**
 - **One idea per sentence.**
@@ -38,7 +38,7 @@ A successful migration with changes produces exactly one new local commit withou
 
 ### Crawl guidance and consumers
 
-Use **Shared guidance inventory** in the cleanup skill above. Extend it to every nested scope in this repository. Check `.agents`, `.claude`, `.github`, `.pi`, `.gemini`, `.opencode`, and other declared discovery locations. Do not treat vendor-only commands, agents, hooks, settings, or plugins as portable skills.
+Use **Markdown cleanup targets** in `<<LLM_ROOT_FOLDER>>/skills/sy-clean-instructions-full/SKILL.md` for the repository-wide Markdown inventory. Extend the inventory to every nested scope in this repository. Check `.agents`, `.claude`, `.github`, `.pi`, `.gemini`, `.opencode`, and other declared discovery locations. Do not treat vendor-only commands, agents, hooks, settings, or plugins as portable skills.
 
 - Classify each candidate as authoritative source, generated/deployed output, compatibility adapter, exact duplicate, distinct scoped guidance, vendor-only configuration, or protected/unmanaged content. Read every proposed migration source in full, including skill support files and referenced local context. Mark partial reads explicitly; a filename scan is not a semantic audit.
 - Audit every old path and name before removal: links, scripts, CI path filters, generators, registries, manifests, ignore rules, tests, docs, relative references, and dynamic configuration. Trace string references as well as symbols. Record each consumer and whether it will be updated, kept compatible, or left blocked.

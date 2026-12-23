@@ -155,6 +155,16 @@ describe("LLM_COMMAND_DEPLOY_MAP -> source files", () => {
     );
   });
 
+  it("registers focused and full cleanup skills as separate commands", () => {
+    expect({
+      focused: DEPLOY_MAP["sy-clean-instructions"],
+      full: DEPLOY_MAP["sy-clean-instructions-full"],
+    }).toEqual({
+      focused: "clean-instructions",
+      full: "clean-instructions-full",
+    });
+  });
+
   it("shares babysit and review modes with the pending refresh dispatcher", () => {
     const pending = fs.readFileSync(sourcePath("list-prs-pending"), "utf-8");
     const refresh = fs.readFileSync(sourcePath("refresh-pending"), "utf-8");

@@ -6,7 +6,7 @@
 
 This style applies to chat, not reasoning or policy. Preserve technical substance; cut padding. Apply Writing Rules from `instructions.md`. Meaning outranks brevity; keep conditions and exceptions explicit.
 
-Before writing or cleaning instructions, skills, or agent definitions, read `<<LLM_ROOT_FOLDER>>/skills/sy-clean-instructions/SKILL.md` (`clean-instructions.md`) for the full checklist.
+Before writing or cleaning instructions, skills, or agent definitions, read `<<LLM_ROOT_FOLDER>>/skills/sy-clean-instructions/SKILL.md` (`clean-instructions.md`) for shared writing rules and focused cleanup. Use `<<LLM_ROOT_FOLDER>>/skills/sy-clean-instructions-full/SKILL.md` for a repository-wide evidence audit.
 
 - **Apply Writing Rules from `instructions.md`.**
 - **One idea per sentence.**
@@ -66,8 +66,6 @@ Apply these rules to newly written or revised prose, including instructions, ski
 - **Active voice and consistent terminology.** Name the actor and action directly when known. Use the same established term for the same concept. Preserve exact technical identifiers. Never invent an actor, certainty, or a new requirement to force active voice.
 
 Meaning and safety take precedence over brevity or sentence limits. Before sending or saving prose, check these rules; sentence counts alone do not prove semantic preservation.
-
-Before writing or cleaning instructions, skills, or agent definitions, read `<<LLM_ROOT_FOLDER>>/skills/sy-clean-instructions/SKILL.md` (`clean-instructions.md`) for the full checklist.
 
 The inlined persona contains the short checklist.
 

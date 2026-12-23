@@ -134,7 +134,7 @@ Use this workflow when auditing repository instructions against prior local work
 
 1. Verify the remote, current HEAD, working tree, and index before interpreting historical records.
 2. Read `AGENTS.md`, `ARCHITECTURE.md`, `DEV.md`, and applicable nested rules.
-   Read the cleanup checklist at `software/scripts/advanced/llm/_common/v_current/skills/clean-instructions.md` before editing guidance.
+   Read `software/scripts/advanced/llm/_common/v_current/skills/clean-instructions.md` for shared writing rules and focused cleanup. Use `clean-instructions-full.md` for a repository-wide evidence audit.
 3. Inspect relevant `~/_extra/ai_llm/plans/<repo>-<feature>.md` records and available project memory, including `~/.claude/projects/<encoded-cwd>/memory/MEMORY.md` when present.
    Follow only task-relevant linked records; apply secret-path and approval rules before reading sensitive material.
    Report missing memory without treating it as proof that no previous work exists.
