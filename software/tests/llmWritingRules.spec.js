@@ -31,25 +31,31 @@ const cleanupWriting = fs.readFileSync(path.join(SOURCE_FOLDER, "clean-instructi
 beforeEach(() => loadScriptHelpers("software/scripts/advanced/llm/llm-common.js"));
 
 describe("shared guidance sentence limit", () => {
-  it.each(["instructions.md", "skills/clean-instructions.md", "skills/clean-instructions-full.md"])("renders the existing default limit in %s", (sourceName) => {
-    const source = fs.readFileSync(path.join(SOURCE_FOLDER, sourceName), "utf-8");
-    const rendered = getIndexFunction("resolveLLMDocPlaceholders")(source);
+  it.each(["instructions.md", "skills/clean-instructions.md", "skills/clean-instructions-full.md"])(
+    "renders the existing default limit in %s",
+    (sourceName) => {
+      const source = fs.readFileSync(path.join(SOURCE_FOLDER, sourceName), "utf-8");
+      const rendered = getIndexFunction("resolveLLMDocPlaceholders")(source);
 
-    expect(source).toContain(SENTENCE_LIMIT_TOKEN);
-    expect(rendered).toContain("at most 30 words per prose sentence");
-    expect(rendered).not.toContain(SENTENCE_LIMIT_TOKEN);
-  });
+      expect(source).toContain(SENTENCE_LIMIT_TOKEN);
+      expect(rendered).toContain("at most 30 words per prose sentence");
+      expect(rendered).not.toContain(SENTENCE_LIMIT_TOKEN);
+    },
+  );
 
-  it.each(["instructions.md", "skills/clean-instructions.md", "skills/clean-instructions-full.md"])("honors a shared limit change in %s", (sourceName) => {
-    const tuning = getIndexConstant("LLM_DOC_TUNING_PLACEHOLDERS");
-    setSandboxGlobal("LLM_DOC_TUNING_PLACEHOLDERS", { ...tuning, [SENTENCE_LIMIT_TOKEN]: "25" });
-    const source = fs.readFileSync(path.join(SOURCE_FOLDER, sourceName), "utf-8");
-    const rendered = getIndexFunction("resolveLLMDocPlaceholders")(source);
+  it.each(["instructions.md", "skills/clean-instructions.md", "skills/clean-instructions-full.md"])(
+    "honors a shared limit change in %s",
+    (sourceName) => {
+      const tuning = getIndexConstant("LLM_DOC_TUNING_PLACEHOLDERS");
+      setSandboxGlobal("LLM_DOC_TUNING_PLACEHOLDERS", { ...tuning, [SENTENCE_LIMIT_TOKEN]: "25" });
+      const source = fs.readFileSync(path.join(SOURCE_FOLDER, sourceName), "utf-8");
+      const rendered = getIndexFunction("resolveLLMDocPlaceholders")(source);
 
-    expect(rendered).toContain("at most 25 words per prose sentence");
-    expect(rendered).not.toContain("at most 30 words per prose sentence");
-    expect(rendered).not.toContain(SENTENCE_LIMIT_TOKEN);
-  });
+      expect(rendered).toContain("at most 25 words per prose sentence");
+      expect(rendered).not.toContain("at most 30 words per prose sentence");
+      expect(rendered).not.toContain(SENTENCE_LIMIT_TOKEN);
+    },
+  );
 });
 
 describe("shared milestone status guidance", () => {
