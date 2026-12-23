@@ -283,6 +283,27 @@ describe("guidance cleanup writing checks", () => {
     expect(cleanup).toContain("that absence is not a blocker");
   });
 
+  it("requires an evidence-backed audit and change ledger before cleanup", () => {
+    const fullReadStep = cleanup.indexOf("### 1. Inventory and full read");
+    const auditStep = cleanup.indexOf("### 2. Verify the audit");
+    const planStep = cleanup.indexOf("### 3. Plan changes");
+    const cleanupStep = cleanup.indexOf("### 4. Hunt no-ops, sentence by sentence");
+    const verifyStep = cleanup.indexOf("### 9. Verify");
+
+    expect(fullReadStep).toBeGreaterThanOrEqual(0);
+    expect(auditStep).toBeGreaterThan(fullReadStep);
+    expect(planStep).toBeGreaterThan(auditStep);
+    expect(cleanupStep).toBeGreaterThan(planStep);
+    expect(verifyStep).toBeGreaterThan(cleanupStep);
+    expect(cleanup).toContain("read every in-scope `.md` file in full before editing any file");
+    expect(cleanup).toContain("Record each path, owner, purpose, intended readers");
+    expect(cleanup).toContain("Check internal links and anchors against their current targets.");
+    expect(cleanup).toContain("mark each item verified, incorrect, or unverified");
+    expect(cleanup).toContain("create a disposition ledger for each proposed change");
+    expect(cleanup).toContain("Validate Markdown structure after editing");
+    expect(cleanup).toContain("Recheck internal links, anchors, and cross-references against current targets.");
+  });
+
   it("requires controlled English without inventing actors or weakening conditions", () => {
     expect(cleanup).toContain("ASD-STE100-inspired controlled English");
     expect(cleanup).toContain("active voice");

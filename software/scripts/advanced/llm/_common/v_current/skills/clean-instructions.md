@@ -41,21 +41,31 @@ Reduce context load after additions, resolve duplicate or stale guidance, and mo
 
 ## Steps
 
-### 1. Inventory
+### 1. Inventory and full read
 
-Use the shared inventory procedure below before editing. Include relevant shared and on-demand guidance, managed sources, deployed copies, and deployment seams only within scope. Count characters against declared budgets.
+Complete the inventory and read every in-scope `.md` file in full before editing any file. Treat this read as the audit baseline. Include relevant shared and on-demand guidance, managed sources, deployed copies, and deployment seams only within scope. Count characters against declared budgets.
 
 #### Markdown inventory
 
-With no explicit paths or narrower request scope, include every eligible repository-owned `.md` file, not only files named as instructions or guidance. Include README files, topical documentation, hidden Markdown, skills, and agent definitions.
+With no explicit paths or narrower request scope, include every eligible repository-owned `.md` file, not only files named as instructions or guidance. Include README files, topical documentation, hidden Markdown, skills, and agent definitions. Read each in-scope file completely before proceeding; use bounded chunks for large files and record full, partial, or unread status accurately.
 
 Reuse a caller-supplied inventory only after matching the repository root, requested scope, and evidence revision. Check the current worktree and relevant paths for changes. Inspect missing, stale, or newly in-scope evidence only. If no suitable inventory exists, build one once and pass it to dependent phases.
 
 List tracked and non-ignored untracked `.md` candidates in scope. Check known discovery locations separately for ignored candidates without reading ignored contents indiscriminately. Look for context, skill and command bodies, agent definitions, discovery links, configuration references, and other Markdown content.
 
-Record each path, owner, scope, source or generated status, link target and state, and read status: full, partial, or not read. A filename scan is not a semantic audit. Record blocked and skipped paths. Inventory symlinks without recursing through them. Do not cross repository, submodule, home, generated/vendor, or external-target boundaries without applicable scope approval.
+Record each path, owner, purpose, intended readers, scope, source or generated status, link target and state, and read status: full, partial, or not read. A filename scan is not a semantic audit. Record blocked and skipped paths. Inventory symlinks without recursing through them. Do not cross repository, submodule, home, generated/vendor, or external-target boundaries without applicable scope approval. Do not edit until every in-scope file has full-read status. If a file cannot be read fully, report the gap and pause or ask to narrow scope.
 
-### 2. Hunt no-ops, sentence by sentence
+### 2. Verify the audit
+
+Proofread the inventory against every in-scope file. Check each recorded factual claim, path, heading, identifier, version, date, and cross-reference against its authoritative source, not only against another prose file. Check internal links and anchors against their current targets. Check external links with an approved retrieval tool when available; otherwise mark them unverified. Record evidence and mark each item verified, incorrect, or unverified. Check related files for contradictions and incorrect references.
+
+Do not begin cleanup until every in-scope file has been fully read and every discovered claim and reference has a verification disposition. Correct verified factual or link errors only when the correction does not change policy or public contract. Preserve unverified claims without presenting them as facts. If an error would change policy or public contract, report it and ask before changing it.
+
+### 3. Plan changes
+
+Before editing, create a disposition ledger for each proposed change. Record its source location, action, evidence, rationale, and destination for any preserved or consolidated meaning. Classify changes as verified corrections, duplicate merges, restatement removals, or relocations. Keep unique meaning and link each change to the verified audit; do not make an unlisted change.
+
+### 4. Hunt no-ops, sentence by sentence
 
 Apply the upstream clarity, artifact, specificity, and language passes within the files selected by the inventory, subject to every named Sy rule below.
 Do not adopt optional style or lexicon rules that conflict with repository house style or technical meaning.
@@ -65,25 +75,28 @@ Apply the **no-op test**: does this sentence add behavior beyond another authori
 - **Restatement tail:** remove explanation that adds no constraint or useful failure case.
 - **Weak leading word:** replace vague encouragement with its existing observable requirement, not a stronger adjective.
 
-### 3. Prompt the positive, not the prohibition
+### 5. Prompt the positive, not the prohibition
 
 Prefer direct actions when equally precise. Keep explicit prohibitions, negation, and exceptions wherever they carry a safety or compatibility boundary; do not weaken them for a prompting theory.
 
-### 4. Collapse restatement into leading words
+### 6. Collapse restatement into leading words
 
 Use established terms only when they preserve the full requirement. Keep explicit bounds and success criteria; a label such as "tight" does not replace deterministic, bounded, and low-overhead checks. Write instructions and skills in concise standard English, not the chat persona.
 
-### 5. Dedupe meaning and prune sediment
+### 7. Dedupe meaning and prune sediment
 
 - For each duplicate, name its authoritative home and replace the other definition with a trigger-specific pointer.
 - Verify stale paths, flags, examples, workflow sequences, and ownership against current code. Resolve contradictions across concerns, not only wording or persona.
 
-### 6. Progressive disclosure for what remains
+### 8. Progressive disclosure for what remains
 
 Keep universal rules inline and move conditional reference to a companion reached by a backticked path, not an eager import. Give each pointer an explicit read trigger. Use the repo's registry and generator; edit sources only.
 
-### 7. Verify
+### 9. Verify
 
+- Re-read every changed file in full. Compare it with the disposition ledger and confirm each verified correction, preserved meaning, and intended destination.
+- Validate Markdown structure after editing, including headings, anchors, fenced code blocks, tables, and frontmatter. Use the repository's Markdown parser or linter when available; otherwise inspect these structures directly.
+- Recheck internal links, anchors, and cross-references against current targets. Recheck external links when retrieval is available; otherwise keep them marked unverified.
 - Review before/after behavior, named-rule sets, references, and exact sizes. Record every deliberate merge or precedence resolution.
 - Check **One idea per sentence**, **Meaning never dropped**, and **No theater** against the shared sentence limit, never a separate number. Review meaning independently of sentence counts; preserve technical payloads rather than rewriting them to meet the limit.
 - Run focused registry, budget, generator and deployment checks, then the required final gate once. Deploy twice; quote counts, failures, skips, and second-run churn.
