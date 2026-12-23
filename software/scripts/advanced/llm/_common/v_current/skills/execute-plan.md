@@ -58,7 +58,7 @@ Without publication authority, apply loop Phase 1 locally and verify each piece 
 
 - After all implementation pieces finish, apply loop Phase 2's final proof. Format changed files, then run required tests, changed-code coverage where available, and the repository gate. Do not repeat accepted checks on unchanged code.
 - Without publication authority, record the local result and skip all remaining PR actions in Steps 3 and 4. With publication authority, continue through the shared **Validation checkpoint**.
-- Before working against an existing PR, follow `instructions-pr-workflow.md` → **Fresh PR state**. Fetch fresh, fully paginated PR feedback and latest-head checks, inspect current upstream code, and compare it with the selected local checkout. Treat `pr_ledger` and per-PR memory as history, not current truth. Address actionable comments already present under the shared disposition rules.
+- Before working against an existing PR, follow `instructions-pr-workflow.md` → **Fresh PR state**. Use `pr_ledger fingerprint <PR-URL>` to fetch fresh, fully paginated PR feedback and latest-head checks. Inspect current upstream code and compare it with the selected local checkout. Treat stored ledger rows and per-PR memory as history, not current truth. Address actionable comments already present under the shared disposition rules.
   Batch compatible fixes, rerun affected checks after edits, and preserve unresolved decisions as blockers rather than claiming validation complete.
 - Commit validation or feedback changes, delegate sync, rerun checks affected by sync, and push the validated result.
   Reply to fixed findings with the pushed SHA and resolve eligible threads only after publication.

@@ -67,7 +67,7 @@ describe("execute-plan guidance", () => {
 
   it("handles existing feedback before validated publication without an empty checkpoint commit", () => {
     expect(BODY).toContain("Before working against an existing PR, follow `instructions-pr-workflow.md` → **Fresh PR state**");
-    expect(BODY).toContain("Fetch fresh, fully paginated PR feedback and latest-head checks");
+    expect(BODY).toContain("Use `pr_ledger fingerprint <PR-URL>` to fetch fresh, fully paginated PR feedback and latest-head checks.");
     expect(BODY).toContain("Address actionable comments already present under the shared disposition rules");
     expect(BODY).toContain("Commit validation or feedback changes, delegate sync");
     expect(BODY).toContain("record the no-change milestone without an empty commit or empty push");

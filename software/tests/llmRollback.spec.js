@@ -122,6 +122,14 @@ describe("explicit PR workflow contracts", () => {
     expect(workflow).toContain("compare relevant reaction types and actor identities");
   });
 
+  it.each(["review-pr", "babysit-pr", "refresh-pending", "pr-reconciliation-pass", "list-prs", "execute-plan"])(
+    "routes %s to the shared PR fingerprint collector",
+    (skill) => {
+      const body = fs.readFileSync(path.join(SOURCE_FOLDER, "skills", `${skill}.md`), "utf8");
+      expect(body).toContain("`pr_ledger fingerprint <PR-URL>`");
+    },
+  );
+
   it("routes evidence changes without treating an incomplete comparison as unchanged", () => {
     const workflow = fs.readFileSync(path.join(SOURCE_FOLDER, "instructions-pr-workflow.md"), "utf8");
     expect(workflow).toContain("Compare the exact PR title every round, even when the head SHA is unchanged.");
@@ -130,6 +138,10 @@ describe("explicit PR workflow contracts", () => {
     expect(workflow).toContain("Review the current diff when the head or diff changes.");
     expect(workflow).toContain("Reread the affected thread when a reply or other thread evidence changes.");
     expect(workflow).toContain("Reassess the verdict or next action when CI, approvals, or blockers change");
+    expect(workflow).toContain("Every round, collect live evidence with `pr_ledger fingerprint <PR-URL>`");
+    expect(workflow).toContain("the same PR and fingerprint version");
+    expect(workflow).toContain("`comparisonIncomplete: true`");
+    expect(workflow).toContain("do not substitute a homegrown fingerprint");
     expect(workflow).toContain("report `comparison incomplete`, not `unchanged`");
     expect(workflow).toContain("An incomplete comparison does not count toward the quiet interval.");
   });
