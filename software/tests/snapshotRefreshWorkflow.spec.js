@@ -183,7 +183,7 @@ describe("manual snapshot refresh", () => {
 
     expect(secondRun.status).toMatchInlineSnapshot(`0`);
     expect(git(data.remote, "for-each-ref", "--format=%(refname)", "refs/heads/automation/")).toMatchInlineSnapshot(
-      `"refs/heads/automation/reset_snapshot"`,
+      `"refs/heads/automation/inline-snapshots"`,
     );
     expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).toContain("edit");
     expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).not.toContain("create");
@@ -207,7 +207,7 @@ describe("manual snapshot refresh", () => {
     expect(run(data, publish).status).toMatchInlineSnapshot(`0`);
 
     expect(git(data.remote, "for-each-ref", "--format=%(refname)", "refs/heads/automation/")).toMatchInlineSnapshot(
-      `"refs/heads/automation/reset_snapshot"`,
+      `"refs/heads/automation/test-snapshots"`,
     );
     expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).toContain("edit");
     expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).not.toContain("create");
