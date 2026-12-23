@@ -42,7 +42,10 @@ runs:
     - name: CI Build
       id: ci-build
       shell: bash
-      run: make ci_build 2>&1 | tee /tmp/ci_build_output.log
+      run: |
+        set -o pipefail
+        mkdir -p /tmp/synle/bashrc
+        make ci_build 2>&1 | tee /tmp/synle/bashrc/ci_build_output.log
 
     - name: Record time after ci-build
       if: always()
@@ -145,15 +148,6 @@ runs:
           exit 0
         fi
         echo "Uploaded $ASSET_NAME ($new_size bytes) to ${CACHE_REPO}/releases/${CACHE_TAG}"
-
-    - name: Upload Logs
-      if: always()
-      uses: actions/upload-artifact@v7
-      with:
-        name: logs-${{ inputs.artifact-name }}
-        path: /tmp/synle/bashrc/
-        retention-days: 14
-        if-no-files-found: ignore
 
     - name: OS flags
       id: os-flags
@@ -569,7 +563,7 @@ runs:
       if: always()
       shell: bash
       run: |
-        log_file="/tmp/ci_build_output.log"
+        log_file="/tmp/synle/bashrc/ci_build_output.log"
         if [ ! -f "$log_file" ]; then
           echo "### Package Install Summary (${{ inputs.artifact-name }})" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"

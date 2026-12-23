@@ -360,15 +360,19 @@ jobs:
           D_CI_PREP=$(( ${PREP_T2:-$PREP_T1} - ${PREP_T1:-$PREP_T0} ))
           D_TOTAL=$(( ${PREP_T2:-$PREP_T0} - PREP_T0 ))
 
-          echo "## Prep Results" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Result | Step | Duration |" >> "$GITHUB_STEP_SUMMARY"
-          echo "|--------|------|----------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| $(get_status_icon '${{ steps.ci-prep.outcome }}') | CI Prep | $(format_duration $D_CI_PREP) |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| | **Prep Total** | **$(format_duration $D_TOTAL)** |" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## Prep Results"
+            echo ""
+            echo "| Result | Step | Duration |"
+            echo "|--------|------|----------|"
+            echo "| $(get_status_icon '${{ steps.ci-prep.outcome }}') | CI Prep | $(format_duration "$D_CI_PREP") |"
+            echo "| | **Prep Total** | **$(format_duration "$D_TOTAL")** |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-          echo "ci-prep-duration=$D_CI_PREP" >> "$GITHUB_OUTPUT"
-          echo "total-duration=$D_TOTAL" >> "$GITHUB_OUTPUT"
+          {
+            echo "ci-prep-duration=$D_CI_PREP"
+            echo "total-duration=$D_TOTAL"
+          } >> "$GITHUB_OUTPUT"
 
   # ---- Phase 2: All OS builds run in parallel (apply prep patch first) ----
   build-ubuntu:
@@ -379,7 +383,7 @@ jobs:
         && (needs.prep.result == 'success' || needs.prep.result == 'skipped')
       }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     # contents: write — ci-build/action.yml mirrors the produced
     # profile_bashrc_<os>.sh to the binary-cache release on synle/bashrc.
     permissions:
@@ -403,6 +407,11 @@ jobs:
         id: ci-build
         with:
           artifact-name: build-ubuntu
+      - name: Upload build logs
+        if: always()
+        uses: ./.github/actions/ci-upload-logs
+        with:
+          artifact-name: build-ubuntu
 
   build-rhel:
     needs: [prep]
@@ -413,7 +422,7 @@ jobs:
       }}
     runs-on: ubuntu-latest
     container: fedora:latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     # contents: write — ci-build/action.yml mirrors profile_bashrc_<os>.sh to the binary-cache release.
     permissions:
       contents: write
@@ -438,6 +447,11 @@ jobs:
         id: ci-build
         with:
           artifact-name: build-rhel
+      - name: Upload build logs
+        if: always()
+        uses: ./.github/actions/ci-upload-logs
+        with:
+          artifact-name: build-rhel
 
   build-arch:
     needs: [prep]
@@ -449,7 +463,7 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:latest
     continue-on-error: true
-    timeout-minutes: 20
+    timeout-minutes: 30
     # contents: write — ci-build/action.yml mirrors profile_bashrc_<os>.sh to the binary-cache release.
     permissions:
       contents: write
@@ -482,6 +496,11 @@ jobs:
         id: job-status
         if: always()
         run: echo "status=${{ job.status }}" >> "$GITHUB_OUTPUT"
+      - name: Upload build logs
+        if: always()
+        uses: ./.github/actions/ci-upload-logs
+        with:
+          artifact-name: build-arch
 
   build-debian:
     needs: [prep]
@@ -493,7 +512,7 @@ jobs:
     runs-on: ubuntu-latest
     container: debian:latest
     continue-on-error: true
-    timeout-minutes: 20
+    timeout-minutes: 30
     # contents: write — ci-build/action.yml mirrors profile_bashrc_<os>.sh to the binary-cache release.
     permissions:
       contents: write
@@ -525,6 +544,11 @@ jobs:
         id: job-status
         if: always()
         run: echo "status=${{ job.status }}" >> "$GITHUB_OUTPUT"
+      - name: Upload build logs
+        if: always()
+        uses: ./.github/actions/ci-upload-logs
+        with:
+          artifact-name: build-debian
 
   build-mac:
     needs: [prep]
@@ -534,7 +558,7 @@ jobs:
         && (needs.prep.result == 'success' || needs.prep.result == 'skipped')
       }}
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     # contents: write — ci-build/action.yml mirrors profile_bashrc_<os>.sh to the binary-cache release.
     permissions:
       contents: write
@@ -559,6 +583,11 @@ jobs:
           patches: prep-patch
       - uses: ./.github/actions/ci-build
         id: ci-build
+        with:
+          artifact-name: build-mac
+      - name: Upload build logs
+        if: always()
+        uses: ./.github/actions/ci-upload-logs
         with:
           artifact-name: build-mac
 
@@ -655,9 +684,9 @@ jobs:
             echo "Merging $artifact_dir -> .build/ (excluding profile_bashrc_*.sh)"
             # Stage to a scratch copy, drop the profile files, then merge.
             scratch=$(mktemp -d)
-            cp -rT "$artifact_dir" "$scratch"
+            cp -RT "$artifact_dir" "$scratch"
             find "$scratch" -maxdepth 1 -name 'profile_bashrc_*.sh' -delete
-            cp -rfT "$scratch" .build/
+            cp -RfT "$scratch" .build/
             rm -rf "$scratch"
           done
 
@@ -810,17 +839,19 @@ jobs:
             fi
           }
 
-          echo "<details>" >> "$GITHUB_STEP_SUMMARY"
-          echo "<summary><h2>Build Artifacts (.build/)</h2></summary>" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "| File | File Size | Char Count |" >> "$GITHUB_STEP_SUMMARY"
-          echo "|------|-----------|------------|" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "<details>"
+            echo "<summary><h2>Build Artifacts (.build/)</h2></summary>"
+            echo ""
+            echo "| File | File Size | Char Count |"
+            echo "|------|-----------|------------|"
+          } >> "$GITHUB_STEP_SUMMARY"
           for f in .build/*; do
             [ -f "$f" ] || continue
             fname=$(basename "$f")
             fsize=$(wc -c < "$f" | tr -d ' ')
             ccount=$(wc -m < "$f" | tr -d ' ')
-            echo "| \`$fname\` | $(format_filesize $fsize) | ${ccount} |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| \`$fname\` | $(format_filesize "$fsize") | ${ccount} |" >> "$GITHUB_STEP_SUMMARY"
           done
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "</details>" >> "$GITHUB_STEP_SUMMARY"
@@ -1025,18 +1056,20 @@ jobs:
             D_WALL_CLOCK=""
           fi
 
-          echo "## Overall Build Results" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Result | Step | Duration |" >> "$GITHUB_STEP_SUMMARY"
-          echo "|--------|------|----------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| $(get_status_icon '${{ needs.prep.outputs.ci-prep-outcome }}') | CI Prep | $(format_duration "$D_CI_PREP") |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| | **Prep Total** | **$(format_duration "$D_PREP_TOTAL")** |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| $(get_status_icon '${{ needs.build-ubuntu.result }}') | Ubuntu | $(format_duration "$D_UBUNTU") |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| $(get_status_icon '${{ needs.build-rhel.result }}') | Fedora (RHEL) | $(format_duration "$D_RHEL") |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| $(get_status_icon '${{ needs.build-arch.result }}') | Arch Linux | $(format_duration "$D_ARCH") |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| $(get_status_icon '${{ needs.build-debian.result }}') | Debian | $(format_duration "$D_DEBIAN") |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| $(get_status_icon '${{ needs.build-mac.result }}') | macOS | $(format_duration "$D_MAC") |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| | **Wall Clock Total** | **$(format_duration "$D_WALL_CLOCK")** |" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## Overall Build Results"
+            echo ""
+            echo "| Result | Step | Duration |"
+            echo "|--------|------|----------|"
+            echo "| $(get_status_icon '${{ needs.prep.outputs.ci-prep-outcome }}') | CI Prep | $(format_duration "$D_CI_PREP") |"
+            echo "| | **Prep Total** | **$(format_duration "$D_PREP_TOTAL")** |"
+            echo "| $(get_status_icon '${{ needs.build-ubuntu.result }}') | Ubuntu | $(format_duration "$D_UBUNTU") |"
+            echo "| $(get_status_icon '${{ needs.build-rhel.result }}') | Fedora (RHEL) | $(format_duration "$D_RHEL") |"
+            echo "| $(get_status_icon '${{ needs.build-arch.result }}') | Arch Linux | $(format_duration "$D_ARCH") |"
+            echo "| $(get_status_icon '${{ needs.build-debian.result }}') | Debian | $(format_duration "$D_DEBIAN") |"
+            echo "| $(get_status_icon '${{ needs.build-mac.result }}') | macOS | $(format_duration "$D_MAC") |"
+            echo "| | **Wall Clock Total** | **$(format_duration "$D_WALL_CLOCK")** |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "## Verification Results" >> "$GITHUB_STEP_SUMMARY"
@@ -1065,7 +1098,7 @@ jobs:
           for install_os in "${install_oses[@]}"; do
             install_tsv="/tmp/install-summaries/logs-build-${install_os}/install-summary.tsv"
             if [ ! -f "$install_tsv" ]; then continue; fi
-            while IFS=$'\t' read -r ipkg imanager istatus iduration itier; do
+            while IFS=$'\t' read -r ipkg _ istatus iduration itier; do
               [ -z "$ipkg" ] && continue
               install_pkgs_seen["$ipkg"]=1
               install_matrix_total=$((install_matrix_total + 1))
@@ -1088,12 +1121,14 @@ jobs:
           done
 
           if [ "$install_matrix_total" -gt 0 ]; then
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-            echo "<details>" >> "$GITHUB_STEP_SUMMARY"
-            echo "<summary><h3>Package Install Matrix (${#install_pkgs_seen[@]} packages × ${#install_oses[@]} OSes)</h3></summary>" >> "$GITHUB_STEP_SUMMARY"
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-            echo "_:wrench: = optional (warn-tier or unchecked) · :white_check_mark: success · :fast_forward: skipped · :pause_button: timeout · :x: error · — not attempted_" >> "$GITHUB_STEP_SUMMARY"
-            echo "" >> "$GITHUB_STEP_SUMMARY"
+            {
+              echo ""
+              echo "<details>"
+              echo "<summary><h3>Package Install Matrix (${#install_pkgs_seen[@]} packages × ${#install_oses[@]} OSes)</h3></summary>"
+              echo ""
+              echo "_:wrench: = optional (warn-tier or unchecked) · :white_check_mark: success · :fast_forward: skipped · :pause_button: timeout · :x: error · — not attempted_"
+              echo ""
+            } >> "$GITHUB_STEP_SUMMARY"
 
             # Build header row
             install_header="| Package |"
@@ -1102,8 +1137,10 @@ jobs:
               install_header+=" $install_label |"
               install_sep+="---|"
             done
-            echo "$install_header" >> "$GITHUB_STEP_SUMMARY"
-            echo "$install_sep" >> "$GITHUB_STEP_SUMMARY"
+            {
+              echo "$install_header"
+              echo "$install_sep"
+            } >> "$GITHUB_STEP_SUMMARY"
 
             # Sort package names case-insensitively for stable ordering.
             sorted_install_pkgs=$(printf '%s\n' "${!install_pkgs_seen[@]}" | sort -f)
@@ -1121,9 +1158,11 @@ jobs:
               echo "$install_row" >> "$GITHUB_STEP_SUMMARY"
             done <<< "$sorted_install_pkgs"
 
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-            echo "</details>" >> "$GITHUB_STEP_SUMMARY"
-            echo "" >> "$GITHUB_STEP_SUMMARY"
+            {
+              echo ""
+              echo "</details>"
+              echo ""
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Run Tests and Generate Summary

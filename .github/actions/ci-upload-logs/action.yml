@@ -1,0 +1,19 @@
+name: Upload CI Logs
+description: Upload logs collected by a CI build job
+
+inputs:
+  artifact-name:
+    description: Name suffix for the logs artifact
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Upload Logs
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: logs-${{ inputs.artifact-name }}
+        path: /tmp/synle/bashrc/
+        retention-days: 14
+        if-no-files-found: warn
