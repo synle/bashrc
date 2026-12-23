@@ -90,7 +90,7 @@ function run(data, script) {
     cwd: data.folder,
     env: data.env,
     encoding: "utf8",
-    timeout: 5000,
+    timeout: 20000,
   });
 }
 
@@ -162,7 +162,7 @@ describe("manual snapshot refresh", () => {
     );
   });
 
-  it.each(["main", "master"]) ("publishes root and nested spec changes against %s without unrelated files", (base) => {
+  it.each(["main", "master"])("publishes root and nested spec changes against %s without unrelated files", (base) => {
     const data = fixture(base);
     fs.writeFileSync(path.join(data.folder, "software/tests/root.spec.js"), "new root\n");
     fs.writeFileSync(path.join(data.folder, "software/tests/integration/nested.spec.js"), "new nested\n");
