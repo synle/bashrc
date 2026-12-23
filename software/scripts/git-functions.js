@@ -11,6 +11,7 @@ const GIT_FUNCTION_PAYLOADS = [
   { source: `software/scripts/git.codegraph_refresh.cjs`, command: `codegraph_refresh` },
   { source: `software/scripts/git.checkout.cjs`, command: `git_checkout` },
   { source: `software/scripts/advanced/llm/pr-ledger.mjs`, command: `pr-ledger.mjs`, mode: 0o644 },
+  { source: `software/scripts/advanced/llm/pr-fingerprint.mjs`, command: `pr-fingerprint.mjs`, mode: 0o644 },
   { source: `software/scripts/advanced/llm/opencode/pr-ledger-sidebar/status.cjs`, command: `pr-ledger-status.cjs`, mode: 0o644 },
   { source: `software/scripts/advanced/llm/opencode/pr-ledger-sidebar/status.common.cjs`, command: `status.common.cjs`, mode: 0o644 },
   { source: `.build/pr-ledger.js`, command: `pr_ledger`, marker: `AUTO-GENERATED - DO NOT EDIT` },

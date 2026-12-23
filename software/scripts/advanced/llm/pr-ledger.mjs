@@ -7,6 +7,7 @@ import { chmodSync, mkdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
+import { collectPrFingerprint } from "./pr-fingerprint.mjs";
 
 /** Current on-disk schema version. */
 export const SCHEMA_VERSION = 4;
@@ -1171,14 +1172,21 @@ function normalizeActivityReason(value) {
 
 /** Parses and executes one ledger command with stable JSON output.
  * @param {string[]} args CLI arguments after the executable name.
- * @param {{databasePath?: string, rootFolder?: string, now?: Date}} [context] Optional test seams for path and time.
+ * @param {{databasePath?: string, rootFolder?: string, now?: Date, readFingerprintGitHub?: Function}} [context] Optional path, clock, and GitHub reader for fixtures.
  * @returns {object} Command result, or the human-readable help text.
  * @throws {TypeError|RangeError|Error} If an option, workflow, ledger state, or schema operation is invalid.
- * @sideEffects Reads or writes the local SQLite ledger.
+ * @sideEffects Reads or writes SQLite, except for fingerprint, which only reads GitHub.
  */
 export function runCli(args, context = {}) {
   if (args.length === 0 || args[0] === "--help" || args[0] === "-h") return { help: HELP_TEXT };
   const [command, ...remaining] = args;
+  if (command === "fingerprint") {
+    if (remaining.length === 1 && ["--help", "-h"].includes(remaining[0])) return { help: FINGERPRINT_HELP };
+    if (remaining.length !== 1) throw new TypeError(FINGERPRINT_HELP);
+    const match = /^(?:https?:\/\/)?(github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/[1-9][0-9]*\/?)$/i.exec(remaining[0]);
+    if (!match || match[0] !== remaining[0] || /\/(?:\.|\.\.)(?:\/|$)/.test(match[1])) throw new TypeError(FINGERPRINT_HELP);
+    return collectPrFingerprint(parsePrUrl(`https://${match[1]}`), context.readFingerprintGitHub);
+  }
   if (
     ![
       "init",
@@ -1648,6 +1656,9 @@ const PRUNE_HELP_TEXT = [
   "Cancels active activity sessions first. Preserves repo_folders and PR rows with remaining child history.",
 ].join("\n");
 
+/** URL-only fingerprint command usage. */
+const FINGERPRINT_HELP = "Usage: pr_ledger fingerprint <PR-URL> (github.com/OWNER/REPO/pull/NUMBER, with or without HTTP(S))";
+
 /** Human-readable command contract. */
 export const HELP_TEXT = [
   "pr_ledger list [--repo OWNER/REPO ...] [--workflow review|babysit] [--active] [--incomplete] [--recent-complete N]",
@@ -1658,6 +1669,7 @@ export const HELP_TEXT = [
   "pr_ledger repo_list --path WORKSPACE_ROOT",
   "pr_ledger unregister --path GIT_ROOT",
   "pr_ledger snapshot --pr-url URL --head-sha SHA --review-decision APPROVED|CHANGES_REQUESTED|REVIEW_REQUIRED|UNKNOWN --ci-state PASSING|FAILING|PENDING|UNKNOWN --mergeable MERGEABLE|CONFLICTING|UNKNOWN --unresolved-threads N [--draft]",
+  FINGERPRINT_HELP.replace("Usage: ", ""),
   "pr_ledger get --pr-url URL [--workflow review|babysit]",
   "pr_ledger start --workflow review|babysit --pr-url URL --title TEXT --author NAME --status STATE [--rank N] [--rank-reason TEXT] [--fingerprint VALUE]",
   "pr_ledger update --workflow review|babysit --run-id ID --status STATE [--rank N] [--rank-reason TEXT] [--fingerprint VALUE] [--description TEXT]",
@@ -1678,6 +1690,7 @@ export function main(args = process.argv.slice(2)) {
     const result = runCli(args);
     if (result.help) process.stdout.write(`${result.help}\n`);
     else writeResult(result);
+    if (result.comparisonIncomplete === true) process.exitCode = 3;
   } catch (error) {
     writeError(error);
     process.exitCode = error?.code === "SQLITE_BUSY" || error?.code === "SQLITE_LOCKED" ? 75 : 2;

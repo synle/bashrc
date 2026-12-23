@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -153,6 +153,30 @@ describe("pr_ledger SQLite contract", () => {
     }
   });
 
+  it.each(["https://", "http://", ""])("normalizes a fingerprint URL with prefix %j without opening SQLite", (prefix) => {
+    const result = runCli(["fingerprint", `${prefix}github.com/acme/widget-store/pull/42`], {
+      databasePath: "not-an-absolute-database-path",
+      readFingerprintGitHub: () => { throw Object.assign(new Error("fixture failed"), { status: 1 }); },
+    });
+    expect(result.pr.url).toBe("https://github.com/acme/widget-store/pull/42");
+    expect(result.comparisonIncomplete).toBe(true);
+  });
+
+  it.each(["42", "https://example.com/acme/widget-store/pull/42", "https://github.com/acme/widget-store/pull/42?x=1",
+    "https://user@github.com/acme/widget-store/pull/42", "https://github.com:443/acme/widget-store/pull/42",
+    "github.com/acme/../pull/42", "github.com/acme/widget-store/pull/0", "github.com/acme/widget-store/pull/42\n"])(
+    "rejects an invalid fingerprint target %j before reading GitHub", (target) => {
+      const readFingerprintGitHub = vi.fn();
+      expect(() => runCli(["fingerprint", target], { readFingerprintGitHub })).toThrow("fingerprint <PR-URL>");
+      expect(readFingerprintGitHub).not.toHaveBeenCalled();
+    },
+  );
+
+  it("documents the URL-only fingerprint command without opening SQLite", () => {
+    expect(runCli(["fingerprint", "--help"]).help).toContain("fingerprint <PR-URL>");
+    expect(() => runCli(["fingerprint", "github.com/acme/widget-store/pull/42", "--repo", "acme/other"])).toThrow("fingerprint <PR-URL>");
+  });
+
   it("serializes concurrent installed CLI starts without losing PR rows", async () => {
     const root = makeFolder();
     const scope = path.join(root, "workspace");
@@ -161,6 +185,7 @@ describe("pr_ledger SQLite contract", () => {
     fs.mkdirSync(bin);
     fs.writeFileSync(path.join(bin, "pr_ledger"), fs.readFileSync(LAUNCHER_SOURCE), { mode: 0o755 });
     fs.writeFileSync(path.join(bin, "pr-ledger.mjs"), fs.readFileSync(CLI_SOURCE));
+    fs.copyFileSync(path.join(path.dirname(CLI_SOURCE), "pr-fingerprint.mjs"), path.join(bin, "pr-fingerprint.mjs"));
     try {
       await Promise.all(
         [11, 12, 13, 14].map((number) =>
