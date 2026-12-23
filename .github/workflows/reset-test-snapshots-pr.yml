@@ -144,7 +144,8 @@ jobs:
           VERIFY_OUTCOME: ${{ needs.refresh.outputs.verify-outcome }}
         run: |
           branch='automation/test-snapshots'
-          pr_title="Test Snapshot Refresh $(date -u '+%Y-%m-%d %H:%M UTC')"
+          pr_timestamp=$(TZ=Etc/GMT+8 date '+%Y-%m-%d %H:%M PST')
+          pr_title="[automated] Refresh test snapshots [$pr_timestamp]"
           git fetch origin "$DEFAULT_BRANCH"
           git switch --detach "origin/$DEFAULT_BRANCH"
           git switch --force-create "$branch" "origin/$DEFAULT_BRANCH"
