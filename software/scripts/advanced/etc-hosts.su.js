@@ -1,4 +1,6 @@
 const ROUTED_BLOCKED_IP = "0.0.0.0";
+/** Canonical configuration source named beside permitted host mappings. */
+const PERMITTED_HOSTS_SOURCE_PATH = "software/metadata/hosts-whitelisted.config";
 
 /**
  * Comments active hosts-file mappings for whitelisted names without changing unrelated aliases.
@@ -33,7 +35,7 @@ function _sanitizeWhitelistedHostMappings(content, whitelistedHosts) {
 
       matchingAliases.forEach((host, index) => {
         const preservedComment = index === matchingAliases.length - 1 && inlineComment ? `; ${inlineComment.replace(/^\s+#\s*/, "")}` : "";
-        output.push(`# ${address} ${host} # permitted${preservedComment}${lineEnding}`);
+        output.push(`# ${address} ${host} # permitted by ${PERMITTED_HOSTS_SOURCE_PATH}${preservedComment}${lineEnding}`);
       });
       return output;
     })
@@ -74,7 +76,7 @@ async function doWork() {
   const targetPath = getEtcHostsPath();
 
   const shouldRefreshGeneratedHosts = isForceRefreshStale(targetPath);
-  const whitelistedHosts = consolidateHosts(await readSet`software/metadata/hosts-whitelisted.config`);
+  const whitelistedHosts = consolidateHosts(await readSet`${PERMITTED_HOSTS_SOURCE_PATH}`);
   let etcHostTextContent = await readText`${targetPath}`;
 
   if (!shouldRefreshGeneratedHosts) {

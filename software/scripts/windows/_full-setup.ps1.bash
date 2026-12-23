@@ -138,6 +138,8 @@ Write-Host "`n=== Updating HOSTS File ===" -ForegroundColor Cyan
 
 # Fetch blocked hosts and the allowlist before changing the file. A missing allowlist must not block allowed traffic.
 $configUrl = "https://github.com/synle/bashrc/blob/HEAD/software/metadata/hosts-blocked-manual.consolidated.config?raw=1"
+# Name the canonical source beside each disabled mapping for auditability.
+$permittedHostsSourcePath = "software/metadata/hosts-whitelisted.config"
 $whitelistUrl = "https://github.com/synle/bashrc/blob/HEAD/software/metadata/hosts-whitelisted.consolidated.config?raw=1"
 try {
     $rawConfig = (Invoke-WebRequest -Uri $configUrl -UseBasicParsing).Content
@@ -212,7 +214,7 @@ if ($rawWhitelist -and $rawWhitelist -match '(?m)^\s*[a-zA-Z0-9.-]+\s*$') {
             $hostName = $matchingAliases[$aliasIndex]
             $originalComment = $mapping.Groups['comment'].Value -replace '^\s+#\s*', '; '
             $preservedComment = if ($aliasIndex -eq $matchingAliases.Count - 1) { $originalComment } else { '' }
-            $cleanedContent += "# $ip $hostName # permitted$preservedComment"
+            $cleanedContent += "# $ip $hostName # permitted by $permittedHostsSourcePath$preservedComment"
             $commentedWhitelistMappings++
         }
     }
