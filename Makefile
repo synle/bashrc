@@ -290,6 +290,8 @@ test: test_all
 .PHONY: precommit
 precommit:
 	set -e
+	# ignored files that are frequently changes
+	git update-index --no-skip-worktree software/metadata/autocomplete-complete-spec/docker
 	$(LINT_COMMAND)
 	npm run format 2> >(command grep -v '^>>> Decky ' >&2)
 	$(BUILD_TOOL_BUNDLES_COMMAND) 2> >(command grep -v '^>>> Decky ' >&2)
@@ -695,3 +697,4 @@ rollback:
 	fi
 	cp ~/.bash_syle.bak ~/.bash_syle
 	printf '%s\n' "Restored ~/.bash_syle from backup. Run 'source ~/.bash_syle' to reload."
+
