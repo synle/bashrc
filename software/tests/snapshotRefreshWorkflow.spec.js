@@ -20,8 +20,9 @@ const GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSY
 const GH_STUB = `function date() { printf '%s\\n' '2026-12-23 12:21 PST'; }
 function gh() {
   printf '%s\\n' "$@" >> "$RUNNER_TEMP/gh-args"
+  if [ "$1" = api ] && [ "$2" = --paginate ]; then return 0; fi
   if [ "$1" = pr ] && [ "$2" = list ]; then
-    printf '%s' "\${EXISTING_PR_URL:-}"
+    printf '%s' "\${CLEANUP_PR_NUMBERS:-\${EXISTING_PR_URL:-}}"
     return 0
   fi
   if [ "\${FAIL_PR:-0}" = 1 ]; then return 1; fi
@@ -106,7 +107,9 @@ describe("manual snapshot refresh", () => {
       }
     `);
     expect(WORKFLOW.concurrency.group).toMatchInlineSnapshot(`"reset-snapshot-automation"`);
-    expect(TEST_SNAPSHOT_WORKFLOW.concurrency.group).toMatchInlineSnapshot(`"reset-snapshot-automation"`);
+    expect(TEST_SNAPSHOT_WORKFLOW.concurrency.group).toContain("'scheduled-manual'");
+    expect(TEST_SNAPSHOT_WORKFLOW.concurrency.group).toContain("github.run_id");
+    expect(TEST_SNAPSHOT_WORKFLOW.concurrency["cancel-in-progress"]).toBe(true);
     expect(WORKFLOW.jobs.refresh.if.replace(/\s+/g, " ")).toBe(
       "github.ref == format( 'refs/heads/{0}', github.event.repository.default_branch )",
     );
@@ -129,6 +132,30 @@ describe("manual snapshot refresh", () => {
     expect(TEST_SNAPSHOT_WORKFLOW.jobs.publish.steps.at(-1).run).toContain("branch='automation/test-snapshots'");
     expect(WORKFLOW.jobs.publish.steps.at(-1).run).toContain("branch='automation/inline-snapshots'");
     expect(TEST_SNAPSHOT_WORKFLOW.jobs.publish.steps.at(-1).run).toContain("gh pr edit");
+  });
+
+  it("cleans only each workflow's own generated branch and open PRs", () => {
+    const cleanups = [
+      [TEST_SNAPSHOT_WORKFLOW, "automation/test-snapshots"],
+      [HOST_MAPPINGS_WORKFLOW, "automation/format-host-mappings"],
+    ];
+
+    cleanups.forEach(([workflow, branch]) => {
+      const data = fixture();
+      git(data.folder, "push", "origin", `main:refs/heads/${branch}`);
+      git(data.folder, "push", "origin", "main:refs/heads/automation/unrelated");
+      data.env.CLEANUP_PR_NUMBERS = "42\n43";
+      const cleanup = workflow.jobs.cleanup.steps.find((step) => step.name.startsWith("Close previous"));
+      const result = run(data, cleanup.run);
+
+      expect(result.status).toBe(0);
+      expect(git(data.folder, "ls-remote", "--heads", "origin", `refs/heads/${branch}`)).toBe("");
+      expect(git(data.folder, "ls-remote", "--heads", "origin", "refs/heads/automation/unrelated")).not.toBe("");
+      const ghArgs = fs.readFileSync(path.join(data.folder, "gh-args"), "utf8");
+      expect(ghArgs).toContain(`--head\nacme/widget-store:${branch}`);
+      expect(ghArgs).toContain("close\n42");
+      expect(ghArgs).toContain("close\n43");
+    });
   });
 
   it("parses every workflow shell step under the oldest supported Bash", () => {

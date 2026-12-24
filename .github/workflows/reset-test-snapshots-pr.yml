@@ -14,11 +14,74 @@ defaults:
     shell: bash
 
 concurrency:
-  group: reset-snapshot-automation
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'scheduled-manual' || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
+  cleanup:
+    if: >-
+      github.ref ==
+      format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Cancel previous scheduled and manual runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          WORKFLOW_FILE: .github/workflows/reset-test-snapshots-pr.yml
+        run: |
+          list_previous_runs() {
+            for status in queued in_progress; do
+              gh api --paginate \
+                "repos/$GH_REPO/actions/workflows/$WORKFLOW_FILE/runs?per_page=100&status=$status" \
+                --jq '.workflow_runs[] | select((.id | tostring) != env.GITHUB_RUN_ID and .head_branch == env.DEFAULT_BRANCH and (.event == "schedule" or .event == "workflow_dispatch")) | .id'
+            done
+          }
+          previous_runs=$(list_previous_runs)
+          while IFS= read -r run_id; do
+            [ -n "$run_id" ] || continue
+            gh api --method POST "repos/$GH_REPO/actions/runs/$run_id/cancel" >/dev/null
+          done <<< "$previous_runs"
+          attempt=0
+          while [ "$attempt" -lt 30 ]; do
+            previous_runs=$(list_previous_runs)
+            [ -n "$previous_runs" ] || break
+            attempt=$((attempt + 1))
+            sleep 2
+          done
+          if [ -n "$previous_runs" ]; then
+            printf '%s\n' 'Previous workflow runs did not stop within 60 seconds.' >&2
+            exit 1
+          fi
+      - name: Close previous snapshot PRs and delete their branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          branch='automation/test-snapshots'
+          pr_numbers=$(gh pr list --repo "$GH_REPO" --state open \
+            --head "$GH_REPO:$branch" --json number --jq '.[].number')
+          while IFS= read -r pr_number; do
+            [ -n "$pr_number" ] || continue
+            gh pr close "$pr_number" --repo "$GH_REPO" \
+              --comment 'Superseded by a new snapshot refresh run.'
+          done <<< "$pr_numbers"
+          branch_sha=$(git ls-remote --heads origin "refs/heads/$branch" | cut -f1)
+          if [ -n "$branch_sha" ]; then
+            git push origin --delete "$branch"
+          fi
+
   refresh:
+    needs: cleanup
     if: >-
       github.ref ==
       format('refs/heads/{0}', github.event.repository.default_branch)
