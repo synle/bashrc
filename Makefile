@@ -155,6 +155,8 @@ build_configs:
 # Build autocomplete spec files (OS-independent, runs in ci_prep so changes land in the prep patch)
 build_autocomplete_specs:
 	CI=true ./run --files="$$(ls software/metadata/autocomplete-spec-*.js 2>/dev/null | tr '\n' ' ')"
+	# Keep the checked-in Docker spec canonical; host Docker versions vary across build machines.
+	git update-index --skip-worktree software/metadata/autocomplete-complete-spec/docker
 
 # Build host mappings (skip in CI)
 build_host_mappings:
@@ -695,3 +697,4 @@ rollback:
 	fi
 	cp ~/.bash_syle.bak ~/.bash_syle
 	printf '%s\n' "Restored ~/.bash_syle from backup. Run 'source ~/.bash_syle' to reload."
+

@@ -1,3 +1,4 @@
+
 #!/usr/bin/env bash
 # Dispatch the all-test-snapshots workflow with its default inputs.
 SCRIPT_FOLDER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
