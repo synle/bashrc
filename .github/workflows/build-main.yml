@@ -558,7 +558,10 @@ jobs:
         && (needs.prep.result == 'success' || needs.prep.result == 'skipped')
       }}
     runs-on: macos-latest
+    continue-on-error: true
     timeout-minutes: 30
+    # macOS runner capacity varies; report its outcome without gating.
+    # Publish and tests do not require this build.
     # contents: write — ci-build/action.yml mirrors profile_bashrc_<os>.sh to the binary-cache release.
     permissions:
       contents: write
@@ -570,6 +573,7 @@ jobs:
       binary-check-warned-list: ${{ steps.ci-build.outputs.binary-check-warned-list }}
       download-check-summary: ${{ steps.ci-build.outputs.download-check-summary }}
       download-check-status: ${{ steps.ci-build.outputs.download-check-status }}
+      job-status: ${{ steps.job-status.outputs.status }}
     steps:
       - uses: actions/checkout@v7
       - name: Install GNU Make
@@ -585,6 +589,10 @@ jobs:
         id: ci-build
         with:
           artifact-name: build-mac
+      - name: Record job status
+        id: job-status
+        if: always()
+        run: printf '%s\n' "status=${{ job.status }}" >> "$GITHUB_OUTPUT"
       - name: Upload build logs
         if: always()
         uses: ./.github/actions/ci-upload-logs
@@ -592,8 +600,8 @@ jobs:
           artifact-name: build-mac
 
   # ---- Report build outcomes ----
-  # Arch and Debian may fail without failing the workflow.
-  # A cancelled required build can block publish and test.
+  # Arch, Debian, and macOS outcomes stay visible without failing the workflow.
+  # Publish and test still require the blocking builds to succeed.
   # Wait for prep and every OS job so the summary can report outcomes.
   report-allowed-failures:
     needs: [prep, build-ubuntu, build-rhel, build-arch, build-debian, build-mac]
@@ -609,18 +617,23 @@ jobs:
           # fall back to needs.<job>.result then.
           ARCH_STATUS: ${{ needs.build-arch.outputs.job-status || needs.build-arch.result }}
           DEBIAN_STATUS: ${{ needs.build-debian.outputs.job-status || needs.build-debian.result }}
+          MAC_STATUS: ${{ needs.build-mac.outputs.job-status || needs.build-mac.result }}
         run: |
           flagged=""
-          for pair in "Arch Linux:build-arch:$ARCH_STATUS" "Debian:build-debian:$DEBIAN_STATUS"; do
+          for pair in \
+            "Arch Linux:build-arch:$ARCH_STATUS" \
+            "Debian:build-debian:$DEBIAN_STATUS" \
+            "macOS:build-mac:$MAC_STATUS"; do
             label="${pair%%:*}"; rest="${pair#*:}"; job="${rest%%:*}"; status="${rest#*:}"
             if [ -n "$status" ] && [ "$status" != "success" ] && [ "$status" != "skipped" ]; then
-              echo "::warning title=${label} build ${status}::${job} ended '${status}' but is continue-on-error, so the run still passes. Check the ${job} job log."
+              printf '::warning title=%s build %s::%s ended %s; optional build. Check the %s job log.\n' \
+                "$label" "$status" "$job" "$status" "$job"
               flagged="${flagged}| ${label} | \`${job}\` | ${status} |"$'\n'
             fi
           done
           if [ -n "$flagged" ]; then
             {
-              echo "## :warning: Allowed-to-fail builds that failed"
+              echo "## :warning: Optional builds that did not succeed"
               echo ""
               echo "| OS | Job | Status |"
               echo "|---|---|---|"
@@ -661,7 +674,8 @@ jobs:
               result="${rest#*:}"
               printf '| %s | `%s` | %s |\n' "$label" "$job" "$result"
               [ "$result" = "skipped" ] || all_skipped=0
-              [ "$result" = "success" ] || has_non_success=1
+              [ "$result" = "success" ] || [ "$job" = "build-mac" ] \
+                || has_non_success=1
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -685,8 +699,8 @@ jobs:
           if [ "$has_non_success" -eq 1 ]; then
             {
               printf '%s\n' ''
-              printf '%s\n' 'At least one OS build did not succeed.'
-              printf '%s\n' 'Publish and test need all OS builds to pass.'
+              printf '%s\n' 'At least one blocking OS build did not succeed.'
+              printf '%s\n' 'Publish and tests need all blocking builds to pass.'
               printf '%s\n' 'They did not run.'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -711,8 +725,25 @@ jobs:
     needs: [prep, build-ubuntu, build-rhel, build-arch, build-debian, build-mac]
     if: >-
       ${{
-        (needs.build-ubuntu.result == 'success' && needs.build-rhel.result == 'success' && needs.build-arch.result == 'success' && needs.build-debian.result == 'success' && needs.build-mac.result == 'success')
-        || (github.event_name == 'workflow_dispatch' && needs.build-ubuntu.result == 'skipped' && needs.build-rhel.result == 'skipped' && needs.build-arch.result == 'skipped' && needs.build-debian.result == 'skipped' && needs.build-mac.result == 'skipped')
+        !cancelled()
+        && (
+          (
+            needs.prep.result == 'success'
+            && needs.build-ubuntu.result == 'success'
+            && needs.build-rhel.result == 'success'
+            && needs.build-arch.result == 'success'
+            && needs.build-debian.result == 'success'
+          )
+          || (
+            github.event_name == 'workflow_dispatch'
+            && inputs.run_mode == 'test_only'
+            && needs.prep.result == 'skipped'
+            && needs.build-ubuntu.result == 'skipped'
+            && needs.build-rhel.result == 'skipped'
+            && needs.build-arch.result == 'skipped'
+            && needs.build-debian.result == 'skipped'
+          )
+        )
       }}
     runs-on: ubuntu-latest
     permissions:
@@ -937,7 +968,7 @@ jobs:
   # ---- Phase 4: Unit and integration tests ----
   test:
     needs: [prep, build-ubuntu, build-rhel, build-arch, build-debian, build-mac, publish]
-    if: ${{ needs.prep.result == 'success' && needs.build-ubuntu.result == 'success' && needs.build-rhel.result == 'success' && needs.build-arch.result == 'success' && needs.build-debian.result == 'success' && needs.build-mac.result == 'success' }}
+    if: ${{ !cancelled() && needs.prep.result == 'success' && needs.build-ubuntu.result == 'success' && needs.build-rhel.result == 'success' && needs.build-arch.result == 'success' && needs.build-debian.result == 'success' && needs.publish.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

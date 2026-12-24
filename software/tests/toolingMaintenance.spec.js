@@ -60,6 +60,60 @@ describe("explicit build and CI unit scheduling", () => {
   });
 });
 
+describe("optional macOS build", () => {
+  it("reports cancellation without blocking publish or tests", () => {
+    const macBuild = workflow.jobs["build-mac"];
+    expect(macBuild["continue-on-error"]).toBe(true);
+    expect(macBuild.outputs["job-status"]).toContain("steps.job-status.outputs.status");
+    expect(workflow.jobs.publish.if).toContain("!cancelled()");
+    expect(workflow.jobs.publish.if).not.toContain("needs.build-mac.result");
+    expect(workflow.jobs.publish.if).toContain("needs.prep.result == 'success'");
+    expect(workflow.jobs.test.if).toContain("!cancelled()");
+    expect(workflow.jobs.test.if).not.toContain("needs.build-mac.result");
+    expect(workflow.jobs.test.if).toContain("needs.publish.result == 'success'");
+
+    const folder = createFixture();
+    const summaryFile = path.join(folder, "summary.md");
+    const warning = workflow.jobs["report-allowed-failures"].steps.find((step) => step.name === "Flag allowed-to-fail build failures");
+    const result = runShell(warning.run, folder, {
+      ARCH_STATUS: "success",
+      DEBIAN_STATUS: "success",
+      MAC_STATUS: "cancelled",
+      GITHUB_STEP_SUMMARY: summaryFile,
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("::warning title=macOS build cancelled::");
+    expect(fs.readFileSync(summaryFile, "utf8")).toContain("| macOS | `build-mac` | cancelled |");
+  });
+});
+
+describe("optional macOS build", () => {
+  it("reports cancellation without blocking publish or tests", () => {
+    const macBuild = workflow.jobs["build-mac"];
+    expect(macBuild["continue-on-error"]).toBe(true);
+    expect(macBuild.outputs["job-status"]).toContain("steps.job-status.outputs.status");
+    expect(workflow.jobs.publish.if).toContain("!cancelled()");
+    expect(workflow.jobs.publish.if).not.toContain("needs.build-mac.result");
+    expect(workflow.jobs.publish.if).toContain("needs.prep.result == 'success'");
+    expect(workflow.jobs.test.if).toContain("!cancelled()");
+    expect(workflow.jobs.test.if).not.toContain("needs.build-mac.result");
+    expect(workflow.jobs.test.if).toContain("needs.publish.result == 'success'");
+
+    const folder = createFixture();
+    const summaryFile = path.join(folder, "summary.md");
+    const warning = workflow.jobs["report-allowed-failures"].steps.find((step) => step.name === "Flag allowed-to-fail build failures");
+    const result = runShell(warning.run, folder, {
+      ARCH_STATUS: "success",
+      DEBIAN_STATUS: "success",
+      MAC_STATUS: "cancelled",
+      GITHUB_STEP_SUMMARY: summaryFile,
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("::warning title=macOS build cancelled::");
+    expect(fs.readFileSync(summaryFile, "utf8")).toContain("| macOS | `build-mac` | cancelled |");
+  });
+});
+
 describe("informational coverage summary", () => {
   it("reports coverage totals without a second threshold gate", () => {
     const folder = createFixture();
