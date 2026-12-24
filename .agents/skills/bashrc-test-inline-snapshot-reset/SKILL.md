@@ -1,0 +1,37 @@
+---
+name: bashrc-test-inline-snapshot-reset
+description: Audit existing tests for useful inline-snapshot conversions, then convert selected assertions without weakening coverage. Use when reviewing or modernizing test snapshots.
+---
+
+## Purpose
+
+Audit a requested test scope for stable structured assertions that benefit from inline snapshots. Convert eligible assertions while preserving behavior coverage and meaningful explicit checks.
+
+## Steps
+
+1. Read the Test Quality and Snapshot command parity sections in `AGENTS.md`, plus the relevant testing guidance in `DEV.md` and `docs/development-testing.md`. Inspect the applicable Vitest config and current tests before choosing files.
+2. Confirm the requested scope. If the user did not name files, identify a small, representative test scope and report it before broadening the audit.
+3. Run the targeted tests before editing. Record existing failures, skips, and required local prerequisites so they are not mistaken for conversion regressions.
+4. Audit assertions by behavior. Prefer inline snapshots for stable structured output, complete relevant collections, and ordered projections. Sort inventory or set-like values by stable identity without mutating source collections. Preserve meaningful order for commands, source lines, ranking, and execution sequences.
+5. Keep direct assertions for scalar values, predicates, absence, input preservation, round trips, rejection effects, and explicit limits when they state the contract more clearly. Do not snapshot implementation details, unstable output without narrow normalization, or values whose meaning would become harder to review.
+6. Convert only eligible assertions. Keep each snapshot focused, use distinct snapshot locations for parameterized cases with different outputs, and retain meaningful test names. Do not remove tests, weaken matchers, hide failures, or add expectations derived from the implementation under test.
+7. For each changed spec, refresh inline snapshots with the scoped command `npm run test:update -- <spec>`. Use suite-specific commands only when the spec belongs to another configured suite; read the current command in `package.json` and `docs/development-testing.md` first. Never run the all-suite reset for a focused conversion.
+8. Inspect every snapshot diff against the source behavior and test setup. Classify each change as intended, stale, regression, or nondeterministic. Fix regressions and nondeterminism at their source; do not accept unexplained output changes.
+9. Rerun every changed spec without update mode. Review the final diff, check that changed test source contains only ASCII characters, and verify that each changed spec remains within the 300-line limit.
+10. Report audited files, converted assertions, assertions intentionally left explicit, exact commands and results, pre-existing failures, and skipped checks with reasons.
+
+## Safety
+
+Never:
+
+- Refresh snapshots to silence a failing test or unexplained output change.
+- Remove meaningful assertions, checks, or test cases to make conversion easier.
+- Normalize meaningful output or ordering merely to make a snapshot stable.
+- Run a repository-wide snapshot reset for a focused audit.
+- Claim a conversion is verified before rerunning tests without update mode.
+
+Stop and ask when the requested scope is unclear and choosing a scope could materially change the files or contract, or when a snapshot mismatch cannot be classified from available evidence.
+
+## Verification
+
+Quote the exact targeted commands and their observed results. Confirm every changed spec passed without update mode, every snapshot diff was reviewed, and no unexplained expectation changes remain. State any pre-existing failures, skips, prerequisites, or unavailable checks explicitly.
