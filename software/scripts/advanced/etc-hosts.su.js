@@ -34,8 +34,9 @@ function _sanitizeWhitelistedHostMappings(content, whitelistedHosts) {
       }
 
       matchingAliases.forEach((host, index) => {
+        const permittedHost = host.toLowerCase().replace(/\.$/, "");
         const preservedComment = index === matchingAliases.length - 1 && inlineComment ? `; ${inlineComment.replace(/^\s+#\s*/, "")}` : "";
-        output.push(`# ${address} ${host} # permitted by ${PERMITTED_HOSTS_SOURCE_PATH}${preservedComment}${lineEnding}`);
+        output.push(`# ${address} ${permittedHost} # permitted by ${PERMITTED_HOSTS_SOURCE_PATH}${preservedComment}${lineEnding}`);
       });
       return output;
     })
@@ -44,14 +45,14 @@ function _sanitizeWhitelistedHostMappings(content, whitelistedHosts) {
 
 /**
  * Fetches blocked hostnames from static and dynamic sources.
- * On non-Windows, also fetches the ad-blocking hosts list.
+ * Fetches the generated ad-blocking hosts list on Unix and WSL.
  * @param {string[]} staticBlockedHosts - Manually curated blocked hosts.
  * @returns {Promise<string[]>} Array of hostnames to block.
  */
 async function _getBlockedHostNames(staticBlockedHosts) {
   const hosts = [...staticBlockedHosts];
 
-  if (!is_os_windows) {
+  if (!is_os_windows || is_os_wsl) {
     const url = `software/metadata/hosts-blocked-ads.config`;
     try {
       const dynamicHosts = convertTextToHosts(await readText`${url}`);
@@ -63,72 +64,77 @@ async function _getBlockedHostNames(staticBlockedHosts) {
     }
   }
 
-  return [...new Set(hosts.map((s) => s.toLowerCase()))];
+  return consolidateHosts(hosts, { addWww: false });
 }
 
-/**
- * Loads blocked and whitelisted host configs, then updates the system etc hosts file
- * with home network mappings and blocked hosts.
- */
+/** Builds one complete hosts-file candidate, then deploys it once. */
 async function doWork() {
   exitIfNotSudo();
 
   const targetPath = getEtcHostsPath();
-
   const shouldRefreshGeneratedHosts = isForceRefreshStale(targetPath);
   const whitelistedHosts = consolidateHosts(await readSet`${PERMITTED_HOSTS_SOURCE_PATH}`);
-  let etcHostTextContent = await readText`${targetPath}`;
+  const originalContent = await readText`${targetPath}`;
+  let candidateContent = originalContent;
+  let blockedHosts = [];
 
-  if (!shouldRefreshGeneratedHosts) {
-    const sanitizedContent = _sanitizeWhitelistedHostMappings(etcHostTextContent, whitelistedHosts);
-    if (sanitizedContent === etcHostTextContent) {
-      log(">> Skipping etc hosts update (not stale; whitelist clean)");
-      return;
-    }
+  if (shouldRefreshGeneratedHosts) {
+    const staticBlockedHosts = consolidateHosts(await readSet`software/metadata/hosts-blocked-manual.config`);
+    blockedHosts = await _getBlockedHostNames(staticBlockedHosts);
+    candidateContent = appendTextBlock(
+      candidateContent,
+      "Sy Blocked Hosts",
+      blockedHosts.map((hostName) => `${ROUTED_BLOCKED_IP} ${hostName}`).join("\n"),
+    );
 
-    log(">> Removing whitelisted mappings from current hosts file", targetPath);
-    await backupText(path.join(BASE_HOMEDIR_LINUX, `.ssh/bak.etc_host`), etcHostTextContent);
-    try {
-      await writeText(targetPath, sanitizedContent.trim());
-      log(">> Done removing whitelisted mappings: ", targetPath);
-    } catch (err) {
-      log(">>", "Error : Permission denied (needs to Run as Admin for Windows WSL)", err);
+    if (!is_work_profile) {
+      candidateContent = appendTextBlock(
+        candidateContent,
+        "Sy Home Hosts",
+        HOME_HOST_NAMES.map(([hostName, hostIp]) => `${hostIp} ${hostName}`).join("\n"),
+      );
     }
+  }
+
+  if (is_work_profile) {
+    candidateContent = candidateContent
+      .replace(/^# BEGIN_CONTENT (Sy Home Hosts)(\r?)$/gm, "# BEGIN $1$2")
+      .replace(/^# END_CONTENT (Sy Home Hosts)(\r?)$/gm, "# END $1$2");
+    candidateContent = removeBlock(candidateContent, "Sy Home Hosts", "#");
+  }
+  const finalContent = _sanitizeWhitelistedHostMappings(candidateContent, whitelistedHosts).trim();
+  if (finalContent === originalContent.trim()) {
+    log(">> Skipping hosts update; final content is unchanged");
     return;
   }
 
-  const staticBlockedHosts = consolidateHosts(await readSet`software/metadata/hosts-blocked-manual.config`);
-  log(">> Updating ETC Host", targetPath);
+  await backupText(path.join(BASE_HOMEDIR_LINUX, ".ssh/bak.etc_host"), originalContent);
 
-  await backupText(path.join(BASE_HOMEDIR_LINUX, `.ssh/bak.etc_host`), etcHostTextContent);
-
-  etcHostTextContent = appendTextBlock(
-    etcHostTextContent,
-    "Sy Home Hosts",
-    HOME_HOST_NAMES.map(([hostName, hostIp]) => `${hostIp} ${hostName}`).join("\n"),
-  );
-
-  const blockedHosts = (await _getBlockedHostNames(staticBlockedHosts)).filter((hostName) => !whitelistedHosts.includes(hostName));
-
-  etcHostTextContent = appendTextBlock(
-    etcHostTextContent,
-    "Sy Blocked Hosts",
-    blockedHosts.map((hostName) => `${ROUTED_BLOCKED_IP} ${hostName}`).join("\n"),
-  );
-  etcHostTextContent = _sanitizeWhitelistedHostMappings(etcHostTextContent, whitelistedHosts);
-
-  try {
-    log(">> Update host mappings");
-    log(">>> Total Home Hosts", HOME_HOST_NAMES.length);
-    log(">>> Total Blocked Hosts", blockedHosts.length);
-
-    await writeText(targetPath, etcHostTextContent.trim());
-    log(">> Done updating etc hosts: ", targetPath);
-
-    if (is_os_windows) {
-      log(">>> Only Windows run command: ipconfig /flushdns");
+  if (is_os_wsl) {
+    const stagedHostsPath = getCustomTweaksPath(WINDOWS_HOSTS_STAGING_FILENAME);
+    try {
+      await mkdir(path.dirname(stagedHostsPath));
+      await writeText(stagedHostsPath, finalContent);
+      log(">> Staged final Windows hosts file", stagedHostsPath);
+    } catch (err) {
+      log(">> Failed to stage final Windows hosts file", stagedHostsPath, err);
     }
-  } catch (err) {
-    log(">>", "Error : Permission denied (needs to Run as Admin for Windows WSL)", err);
+
+    try {
+      await writeText(targetPath, finalContent);
+      log(">> Deployed final hosts file", targetPath);
+    } catch (err) {
+      log(">>", "Error : Permission denied (needs to Run as Admin for Windows WSL)", err);
+    }
+  } else {
+    try {
+      await writeText(targetPath, finalContent);
+      log(">> Deployed final hosts file", targetPath);
+    } catch (err) {
+      log(">>", "Error : Permission denied while deploying the hosts file", err);
+    }
   }
+
+  log(">>> Total Home Hosts", is_work_profile ? 0 : HOME_HOST_NAMES.length);
+  log(">>> Total Blocked Hosts", blockedHosts.length);
 }

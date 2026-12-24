@@ -196,6 +196,10 @@ describe("convertTextToHosts", () => {
     `);
   });
 
+  it("should reject bare IPv4 addresses as hostnames", () => {
+    expect(convertTextToHosts("0.0.0.0 0.0.0.0")).toEqual([]);
+  });
+
   it("should handle bare hostnames without IP", () => {
     expect(convertTextToHosts("example.com")).toMatchInlineSnapshot(`
       [

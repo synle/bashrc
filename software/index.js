@@ -1065,6 +1065,9 @@ const EDITOR_CONFIGS = {
  */
 let HOME_HOST_NAMES = [];
 
+/** Filename for the Windows-side staging copy of a WSL-prepared hosts file. */
+const WINDOWS_HOSTS_STAGING_FILENAME = "hosts";
+
 /**
  * Looks up the IP address for a given hostname from `software/metadata/ip-address.config`.
  * Returns the IP as a string, or `null` if the hostname is not found or the file cannot be read.
@@ -4120,25 +4123,27 @@ function convertRawTextToList(...texts) {
 function convertTextToHosts(...texts) {
   const hosts = convertRawTextToList(...texts)
     .map((s) => s.replace(/^[0-9]+.[0-9]+.[0-9]+.[0-9]+[ ]*/, "").trim())
-    .filter((s) => s.length > 0 && s.match(/^[0-9a-zA-Z-.]+/) && s.match(/^[0-9a-zA-Z-.]+/)[0] === s);
+    .filter(
+      (s) =>
+        s.length > 0 && !/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(s) && s.match(/^[0-9a-zA-Z-.]+/) && s.match(/^[0-9a-zA-Z-.]+/)[0] === s,
+    );
   return [...new Set(hosts)];
 }
 
 /**
- * Deduplicates hosts, lowercases them, and adds www-prefixed variants.
+ * Lowercases and deduplicates hosts, then optionally adds selective www variants.
+ * When enabled, only two-label hostnames receive a www variant.
  * @param {string[]} hosts - Array of hostnames to consolidate.
- * @returns {string[]} Deduplicated array with www variants included.
+ * @param {{addWww?: boolean}} [options] - Whether to synthesize www variants.
+ * @returns {string[]} Deduplicated lowercase hosts with configured www variants.
  */
-function consolidateHosts(hosts) {
-  const expanded = [...hosts];
+function consolidateHosts(hosts, options = {}) {
+  const normalizedHosts = [...new Set(hosts.map((host) => host.toLowerCase()))];
+  if (options.addWww === false) return normalizedHosts;
 
-  for (const host of hosts) {
-    if (!host.includes("www.")) {
-      expanded.push("www." + host);
-    }
-  }
-
-  return [...new Set(expanded.map((s) => s.toLowerCase()))];
+  const canonicalHosts = [...new Set(normalizedHosts.map((host) => host.replace(/^www\./, "")))];
+  const expandedHosts = canonicalHosts.flatMap((host) => (host.split(".").length === 2 ? [host, `www.${host}`] : [host]));
+  return [...new Set(expandedHosts)];
 }
 
 /**

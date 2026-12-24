@@ -1,110 +1,130 @@
-/** Hosts-file whitelist enforcement for Unix/WSL and native Windows setup. */
+/** Hosts-file whitelist enforcement for Unix/WSL host preparation and Windows setup. */
 import { describe, expect, it } from "vitest";
 import fs from "fs";
 import path from "path";
 import vm from "vm";
 import { getIndexFunction } from "./setup.js";
 
-/** Shared host expansion used by production config generation. */
+/** Shared host normalization used by all generated host lists. */
 const consolidateHosts = getIndexFunction("consolidateHosts");
+const convertTextToHosts = getIndexFunction("convertTextToHosts");
+/** Managed block helpers used by the production updater. */
+const appendTextBlock = getIndexFunction("appendTextBlock");
+const removeBlock = getIndexFunction("removeBlock");
 /** Privileged Unix/WSL hosts updater source. */
 const hostsScript = fs.readFileSync("software/scripts/advanced/etc-hosts.su.js", "utf8");
 /** Hosts blocklist generator source. */
 const hostsConfigGenerator = fs.readFileSync("software/metadata/hosts-blocked-ads.config.js", "utf8");
-/** Native Windows setup source. */
+/** Windows setup template, which must not rebuild host mappings. */
 const windowsSetup = fs.readFileSync("software/scripts/windows/_full-setup.ps1.bash", "utf8");
-/** Canonical file named beside every permitted hosts mapping. */
+/** Canonical source named beside permitted mapping comments. */
 const PERMITTED_HOSTS_SOURCE_PATH = "software/metadata/hosts-whitelisted.config";
 
 /**
- * Runs the privileged hosts updater with isolated host-file contents.
- * @param {string} hostContent - Existing hosts-file content.
+ * Runs the hosts updater with isolated host content and captures every write.
+ * @param {string} hostContent - Current hosts-file content.
  * @param {string[]} whitelist - Whitelisted hostnames.
  * @param {string[]} blockedHosts - Configured blocked hostnames.
- * @param {boolean} [stale] - Whether generated mappings need a refresh.
- * @returns {Promise<string>} Written hosts-file content.
+ * @param {{stale?: boolean, isWorkProfile?: boolean, isWsl?: boolean, homeHosts?: Array<[string, string]>, dynamicSource?: string}} [options] - Runtime conditions.
+ * @returns {Promise<{writes: Array<{targetPath: string, content: string}>, logs: Array<unknown[]>}>} Writes and logged errors.
  */
-async function runHostsUpdater(hostContent, whitelist, blockedHosts, stale = true) {
-  let writtenContent = "";
+async function runHostsUpdater(hostContent, whitelist, blockedHosts, options = {}) {
+  const writes = [];
+  const logs = [];
   const context = {
     BASE_HOMEDIR_LINUX: "/mock/home",
-    HOME_HOST_NAMES: [],
-    appendTextBlock: (content, _key, block) => `${content}\n${block}`,
+    HOME_HOST_NAMES: options.homeHosts || [],
+    WINDOWS_HOSTS_STAGING_FILENAME: "hosts",
+    appendTextBlock,
     backupText: async () => {},
     consolidateHosts,
+    convertTextToHosts,
     exitIfNotSudo: () => {},
+    getCustomTweaksPath: (fileName) => `/mock/windows/_extra/${fileName}`,
     getEtcHostsPath: () => "/mock/hosts",
-    isForceRefreshStale: () => stale,
+    isForceRefreshStale: () => options.stale !== false,
     is_os_windows: true,
-    log: () => {},
+    is_os_wsl: options.isWsl === true,
+    is_work_profile: options.isWorkProfile === true,
+    log: (...values) => logs.push(values),
+    mkdir: async () => {},
     path,
     readSet: async (strings, ...values) => {
       const target = strings.join("") + values.join("");
       return target.includes("whitelisted") ? whitelist : blockedHosts;
     },
-    readText: async () => hostContent,
-    writeText: async (_targetPath, content) => {
-      writtenContent = content;
+    readText: async (strings, ...values) => {
+      const target = strings.join("") + values.join("");
+      return target.includes("hosts-blocked-ads.config") ? options.dynamicSource || "" : hostContent;
+    },
+    removeBlock,
+    writeText: async (targetPath, content) => {
+      if (targetPath === options.failWritePath) throw new Error("simulated write failure");
+      writes.push({ targetPath, content });
     },
   };
 
   vm.runInNewContext(hostsScript, context);
   await context.doWork();
-  return writtenContent;
+  return { writes, logs };
 }
 
 /**
- * Runs the blocklist generator with deterministic whitelist and source fixtures.
- * @returns {Promise<{ generatedFiles: Map<string, string>, directWrites: Set<string> }>} Generated configs and safety writes.
+ * Runs the metadata generator with fixed feed and whitelist data.
+ * @returns {Promise<Map<string, string>>} Generated file contents by path.
  */
 async function runHostsConfigGenerator() {
   const generatedFiles = new Map();
-  const directWrites = new Set();
   const context = {
     BLOCKED_HOST_SOURCE_URLS: ["https://source.example/hosts"],
     LINE_BREAK_HASH: "---",
     consolidateHosts,
-    convertTextToHosts: () => ["api.engager.ecbsn.com", "downloaded.example"],
+    convertTextToHosts: () => [
+      "API.engager.ecbsn.com",
+      "www.map.google.com",
+      "www.downloaded.example",
+      "downloaded.example",
+      "blocked.example",
+    ],
+    getAutoGeneratedText: () => "AUTO-GENERATED - DO NOT EDIT [2025-01-02]",
     getRootDomainFrom: (host) => host.split(".").slice(-2).join("."),
     log: () => {},
     readSet: async (strings, ...values) => {
       const target = strings.join("") + values.join("");
       if (target.includes("whitelisted")) return ["api.engager.ecbsn.com"];
-      if (target.includes("hosts-blocked-ads.config")) {
-        return ["api.engager.ecbsn.com", "blocked.example", "downloaded.example"];
-      }
       return ["api.engager.ecbsn.com", "blocked.example"];
     },
     readText: async () => "mock source content",
     set: (strings) => strings[0].trim().split(/\s+/),
-    writeText: async (target, content) => {
-      generatedFiles.set(target, content);
-      directWrites.add(target);
-    },
-    writeTextIfSignificantChange: (target, content) => generatedFiles.set(target, content),
+    writeText: async (target, content) => generatedFiles.set(target, content),
   };
 
   vm.runInNewContext(hostsConfigGenerator, context);
   await context.doWork();
-  return { generatedFiles, directWrites };
+  return generatedFiles;
 }
 
 describe("hosts-file whitelist enforcement", () => {
-  it("filters whitelisted hosts from generated manual and downloaded blocklists", async () => {
-    const { generatedFiles, directWrites } = await runHostsConfigGenerator();
+  it("keeps whitelist matches and feed-provided www hosts without adding dynamic variants", async () => {
+    const generatedFiles = await runHostsConfigGenerator();
     const manualConfig = generatedFiles.get("./software/metadata/hosts-blocked-manual.consolidated.config");
     const downloadedConfig = generatedFiles.get("./software/metadata/hosts-blocked-ads.config");
 
-    expect(manualConfig).toContain("blocked.example");
-    expect(manualConfig).not.toContain("api.engager.ecbsn.com");
-    expect(downloadedConfig).toContain("downloaded.example");
-    expect(downloadedConfig).toContain("blocked.example");
-    expect(downloadedConfig).not.toContain("api.engager.ecbsn.com");
-    expect(directWrites).toContain("./software/metadata/hosts-blocked-ads.config");
+    expect(manualConfig).toContain("api.engager.ecbsn.com");
+    expect(downloadedConfig).toContain("# AUTO-GENERATED - DO NOT EDIT [2025-01-02]");
+    expect(downloadedConfig.split("\n").slice(1)).toMatchInlineSnapshot(`
+      [
+        "blocked.example",
+        "downloaded.example",
+        "www.downloaded.example",
+        "api.engager.ecbsn.com",
+        "www.map.google.com",
+      ]
+    `);
   });
 
-  it("comments whitelisted aliases while preserving unrelated mappings", async () => {
-    const result = await runHostsUpdater(
+  it("comments whitelist matches only after blocked entries join the final candidate", async () => {
+    const { writes } = await runHostsUpdater(
       [
         "# 0.0.0.0 api.engager.ecbsn.com",
         "0.0.0.0 API.ENGAGER.ECBSN.COM",
@@ -114,8 +134,11 @@ describe("hosts-file whitelist enforcement", () => {
       ["api.engager.ecbsn.com"],
       ["api.engager.ecbsn.com", "blocked.example"],
     );
+    const result = writes[0].content;
 
-    expect(result).toContain(`# 0.0.0.0 API.ENGAGER.ECBSN.COM # permitted by ${PERMITTED_HOSTS_SOURCE_PATH}`);
+    expect(writes.map(({ targetPath }) => targetPath)).toEqual(["/mock/hosts"]);
+    expect(result).toContain(`# 0.0.0.0 api.engager.ecbsn.com # permitted by ${PERMITTED_HOSTS_SOURCE_PATH}`);
+    expect(result).not.toContain("# 0.0.0.0 API.ENGAGER.ECBSN.COM");
     expect(result).toContain(
       `192.0.2.7 keep.example # local note\n# 192.0.2.7 api.engager.ecbsn.com # permitted by ${PERMITTED_HOSTS_SOURCE_PATH}; local note`,
     );
@@ -124,18 +147,74 @@ describe("hosts-file whitelist enforcement", () => {
     expect(result).not.toMatch(/^(?!\s*#)\s*\S+\s+api\.engager\.ecbsn\.com(?:\s|$)/im);
   });
 
-  it("sanitizes existing hosts mappings even when generated entries are not stale", async () => {
-    const result = await runHostsUpdater("0.0.0.0 api.engager.ecbsn.com", ["api.engager.ecbsn.com"], [], false);
-    expect(result).toBe(`# 0.0.0.0 api.engager.ecbsn.com # permitted by ${PERMITTED_HOSTS_SOURCE_PATH}`);
+  it("sanitizes existing whitelist mappings when blocklist refresh is not due", async () => {
+    const { writes } = await runHostsUpdater("0.0.0.0 API.ENGAGER.ECBSN.COM", ["api.engager.ecbsn.com"], [], {
+      stale: false,
+    });
+
+    expect(writes.map(({ targetPath }) => targetPath)).toEqual(["/mock/hosts"]);
+    expect(writes[0].content).toBe(`# 0.0.0.0 api.engager.ecbsn.com # permitted by ${PERMITTED_HOSTS_SOURCE_PATH}`);
   });
 
-  it("loads the native Windows whitelist and skips hosts changes without it", () => {
-    expect(windowsSetup).toContain("software/metadata/hosts-whitelisted.consolidated.config?raw=1");
-    expect(windowsSetup).toContain(`$permittedHostsSourcePath = "${PERMITTED_HOSTS_SOURCE_PATH}"`);
-    expect(windowsSetup).toContain("if ($rawWhitelist -and $rawWhitelist -match");
-    expect(windowsSetup).toContain('$cleanedContent += "# $ip $hostName # permitted by $permittedHostsSourcePath$preservedComment"');
-    expect(windowsSetup).toContain("$commentedWhitelistMappings++");
-    expect(windowsSetup).toContain("Where-Object { $whitelistedHosts -notcontains $_ }");
-    expect(windowsSetup).toContain("Skipped: Failed to fetch hosts whitelist; hosts file will not change.");
+  it("keeps home-host mappings for personal profiles", async () => {
+    const { writes } = await runHostsUpdater("127.0.0.1 localhost", [], [], {
+      homeHosts: [["personal-host", "192.0.2.50"]],
+    });
+
+    expect(writes[0].content).toContain("# BEGIN Sy Home Hosts\n192.0.2.50 personal-host\n# END Sy Home Hosts");
+  });
+
+  it("removes the home-host block for work profiles", async () => {
+    const oldHomeBlock = ["# BEGIN_CONTENT Sy Home Hosts", "192.0.2.50 personal-host", "# END_CONTENT Sy Home Hosts"].join("\n");
+    const { writes } = await runHostsUpdater(oldHomeBlock, [], ["blocked.example"], {
+      isWorkProfile: true,
+      homeHosts: [["personal-host", "192.0.2.50"]],
+    });
+
+    expect(writes[0].content).not.toContain("Sy Home Hosts");
+    expect(writes[0].content).not.toContain("personal-host");
+  });
+
+  it("includes generated ad hosts in the WSL candidate", async () => {
+    const { writes } = await runHostsUpdater("127.0.0.1 localhost", [], [], {
+      isWsl: true,
+      dynamicSource: "0.0.0.0 Dynamic.example",
+    });
+
+    expect(writes[1].content).toContain("0.0.0.0 dynamic.example");
+    expect(writes[1].content).not.toContain("0.0.0.0 www.dynamic.example");
+  });
+
+  it("writes the same WSL candidate to the Windows staging file and hosts path", async () => {
+    const { writes } = await runHostsUpdater("127.0.0.1 localhost", [], [], { isWsl: true });
+
+    expect(writes.map(({ targetPath }) => targetPath)).toEqual(["/mock/windows/_extra/hosts", "/mock/hosts"]);
+    expect(writes[0].content).toBe(writes[1].content);
+  });
+
+  it("still deploys the Windows hosts file when staging fails", async () => {
+    const { writes, logs } = await runHostsUpdater("127.0.0.1 localhost", [], [], {
+      isWsl: true,
+      failWritePath: "/mock/windows/_extra/hosts",
+    });
+
+    expect(writes.map(({ targetPath }) => targetPath)).toEqual(["/mock/hosts"]);
+    expect(logs.some((values) => values[0] === ">> Failed to stage final Windows hosts file")).toBe(true);
+  });
+
+  it("logs the Windows admin error when final hosts deployment fails", async () => {
+    const { writes, logs } = await runHostsUpdater("127.0.0.1 localhost", [], [], {
+      isWsl: true,
+      failWritePath: "/mock/hosts",
+    });
+
+    expect(writes.map(({ targetPath }) => targetPath)).toEqual(["/mock/windows/_extra/hosts"]);
+    expect(logs.some((values) => values[1] === "Error : Permission denied (needs to Run as Admin for Windows WSL)")).toBe(true);
+  });
+
+  it("leaves Windows hosts deployment to the WSL-prepared content", () => {
+    expect(windowsSetup).toContain("Hosts file is managed by the WSL host updater.");
+    expect(windowsSetup).not.toContain("hosts-whitelisted.consolidated.config?raw=1");
+    expect(windowsSetup).not.toContain("$uniqueNewEntries");
   });
 });

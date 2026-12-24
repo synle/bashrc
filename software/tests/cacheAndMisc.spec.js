@@ -74,17 +74,29 @@ describe("getCachedValue", () => {
 });
 
 describe("consolidateHosts", () => {
-  it("should add www-prefixed variants", () => {
-    const result = consolidateHosts(["example.com"]);
-    expect(result).toContain("example.com");
-    expect(result).toContain("www.example.com");
+  it("adds www only to one-dot hostnames", () => {
+    const result = consolidateHosts(["example.com", "map.google.com", "shop.example.co.uk"]);
+
+    expect(result).toMatchInlineSnapshot(`
+      [
+        "example.com",
+        "www.example.com",
+        "map.google.com",
+        "shop.example.co.uk",
+      ]
+    `);
   });
 
-  it("should not add www prefix if already present", () => {
-    const result = consolidateHosts(["www.example.com"]);
-    expect(result).toContain("www.example.com");
-    // should not have www.www.example.com
-    expect(result).not.toContain("www.www.example.com");
+  it("does not synthesize www variants when disabled and keeps upstream entries", () => {
+    const result = consolidateHosts(["example.com", "www.map.google.com", "www.example.com"], { addWww: false });
+
+    expect(result).toMatchInlineSnapshot(`
+      [
+        "example.com",
+        "www.map.google.com",
+        "www.example.com",
+      ]
+    `);
   });
 
   it("should lowercase all hosts", () => {
