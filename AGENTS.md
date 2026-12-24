@@ -64,7 +64,7 @@ OS flags set by `run.sh` (detection order matters, §8): `is_os_mac`, `is_os_chr
   `.build/profile_bashrc_*.sh` is gitignored (per-OS CI profile, mirrored to the
   `binary-cache` release). Never commit `dist/`, `coverage/`, or `software/types/`.
 - **Owner/CI-managed `software/metadata/` files** — `autocomplete-complete-spec/*`
-  (e.g. `git`, `docker`), `hosts-*.consolidated.config`, `hosts-blocked-ads.config`.
+  (e.g. `git`, `docker`), `hosts-*.config.generated`.
 - **`assets/`** — owner-managed. Release backups for `display-dj`, `sqlui-native`,
   `url-porter`, `skiff-files`, `proxie` live in the `binary-cache` rolling release
   (refreshed by `software/tools/ci-download-release-binaries.sh`). `assets/binaries/` is gitignored.
@@ -763,7 +763,7 @@ include repo-local skills.
 | `/bashrc-remove-os`                     | Dropping OS support                                                                           |
 | `/bashrc-run`                           | Resolving a script name to its `./run --files=…` command and running it                       |
 | `/bashrc-test-snapshot-refresh`         | Manually triggering and verifying the test-snapshot refresh workflow                          |
-| `/bashrc-test-inline-snapshot-convert`  | Auditing and converting existing tests to focused inline snapshots                           |
+| `/bashrc-test-inline-snapshot-convert`  | Auditing and converting existing tests to focused inline snapshots                            |
 | `/bashrc-check`                         | Verifying session changes survived a merge/rebase/hook                                        |
 | `/bashrc-plan-and-commit`               | Multi-file change worth recording — writes `~/_extra/ai_llm/plans/bashrc-<feature>.{md,diff}` |
 | `/bashrc-refresh-llm-guidance`          | Distilling upstream agent guidance into this repo's context and local skills                  |

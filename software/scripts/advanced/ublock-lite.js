@@ -1,6 +1,6 @@
 /** Generate uBlock Lite's no-filtering list from the shared host whitelist. */
 /** Canonical source for hosts that must bypass uBlock Lite filtering. */
-const UBLOCK_LITE_HOST_SOURCE_PATH = "software/metadata/hosts-whitelisted.config";
+const UBLOCK_LITE_HOST_SOURCE_PATH = "software/metadata/hosts-permitted.config";
 
 /**
  * Renders whitelist entries in the uBlock Lite configuration format.

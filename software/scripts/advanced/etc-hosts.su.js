@@ -1,6 +1,6 @@
 const ROUTED_BLOCKED_IP = "0.0.0.0";
 /** Canonical configuration source named beside permitted host mappings. */
-const PERMITTED_HOSTS_SOURCE_PATH = "software/metadata/hosts-whitelisted.config";
+const PERMITTED_HOSTS_SOURCE_PATH = "software/metadata/hosts-permitted.config";
 
 /**
  * Comments active hosts-file mappings for whitelisted names without changing unrelated aliases.
@@ -36,7 +36,7 @@ function _sanitizeWhitelistedHostMappings(content, whitelistedHosts) {
       matchingAliases.forEach((host, index) => {
         const permittedHost = host.toLowerCase().replace(/\.$/, "");
         const preservedComment = index === matchingAliases.length - 1 && inlineComment ? `; ${inlineComment.replace(/^\s+#\s*/, "")}` : "";
-        output.push(`# ${address} ${permittedHost} # permitted by ${PERMITTED_HOSTS_SOURCE_PATH}${preservedComment}${lineEnding}`);
+        output.push(`# ${address} ${permittedHost} # Permitted by ${PERMITTED_HOSTS_SOURCE_PATH}${preservedComment}${lineEnding}`);
       });
       return output;
     })
@@ -53,7 +53,7 @@ async function _getBlockedHostNames(staticBlockedHosts) {
   const hosts = [...staticBlockedHosts];
 
   if (!is_os_windows || is_os_wsl) {
-    const url = `software/metadata/hosts-blocked-ads.config`;
+    const url = `software/metadata/hosts-blocked-ads.config.generated`;
     try {
       const dynamicHosts = convertTextToHosts(await readText`${url}`);
       log(">>> URL fetch for host success", url);

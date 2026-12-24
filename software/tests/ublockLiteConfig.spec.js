@@ -46,7 +46,7 @@ describe("uBlock Lite config generation", () => {
     expect(result.content).toBe(
       "no filtering:\n  - a.example\n  - b.example\n  - www.a.example\n  - www.b.example\nbasic:\noptimal:\n  - all-urls\ncomplete:\n",
     );
-    expect(result.sourcePath).toBe("software/metadata/hosts-whitelisted.config");
+    expect(result.sourcePath).toBe("software/metadata/hosts-permitted.config");
     expect(result.targetPath).toBe("/mock/home/_extra/ublock-lite.txt");
   });
 });
