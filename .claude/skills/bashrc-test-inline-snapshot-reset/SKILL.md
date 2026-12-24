@@ -1,1 +1,0 @@
-../../../.agents/skills/bashrc-test-inline-snapshot-reset/SKILL.md

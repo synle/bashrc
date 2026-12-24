@@ -1,0 +1,1 @@
+../../../.agents/skills/bashrc-test-inline-snapshot-convert/SKILL.md

@@ -111,11 +111,22 @@ describe("selector confirmation", () => {
     setSandboxGlobal("TEST_SCRIPT_FILES", "a*,a.js,software/scripts/a.js,b.js");
     await runSelected();
     expect(shell).not.toHaveBeenCalled();
-    expect(runner).toHaveBeenCalledWith(
-      ["software/scripts/a.js", "software/scripts/b.js", "~refresh-source.standalone.js"],
-      ["software/scripts/a.js", "software/scripts/b.js"],
-      "Test Files",
-    );
+    expect(runner.mock.calls).toMatchInlineSnapshot(`
+      [
+        [
+          [
+            "software/scripts/a.js",
+            "software/scripts/b.js",
+            "~refresh-source.standalone.js",
+          ],
+          [
+            "software/scripts/a.js",
+            "software/scripts/b.js",
+          ],
+          "Test Files",
+        ],
+      ]
+    `);
   });
 
   it("does not dispatch any scripts when a later confirmation is declined", async () => {
@@ -149,11 +160,22 @@ describe("selector confirmation", () => {
     setSandboxGlobal("TEST_SCRIPT_FILES", "*.js");
     await runSelected();
     expect(shell).toHaveBeenCalledTimes(1);
-    expect(runner).toHaveBeenCalledWith(
-      ["software/scripts/a.js", "software/scripts/b.js", "~refresh-source.standalone.js"],
-      ["software/scripts/a.js", "software/scripts/b.js"],
-      "Test Files",
-    );
+    expect(runner.mock.calls).toMatchInlineSnapshot(`
+      [
+        [
+          [
+            "software/scripts/a.js",
+            "software/scripts/b.js",
+            "~refresh-source.standalone.js",
+          ],
+          [
+            "software/scripts/a.js",
+            "software/scripts/b.js",
+          ],
+          "Test Files",
+        ],
+      ]
+    `);
   });
 
   it("dispatches every match without terminal confirmation when explicitly opted in", async () => {
@@ -170,11 +192,22 @@ describe("selector confirmation", () => {
         ],
       ]
     `);
-    expect(runner).toHaveBeenCalledWith(
-      ["software/scripts/a.js", "software/scripts/b.js", "~refresh-source.standalone.js"],
-      ["software/scripts/a.js", "software/scripts/b.js"],
-      "Test Files",
-    );
+    expect(runner.mock.calls).toMatchInlineSnapshot(`
+      [
+        [
+          [
+            "software/scripts/a.js",
+            "software/scripts/b.js",
+            "~refresh-source.standalone.js",
+          ],
+          [
+            "software/scripts/a.js",
+            "software/scripts/b.js",
+          ],
+          "Test Files",
+        ],
+      ]
+    `);
   });
 
   it.each([false, true])("rejects unmatched selections before prompting or dispatching; skipPrompt=%s", async (skipPrompt) => {

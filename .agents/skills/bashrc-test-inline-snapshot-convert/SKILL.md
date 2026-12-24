@@ -1,5 +1,5 @@
 ---
-name: bashrc-test-inline-snapshot-reset
+name: bashrc-test-inline-snapshot-convert
 description: Audit existing tests for useful inline-snapshot conversions, then convert selected assertions without weakening coverage. Use when reviewing or modernizing test snapshots.
 ---
 
