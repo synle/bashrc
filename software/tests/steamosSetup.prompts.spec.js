@@ -104,7 +104,7 @@ function runChoices(sudoStatus, dependencyStatus = 0, packageCommand = "pacman",
 function _prompt() {
   printf 'choice:%s\\n' "$1"
   case "$1" in
-    'Run system upgrade (sudo pacman -Syu / paru -Syu)?')
+    'Run system upgrade (sudo pacman -Syu / paru -Sua)?')
       printf 'system default:%s\\n' "\${2:-N}"
       [ "\${2:-N}" = Y ]
       ;;
@@ -229,7 +229,7 @@ describe("SteamOS startup prompts (subprocess)", () => {
       "install:sudo pacman -S --needed --noconfirm vim tmux fuse2 python-yaml python-pip p7zip syncthing",
       "choice:Clear all user-defined non-Steam shortcuts from the active Steam account?",
       "choice:Install Decky Loader, plugins, and CSS Loader themes?",
-      "choice:Run system upgrade (sudo pacman -Syu / paru -Syu)?",
+      "choice:Run system upgrade (sudo pacman -Syu / paru -Sua)?",
       "system default:Y",
       "choice:Run Flatpak update (flatpak update)?",
       "Flatpak default:Y",

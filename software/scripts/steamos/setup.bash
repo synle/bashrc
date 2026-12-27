@@ -205,7 +205,7 @@ else
   DO_DECKY_SETUP=0
 fi
 
-if _prompt "Run system upgrade (sudo pacman -Syu / paru -Syu)?" Y; then # --- prompt - Optional system upgrades ---
+if _prompt "Run system upgrade (sudo pacman -Syu / paru -Sua)?" Y; then # --- prompt - Optional system upgrades ---
   DO_SYSTEM_UPGRADE=1
 else
   DO_SYSTEM_UPGRADE=0
@@ -1507,9 +1507,9 @@ fi
 if type -P paru > /dev/null && grep -q '^ID=cachyos' /etc/os-release 2> /dev/null; then
   if [ "$DO_SYSTEM_UPGRADE" -eq 1 ]; then
     printf '%s\n' ">>> CachyOS with paru detected - updating AUR packages"
-    _run_long_install "AUR upgrade" paru -Syu --noconfirm
+    _run_long_install "AUR upgrade" paru -Sua --noconfirm
   else
-    printf '%s\n' ">>> Skipped AUR upgrade: paru -Syu --noconfirm"
+    printf '%s\n' ">>> Skipped AUR upgrade: paru -Sua --noconfirm"
   fi
 fi
 
