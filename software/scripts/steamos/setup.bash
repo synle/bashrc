@@ -118,8 +118,8 @@ if ! type -P pacman > /dev/null; then
   printf '%s\n' ">>> SteamOS setup stopped: pacman is required to install system tools." >&2
   exit 1
 fi
-printf '%s\n' ">>> Installing required tools: vim, tmux, fuse2, python-yaml, python-pip, p7zip and syncthing"
-if ! _run_long_install "Required system tools" sudo pacman -S --needed --noconfirm vim tmux fuse2 python-yaml python-pip p7zip syncthing; then
+printf '%s\n' ">>> Installing required tools: vim, tmux, fuse2, p7zip and syncthing"
+if ! _run_long_install "Required system tools" sudo pacman -S --needed --noconfirm vim tmux fuse2 p7zip syncthing; then
   printf '%s\n' ">>> SteamOS setup stopped: required tool installation failed; review package log." >&2
   exit 1
 fi
@@ -288,8 +288,8 @@ function _create_desktop_shortcut() {
 function _should_add_shortcut_emudeck() {
   local desktop_folder="${DESKTOP_FOLDER:-$HOME/Desktop}"
   local applications_folder="${APPS_FOLDER:-$HOME/Applications}"
-  _should_add_desktop_shortcut "$desktop_folder/EmuDeck.desktop" &&
-    [ -f "$applications_folder/EmuDeck.AppImage" ]
+  _should_add_desktop_shortcut "$desktop_folder/EmuDeck.desktop" \
+    && [ -f "$applications_folder/EmuDeck.AppImage" ]
 }
 
 # No arguments. Returns success when the Decky shortcut is absent.
@@ -428,6 +428,7 @@ curl -fsSL "https://raw.githubusercontent.com/synle/bashrc/HEAD/assets/steamos/s
 # --- BEGIN - Decky Loader + plugins + CSS Loader themes ---
 # --- BEGIN - Temporary Decky debug logging ---
 STEAMOS_DECKY_DEBUG_FOLDER="$HOME/Desktop/debug"
+STEAMOS_DECKY_DEBUG_PREFIX='[debug-decky] TODO: REMOVE ME - I am debug log, should be removed when done debugging'
 STEAMOS_DECKY_DEBUG_LOG=""
 STEAMOS_DECKY_RUN_LOG=""
 
@@ -435,9 +436,9 @@ STEAMOS_DECKY_RUN_LOG=""
 # Args: diagnostic message. Returns success so logging failures do not mask installer status.
 function _decky_debug() {
   local message="$*"
-  printf '[debug-decky] %s\n' "$message"
-  if [ -n "${STEAMOS_DECKY_DEBUG_LOG:-}" ] && ! printf '[debug-decky] %s\n' "$message" >> "$STEAMOS_DECKY_DEBUG_LOG"; then
-    printf '[debug-decky] Could not append to %s.\n' "$STEAMOS_DECKY_DEBUG_LOG" >&2
+  printf '%s: %s\n' "$STEAMOS_DECKY_DEBUG_PREFIX" "$message"
+  if [ -n "${STEAMOS_DECKY_DEBUG_LOG:-}" ] && ! printf '%s: %s\n' "$STEAMOS_DECKY_DEBUG_PREFIX" "$message" >> "$STEAMOS_DECKY_DEBUG_LOG"; then
+    printf '%s: Could not append to %s.\n' "$STEAMOS_DECKY_DEBUG_PREFIX" "$STEAMOS_DECKY_DEBUG_LOG" >&2
   fi
   return 0
 }
@@ -470,7 +471,11 @@ function _run_decky_installer_with_log() {
   local installer="$1" status=0 had_errexit=0
   local -a pipeline_status=()
   _decky_debug "Launching selected script with installer=$installer selector=software/scripts/decky-and-css-loader.standalone.js"
-  case "$-" in *e*) had_errexit=1; set +e ;; esac
+  case "$-" in *e*)
+    had_errexit=1
+    set +e
+    ;;
+  esac
   "$installer" --skip-prompt --files=software/scripts/decky-and-css-loader.standalone.js < /dev/null 2>&1 | command tee "$STEAMOS_DECKY_RUN_LOG"
   pipeline_status=("${PIPESTATUS[@]}")
   [ "$had_errexit" -eq 0 ] || set -e
@@ -510,14 +515,14 @@ function _decky_final_diagnostics() {
   done
 
   if [ -r "$HOME/homebrew/services/.loader.version" ]; then
-    if declare -F print_action_summary >/dev/null; then
+    if declare -F print_action_summary > /dev/null; then
       print_action_summary "$HOME/homebrew/services/.loader.version" cat
     fi
     loader_version=$(command cat "$HOME/homebrew/services/.loader.version" 2>&1)
     _decky_debug "Loader version stamp: $loader_version"
   fi
 
-  if type -P systemctl >/dev/null 2>&1; then
+  if type -P systemctl > /dev/null 2>&1; then
     if service_state=$(systemctl show --no-pager --property=ActiveState --property=SubState --property=MainPID plugin_loader.service 2>&1); then
       while IFS= read -r line; do _decky_debug "Loader service: $line"; done <<< "$service_state"
     else
@@ -527,7 +532,7 @@ function _decky_final_diagnostics() {
     _decky_debug "systemctl is unavailable; Loader service state was not queried."
   fi
 
-  if type -P journalctl >/dev/null 2>&1; then
+  if type -P journalctl > /dev/null 2>&1; then
     if journal_output=$(journalctl -u plugin_loader.service --no-pager -n 100 2>&1); then
       journal_status=0
     else
@@ -555,21 +560,63 @@ function _decky_final_diagnostics() {
   _decky_debug "Full Decky log dump begins before the final prompt."
 
   if [ -f "$STEAMOS_DECKY_DEBUG_LOG" ]; then
-    if declare -F print_action_summary >/dev/null; then print_action_summary "$STEAMOS_DECKY_DEBUG_LOG" cat; fi
+    if declare -F print_action_summary > /dev/null; then print_action_summary "$STEAMOS_DECKY_DEBUG_LOG" cat; fi
     command cat "$STEAMOS_DECKY_DEBUG_LOG"
   fi
   if [ -f "$STEAMOS_DECKY_RUN_LOG" ] && [ "$STEAMOS_DECKY_RUN_LOG" != /dev/null ]; then
     _decky_debug "Dumping nested installer output: $STEAMOS_DECKY_RUN_LOG"
-    if declare -F print_action_summary >/dev/null; then print_action_summary "$STEAMOS_DECKY_RUN_LOG" cat; fi
+    if declare -F print_action_summary > /dev/null; then print_action_summary "$STEAMOS_DECKY_RUN_LOG" cat; fi
     command cat "$STEAMOS_DECKY_RUN_LOG"
   fi
   for file in "$HOME"/Desktop/decky-install-*/install.log; do
     [ -f "$file" ] || continue
     _decky_debug "Dumping Decky runtime log: $file"
-    if declare -F print_action_summary >/dev/null; then print_action_summary "$file" cat; fi
+    if declare -F print_action_summary > /dev/null; then print_action_summary "$file" cat; fi
     command cat "$file"
   done
   _decky_debug "Full Decky log dump finished."
+}
+
+# Run a DeckyPlumber dependency command without allowing its failure to stop setup.
+# Args: diagnostic label and command with arguments. Returns the command status for caller-side logging.
+function _run_decky_optional_dependency() {
+  local label="$1" status had_errexit=0
+  local -a pipeline_status=()
+  shift
+  _decky_debug "Optional dependency starts: $label; command=$*"
+  case "$-" in *e*)
+    had_errexit=1
+    set +e
+    ;;
+  esac
+  "$@" < /dev/null 2>&1 | command tee -a "$STEAMOS_DECKY_RUN_LOG"
+  pipeline_status=("${PIPESTATUS[@]}")
+  [ "$had_errexit" -eq 0 ] || set -e
+  status="${pipeline_status[0]:-1}"
+  _decky_debug "Optional dependency ends: $label; command_exit=$status; tee_exit=${pipeline_status[1]:-unknown}"
+  return "$status"
+}
+
+# Attempt DeckyPlumber's optional Python dependencies only after every selected Decky package is installed.
+# No arguments. Returns success after logging failed dependency attempts; other plugins remain installed.
+function _install_optional_decky_plumber_dependencies() {
+  local plugin_folder="$HOME/homebrew/plugins/DeckyPlumber"
+  _decky_debug "Optional DeckyPlumber dependencies begin after the Decky package batch."
+  if [ ! -d "$plugin_folder" ]; then
+    _decky_debug "DeckyPlumber folder is absent; skipping python-pip, python-yaml, and plugin-local pyyaml."
+    return 0
+  fi
+  if ! _run_decky_optional_dependency "python-pip system package" sudo pacman -S --needed --noconfirm python-pip; then
+    _decky_debug "python-pip installation failed; continuing to other optional dependency attempts."
+  fi
+  if ! _run_decky_optional_dependency "python-yaml system package" sudo pacman -S --needed --noconfirm python-yaml; then
+    _decky_debug "python-yaml installation failed; continuing to the plugin-local attempt."
+  fi
+  if ! _run_decky_optional_dependency "DeckyPlumber plugin-local pyyaml" sudo python3 -m pip install --target "$plugin_folder" pyyaml; then
+    _decky_debug "Plugin-local pyyaml installation failed; continuing with the remaining SteamOS setup."
+  fi
+  _decky_debug "Optional DeckyPlumber dependency attempts finished; Decky package state remains unchanged."
+  return 0
 }
 # --- END - Temporary Decky debug logging ---
 
@@ -815,6 +862,9 @@ if [ "$DO_DECKY_SETUP" -eq 1 ]; then
   fi
 else
   printf '%s\n' ">>> Skipping Decky Loader setup."
+fi
+if [ "$DO_DECKY_SETUP" -eq 1 ]; then
+  _install_optional_decky_plumber_dependencies
 fi
 
 # Check local Steam shortcuts by exact executable or title without modifying them.
@@ -1647,12 +1697,6 @@ printf '%s\n' ">>> Syncthing: enabling lingering for $USER (service runs without
 sudo loginctl enable-linger --show-format '{{.Lingering}}' "$USER" 2> /dev/null || true
 # --- END - Syncthing ---
 
-# --- BEGIN - Decky Plumber pyyaml ---
-if [ -d "$HOME/homebrew/plugins/decky-plumber" ]; then
-  printf '%s\n' ">>> Installing pyyaml for Decky Plumber plugin."
-  sudo python3 -m pip install --target "$HOME/homebrew/plugins/decky-plumber" pyyaml &> /dev/null &
-fi
-# --- END - Decky Plumber pyyaml ---
 # --- BEGIN - Remove Kate ---
 if type -P pacman > /dev/null && pacman -Q kate > /dev/null 2>&1; then
   if ! _run_long_install "Kate removal" sudo pacman -R --noconfirm kate; then

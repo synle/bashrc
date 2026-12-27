@@ -48,14 +48,16 @@ Run it from the checkout root in Desktop Mode/Konsole as the normal desktop user
 /bin/bash software/scripts/steamos/setup.bash
 ```
 
-After account validation and diagnostic logging, setup authenticates sudo and always installs required system tools before optional prompts, downloads, or application work.
+After account validation and diagnostic logging, setup authenticates sudo and installs required system tools before optional prompts, downloads, or application work.
 
 ```bash
-sudo pacman -S --needed --noconfirm vim tmux fuse2 python-yaml python-pip p7zip syncthing
+sudo pacman -S --needed --noconfirm vim tmux fuse2 p7zip syncthing
 ```
 
 There is no yes/no prompt or package confirmation for required tools; existing sudo authentication may still request a password.
 Missing pacman, failed authentication, or required installation failure stops setup before later work.
+When DeckyPlumber is installed, setup attempts its `python-pip`, `python-yaml`, and plugin-local `pyyaml` dependencies after the selected Decky package batch.
+Dependency failures are logged but do not stop setup or the other selected plugins.
 Setup then checks existing `~/.bashrc` and `~/.bash_profile` files independently.
 For each file without an active direct `alias update=` definition, it saves original/latest backups and appends:
 
@@ -104,7 +106,7 @@ Other supported systems retain `DNS_GROUP_DEFAULT`, with Quad9 primary and Cloud
 DoH hostnames are informational comments, not encrypted-DNS configuration.
 DNS setup remains one-time: absent configuration files and configurations carrying the existing Sy marker are left unchanged.
 Unmarked existing configurations receive backups before replacement and a resolver-service restart; restart failures propagate.
-Python YAML satisfies DeckyPlumber's Python dependency; its separate running InputPlumber prerequisite remains the user's responsibility.
+DeckyPlumber still requires a running InputPlumber service; setup does not install or configure it.
 Kate removal uses `sudo pacman -R --noconfirm kate` only when installed.
 KDE favorites include Brave, Zed, Ghostty, EmuDeck, and ES-DE AppImage; taskbar pins include Brave, Zed, and Ghostty.
 The Konsole selection remains commented out; setup does not add it to favorites or taskbar pins and does not remove existing entries.

@@ -63,7 +63,9 @@ After installation, open Decky-Framegen and choose **Setup OptiScaler Mod**, the
 The installer does not enable frame generation or patch games automatically.
 
 DeckyPlumber requires a running InputPlumber service and Python YAML, as documented by its [upstream prerequisites](https://github.com/aarron-lee/DeckyPlumber).
-Manual SteamOS setup installs `python-yaml` alongside its other pacman prerequisites.
+When the DeckyPlumber folder exists, SteamOS setup attempts optional `python-pip`, `python-yaml`, and plugin-local `pyyaml` installation after the selected Decky package batch.
+Dependency failures are logged but do not abort the remaining setup or other plugin installations.
+Setup targets the archive's case-sensitive `DeckyPlumber` folder.
 The package installer does not install, enable, or configure InputPlumber.
 Its repository ZIP preserves the compiled stable release tarball's file contents and executable permissions.
 
