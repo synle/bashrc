@@ -42,6 +42,8 @@ async function doWork() {
     const runtimePath = path.join(runtimeFolder, "decky-runtime.common.js");
     const repositoryRoot = process.cwd();
     const repositoryUrl = IS_LOCAL_REPO ? null : getGitHubRawUrl("");
+    /** execBash timeout cap from software/index.js. */
+    const runtimeCommandTimeoutMs = 300000;
     const runtimeScript = code`
       (async () => {
         process.stderr.write(${JSON.stringify(`${debugPrefix}: Runtime process started`)} + "\\n");
