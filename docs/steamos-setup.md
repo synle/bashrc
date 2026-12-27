@@ -97,8 +97,9 @@ The Ghostty URL uses the versioned `v1.4.0` release tag instead of `tip`, whose 
 Shortcut titles use filenames without `.AppImage`; `ES-DE.AppImage` retains the title `ES-DE Emulation Station`.
 An existing `~/Applications/ES-DE.AppImage` skips the EmuDeck installer download.
 Zed installs through its official installer in the background; setup waits before running both Zed configuration scripts, Ghostty config, browser extensions, tmux/vim, and DNS configuration.
+Decky joins the same shared-installer invocation only after an affirmative Decky choice; its selector runs last.
 The Ghostty script reuses the pinned `~/Applications/Ghostty.AppImage` when it is nonempty, avoiding a second AppImage install.
-Setup exports `is_os_steamos=1` and `_IS_OS_STEAMOS_OVERRIDE=1` to both shared-installer calls, including on Arch-derived handheld installations.
+Setup exports `is_os_steamos=1` and `_IS_OS_STEAMOS_OVERRIDE=1` to the single shared-installer call, including on Arch-derived handheld installations.
 `run.sh` accepts only `0` or `1` for that explicit override before persisting OS flags; unset or invalid values retain normal detection.
 `systemd-resolved-dns.su.js` uses private `_shouldUseAggressiveDNSHosts()` to select `DNS_GROUP_ADBLOCKING_AGGRESSIVE` when SteamOS or WSL is enabled.
 The aggressive group uses the requested AdGuard Family primary addresses and CleanBrowsing Family fallback addresses, including IPv6.

@@ -20,10 +20,10 @@ const deckySource = setupSource
   .split("# --- BEGIN - Steam shortcuts ---")[0];
 /** Actual Desktop launcher block, executed with isolated home paths. */
 const desktopLaunchersSource = setupSource.split("# --- BEGIN - Desktop launchers ---")[1].split("# --- END - Desktop launchers ---")[0];
-/** Decky result branch from manual setup, exercised separately from unrelated installation steps. */
-const deckyResultSource = setupSource.slice(
-  setupSource.indexOf("decky_setup_failed=0"),
-  setupSource.indexOf("\n# Check local Steam shortcuts"),
+/** Shared installer failure handler, exercised separately from later setup steps. */
+const sharedInstallerFailureSource = setupSource.slice(
+  setupSource.indexOf("if ! _run_steamos_shared_installer; then"),
+  setupSource.indexOf('\nif [ "$DO_DECKY_SETUP" -eq 1 ]; then\n  _install_optional_decky_plumber_dependencies'),
 );
 /** Final setup warning and prompt, used to verify its exit status after a Decky failure. */
 const deckyCompletionSource = setupSource.slice(
@@ -495,7 +495,7 @@ describe("Decky protected Node installation (simulated Linux privilege boundary)
 });
 
 describe("SteamOS Decky delegation (Bash subprocess)", () => {
-  it.each([0, 37])("runs the standard opt-in script, cleans its private download, and propagates status=%s", (status) => {
+  it.each([0, 37])("runs the shared installer with Decky selected, cleans its private download, and propagates status=%s", (status) => {
     const home = fixture();
     fs.writeFileSync(path.join(home, "bootstrap"), `#!/bin/bash\nprintf '%s\\n' "$@" > "$HOME/args"\nexit ${status}\n`);
     fs.writeFileSync(
@@ -503,14 +503,14 @@ describe("SteamOS Decky delegation (Bash subprocess)", () => {
       '#!/bin/bash\nprintf "%s\\n" "$*" > "$HOME/request"\nprintf "%s\\n" "${@: -1}" > "$HOME/download"\ncp "$HOME/bootstrap" "${@: -1}"\n',
       { mode: 0o755 },
     );
-    const result = spawnSync("/bin/bash", ["-c", `${deckySource}\n_bootstrap_decky_loader_plugins_themes`], {
+    const result = spawnSync("/bin/bash", ["-c", `DO_DECKY_SETUP=1\n${deckySource}\n_run_steamos_shared_installer`], {
       encoding: "utf8",
       timeout: 15000,
       env: { ...process.env, HOME: home, PATH: `${home}/bin:${process.env.PATH}` },
     });
     expect(result.status, result.stderr).toBe(status);
     expect(fs.readFileSync(path.join(home, "args"), "utf8")).toBe(
-      "--skip-prompt\n--files=software/scripts/decky-and-css-loader.standalone.js\n",
+      "--skip-prompt\n--files=url-porter,skippy-ff,software/scripts/advanced/lsp/zed.js,software/scripts/advanced/zed.js,software/scripts/advanced/ghostty.js,tmux,vim-config,vim-jetpack,systemd-resolved-dns.su.js,~refresh-source.standalone.js,software/scripts/decky-and-css-loader.standalone.js\n",
     );
     expect(fs.readFileSync(path.join(home, "request"), "utf8")).toContain("binary-cache/bashrc-installer__install-bashrc.sh");
     expect(fs.existsSync(fs.readFileSync(path.join(home, "download"), "utf8").trim())).toMatchInlineSnapshot(`false`);
@@ -518,16 +518,19 @@ describe("SteamOS Decky delegation (Bash subprocess)", () => {
   });
 });
 
-describe("SteamOS Decky failure reporting (Bash subprocess)", () => {
-  it("continues setup and exits successfully after recording a Decky failure", () => {
-    const script = `function _bootstrap_decky_loader_plugins_themes() { return 37; }
+describe("SteamOS shared installer failure reporting (Bash subprocess)", () => {
+  it("continues setup and reports a shared installer failure", () => {
+    const script = `function _run_steamos_shared_installer() { return 37; }
+function _decky_final_diagnostics() { :; }
 function _prompt() { return 0; }
-DO_DECKY_SETUP=1
-${deckyResultSource}
+shared_installer_failed=0
+${sharedInstallerFailureSource}
 ${deckyCompletionSource}`;
     const result = spawnSync("/bin/bash", ["-c", script], { encoding: "utf8", timeout: 15000 });
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain(">>> Decky setup failed; continuing with independent SteamOS steps.");
-    expect(result.stdout).toContain(">>> Decky setup failed earlier; review its output and re-run this script after fixing it.");
+    expect(result.stderr).toContain(">>> Shared SteamOS installer failed; continuing with remaining setup steps.");
+    expect(result.stdout).toContain(
+      ">>> One or more shared installer scripts failed; review the setup log and re-run this script after fixing them.",
+    );
   });
 });

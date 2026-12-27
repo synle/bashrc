@@ -24,7 +24,7 @@ const addShortcutSource = setupSource
   .split("# --- BEGIN - Steam shortcuts ---", 2)[1]
   .split("\n# Install SteamTinkerLaunch runtime dependencies before invoking it.", 1)[0];
 
-const shortcutCleanupSource = setupSource.split("# --- BEGIN - Steam shortcuts ---", 2)[1].split("\ndecky_setup_failed=0", 1)[0];
+const shortcutCleanupSource = setupSource.split("# --- BEGIN - Steam shortcuts ---", 2)[1].split("\nshared_installer_failed=0", 1)[0];
 
 const sandboxes = [];
 
@@ -213,18 +213,23 @@ _add_steam_shortcut Example "$1"`,
     expect(result.stdout).toContain("Steam: added Example");
   });
 
-  it("only runs Decky setup after explicit initial confirmation", () => {
+  it("adds opt-in Decky to the shared installer after the other selected scripts", () => {
     const deckyPrompt = setupSource.indexOf('_prompt "Install Decky Loader, plugins, and CSS Loader themes?"');
-    const deckyCall = setupSource.indexOf('if [ "$DO_DECKY_SETUP" -eq 1 ]; then');
     const upgradePrompt = setupSource.indexOf('_prompt "Run system upgrade');
+    const sharedFunction = setupSource.indexOf("function _run_steamos_shared_installer()");
+    const deckyGate = setupSource.indexOf('if [ "$DO_DECKY_SETUP" -eq 1 ]; then', sharedFunction);
+    const sourceRefresh = setupSource.indexOf("~refresh-source.standalone.js", deckyGate);
+    const deckySelector = setupSource.indexOf("software/scripts/decky-and-css-loader.standalone.js", deckyGate);
+    const zedWait = setupSource.indexOf('if ! wait "$ZED_INSTALL_PID"; then');
+    const sharedCall = setupSource.indexOf("if ! _run_steamos_shared_installer; then");
 
     expect(deckyPrompt).toBeGreaterThan(0);
     expect(deckyPrompt).toBeLessThan(upgradePrompt);
-    expect(deckyCall).toBeGreaterThan(deckyPrompt);
-    expect(upgradePrompt).toBeGreaterThan(deckyPrompt);
-    expect(setupSource.slice(deckyCall, setupSource.indexOf("# Check local Steam shortcuts"))).toContain(
-      "_bootstrap_decky_loader_plugins_themes",
-    );
+    expect(deckyGate).toBeGreaterThan(sharedFunction);
+    expect(sourceRefresh).toBeGreaterThan(deckyGate);
+    expect(deckySelector).toBeGreaterThan(sourceRefresh);
+    expect(sharedCall).toBeGreaterThan(zedWait);
+    expect(sharedCall).toBeGreaterThan(upgradePrompt);
   });
 
   it("waits for explicit confirmation before finishing", () => {

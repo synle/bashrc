@@ -430,7 +430,7 @@ curl -fsSL "https://raw.githubusercontent.com/synle/bashrc/HEAD/assets/steamos/s
 STEAMOS_DECKY_DEBUG_FOLDER="$HOME/Desktop/debug"
 STEAMOS_DECKY_DEBUG_PREFIX='[debug-decky] TODO: REMOVE ME - I am debug log, should be removed when done debugging'
 STEAMOS_DECKY_DEBUG_LOG=""
-STEAMOS_DECKY_RUN_LOG=""
+STEAMOS_SHARED_RUN_LOG=""
 
 # Write one tagged Decky checkpoint to the terminal, setup log, and debug log when available.
 # Args: diagnostic message. Returns success so logging failures do not mask installer status.
@@ -448,39 +448,39 @@ function _decky_debug() {
 function _initialize_decky_debug_logs() {
   if ! mkdir -p "$STEAMOS_DECKY_DEBUG_FOLDER"; then
     _decky_debug "Could not create debug folder: $STEAMOS_DECKY_DEBUG_FOLDER"
-    STEAMOS_DECKY_RUN_LOG=/dev/null
+    STEAMOS_SHARED_RUN_LOG=/dev/null
     return 0
   fi
   STEAMOS_DECKY_DEBUG_LOG=$(mktemp "$STEAMOS_DECKY_DEBUG_FOLDER/decky-debug.XXXXXX.log") || {
     _decky_debug "Could not create the Decky checkpoint log."
-    STEAMOS_DECKY_RUN_LOG=/dev/null
+    STEAMOS_SHARED_RUN_LOG=/dev/null
     return 0
   }
-  STEAMOS_DECKY_RUN_LOG=$(mktemp "$STEAMOS_DECKY_DEBUG_FOLDER/decky-installer.XXXXXX.log") || {
-    _decky_debug "Could not create the nested installer log; terminal output remains captured by the setup log."
-    STEAMOS_DECKY_RUN_LOG=/dev/null
+  STEAMOS_SHARED_RUN_LOG=$(mktemp "$STEAMOS_DECKY_DEBUG_FOLDER/shared-installer.XXXXXX.log") || {
+    _decky_debug "Could not create the shared installer log; terminal output remains captured by the setup log."
+    STEAMOS_SHARED_RUN_LOG=/dev/null
   }
   _decky_debug "Checkpoint log: ${STEAMOS_DECKY_DEBUG_LOG:-unavailable}"
-  _decky_debug "Nested installer log: $STEAMOS_DECKY_RUN_LOG"
+  _decky_debug "Shared installer log: $STEAMOS_SHARED_RUN_LOG"
   _decky_debug "SteamOS setup log: ${STEAMOS_SETUP_LOG:-unavailable}"
 }
 
-# Run the nested installer while saving its complete output and preserving its exit status.
-# Args: executable installer path. Returns the installer's status, not tee's status.
-function _run_decky_installer_with_log() {
-  local installer="$1" status=0 had_errexit=0
+# Run the selected scripts and preserve the installer exit status through tee.
+# Args: executable installer path and comma-separated selector string. Returns the installer status.
+function _run_shared_installer_with_log() {
+  local installer="$1" selectors="$2" status=0 had_errexit=0
   local -a pipeline_status=()
-  _decky_debug "Launching selected script with installer=$installer selector=software/scripts/decky-and-css-loader.standalone.js"
+  _decky_debug "Launching shared installer with selectors=$selectors"
   case "$-" in *e*)
     had_errexit=1
     set +e
     ;;
   esac
-  "$installer" --skip-prompt --files=software/scripts/decky-and-css-loader.standalone.js < /dev/null 2>&1 | command tee "$STEAMOS_DECKY_RUN_LOG"
+  "$installer" --skip-prompt --files="$selectors" < /dev/null 2>&1 | command tee "$STEAMOS_SHARED_RUN_LOG"
   pipeline_status=("${PIPESTATUS[@]}")
   [ "$had_errexit" -eq 0 ] || set -e
   status="${pipeline_status[0]:-1}"
-  _decky_debug "Nested installer exit=$status tee_exit=${pipeline_status[1]:-unknown}"
+  _decky_debug "Shared installer exit=$status tee_exit=${pipeline_status[1]:-unknown}"
   return "$status"
 }
 
@@ -544,7 +544,7 @@ function _decky_final_diagnostics() {
     _decky_debug "journalctl is unavailable; Loader service logs were not queried."
   fi
 
-  [ -f "$STEAMOS_DECKY_RUN_LOG" ] && [ "$STEAMOS_DECKY_RUN_LOG" != /dev/null ] && found=1
+  [ -f "$STEAMOS_SHARED_RUN_LOG" ] && [ "$STEAMOS_SHARED_RUN_LOG" != /dev/null ] && found=1
   for file in "$HOME"/Desktop/decky-install-*/install.log; do
     [ -f "$file" ] || continue
     runtime_log_found=1
@@ -563,10 +563,10 @@ function _decky_final_diagnostics() {
     if declare -F print_action_summary > /dev/null; then print_action_summary "$STEAMOS_DECKY_DEBUG_LOG" cat; fi
     command cat "$STEAMOS_DECKY_DEBUG_LOG"
   fi
-  if [ -f "$STEAMOS_DECKY_RUN_LOG" ] && [ "$STEAMOS_DECKY_RUN_LOG" != /dev/null ]; then
-    _decky_debug "Dumping nested installer output: $STEAMOS_DECKY_RUN_LOG"
-    if declare -F print_action_summary > /dev/null; then print_action_summary "$STEAMOS_DECKY_RUN_LOG" cat; fi
-    command cat "$STEAMOS_DECKY_RUN_LOG"
+  if [ -f "$STEAMOS_SHARED_RUN_LOG" ] && [ "$STEAMOS_SHARED_RUN_LOG" != /dev/null ]; then
+    _decky_debug "Dumping shared installer output: $STEAMOS_SHARED_RUN_LOG"
+    if declare -F print_action_summary > /dev/null; then print_action_summary "$STEAMOS_SHARED_RUN_LOG" cat; fi
+    command cat "$STEAMOS_SHARED_RUN_LOG"
   fi
   for file in "$HOME"/Desktop/decky-install-*/install.log; do
     [ -f "$file" ] || continue
@@ -589,7 +589,7 @@ function _run_decky_optional_dependency() {
     set +e
     ;;
   esac
-  "$@" < /dev/null 2>&1 | command tee -a "$STEAMOS_DECKY_RUN_LOG"
+  "$@" < /dev/null 2>&1 | command tee -a "$STEAMOS_SHARED_RUN_LOG"
   pipeline_status=("${PIPESTATUS[@]}")
   [ "$had_errexit" -eq 0 ] || set -e
   status="${pipeline_status[0]:-1}"
@@ -620,40 +620,47 @@ function _install_optional_decky_plumber_dependencies() {
 }
 # --- END - Temporary Decky debug logging ---
 
-# Delegate the opt-in Decky installation to the standard bootstrap, which supplies Node.js.
-# Returns its exit status; keeps a private copy of nested installer output for final diagnostics.
-function _bootstrap_decky_loader_plugins_themes() {
-  local installer_folder status=0 download_bytes
-  _initialize_decky_debug_logs
-  _decky_debug "Bootstrap begins at $(date -u '+%Y-%m-%dT%H:%M:%SZ'); Decky setup selected=$DO_DECKY_SETUP"
-  _decky_debug "Downloading pinned installer URL into a private temporary folder."
-  installer_folder=$(mktemp -d) || {
-    status=$?
-    _decky_debug "Could not create installer temp folder; status=$status"
-    return "$status"
-  }
-  _decky_debug "Installer temp folder=$installer_folder"
+# Download the shared installer once; run the optional Decky script after independent setup scripts.
+# No arguments. Returns nonzero when the installer download or selected script run fails.
+function _run_steamos_shared_installer() {
+  local installer_folder status=0 download_bytes selectors
+  selectors="url-porter,skippy-ff,software/scripts/advanced/lsp/zed.js,software/scripts/advanced/zed.js,software/scripts/advanced/ghostty.js,tmux,vim-config,vim-jetpack,systemd-resolved-dns.su.js"
+  if [ "$DO_DECKY_SETUP" -eq 1 ]; then
+    _initialize_decky_debug_logs
+    selectors="$selectors,~refresh-source.standalone.js,software/scripts/decky-and-css-loader.standalone.js"
+    _decky_debug "The optional Decky selector is last so an installer failure cannot skip editor configuration."
+  else
+    printf '%s\n' ">>> Skipping Decky Loader setup."
+  fi
+
+  printf '%s\n' ">>> Downloading the shared SteamOS installer once."
+  installer_folder=$(mktemp -d) || return 1
   if curl -fsSL --connect-timeout 15 --max-time 120 \
     "https://github.com/synle/bashrc/releases/download/binary-cache/bashrc-installer__install-bashrc.sh" \
     -o "$installer_folder/run" \
     && chmod +x "$installer_folder/run"; then
     download_bytes=$(wc -c < "$installer_folder/run")
-    _decky_debug "Installer download complete; bytes=$download_bytes executable=yes"
-    _decky_debug "Starting standard Decky Loader, plugin, and theme installer."
-    if _run_decky_installer_with_log "$installer_folder/run"; then
+    printf '>>> Shared installer downloaded: %s bytes.\n' "$download_bytes"
+    if [ "$DO_DECKY_SETUP" -eq 1 ]; then
+      if _run_shared_installer_with_log "$installer_folder/run" "$selectors"; then
+        status=0
+      else
+        status=$?
+      fi
+    elif "$installer_folder/run" --skip-prompt --files="$selectors" < /dev/null; then
       status=0
     else
       status=$?
     fi
   else
     status=$?
-    _decky_debug "Installer download or executable preparation failed; status=$status"
-    printf '%s\n' ">>> Decky bootstrap: installer download or executable preparation failed (status $status)." >&2
+    printf '>>> Shared installer download or executable preparation failed (status %s).\n' "$status" >&2
+    [ "$DO_DECKY_SETUP" -eq 1 ] && _decky_debug "Shared installer download failed; status=$status"
   fi
-  _decky_debug "Removing only the temporary installer: $installer_folder/run"
+
   rm -f "$installer_folder/run"
   rmdir "$installer_folder"
-  _decky_debug "Bootstrap finished at $(date -u '+%Y-%m-%dT%H:%M:%SZ'); exit=$status"
+  [ "$DO_DECKY_SETUP" -eq 1 ] && _decky_debug "Shared installer finished; exit=$status"
   return "$status"
 }
 # --- END - Decky Loader + plugins + CSS Loader themes ---
@@ -854,18 +861,7 @@ if [ "$CLEAR_USER_STEAM_SHORTCUTS" -eq 1 ]; then
   fi
 fi
 
-decky_setup_failed=0
-if [ "$DO_DECKY_SETUP" -eq 1 ]; then
-  if ! _bootstrap_decky_loader_plugins_themes; then
-    decky_setup_failed=1
-    printf '%s\n' ">>> Decky setup failed; continuing with independent SteamOS steps."
-  fi
-else
-  printf '%s\n' ">>> Skipping Decky Loader setup."
-fi
-if [ "$DO_DECKY_SETUP" -eq 1 ]; then
-  _install_optional_decky_plumber_dependencies
-fi
+shared_installer_failed=0
 
 # Check local Steam shortcuts by exact executable or title without modifying them.
 # $1: "path" or "title"; $2: exact value. Returns 0 for found, 1 for absent, 2 on error.
@@ -1671,19 +1667,21 @@ fi
 # --- END - Brave and URL shortcuts (Flatpak prerequisite installed at startup) ---
 
 # --- BEGIN - Browser Extensions + editors (via the synle/bashrc installer) ---
-# Join the background install before deploying both Zed configuration scripts.
+# Join the background install before the single shared installer configures Zed and Ghostty.
 if ! wait "$ZED_INSTALL_PID"; then
   printf '%s\n' ">>> Zed installation failed; review installer output." >&2
 fi
 if [ -x "$HOME/.local/zed.app/bin/zed" ]; then
   mkdir -p "$HOME/.config/zed"
 fi
-# Installs browser extensions, both Zed scripts, Ghostty config, tmux/vim config, and aggressive SteamOS DNS.
-tmp=$(mktemp -d) && pushd "$tmp" \
-  && curl -fsSL "https://github.com/synle/bashrc/releases/download/binary-cache/bashrc-installer__install-bashrc.sh" -o run
-chmod +x run && ./run --skip-prompt --files=url-porter,skippy-ff,software/scripts/advanced/lsp/zed.js,software/scripts/advanced/zed.js,software/scripts/advanced/ghostty.js,tmux,vim-config,vim-jetpack,systemd-resolved-dns.su.js
-rm -rf "$tmp"
-popd
+# Run editor, browser, and optional Decky scripts through one shared installer download.
+if ! _run_steamos_shared_installer; then
+  shared_installer_failed=1
+  printf '%s\n' ">>> Shared SteamOS installer failed; continuing with remaining setup steps." >&2
+fi
+if [ "$DO_DECKY_SETUP" -eq 1 ]; then
+  _install_optional_decky_plumber_dependencies
+fi
 
 # --- END - Browser Extensions + editors (via the synle/bashrc installer) ---
 
@@ -2150,8 +2148,8 @@ fi
 
 # --- BEGIN - Done - Final clean up and confirmation ---
 _decky_final_diagnostics
-if [ "$decky_setup_failed" -eq 1 ]; then
-  printf '%s\n' ">>> Decky setup failed earlier; review its output and re-run this script after fixing it."
+if [ "$shared_installer_failed" -eq 1 ]; then
+  printf '%s\n' ">>> One or more shared installer scripts failed; review the setup log and re-run this script after fixing them."
 fi
 printf '%s\n' ">>> Done. Launch each .desktop file from Desktop Mode to start installation."
 printf '%s\n' ">>> AppImages live in $APPS_FOLDER/ - run them directly."
