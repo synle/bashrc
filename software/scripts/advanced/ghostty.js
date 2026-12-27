@@ -1,4 +1,4 @@
-/** Ghostty terminal config: writes ~/.config/ghostty/config with base settings + keybindings driven by ghostty-keys.common.jsonc. The single terminal emulator config across macOS and Linux, using the shared OS_KEY pattern (cmd on mac, alt on linux). Skipped on Windows / mingw64 / Android Termux — Ghostty is unavailable there. */
+/** Ghostty terminal config: deploys base settings and keybindings to a discovered XDG config file. Uses cmd on macOS and alt on Linux; skips Windows, MinGW, and Termux. */
 // SOURCE software/scripts/advanced/editor.common.js
 
 /**
@@ -37,13 +37,19 @@ const _GHOSTTY_THEME_SCALAR_KEYS = [
 const GHOSTTY_SPLIT_DIVIDER_COLOR = "#6e6e6e"; // {{dark.brightGray}}
 
 /**
- * Resolves the on-disk Ghostty config path. Ghostty reads `$XDG_CONFIG_HOME/ghostty/config`
- * on every supported platform (on macOS it ALSO reads `~/Library/Application Support/com.mitchellh.ghostty/config`,
- * but XDG works there too — using one canonical path keeps the script simple).
- * @returns {string} Absolute path to the Ghostty config file.
+ * Selects an existing Ghostty config before creating the legacy default path.
+ * Ghostty loads config after config.ghostty, so the last-loaded file wins when both exist.
+ * @returns {string} Absolute path to the selected Ghostty config file.
  */
 function _getGhosttyConfigPath() {
-  return path.join(BASE_HOMEDIR_LINUX, ".config/ghostty/config");
+  const roots = [process.env.XDG_CONFIG_HOME, path.join(BASE_HOMEDIR_LINUX, ".config")].filter(Boolean);
+  for (const root of roots) {
+    for (const name of ["config", "config.ghostty"]) {
+      const candidate = path.join(root, "ghostty", name);
+      if (pathExists(candidate)) return candidate;
+    }
+  }
+  return path.join(roots[0], "ghostty/config");
 }
 
 /**

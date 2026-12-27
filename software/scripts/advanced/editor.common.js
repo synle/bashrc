@@ -294,6 +294,7 @@ function _getVSCodePaths() {
   const searchRoots = [
     process.env.APPDATA, // Windows Native
     path.join(home, "Library/Application Support"), // macOS
+    process.env.XDG_CONFIG_HOME, // Linux XDG override
     path.join(home, ".config"), // Linux Standard
     path.join(home, ".var/app/com.visualstudio.code/config"), // Linux Flatpak
   ];
@@ -351,12 +352,17 @@ async function _getPathSublimeText() {
       return findPath(getOsxApplicationSupportCodeUserPath(), regexBinary, { type: "folder" });
     }
 
-    if (is_os_arch_linux) {
-      return findPath(path.join(process.env.HOME, ".var/app/com.sublimetext.three/config"), regexBinary, { type: "folder" });
+    const roots = [
+      process.env.XDG_CONFIG_HOME,
+      path.join(BASE_HOMEDIR_LINUX, ".config"),
+      path.join(BASE_HOMEDIR_LINUX, ".var/app/com.sublimetext.three/config"),
+    ];
+    for (const root of roots) {
+      if (!root) continue;
+      const candidate = findPath(root, regexBinary, { type: "folder" });
+      if (candidate) return candidate;
     }
-
-    // for debian or chrome os debian linux
-    return findPath(BASE_HOMEDIR_LINUX + "/.config", regexBinary, { type: "folder" });
+    return null;
   } catch (err) {
     log(">>>> Failed to get the path", err);
   }

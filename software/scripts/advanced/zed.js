@@ -196,7 +196,7 @@ function _buildZedLanguageModelsBlock(providers) {
 /**
  * Locates the Zed config directory across platforms.
  * Returns the path containing settings.json + themes/ subfolder, or null if not found.
- * macOS / Linux: ~/.config/zed
+ * macOS / Linux: $XDG_CONFIG_HOME/zed or ~/.config/zed
  * Windows native: %APPDATA%/Zed
  * WSL → Windows host: /mnt/c/Users/<user>/AppData/Roaming/Zed
  * @returns {Promise<string|null>} Absolute path to the Zed config dir, or null.
@@ -208,6 +208,7 @@ async function _getPathZed() {
     candidates.push(path.join(getWindowAppDataRoamingUserPath(), "Zed"));
   }
   if (is_os_mac || is_os_ubuntu || is_os_arch_linux || is_os_redhat || is_os_steamos || is_os_chromeos) {
+    if (process.env.XDG_CONFIG_HOME) candidates.push(path.join(process.env.XDG_CONFIG_HOME, "zed"));
     candidates.push(path.join(BASE_HOMEDIR_LINUX, ".config/zed"));
   }
   for (const candidate of candidates) {

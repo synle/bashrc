@@ -37,7 +37,7 @@ function _getConfigs({ is_prebuilt_config = false } = {}) {
 
 /**
  * Returns the Sublime Merge config directory path based on the current OS.
- * Uses hardcoded paths matching Sublime Merge's default config locations.
+ * Probes existing XDG and default Linux folders without creating an unused folder.
  * @returns {string|null} Path to Sublime Merge config directory, or null if not found.
  */
 function _getPathSublimeMerge() {
@@ -46,6 +46,11 @@ function _getPathSublimeMerge() {
   }
   if (is_os_mac) {
     return path.join(getOsxApplicationSupportCodeUserPath(), "Sublime Merge");
+  }
+  for (const root of [process.env.XDG_CONFIG_HOME, path.join(BASE_HOMEDIR_LINUX, ".config")]) {
+    if (!root) continue;
+    const candidate = findPath(root, /Sublime[ ]*Merge/i, { type: "folder" });
+    if (candidate) return candidate;
   }
   return null;
 }

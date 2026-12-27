@@ -155,6 +155,27 @@ describe("getTheme", () => {
   });
 });
 
+describe("_getPathSublimeText", () => {
+  it("selects the native Arch config before the Flatpak fallback", async () => {
+    const editor = loadEditorCommonWithDirs(
+      {
+        "/mock/home/.config": ["sublime-text"],
+        "/mock/home/.var/app/com.sublimetext.three/config": ["sublime-text"],
+      },
+      { is_os_arch_linux: true },
+    );
+    expect(await editor._getPathSublimeText()).toBe("/mock/home/.config/sublime-text");
+  });
+
+  it("uses the Flatpak folder when no native config exists", async () => {
+    const editor = loadEditorCommonWithDirs(
+      { "/mock/home/.var/app/com.sublimetext.three/config": ["sublime-text"] },
+      { is_os_arch_linux: true },
+    );
+    expect(await editor._getPathSublimeText()).toBe("/mock/home/.var/app/com.sublimetext.three/config/sublime-text");
+  });
+});
+
 describe("_getVSCodePaths", () => {
   it("should not match opencode/ when scanning ~/.config (regression for /Code/i substring match)", () => {
     // Prior bug: /Code/i substring-matched the unrelated `opencode` directory created by
@@ -164,6 +185,18 @@ describe("_getVSCodePaths", () => {
       "/mock/home/.config": ["opencode", "starship.toml", "Greenshot"],
     });
     expect(editor._getVSCodePaths()).toEqual([]);
+  });
+
+  it("finds VS Code under a custom XDG config root", () => {
+    const editor = loadEditorCommonWithDirs(
+      { "/mock/xdg": ["Code"] },
+      { process: { env: { HOME: "/mock/home", XDG_CONFIG_HOME: "/mock/xdg" } } },
+    );
+    expect(editor._getVSCodePaths()).toMatchInlineSnapshot(`
+      [
+        "/mock/xdg/Code",
+      ]
+    `);
   });
 
   it("should find Code in ~/.config (Linux)", () => {

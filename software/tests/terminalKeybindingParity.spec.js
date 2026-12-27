@@ -2,7 +2,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import fs from "fs";
 import { parse } from "jsonc-parser";
-import { fileSystem, getIndexFunction, loadScriptHelpers } from "./setup.js";
+import { fileSystem, getIndexFunction, getSandboxProcess, loadScriptHelpers, mockFsExistence } from "./setup.js";
 
 beforeAll(() => loadScriptHelpers("software/scripts/advanced/ghostty.js"));
 beforeEach(() => {
@@ -120,6 +120,31 @@ describe.each([
     const triggers = bindings.map((binding) => binding.keys[0]);
     expect(triggers.filter((trigger, index) => triggers.indexOf(trigger) !== index)).toEqual([]);
     expect(triggers.some((trigger) => trigger.includes("OS_KEY"))).toBe(false);
+  });
+});
+
+describe("Ghostty Linux config destination", () => {
+  it("uses the last-loaded legacy config when both filenames exist", () => {
+    mockFsExistence["/mock/home/.config/ghostty/config.ghostty"] = true;
+    mockFsExistence["/mock/home/.config/ghostty/config"] = true;
+    expect(getIndexFunction("_getGhosttyConfigPath")()).toBe("/mock/home/.config/ghostty/config");
+  });
+
+  it("selects config.ghostty when the legacy config is absent", () => {
+    mockFsExistence["/mock/home/.config/ghostty/config.ghostty"] = true;
+    expect(getIndexFunction("_getGhosttyConfigPath")()).toBe("/mock/home/.config/ghostty/config.ghostty");
+  });
+
+  it("retains the existing legacy config when the newer name is absent", () => {
+    mockFsExistence["/mock/home/.config/ghostty/config"] = true;
+    expect(getIndexFunction("_getGhosttyConfigPath")()).toBe("/mock/home/.config/ghostty/config");
+  });
+
+  it("selects the XDG config root when configured", () => {
+    getSandboxProcess().env.XDG_CONFIG_HOME = "/mock/xdg";
+    mockFsExistence["/mock/xdg/ghostty/config.ghostty"] = true;
+    expect(getIndexFunction("_getGhosttyConfigPath")()).toBe("/mock/xdg/ghostty/config.ghostty");
+    delete getSandboxProcess().env.XDG_CONFIG_HOME;
   });
 });
 
