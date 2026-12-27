@@ -65,7 +65,7 @@ describe("command snapshots", () => {
           "title": "profile_bashrc_redhat.sh",
         },
         {
-          "hash": "ebcc7cb095f96a8457a749384ddfad8b",
+          "hash": "9c4cf1432504f5698d4bce1e48e4a104",
           "title": ".build/sublime-text-setup",
         },
         {

@@ -9,7 +9,7 @@ import integrationConfig from "../../vitest.integration.config.js";
 
 /** Expected unit and integration commands for each user-facing validation entry point. */
 const TARGETS = [
-  ["precommit", "npm test -- --reporter=dot --silent=passed-only 2> >(command grep -v '^>>> Decky ' >&2)", []],
+  ["precommit", "npm test -- --changed --reporter=dot --silent=passed-only 2> >(command grep -v '^>>> Decky ' >&2)", []],
   ["test_unit", "npm test", []],
   ["validate", "npm test", ["npm run test:integration:local"]],
 ];
@@ -92,14 +92,14 @@ describe("Make test output", () => {
           line === "npx oxlint ." ||
           line.startsWith("npm run format ") ||
           line.startsWith("npm run build:tool-bundles ") ||
-          line.startsWith("npm test -- --reporter=dot"),
+          line.startsWith("npm test -- "),
       );
     expect(commands).toMatchInlineSnapshot(`
       [
         "npx oxlint .",
         "npm run format 2> >(command grep -v '^>>> Decky ' >&2)",
         "npm run build:tool-bundles 2> >(command grep -v '^>>> Decky ' >&2)",
-        "npm test -- --reporter=dot --silent=passed-only 2> >(command grep -v '^>>> Decky ' >&2)",
+        "npm test -- --changed --reporter=dot --silent=passed-only 2> >(command grep -v '^>>> Decky ' >&2)",
       ]
     `);
   });

@@ -16,13 +16,29 @@ describe("command snapshots", () => {
         "link-group",
       ]
     `);
-    expect(errors).toMatchInlineSnapshot(`[]`);
+    const macProfileBlock = blocks.find((block) => block.title === "profile_bashrc_mac.sh");
+    expect(macProfileBlock).toBeDefined();
+    // Mac builds are optional; publish deploys the preview without this profile when its build is abandoned.
+    const macProfileError = await browser.page.$eval("#mainBodyContainer", (container) => {
+      const profile = [...container.querySelectorAll(".codeBlockWrapper")].find(
+        (wrapper) => wrapper.querySelector(".codeBlockBanner > div:first-child")?.textContent.trim() === "profile_bashrc_mac.sh",
+      );
+      return profile?.querySelector(".text-error")?.innerText.trim() ?? "";
+    });
+    if (macProfileError) {
+      expect(macProfileError).toContain("Page not found &middot; GitHub Pages");
+      expect(errors).toEqual([macProfileError]);
+    } else {
+      expect(errors).toEqual([]);
+      expect(macProfileBlock.hash).toBe("0625485e65536d4ab6aaf33af938822d");
+    }
+    const snapshotBlocks = blocks.filter((block) => block.title !== "profile_bashrc_mac.sh");
     // Hashes fingerprint live-fetched rendered source; legitimate source changes can make this snapshot stale.
     // For hash-only failures, inspect the changed source first; do not accept unexpected content, links, or UI changes.
     // Refresh: npm run test:integration:local -- --update=all software/tests/integration/webapp/commands.mac.spec.js
     // Verify: npm run test:integration:local -- software/tests/integration/webapp/commands.mac.spec.js
     // Review every snapshot change; a different hash alone does not prove that the new output is correct.
-    expect(blocks).toMatchInlineSnapshot(`
+    expect(snapshotBlocks).toMatchInlineSnapshot(`
       [
         {
           "hash": "85e85fc356aea95cb41c2f17e6333bba",
@@ -61,11 +77,7 @@ describe("command snapshots", () => {
           "title": "docs/android/sponsorblock.json",
         },
         {
-          "hash": "0625485e65536d4ab6aaf33af938822d",
-          "title": "profile_bashrc_mac.sh",
-        },
-        {
-          "hash": "ebcc7cb095f96a8457a749384ddfad8b",
+          "hash": "9c4cf1432504f5698d4bce1e48e4a104",
           "title": ".build/sublime-text-setup",
         },
         {

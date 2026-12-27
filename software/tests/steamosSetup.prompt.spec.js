@@ -36,7 +36,7 @@ describe("SteamOS unattended installer delegation (Bash subprocess)", () => {
     [
       "editors and browser extensions",
       editorSource,
-      "--files=url-porter,skippy-ff,software/scripts/advanced/lsp/zed.js,software/scripts/advanced/zed.js,tmux,vim-config,vim-jetpack,systemd-resolved-dns.su.js",
+      "--files=url-porter,skippy-ff,software/scripts/advanced/lsp/zed.js,software/scripts/advanced/zed.js,software/scripts/advanced/ghostty.js,tmux,vim-config,vim-jetpack,systemd-resolved-dns.su.js",
     ],
   ])("passes SteamOS identity and --skip-prompt to %s on two consecutive runs", (_name, source, selector) => {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), "steamos-selector-prompt-"));
