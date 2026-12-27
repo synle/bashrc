@@ -260,53 +260,110 @@ fi
 # --- END - Legacy AppImage migration ---
 
 # --- BEGIN - Desktop launchers ---
-# Add requested launchers only when their target does not already exist.
+# Check that a launcher is absent and, when required, its command is executable on PATH.
+# Args: launcher path; optional command name. Returns success when the shortcut can be added.
+function _should_add_desktop_shortcut() {
+  local launcher="$1"
+  local required_command="${2:-}"
+  [ ! -e "$launcher" ] && [ ! -L "$launcher" ] || return 1
+  [ -z "$required_command" ] || type -P "$required_command" > /dev/null 2>&1
+}
+
+# Write and make one Desktop launcher executable without replacing a concurrent or existing file.
+# Args: launcher path and content lines. Returns nonzero when writing or chmod fails.
+function _create_desktop_shortcut() {
+  local launcher="$1"
+  shift
+  if ! (
+    set -o noclobber
+    printf '%s\n' "$@" > "$launcher"
+  ); then
+    printf '>>> Desktop launcher creation failed: %s\n' "$launcher" >&2
+    return 1
+  fi
+  chmod +x "$launcher"
+}
+
+# No arguments. Returns success when EmuDeck's AppImage exists and its shortcut is absent.
+function _should_add_shortcut_emudeck() {
+  local desktop_folder="${DESKTOP_FOLDER:-$HOME/Desktop}"
+  local applications_folder="${APPS_FOLDER:-$HOME/Applications}"
+  _should_add_desktop_shortcut "$desktop_folder/EmuDeck.desktop" &&
+    [ -f "$applications_folder/EmuDeck.AppImage" ]
+}
+
+# No arguments. Returns success when the Decky shortcut is absent.
+function _should_add_shortcut_decky_installer() {
+  _should_add_desktop_shortcut "${DESKTOP_FOLDER:-$HOME/Desktop}/decky_installer.desktop"
+}
+
+# No arguments. Returns success when arch-update exists and its Desktop shortcut is absent.
+function _should_add_shortcut_cachy_update() {
+  _should_add_desktop_shortcut "${DESKTOP_FOLDER:-$HOME/Desktop}/arch-update.desktop" arch-update
+}
+
+# No arguments. Returns success when steamos-session-select exists and its shortcut is absent.
+function _should_add_shortcut_return_to_gaming_mode() {
+  _should_add_desktop_shortcut "${DESKTOP_FOLDER:-$HOME/Desktop}/steamos-gamemode.desktop" steamos-session-select
+}
+
+# Create eligible Desktop launchers and leave every existing entry untouched.
 # No arguments. Returns nonzero when a launcher cannot be created safely.
 function _install_steamos_desktop_launchers() {
   local desktop_folder="${DESKTOP_FOLDER:-$HOME/Desktop}"
-  local applications_folder="${APPS_FOLDER:-$HOME/Applications}"
   local emudeck_launcher="$desktop_folder/EmuDeck.desktop"
   local decky_launcher="$desktop_folder/decky_installer.desktop"
+  local cachy_update_launcher="$desktop_folder/arch-update.desktop"
+  local gaming_mode_launcher="$desktop_folder/steamos-gamemode.desktop"
 
   mkdir -p "$desktop_folder" || return 1
-  if [ -f "$applications_folder/EmuDeck.AppImage" ] && [ ! -e "$emudeck_launcher" ] && [ ! -L "$emudeck_launcher" ]; then
-    if ! (
-      set -o noclobber
-      printf '%s\n' \
-        '#!/usr/bin/env xdg-open' \
-        '[Desktop Entry]' \
-        '' \
-        'Name=EmuDeck' \
-        'Exec=/home/syle/Applications/EmuDeck.AppImage' \
-        'Icon=/home/syle/.local/share/icons/emudeck/EmuDeck.png' \
-        'Terminal=false' \
-        'Type=Application' \
-        'Categories=Game;' \
-        'StartupNotify=false' > "$emudeck_launcher"
-    ); then
-      printf '>>> Desktop launcher creation failed: %s\n' "$emudeck_launcher" >&2
-      return 1
-    fi
-    chmod +x "$emudeck_launcher" || return 1
+  if _should_add_shortcut_emudeck; then
+    _create_desktop_shortcut "$emudeck_launcher" \
+      '#!/usr/bin/env xdg-open' \
+      '[Desktop Entry]' \
+      '' \
+      'Name=EmuDeck' \
+      'Exec=/home/syle/Applications/EmuDeck.AppImage' \
+      'Icon=/home/syle/.local/share/icons/emudeck/EmuDeck.png' \
+      'Terminal=false' \
+      'Type=Application' \
+      'Categories=Game;' \
+      'StartupNotify=false' || return 1
   fi
 
-  if [ ! -e "$decky_launcher" ] && [ ! -L "$decky_launcher" ]; then
-    if ! (
-      set -o noclobber
-      printf '%s\n' \
-        '#!/usr/bin/env xdg-open' \
-        '[Desktop Entry]' \
-        'Name=Install Decky' \
-        'Exec=sh -c "rm -f /tmp/user_install_script.sh; if curl -S -s -L -O --output-dir /tmp/ --connect-timeout 60 https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/user_install_script.sh; then bash /tmp/user_install_script.sh; else echo '\''Something went wrong, please report this if it is a bug'\''; read; fi"' \
-        'Icon=steamdeck-gaming-return' \
-        'Terminal=true' \
-        'Type=Application' \
-        'StartupNotify=false' > "$decky_launcher"
-    ); then
-      printf '>>> Desktop launcher creation failed: %s\n' "$decky_launcher" >&2
-      return 1
-    fi
-    chmod +x "$decky_launcher" || return 1
+  if _should_add_shortcut_decky_installer; then
+    _create_desktop_shortcut "$decky_launcher" \
+      '#!/usr/bin/env xdg-open' \
+      '[Desktop Entry]' \
+      'Name=Install Decky' \
+      'Exec=sh -c "rm -f /tmp/user_install_script.sh; if curl -S -s -L -O --output-dir /tmp/ --connect-timeout 60 https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/user_install_script.sh; then bash /tmp/user_install_script.sh; else echo '\''Something went wrong, please report this if it is a bug'\''; read; fi"' \
+      'Icon=steamdeck-gaming-return' \
+      'Terminal=true' \
+      'Type=Application' \
+      'StartupNotify=false' || return 1
+  fi
+
+  if _should_add_shortcut_cachy_update; then
+    _create_desktop_shortcut "$cachy_update_launcher" \
+      '[Desktop Entry]' \
+      'Name=Cachy-Update' \
+      'Comment=An interactive update notifier & applier for CachyOS' \
+      'Icon=cachy-update-blue' \
+      'Type=Application' \
+      'Terminal=true' \
+      'Exec=arch-update' \
+      'Categories=Utility' || return 1
+  fi
+
+  if _should_add_shortcut_return_to_gaming_mode; then
+    _create_desktop_shortcut "$gaming_mode_launcher" \
+      '[Desktop Entry]' \
+      'Name=Return to Gaming Mode' \
+      'Exec=steamos-session-select gamescope' \
+      'Icon=steamdeck-gaming-return' \
+      'Terminal=false' \
+      'Type=Application' \
+      'StartupNotify=false' || return 1
   fi
 }
 _install_steamos_desktop_launchers || exit 1

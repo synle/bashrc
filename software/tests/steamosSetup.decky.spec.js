@@ -45,6 +45,29 @@ const emudeckDesktopContent = [
   "StartupNotify=false",
   "",
 ].join("\n");
+/** Exact launcher contents requested for CachyOS updates. */
+const cachyUpdateDesktopContent = [
+  "[Desktop Entry]",
+  "Name=Cachy-Update",
+  "Comment=An interactive update notifier & applier for CachyOS",
+  "Icon=cachy-update-blue",
+  "Type=Application",
+  "Terminal=true",
+  "Exec=arch-update",
+  "Categories=Utility",
+  "",
+].join("\n");
+/** Exact launcher contents requested for returning to Gaming Mode. */
+const gamingModeDesktopContent = [
+  "[Desktop Entry]",
+  "Name=Return to Gaming Mode",
+  "Exec=steamos-session-select gamescope",
+  "Icon=steamdeck-gaming-return",
+  "Terminal=false",
+  "Type=Application",
+  "StartupNotify=false",
+  "",
+].join("\n");
 /** Exact launcher contents requested for Decky installation. */
 const deckyDesktopContent = [
   "#!/usr/bin/env xdg-open",
@@ -175,15 +198,19 @@ afterEach(() => {
 });
 
 /** Run the actual launcher block with isolated Desktop and Applications folders. */
-function runDesktopLaunchers(home) {
+function runDesktopLaunchers(home, commands = []) {
   const desktop = path.join(home, "Desktop");
   const applications = path.join(home, "Applications");
+  const binaries = path.join(home, "bin");
   fs.mkdirSync(desktop, { recursive: true });
   fs.mkdirSync(applications, { recursive: true });
+  fs.mkdirSync(binaries, { recursive: true });
+  for (const binary of ["mkdir", "chmod"]) fs.symlinkSync(`/bin/${binary}`, path.join(binaries, binary));
+  for (const command of commands) fs.writeFileSync(path.join(binaries, command), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   return spawnSync("/bin/bash", ["-c", desktopLaunchersSource], {
     encoding: "utf8",
     timeout: 15000,
-    env: { ...process.env, HOME: home, DESKTOP_FOLDER: desktop, APPS_FOLDER: applications },
+    env: { ...process.env, HOME: home, PATH: binaries, DESKTOP_FOLDER: desktop, APPS_FOLDER: applications },
   });
 }
 
@@ -212,6 +239,37 @@ describe("SteamOS Desktop launchers (Bash subprocess)", () => {
     expect(result.status, result.stderr).toBe(0);
     expect(fs.readFileSync(launcher, "utf8")).toBe(emudeckDesktopContent);
     expect(fs.statSync(launcher).mode & 0o111).toBe(0o111);
+  });
+  it("creates update and Gaming Mode launchers only when their commands are available", () => {
+    const home = fixture();
+    const desktop = path.join(home, "Desktop");
+    const result = runDesktopLaunchers(home, ["arch-update", "steamos-session-select"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(fs.readFileSync(path.join(desktop, "arch-update.desktop"), "utf8")).toBe(cachyUpdateDesktopContent);
+    expect(fs.statSync(path.join(desktop, "arch-update.desktop")).mode & 0o111).toBe(0o111);
+    expect(fs.readFileSync(path.join(desktop, "steamos-gamemode.desktop"), "utf8")).toBe(gamingModeDesktopContent);
+    expect(fs.statSync(path.join(desktop, "steamos-gamemode.desktop")).mode & 0o111).toBe(0o111);
+  });
+  it.each([
+    ["steamos-session-select", "arch-update.desktop", "steamos-gamemode.desktop", gamingModeDesktopContent],
+    ["arch-update", "steamos-gamemode.desktop", "arch-update.desktop", cachyUpdateDesktopContent],
+  ])("creates the %s launcher and skips the unavailable one", (availableCommand, skippedLauncher, createdLauncher, content) => {
+    const home = fixture();
+    const result = runDesktopLaunchers(home, [availableCommand]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(fs.existsSync(path.join(home, "Desktop", skippedLauncher))).toBe(false);
+    expect(fs.readFileSync(path.join(home, "Desktop", createdLauncher), "utf8")).toBe(content);
+  });
+  it("preserves existing update and Gaming Mode launchers", () => {
+    const home = fixture();
+    const desktop = path.join(home, "Desktop");
+    fs.mkdirSync(desktop);
+    fs.writeFileSync(path.join(desktop, "arch-update.desktop"), "user update entry");
+    fs.writeFileSync(path.join(desktop, "steamos-gamemode.desktop"), "user gaming entry");
+    const result = runDesktopLaunchers(home, ["arch-update", "steamos-session-select"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(fs.readFileSync(path.join(desktop, "arch-update.desktop"), "utf8")).toBe("user update entry");
+    expect(fs.readFileSync(path.join(desktop, "steamos-gamemode.desktop"), "utf8")).toBe("user gaming entry");
   });
   it("preserves existing Desktop launchers", () => {
     const home = fixture();

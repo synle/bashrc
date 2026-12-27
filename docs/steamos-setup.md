@@ -81,7 +81,10 @@ Extraction or backup failures stop setup with an error; source icons remain avai
 Close Steam before changing shortcuts. The script records a private `steamos-setup.*` log on the Desktop.
 Setup registers every top-level `~/Applications/*.AppImage` in Steam, making it executable when needed.
 It creates `~/Desktop/EmuDeck.desktop` only when `~/Applications/EmuDeck.AppImage` exists and the launcher is absent.
-It creates `~/Desktop/decky_installer.desktop` only when that launcher is absent; existing Desktop entries remain untouched.
+It creates `~/Desktop/decky_installer.desktop` only when that launcher is absent.
+It creates `~/Desktop/arch-update.desktop` only when `arch-update` is executable on `PATH` and the launcher is absent.
+It creates `~/Desktop/steamos-gamemode.desktop` only when `steamos-session-select` is executable on `PATH` and the launcher is absent.
+Existing Desktop entries and symlinks remain untouched.
 Before downloads, setup moves legacy `~/Apps/*.AppImage` files into `~/Applications` without replacing existing destination files.
 It removes `~/Apps` only when empty; conflicts and unrelated files remain in the legacy folder with diagnostics.
 Ghostty, Moonlight, and ProtonUp-Qt downloads use `~/Applications`; the final AppImage registration pass retains established Steam titles and collections.
