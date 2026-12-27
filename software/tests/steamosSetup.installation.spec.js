@@ -213,8 +213,9 @@ _add_steam_shortcut Example "$1"`,
     expect(result.stdout).toContain("Steam: added Example");
   });
 
-  it("adds opt-in Decky to the shared installer after the other selected scripts", () => {
+  it("always adds Decky to the shared installer after the other selected scripts", () => {
     const deckyPrompt = setupSource.indexOf('_prompt "Install Decky Loader, plugins, and CSS Loader themes?"');
+    const deckyDefault = setupSource.indexOf("DO_DECKY_SETUP=1");
     const upgradePrompt = setupSource.indexOf('_prompt "Run system upgrade');
     const sharedFunction = setupSource.indexOf("function _run_steamos_shared_installer()");
     const deckyGate = setupSource.indexOf('if [ "$DO_DECKY_SETUP" -eq 1 ]; then', sharedFunction);
@@ -223,8 +224,9 @@ _add_steam_shortcut Example "$1"`,
     const zedWait = setupSource.indexOf('if ! wait "$ZED_INSTALL_PID"; then');
     const sharedCall = setupSource.indexOf("if ! _run_steamos_shared_installer; then");
 
-    expect(deckyPrompt).toBeGreaterThan(0);
-    expect(deckyPrompt).toBeLessThan(upgradePrompt);
+    expect(deckyPrompt).toBe(-1);
+    expect(deckyDefault).toBeGreaterThan(0);
+    expect(deckyDefault).toBeLessThan(upgradePrompt);
     expect(deckyGate).toBeGreaterThan(sharedFunction);
     expect(sourceRefresh).toBeGreaterThan(deckyGate);
     expect(deckySelector).toBeGreaterThan(sourceRefresh);

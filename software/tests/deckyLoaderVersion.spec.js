@@ -135,13 +135,13 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
     expect(
       fs
         .readdirSync(file("Desktop"))
-        .map((name) => (name === "decky_loader" ? name : name.startsWith("decky-install-") ? "decky-install-log" : "unexpected"))
+        .map((name) => (name === "dekcy" ? name : name.startsWith("decky-install-") ? "decky-install-log" : "unexpected"))
         .sort(),
     ).toMatchInlineSnapshot(`
       [
         "decky-install-log",
         "decky-install-log",
-        "decky_loader",
+        "dekcy",
       ]
     `);
   });

@@ -47,9 +47,9 @@ It verifies embedded identity, version, and compiled plugin payload before insta
 Names and filenames need not match native archive roots.
 Source symlinks, hardlinks, unsafe paths, missing files, oversized files, and duplicate installation roots fail closed.
 The self-extracting installer carries the ZIP folder; local runs read their checkout, while remote script runs fetch approved repository paths.
-Successful package staging also preserves versioned ZIP copies under `~/Desktop/decky_loader/core_plugins/` and `~/Desktop/decky_loader/style_css_plugins/`.
-These are recovery copies; live plugins and themes still install under Decky's normal `~/homebrew/plugins/` and `~/homebrew/themes/` folders.
-Existing identical archives are retained; conflicting files are never overwritten.
+SteamOS setup exports every validated selected ZIP to `~/Desktop/dekcy/` before installation.
+The selected ZIP replaces any same-name file there; live plugins and themes still install under Decky's normal `~/homebrew/plugins/` and `~/homebrew/themes/` folders.
+Each package install is attempted even when Loader setup or another package fails; unavailable or invalid archives cannot be installed.
 Upstream attribution remains in [`assets/steamos/README.md`](../assets/steamos/README.md).
 
 Existing rich entries remain supported with bundle `path`, `name`, `version`, `root`, HTTPS `url`, `sha256`, and optional `source`/`theme_id`.

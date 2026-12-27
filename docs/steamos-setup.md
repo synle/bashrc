@@ -56,8 +56,11 @@ sudo pacman -S --needed --noconfirm vim tmux fuse2 p7zip syncthing
 
 There is no yes/no prompt or package confirmation for required tools; existing sudo authentication may still request a password.
 Missing pacman, failed authentication, or required installation failure stops setup before later work.
-When DeckyPlumber is installed, setup attempts its `python-pip`, `python-yaml`, and plugin-local `pyyaml` dependencies after the selected Decky package batch.
-Dependency failures are logged but do not stop setup or the other selected plugins.
+Setup always exports every validated selected plugin and theme archive to `~/Desktop/dekcy/<archive>.zip` before installation.
+It then attempts the Loader and every staged package; a package failure is logged without stopping later package attempts.
+Unavailable or invalid archives cannot be installed, but their failures do not block other selected packages.
+When DeckyPlumber installs, setup attempts its `python-pip`, `python-yaml`, and plugin-local `pyyaml` dependencies after the package batch.
+Dependency failures are logged but do not stop setup.
 Setup then checks existing `~/.bashrc` and `~/.bash_profile` files independently.
 For each file without an active direct `alias update=` definition, it saves original/latest backups and appends:
 
@@ -97,7 +100,7 @@ The Ghostty URL uses the versioned `v1.4.0` release tag instead of `tip`, whose 
 Shortcut titles use filenames without `.AppImage`; `ES-DE.AppImage` retains the title `ES-DE Emulation Station`.
 An existing `~/Applications/ES-DE.AppImage` skips the EmuDeck installer download.
 Zed installs through its official installer in the background; setup waits before running both Zed configuration scripts, Ghostty config, browser extensions, tmux/vim, and DNS configuration.
-Decky joins the same shared-installer invocation only after an affirmative Decky choice; its selector runs last.
+Decky always joins the same shared-installer invocation; its selector runs last after the independent setup scripts.
 The Ghostty script reuses the pinned `~/Applications/Ghostty.AppImage` when it is nonempty, avoiding a second AppImage install.
 Setup exports `is_os_steamos=1` and `_IS_OS_STEAMOS_OVERRIDE=1` to the single shared-installer call, including on Arch-derived handheld installations.
 `run.sh` accepts only `0` or `1` for that explicit override before persisting OS flags; unset or invalid values retain normal detection.
@@ -118,7 +121,8 @@ KDE integration requires a running Desktop Mode session, Python, qdbus, and kbui
 Favorite calls use the `org.kde.ActivityManager.ResourcesLinking` interface at `/ActivityManager/Resources/Linking`; D-Bus failures retain their diagnostic output.
 Steam `[DEBUG]` messages are silent unless `DEBUG=1`; normal progress, errors, and SteamTinkerLaunch output remain visible.
 Use `DEBUG=1 /bin/bash software/scripts/steamos/setup.bash` or export `DEBUG=1` before running setup to enable them.
-After required installation and before downloads, setup asks whether to clear user-defined shortcuts, install Decky, upgrade the system, update Flatpak, and enable USB wake-up.
+After required installation and before downloads, setup asks whether to clear user-defined shortcuts, upgrade the system, update Flatpak, and enable USB wake-up.
+Decky installation always runs without a prompt.
 The system-upgrade prompt defaults to Yes and runs `sudo pacman -Syu --noconfirm`.
 On CachyOS with `paru` installed, the same choice also runs `paru -Sua --noconfirm` for AUR packages only.
 A separate Flatpak-update prompt sits directly below it, also defaults to Yes, and controls only `flatpak update -y`.

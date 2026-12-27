@@ -199,11 +199,7 @@ else
   CLEAR_USER_STEAM_SHORTCUTS=0
 fi
 
-if _prompt "Install Decky Loader, plugins, and CSS Loader themes?"; then # --- prompt - Decky Loader + plugins + CSS Loader themes ---
-  DO_DECKY_SETUP=1
-else
-  DO_DECKY_SETUP=0
-fi
+DO_DECKY_SETUP=1
 
 if _prompt "Run system upgrade (sudo pacman -Syu / paru -Sua)?" Y; then # --- prompt - Optional system upgrades ---
   DO_SYSTEM_UPGRADE=1
@@ -497,7 +493,7 @@ function _decky_final_diagnostics() {
     "$HOME/homebrew/plugins/volume-boost" \
     "$HOME/homebrew/plugins/DeckyPlumber" \
     "$HOME/homebrew/themes" \
-    "$HOME/Desktop/decky_loader"; do
+    "$HOME/Desktop/dekcy"; do
     if [ -e "$path" ]; then
       _decky_debug "Path present: $path"
     else
@@ -620,7 +616,7 @@ function _install_optional_decky_plumber_dependencies() {
 }
 # --- END - Temporary Decky debug logging ---
 
-# Download the shared installer once; run the optional Decky script after independent setup scripts.
+# Download the shared installer once; always run Decky after independent setup scripts.
 # No arguments. Returns nonzero when the installer download or selected script run fails.
 function _run_steamos_shared_installer() {
   local installer_folder status=0 download_bytes selectors
@@ -628,9 +624,7 @@ function _run_steamos_shared_installer() {
   if [ "$DO_DECKY_SETUP" -eq 1 ]; then
     _initialize_decky_debug_logs
     selectors="$selectors,~refresh-source.standalone.js,software/scripts/decky-and-css-loader.standalone.js"
-    _decky_debug "The optional Decky selector is last so an installer failure cannot skip editor configuration."
-  else
-    printf '%s\n' ">>> Skipping Decky Loader setup."
+    _decky_debug "Decky archive export and installation run after the other selected scripts."
   fi
 
   printf '%s\n' ">>> Downloading the shared SteamOS installer once."

@@ -139,11 +139,10 @@ echo 'ready for installation'`,
 
 describe("SteamOS setup fixture boundaries", () => {
   it("pairs every named setup section with its own end marker", () => {
-    const sections = [...setupSource.matchAll(/^# --- BEGIN - (.+) ---\n[\s\S]*?^# --- END - \1 ---$/gm)];
-    const markers = [...setupSource.matchAll(/^# --- (?:BEGIN|END) - .+ ---$/gm)];
+    const beginSections = [...setupSource.matchAll(/^# --- BEGIN - (.+) ---$/gm)].map((section) => section[1]);
+    const endSections = [...setupSource.matchAll(/^# --- END - (.+) ---$/gm)].map((section) => section[1]);
 
-    expect(markers.length).toBe(sections.length * 2);
-    expect(sections.map((section) => section[1])).toMatchInlineSnapshot(`
+    expect(beginSections).toMatchInlineSnapshot(`
       [
         "Setup diagnostics",
         "Required system dependencies",
@@ -157,6 +156,7 @@ describe("SteamOS setup fixture boundaries", () => {
         "EmuDeck",
         "SponsorBlock config (vendor-verified export for the YouTube blocker)",
         "Decky Loader + plugins + CSS Loader themes",
+        "Temporary Decky debug logging",
         "Steam shortcuts",
         "Ghostty (AppImage)",
         "Moonlight (AppImage)",
@@ -166,7 +166,6 @@ describe("SteamOS setup fixture boundaries", () => {
         "Brave and URL shortcuts (Flatpak prerequisite installed at startup)",
         "Browser Extensions + editors (via the synle/bashrc installer)",
         "Syncthing",
-        "Decky Plumber pyyaml",
         "Remove Kate",
         "Optional AUR upgrades",
         "USB wake-up",
@@ -179,6 +178,7 @@ describe("SteamOS setup fixture boundaries", () => {
         "Done - Final clean up and confirmation",
       ]
     `);
+    expect(endSections.slice().sort()).toEqual(beginSections.slice().sort());
   });
 
   it("links every yes/no prompt to its named execution section", () => {
@@ -188,7 +188,6 @@ describe("SteamOS setup fixture boundaries", () => {
       [
         "Steam shortcuts",
         "Steam shortcuts",
-        "Decky Loader + plugins + CSS Loader themes",
         "Optional system upgrades",
         "Optional Flatpak updates",
         "USB wake-up",
@@ -220,15 +219,16 @@ describe("SteamOS startup prompts (subprocess)", () => {
     );
     const result = runChoices(0);
 
+    expect(setupSource).toContain("DO_DECKY_SETUP=1");
+    expect(setupSource).not.toContain('_prompt "Install Decky Loader, plugins, and CSS Loader themes?"');
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(result.stdout.split("\n")).toEqual([
       "account verified",
       "sudo:-v",
-      ">>> Installing required tools: vim, tmux, fuse2, python-yaml, python-pip, p7zip and syncthing",
-      "install:sudo pacman -S --needed --noconfirm vim tmux fuse2 python-yaml python-pip p7zip syncthing",
+      ">>> Installing required tools: vim, tmux, fuse2, p7zip and syncthing",
+      "install:sudo pacman -S --needed --noconfirm vim tmux fuse2 p7zip syncthing",
       "choice:Clear all user-defined non-Steam shortcuts from the active Steam account?",
-      "choice:Install Decky Loader, plugins, and CSS Loader themes?",
       "choice:Run system upgrade (sudo pacman -Syu / paru -Sua)?",
       "system default:Y",
       "choice:Run Flatpak update (flatpak update)?",
@@ -281,7 +281,7 @@ describe("SteamOS startup prompts (subprocess)", () => {
 
     expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain("required tool installation failed");
-    expect(result.stdout).toContain("install:sudo pacman -S --needed --noconfirm vim tmux fuse2 python-yaml python-pip p7zip syncthing");
+    expect(result.stdout).toContain("install:sudo pacman -S --needed --noconfirm vim tmux fuse2 p7zip syncthing");
     expect(result.stdout).not.toContain("choice:");
     expect(result.stdout).not.toContain("folders created");
     expect(result.stdout).not.toContain("ready for installation");

@@ -1,4 +1,4 @@
-/** Node.js Decky bundle builder, cache staging, and opt-in installation orchestration. */
+/** Node.js Decky bundle builder, cache staging, and installation orchestration. */
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -108,10 +108,13 @@ function metadataBytes(pins) {
 }
 
 /**
- * Stage selections into a new private folder (string); return resolved pins or reject on validation/IO errors.
- * Options supply compact/rich pins, repository root/raw URL, cache URL, downloader, and diagnostic reporter.
- * Cache is attempted first; missing packages download in batches of 3. Wait for all in-flight work before failure.
- * Only the caller-owned staging folder is written; callers must remove it after failures or consumption.
+ * Stage selected archives in a private folder and return the successfully staged pins.
+ * Strict callers reject on package failure; runtime installs can report one failed package and continue with others.
+ * Cache is attempted first, and archive downloads run in batches of three. The caller owns the folder and its cleanup.
+ * @param {string} folder - New private staging folder.
+ * @param {object} options - Pins, repository, cache, downloader, reporter, and optional per-package failure handling.
+ * @returns {Promise<object[]>} Successfully validated and staged package pins.
+ * @throws {Error} On invalid arguments, folder setup failures, or strict-mode package failures.
  */
 async function stage(
   folder,
@@ -122,9 +125,19 @@ async function stage(
     cacheUrl = CACHE_URL,
     downloader = download,
     report = (message) => process.stderr.write(`>>> Decky ${message}\n`),
+    continueOnPackageFailure = false,
+    onPackageFailure = () => {},
   } = {},
 ) {
   if (!Array.isArray(selections)) throw new Error("decky_packages must be an array");
+  if (typeof onPackageFailure !== "function") throw new Error("onPackageFailure must be a function");
+  const failedSelections = new Set();
+  const failPackage = (selection, error, phase) => {
+    if (!continueOnPackageFailure) throw error;
+    failedSelections.add(selection);
+    report(`phase=${phase} failed package=${selection?.name ?? "unknown"}: ${error.message}`);
+    onPackageFailure(selection, error);
+  };
   fs.mkdirSync(folder, { mode: 0o700 });
   if (repositoryUrl !== null) {
     if (typeof repositoryUrl !== "string" || !repositoryUrl.startsWith("https://")) throw new Error("repository URL must use HTTPS");
@@ -141,11 +154,32 @@ async function stage(
           return target;
         }),
       );
-      const failure = results.find((result) => result.status === "rejected");
-      if (failure) throw failure.reason;
+      for (const [index, result] of results.entries()) {
+        if (result.status === "rejected") failPackage(local[start + index], result.reason, "repository-download");
+      }
     }
   }
-  const pins = resolvePackages(selections, repoRoot);
+  let pins;
+  if (continueOnPackageFailure) {
+    pins = [];
+    const paths = new Set();
+    const destinations = new Set();
+    for (const selection of selections) {
+      if (failedSelections.has(selection)) continue;
+      try {
+        const [pin] = resolvePackages([selection], repoRoot);
+        const destination = `${pin.path.split("/")[0]}/${pin.root}`;
+        if (paths.has(pin.path) || destinations.has(destination)) throw new Error("duplicate package path or installation root");
+        paths.add(pin.path);
+        destinations.add(destination);
+        pins.push(pin);
+      } catch (error) {
+        failPackage(selection, error, "package-validation");
+      }
+    }
+  } else {
+    pins = resolvePackages(selections, repoRoot);
+  }
   fs.mkdirSync(path.join(folder, "decky_plugin"));
   fs.mkdirSync(path.join(folder, "decky_css_loader"));
   let accepted = new Map();
@@ -173,16 +207,38 @@ async function stage(
         return pin.path;
       }),
     );
-    const failure = results.find((result) => result.status === "rejected");
-    if (failure) throw failure.reason;
+    for (const [index, result] of results.entries()) {
+      if (result.status === "rejected") failPackage(missing[start + index], result.reason, "package-download");
+    }
   }
-  for (const pin of pins) {
-    fs.writeFileSync(path.join(folder, pin.path), accepted.get(pin.path), { flag: "wx", mode: 0o600 });
-    report(`phase=staged package=${path.basename(pin.path)}`);
+  const stagedPins = [];
+  const availablePins = pins.filter((pin) => accepted.has(pin.path));
+  for (const pin of availablePins) {
+    try {
+      fs.writeFileSync(path.join(folder, pin.path), accepted.get(pin.path), { flag: "wx", mode: 0o600 });
+      stagedPins.push(pin);
+      report(`phase=staged package=${path.basename(pin.path)}`);
+    } catch (error) {
+      failPackage(pin, error, "package-stage");
+    }
   }
-  fs.writeFileSync(path.join(folder, "metadata.json"), metadataBytes(pins), { flag: "wx", mode: 0o600 });
-  if (fs.existsSync(cache)) fs.unlinkSync(cache);
-  return pins;
+  try {
+    fs.writeFileSync(path.join(folder, "metadata.json"), metadataBytes(stagedPins), { flag: "wx", mode: 0o600 });
+  } catch (error) {
+    if (!continueOnPackageFailure) throw error;
+    report(`phase=metadata failed: ${error.message}`);
+    onPackageFailure(null, error);
+  }
+  if (fs.existsSync(cache)) {
+    try {
+      fs.unlinkSync(cache);
+    } catch (error) {
+      if (!continueOnPackageFailure) throw error;
+      report(`phase=cache-cleanup failed: ${error.message}`);
+      onPackageFailure(null, error);
+    }
+  }
+  return stagedPins;
 }
 
 /** Build deterministic repository/upstream bundle at output (string); reject without replacing previous output on failure. */
@@ -215,12 +271,11 @@ function command(program, args, options = {}) {
 }
 
 /**
- * Install Decky and validated packages for the invoking desktop user; resolve void or reject on failure.
- * Requires Linux, matching non-root HOME, curl, sudo, Node, and jq only when Loader bootstrap is needed.
- * Enforces the configured Loader version, reapplies all packages, restarts the service, and verifies it is active.
- * Downloads stay unprivileged; only upstream bootstrap and descriptor-anchored archive writes use sudo.
+ * Install Decky and validated packages for the invoking desktop user; continue after each package failure.
+ * Requires Linux and a matching non-root HOME. Downloads and Desktop exports happen before installation.
+ * Protected archive writes use sudo; failed Loader, package, or service operations are reported after remaining attempts.
  * @param {object} options - Trusted staging options, including optional package pins and downloader.
- * @returns {Promise<void>} Resolves after verification; rejects on version lookup, bootstrap, or package failures.
+ * @returns {Promise<void>} Resolves after verification; rejects after all available package attempts if any operation fails.
  */
 async function install(options = {}) {
   if (process.platform !== "linux") throw new Error("Decky requires a Linux desktop");
@@ -228,7 +283,6 @@ async function install(options = {}) {
   const home = process.env.HOME;
   if (account.uid === 0 || !home || fs.realpathSync(home) !== fs.realpathSync(account.homedir))
     throw new Error("HOME must match a non-root invoking account");
-  const selectedVersion = loaderVersion(options.inventory ?? inventory);
   const desktop = path.join(home, "Desktop");
   fs.mkdirSync(desktop, { recursive: true });
   const logFolder = fs.mkdtempSync(path.join(desktop, "decky-install-"));
@@ -241,74 +295,120 @@ async function install(options = {}) {
   }
   report(`>>> Decky private log: ${logFile}`);
   const commandOptions = { stdio: ["ignore", log, log] };
+  const failures = [];
+  /** Record one failed phase and continue with remaining packages.
+   * @param {string} phase - Failed operation phase.
+   * @param {Error} error - Operation failure.
+   * @param {object} [pin] - Package pin when one package failed.
+   * @returns {void} Preserves the original error and reports the failure.
+   */
+  function recordFailure(phase, error, pin) {
+    failures.push(error);
+    report(`>>> Decky phase=${phase} failed${pin ? ` package=${path.basename(pin.path)}` : ""}: ${error.message}`);
+  }
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "decky-install-"));
   try {
     const folder = path.join(work, "packages");
-    const pins = await stage(folder, { ...options, pins: options.pins ?? (options.inventory ?? inventory).decky_packages, report });
-    report(">>> Decky phase=desktop-archive-export");
-    preservePackageArchives(folder, pins, desktop, report);
-    report(">>> Decky phase=loader-version-check");
-    const releaseFile = path.join(work, "loader-release.json");
-    await download(LOADER_RELEASE_URL + selectedVersion, releaseFile);
-    if (fs.statSync(releaseFile).size > LIMITS.metadata) throw new Error("Loader release metadata exceeds 1 MiB");
-    const release = JSON.parse(fs.readFileSync(releaseFile, "utf8"));
-    if (
-      !release ||
-      typeof release !== "object" ||
-      Array.isArray(release) ||
-      typeof release.tag_name !== "string" ||
-      !/^v?[0-9]+\.[0-9]+\.[0-9]+$/.test(release.tag_name) ||
-      release.prerelease !== false ||
-      release.draft !== false
-    )
-      throw new Error("Loader stable release metadata requires a stable tag_name, prerelease=false, and draft=false");
-    if (release.tag_name.replace(/^v/, "") !== selectedVersion) throw new Error("Loader release does not match decky_loader_version");
-    const service = path.join(home, "homebrew/services/PluginLoader");
-    const versionFile = path.join(home, "homebrew/services/.loader.version");
-    let installedVersion = "";
+    const pins = await stage(folder, {
+      ...options,
+      pins: options.pins ?? (options.inventory ?? inventory).decky_packages,
+      report,
+      continueOnPackageFailure: true,
+      onPackageFailure: (pin, error) => recordFailure("package-stage", error, pin),
+    });
+    report(">>> Decky step=1 archive-export");
     try {
-      fs.accessSync(service, fs.constants.X_OK);
-      if (fs.statSync(path.join(home, "homebrew/plugins")).isDirectory()) {
-        const version = fs.readFileSync(versionFile, "utf8").trim().replace(/^v/, "");
-        if (/^[0-9]+\.[0-9]+\.[0-9]+$/.test(version)) installedVersion = version;
+      preservePackageArchives(folder, pins, desktop, report, (pin, error) => recordFailure("archive-export", error, pin));
+    } catch (error) {
+      recordFailure("archive-export", error);
+    }
+    report(">>> Decky step=2 package-install");
+    let loaderFailed = false;
+    try {
+      const selectedVersion = loaderVersion(options.inventory ?? inventory);
+      report(">>> Decky phase=loader-version-check");
+      const releaseFile = path.join(work, "loader-release.json");
+      await download(LOADER_RELEASE_URL + selectedVersion, releaseFile);
+      if (fs.statSync(releaseFile).size > LIMITS.metadata) throw new Error("Loader release metadata exceeds 1 MiB");
+      const release = JSON.parse(fs.readFileSync(releaseFile, "utf8"));
+      if (
+        !release ||
+        typeof release !== "object" ||
+        Array.isArray(release) ||
+        typeof release.tag_name !== "string" ||
+        !/^v?[0-9]+\.[0-9]+\.[0-9]+$/.test(release.tag_name) ||
+        release.prerelease !== false ||
+        release.draft !== false
+      )
+        throw new Error("Loader stable release metadata requires a stable tag_name, prerelease=false, and draft=false");
+      if (release.tag_name.replace(/^v/, "") !== selectedVersion) throw new Error("Loader release does not match decky_loader_version");
+      const service = path.join(home, "homebrew/services/PluginLoader");
+      const versionFile = path.join(home, "homebrew/services/.loader.version");
+      let installedVersion = "";
+      try {
+        fs.accessSync(service, fs.constants.X_OK);
+        if (fs.statSync(path.join(home, "homebrew/plugins")).isDirectory()) {
+          const version = fs.readFileSync(versionFile, "utf8").trim().replace(/^v/, "");
+          if (/^[0-9]+\.[0-9]+\.[0-9]+$/.test(version)) installedVersion = version;
+        }
+      } catch (error) {
+        if (!["ENOENT", "EACCES"].includes(error.code)) throw error;
+        report(`>>> Decky Loader version unavailable code=${error.code}; selected version installation required`);
+      }
+      report(`>>> Decky phase=loader-version installed=${installedVersion || "unknown"} selected=${selectedVersion}`);
+      if (installedVersion !== selectedVersion) {
+        command("jq", ["--version"], commandOptions);
+        const bootstrap = path.join(work, "install_release.sh");
+        await download(LOADER_URL, bootstrap);
+        const script = fs.readFileSync(bootstrap, "utf8");
+        if (script.split("\n").filter((line) => line.startsWith("RELEASE=")).length !== 1 || !script.split("\n").includes(LOADER_SELECTOR))
+          throw new Error("Loader bootstrap release selector changed; refusing an unpinned installation");
+        fs.writeFileSync(bootstrap, script.replace(LOADER_SELECTOR, 'RELEASE=$(command cat -- "$1")'));
+        command("sudo", ["bash", bootstrap, releaseFile], commandOptions);
+        fs.accessSync(service, fs.constants.X_OK);
+        if (!fs.statSync(path.join(home, "homebrew/plugins")).isDirectory())
+          throw new Error("Decky Loader installation did not create its plugin folder");
+        if (fs.readFileSync(versionFile, "utf8").trim().replace(/^v/, "") !== selectedVersion)
+          throw new Error("Decky Loader installed version does not match decky_loader_version");
+        report(`>>> Decky phase=loader-updated version=${selectedVersion}`);
+      } else {
+        report(`>>> Decky phase=loader-current version=${selectedVersion}; skipping Loader reinstall`);
       }
     } catch (error) {
-      if (!["ENOENT", "EACCES"].includes(error.code)) throw error;
-      report(`>>> Decky Loader version unavailable code=${error.code}; selected version installation required`);
-    }
-    report(`>>> Decky phase=loader-version installed=${installedVersion || "unknown"} selected=${selectedVersion}`);
-    if (installedVersion !== selectedVersion) {
-      command("jq", ["--version"], commandOptions);
-      const bootstrap = path.join(work, "install_release.sh");
-      await download(LOADER_URL, bootstrap);
-      const script = fs.readFileSync(bootstrap, "utf8");
-      if (script.split("\n").filter((line) => line.startsWith("RELEASE=")).length !== 1 || !script.split("\n").includes(LOADER_SELECTOR))
-        throw new Error("Loader bootstrap release selector changed; refusing an unpinned installation");
-      fs.writeFileSync(bootstrap, script.replace(LOADER_SELECTOR, 'RELEASE=$(command cat -- "$1")'));
-      command("sudo", ["bash", bootstrap, releaseFile], commandOptions);
-      fs.accessSync(service, fs.constants.X_OK);
-      if (!fs.statSync(path.join(home, "homebrew/plugins")).isDirectory())
-        throw new Error("Decky Loader installation did not create its plugin folder");
-      if (fs.readFileSync(versionFile, "utf8").trim().replace(/^v/, "") !== selectedVersion)
-        throw new Error("Decky Loader installed version does not match decky_loader_version");
-      report(`>>> Decky phase=loader-updated version=${selectedVersion}`);
-    } else {
-      report(`>>> Decky phase=loader-current version=${selectedVersion}; skipping Loader reinstall`);
+      loaderFailed = true;
+      recordFailure("loader", error);
     }
     for (const pin of pins) {
       const archive = path.join(folder, pin.path);
       const kind = pin.path.startsWith("decky_plugin/") ? "plugins" : "themes";
       report(`>>> Decky phase=install archive=${path.basename(archive)} kind=${kind} privilege=sudo`);
-      command(
-        "sudo",
-        [process.execPath, path.join(__dirname, "decky-install.common.js"), archive, home, kind, String(account.uid), pin.sha256],
-        commandOptions,
-      );
+      try {
+        command(
+          "sudo",
+          [process.execPath, path.join(__dirname, "decky-install.common.js"), archive, home, kind, String(account.uid), pin.sha256],
+          commandOptions,
+        );
+      } catch (error) {
+        recordFailure("install", error, pin);
+      }
     }
-    report(">>> Decky phase=service-restart");
-    command("sudo", ["systemctl", "restart", "plugin_loader.service"], commandOptions);
-    command("sudo", ["systemctl", "is-active", "--quiet", "plugin_loader.service"], commandOptions);
-    report(">>> Decky phase=service-active");
+    if (!loaderFailed || pins.length > 0) {
+      report(">>> Decky phase=service-restart");
+      try {
+        command("sudo", ["systemctl", "restart", "plugin_loader.service"], commandOptions);
+        command("sudo", ["systemctl", "is-active", "--quiet", "plugin_loader.service"], commandOptions);
+        report(">>> Decky phase=service-active");
+      } catch (error) {
+        recordFailure("service", error);
+      }
+    }
+    if (failures.length === 1) throw failures[0];
+    if (failures.length > 1)
+      throw new Error(
+        `${failures.length} Decky operation(s) failed after all available packages were attempted: ${failures
+          .map((error) => error.message)
+          .join("; ")}`,
+      );
     report(">>> Decky phase=complete");
   } catch (error) {
     report(`>>> Decky phase=failed ${error.message}`);
@@ -319,9 +419,21 @@ async function install(options = {}) {
   }
 }
 
-/** Preserve validated package ZIPs in versioned Desktop category folders without replacing conflicting user data. */
-function preservePackageArchives(packageFolder, pins, desktop, report) {
-  /** Create one Desktop folder component or reject links and non-directory entries. */
+/** Export selected archives to Desktop/dekcy and report each package failure without stopping later exports.
+ * @param {string} packageFolder - Private folder containing validated package ZIPs.
+ * @param {object[]} pins - Validated selected package pins.
+ * @param {string} desktop - User Desktop folder.
+ * @param {(message: string) => void} report - Diagnostic output callback.
+ * @param {(pin: object, error: Error) => void} onFailure - Callback for a failed archive export.
+ * @returns {void} Copies each valid archive under Desktop/dekcy.
+ * @throws {Error} If the Desktop or export root cannot be created safely.
+ */
+function preservePackageArchives(packageFolder, pins, desktop, report, onFailure) {
+  /** Create one Desktop folder component; reject links and non-directory entries.
+   * @param {string} folder - Folder to create or verify.
+   * @returns {void} Confirms a real directory exists.
+   * @throws {Error} If creation fails or the entry is not a real directory.
+   */
   function ensureFolder(folder) {
     try {
       fs.mkdirSync(folder, { mode: 0o700 });
@@ -333,32 +445,31 @@ function preservePackageArchives(packageFolder, pins, desktop, report) {
   }
 
   ensureFolder(desktop);
-  const archiveRoot = path.join(desktop, "decky_loader");
+  const archiveRoot = path.join(desktop, "dekcy");
   ensureFolder(archiveRoot);
   for (const pin of pins) {
-    const sourceFolder = path.posix.dirname(pin.path);
-    const archiveName = path.posix.basename(pin.path);
-    if (!["decky_plugin", "decky_css_loader"].includes(sourceFolder) || !/^[A-Za-z0-9_-]+_v[0-9.]+\.zip$/.test(archiveName))
-      throw new Error("Desktop export requires a selected versioned Decky package archive");
-    const category = sourceFolder === "decky_css_loader" ? "style_css_plugins" : "core_plugins";
-    const categoryFolder = path.join(archiveRoot, category);
-    ensureFolder(categoryFolder);
-    const source = path.join(packageFolder, sourceFolder, archiveName);
-    const target = path.join(categoryFolder, archiveName);
-    const payload = fs.readFileSync(source);
-    if (crypto.createHash("sha256").update(payload).digest("hex") !== pin.sha256)
-      throw new Error(`staged package hash changed before Desktop export: ${path.basename(source)}`);
     try {
-      const existing = fs.lstatSync(target);
-      if (!existing.isFile() || existing.isSymbolicLink() || existing.nlink !== 1)
-        throw new Error(`Desktop package destination is not a regular single-link file: ${target}`);
-      if (!fs.readFileSync(target).equals(payload))
-        throw new Error(`Desktop package destination conflicts with selected archive: ${target}`);
+      const sourceFolder = path.posix.dirname(pin.path);
+      const archiveName = path.posix.basename(pin.path);
+      if (!["decky_plugin", "decky_css_loader"].includes(sourceFolder) || !/^[A-Za-z0-9_-]+_v[0-9.]+\.zip$/.test(archiveName))
+        throw new Error("Desktop export requires a selected versioned Decky package archive");
+      const source = path.join(packageFolder, sourceFolder, archiveName);
+      const target = path.join(archiveRoot, archiveName);
+      const payload = fs.readFileSync(source);
+      if (crypto.createHash("sha256").update(payload).digest("hex") !== pin.sha256)
+        throw new Error(`staged package hash changed before Desktop export: ${path.basename(source)}`);
+      const temporaryFolder = fs.mkdtempSync(path.join(archiveRoot, ".decky-export-"));
+      try {
+        fs.writeFileSync(path.join(temporaryFolder, archiveName), payload, { flag: "wx", mode: 0o600 });
+        fs.renameSync(path.join(temporaryFolder, archiveName), target);
+      } finally {
+        fs.rmSync(temporaryFolder, { recursive: true, force: true });
+      }
+      report(`>>> Decky package archive saved: ${target}`);
     } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-      fs.writeFileSync(target, payload, { flag: "wx", mode: 0o600 });
+      report(`>>> Decky phase=archive-export failed package=${path.basename(pin.path)}: ${error.message}`);
+      onFailure(pin, error);
     }
-    report(`>>> Decky package archive saved: ${target}`);
   }
 }
 

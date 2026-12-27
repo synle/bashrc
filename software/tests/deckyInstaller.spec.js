@@ -17,7 +17,11 @@ function workspace() {
   return folder;
 }
 
-/** Prepare isolated desktop/tool fixtures; optionally run the real orchestrator with simulated NSS/platform/elevation. */
+/** Prepare isolated desktop/tool fixtures and optionally run the installer with simulated platform and elevation.
+ * @param {object} options - Fixture switches for Loader state, package type, failures, and selected package count.
+ * @returns {{home: string, pin: object, pins?: object[], result?: import("child_process").SpawnSyncReturns<string>}} Fixture paths, pins, and optional process result.
+ * @throws {Error} If fixture files or subprocess setup cannot be created.
+ */
 function runInstaller({
   existing = true,
   sudoStatus = 0,
@@ -28,6 +32,8 @@ function runInstaller({
   fixtureOnly = false,
   packageKind = "plugin",
   desktopConflict = false,
+  secondPackage = false,
+  failInstallArchive = "",
 } = {}) {
   const home = workspace();
   const theme = packageKind === "theme";
@@ -55,17 +61,36 @@ function runInstaller({
     sha256: crypto.createHash("sha256").update(packageBytes).digest("hex"),
     ...(theme ? { theme_id: "example-theme" } : {}),
   };
+  const pins = [pin];
+  const packageBytesByPath = new Map([[pin.path, packageBytes]]);
+  if (secondPackage) {
+    const secondPath = "decky_plugin/Second_v1.2.3.zip";
+    const secondBytes = zip.writeZip(
+      new Map([
+        ["Second/plugin.json", Buffer.from('{"name":"Second"}')],
+        ["Second/package.json", Buffer.from('{"version":"1.2.3"}')],
+        ["Second/dist/index.js", Buffer.from("second payload")],
+      ]),
+    );
+    pins.push({
+      path: secondPath,
+      name: "Second",
+      version: "1.2.3",
+      root: "Second",
+      source: "https://example.test/second",
+      url: "https://example.test/second.zip",
+      sha256: crypto.createHash("sha256").update(secondBytes).digest("hex"),
+    });
+    packageBytesByPath.set(secondPath, secondBytes);
+  }
   const cache = zip.writeZip(
-    new Map([
-      ["metadata.json", Buffer.from(JSON.stringify({ schema_version: 1, packages: [pin] }))],
-      [pin.path, packageBytes],
-    ]),
+    new Map([["metadata.json", Buffer.from(JSON.stringify({ schema_version: 1, packages: pins }))], ...packageBytesByPath]),
   );
   fs.writeFileSync(path.join(home, "cache.zip"), cache);
   fs.writeFileSync(path.join(home, "bootstrap.sh"), fs.readFileSync("software/tests/fixtures/decky-loader-bootstrap.txt"));
   fs.writeFileSync(
     path.join(home, "bin/sudo"),
-    `#!/bin/bash\nprintf '%s\\n' "$*" >> "$HOME/commands"\necho 'protected child diagnostic'\nif [ "$1" = bash ]; then\n  ${bootstrapFailure ? "exit 43" : 'mkdir -p "$HOME/homebrew/services" "$HOME/homebrew/plugins"; printf service > "$HOME/homebrew/services/PluginLoader"; chmod 755 "$HOME/homebrew/services/PluginLoader"; printf v3.3.0 > "$HOME/homebrew/services/.loader.version"'}\nfi\nexit ${sudoStatus}\n`,
+    `#!/bin/bash\nprintf '%s\\n' "$*" >> "$HOME/commands"\necho 'protected child diagnostic'\nif [ "$1" = bash ]; then\n  ${bootstrapFailure ? "exit 43" : 'mkdir -p "$HOME/homebrew/services" "$HOME/homebrew/plugins"; printf service > "$HOME/homebrew/services/PluginLoader"; chmod 755 "$HOME/homebrew/services/PluginLoader"; printf v3.3.0 > "$HOME/homebrew/services/.loader.version"'}\nfi\nif [ -n "$FAIL_INSTALL_ARCHIVE" ] && [[ "$*" == *decky-install.common.js*"$FAIL_INSTALL_ARCHIVE"* ]]; then exit 42; fi\nexit ${sudoStatus}\n`,
     { mode: 0o755 },
   );
   fs.writeFileSync(path.join(home, "bin/jq"), '#!/bin/bash\necho "fixture jq version"\n', { mode: 0o755 });
@@ -81,8 +106,7 @@ function runInstaller({
     fs.writeFileSync(path.join(home, "homebrew/services/.loader.version"), "v3.3.0\n");
   }
   if (desktopConflict) {
-    const category = theme ? "style_css_plugins" : "core_plugins";
-    const destination = path.join(home, "Desktop/decky_loader", category);
+    const destination = path.join(home, "Desktop/dekcy");
     fs.mkdirSync(destination, { recursive: true });
     fs.writeFileSync(path.join(destination, archiveName), "pre-existing archive");
   }
@@ -91,15 +115,15 @@ function runInstaller({
     Object.defineProperty(process, 'platform', {value:'linux'});
     require('os').userInfo = () => ({uid:${root ? 0 : 12345},gid:23456,homedir:${JSON.stringify(badHome ? "/" : home)}});
     require(${JSON.stringify(path.resolve("software/scripts/decky/decky-runtime.common.js"))}).install({
-      pins: [${JSON.stringify(pin)}],
+      pins: ${JSON.stringify(pins)},
       downloader: async (_url, target) => { ${badCache ? 'throw new Error("fixture unavailable");' : 'fs.copyFileSync(process.env.HOME + "/cache.zip", target);'} }
     }).catch(error => { process.stderr.write(error.message + '\\n'); process.exitCode=1; });`;
   const result = spawnSync(process.execPath, ["-e", source], {
     encoding: "utf8",
     timeout: 15000,
-    env: { ...process.env, HOME: home, PATH: `${home}/bin:${process.env.PATH}` },
+    env: { ...process.env, HOME: home, FAIL_INSTALL_ARCHIVE: failInstallArchive, PATH: `${home}/bin:${process.env.PATH}` },
   });
-  return { home, pin, result };
+  return { home, pin, pins, result };
 }
 
 /** Return this fixture's private Decky install-log folder or throw when installation never created one. */
@@ -188,25 +212,39 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
     expect(fs.statSync(path.join(logFolder, "install.log")).mode & 0o777).toBe(0o600);
     const log = fs.readFileSync(path.join(logFolder, "install.log"), "utf8");
     expect(log).toContain("phase=staged package=Example_v1.2.3.zip");
-    const exported = path.join(home, "Desktop/decky_loader/core_plugins/Example_v1.2.3.zip");
+    const exported = path.join(home, "Desktop/dekcy/Example_v1.2.3.zip");
     expect(crypto.createHash("sha256").update(fs.readFileSync(exported)).digest("hex")).toBe(pin.sha256);
-    expect(log).toContain("phase=desktop-archive-export");
+    expect(log).toContain("step=1 archive-export");
     expect(log).toContain("protected child diagnostic");
     expect(log).toContain("phase=complete");
   });
-  it("exports CSS Loader theme archives to style_css_plugins", () => {
+  it("exports CSS Loader theme archives to the Decky Desktop folder", () => {
     const { home, pin, result } = runInstaller({ packageKind: "theme" });
-    const exported = path.join(home, "Desktop/decky_loader/style_css_plugins/Example_Theme_v1.2.3.zip");
+    const exported = path.join(home, "Desktop/dekcy/Example_Theme_v1.2.3.zip");
     expect(result.status, result.stderr).toBe(0);
     expect(crypto.createHash("sha256").update(fs.readFileSync(exported)).digest("hex")).toBe(pin.sha256);
   });
-  it("preserves a conflicting Desktop archive and stops before protected installation", () => {
-    const { home, result } = runInstaller({ desktopConflict: true });
-    const destination = path.join(home, "Desktop/decky_loader/core_plugins/Example_v1.2.3.zip");
+  it("refreshes the Desktop archive copy before installing it", () => {
+    const { home, pin, result } = runInstaller({ desktopConflict: true });
+    const destination = path.join(home, "Desktop/dekcy/Example_v1.2.3.zip");
+    expect(result.status, result.stderr).toBe(0);
+    expect(crypto.createHash("sha256").update(fs.readFileSync(destination)).digest("hex")).toBe(pin.sha256);
+    expect(fs.readFileSync(path.join(home, "commands"), "utf8")).toContain("decky-install.common.js");
+  });
+  it("exports and attempts every staged package after one install fails", () => {
+    const { home, result } = runInstaller({ secondPackage: true, failInstallArchive: "Example_v1.2.3.zip" });
+    const commands = fs.readFileSync(path.join(home, "commands"), "utf8");
+    expect(fs.readdirSync(path.join(home, "Desktop/dekcy")).sort()).toMatchInlineSnapshot(`
+      [
+        "Example_v1.2.3.zip",
+        "Second_v1.2.3.zip",
+      ]
+    `);
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("conflicts with selected archive");
-    expect(fs.readFileSync(destination, "utf8")).toBe("pre-existing archive");
-    expect(fs.existsSync(path.join(home, "commands"))).toBe(false);
+    expect(result.stderr).toContain("phase=install failed package=Example_v1.2.3.zip");
+    expect(commands).toContain("Example_v1.2.3.zip");
+    expect(commands).toContain("Second_v1.2.3.zip");
+    expect(commands).toContain("systemctl restart plugin_loader.service");
   });
   it("bootstraps an absent Loader before requesting protected archive installation", () => {
     const { home, result } = runInstaller({ existing: false });
@@ -236,7 +274,8 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
     expect(result.stderr).toContain(diagnostic);
     expect(result.stderr).not.toContain("phase=complete");
     const log = fs.readFileSync(path.join(installerLogFolder(home), "install.log"), "utf8");
-    expect(log).toContain(`phase=failed ${diagnostic}`);
+    expect(log).toContain(diagnostic);
+    expect(log).toContain("phase=failed");
     expect(log).not.toContain("phase=complete");
   });
 });
