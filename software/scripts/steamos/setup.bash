@@ -263,10 +263,13 @@ fi
 # Add requested launchers only when their target does not already exist.
 # No arguments. Returns nonzero when a launcher cannot be created safely.
 function _install_steamos_desktop_launchers() {
-  local emudeck_launcher="$DESKTOP_FOLDER/EmuDeck.desktop"
-  local decky_launcher="$DESKTOP_FOLDER/decky_installer.desktop"
+  local desktop_folder="${DESKTOP_FOLDER:-$HOME/Desktop}"
+  local applications_folder="${APPS_FOLDER:-$HOME/Applications}"
+  local emudeck_launcher="$desktop_folder/EmuDeck.desktop"
+  local decky_launcher="$desktop_folder/decky_installer.desktop"
 
-  if [ -f "$APPS_FOLDER/EmuDeck.AppImage" ] && [ ! -e "$emudeck_launcher" ] && [ ! -L "$emudeck_launcher" ]; then
+  mkdir -p "$desktop_folder" || return 1
+  if [ -f "$applications_folder/EmuDeck.AppImage" ] && [ ! -e "$emudeck_launcher" ] && [ ! -L "$emudeck_launcher" ]; then
     if ! (
       set -o noclobber
       printf '%s\n' \

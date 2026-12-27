@@ -138,6 +138,7 @@ describe("SteamOS setup fixture boundaries", () => {
         "Initial setup choices",
         "Application folders",
         "Legacy AppImage migration",
+        "Desktop launchers",
         "Zed background installation",
         "Brave prerequisite",
         "EmuDeck",

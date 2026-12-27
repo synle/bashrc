@@ -132,7 +132,18 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
       "v3.3.0
       "
     `);
-    expect(fs.readdirSync(file("Desktop"))).toHaveLength(2);
+    expect(
+      fs
+        .readdirSync(file("Desktop"))
+        .map((name) => (name === "decky_loader" ? name : name.startsWith("decky-install-") ? "decky-install-log" : "unexpected"))
+        .sort(),
+    ).toMatchInlineSnapshot(`
+      [
+        "decky-install-log",
+        "decky-install-log",
+        "decky_loader",
+      ]
+    `);
   });
 
   it.each(["", "not-a-version", "v3.3.0-pre1"])("repairs an unknown or nonstable installed stamp %j", async (stamp) => {

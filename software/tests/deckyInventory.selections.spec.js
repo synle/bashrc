@@ -35,7 +35,7 @@ describe("Decky selected package inventory", () => {
         {
           "kind": "plugin",
           "name": "Decky LSFG-VK",
-          "version": "0.14.4",
+          "version": "0.15.0",
         },
         {
           "kind": "plugin",
@@ -60,7 +60,7 @@ describe("Decky selected package inventory", () => {
         {
           "kind": "plugin",
           "name": "HLTB for Deck",
-          "version": "2.0.12",
+          "version": "2.1.0",
         },
         {
           "kind": "plugin",

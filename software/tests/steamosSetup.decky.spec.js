@@ -18,6 +18,45 @@ const preflightSource = setupSource.slice(
 const deckySource = setupSource
   .split("# --- BEGIN - Decky Loader + plugins + CSS Loader themes ---")[1]
   .split("# --- BEGIN - Steam shortcuts ---")[0];
+/** Actual Desktop launcher block, executed with isolated home paths. */
+const desktopLaunchersSource = setupSource.split("# --- BEGIN - Desktop launchers ---")[1].split("# --- END - Desktop launchers ---")[0];
+/** Decky result branch from manual setup, exercised separately from unrelated installation steps. */
+const deckyResultSource = setupSource.slice(
+  setupSource.indexOf("decky_setup_failed=0"),
+  setupSource.indexOf("\n# Check local Steam shortcuts"),
+);
+/** Final setup warning and prompt, used to verify its exit status after a Decky failure. */
+const deckyCompletionSource = setupSource.slice(
+  setupSource.indexOf("# --- BEGIN - Done - Final clean up and confirmation ---"),
+  setupSource.indexOf("# --- END - Done - Final clean up and confirmation ---") +
+    "# --- END - Done - Final clean up and confirmation ---".length,
+);
+/** Exact launcher contents requested for EmuDeck. */
+const emudeckDesktopContent = [
+  "#!/usr/bin/env xdg-open",
+  "[Desktop Entry]",
+  "",
+  "Name=EmuDeck",
+  "Exec=/home/syle/Applications/EmuDeck.AppImage",
+  "Icon=/home/syle/.local/share/icons/emudeck/EmuDeck.png",
+  "Terminal=false",
+  "Type=Application",
+  "Categories=Game;",
+  "StartupNotify=false",
+  "",
+].join("\n");
+/** Exact launcher contents requested for Decky installation. */
+const deckyDesktopContent = [
+  "#!/usr/bin/env xdg-open",
+  "[Desktop Entry]",
+  "Name=Install Decky",
+  "Exec=sh -c \"rm -f /tmp/user_install_script.sh; if curl -S -s -L -O --output-dir /tmp/ --connect-timeout 60 https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/user_install_script.sh; then bash /tmp/user_install_script.sh; else echo 'Something went wrong, please report this if it is a bug'; read; fi\"",
+  "Icon=steamdeck-gaming-return",
+  "Terminal=true",
+  "Type=Application",
+  "StartupNotify=false",
+  "",
+].join("\n");
 /** Test-owned temporary homes. */
 const homes = [];
 
@@ -133,6 +172,61 @@ function runPreflight(home, { root = false, mismatch = false, missing = false, s
 
 afterEach(() => {
   for (const home of homes.splice(0)) fs.rmSync(home, { recursive: true, force: true });
+});
+
+/** Run the actual launcher block with isolated Desktop and Applications folders. */
+function runDesktopLaunchers(home) {
+  const desktop = path.join(home, "Desktop");
+  const applications = path.join(home, "Applications");
+  fs.mkdirSync(desktop, { recursive: true });
+  fs.mkdirSync(applications, { recursive: true });
+  return spawnSync("/bin/bash", ["-c", desktopLaunchersSource], {
+    encoding: "utf8",
+    timeout: 15000,
+    env: { ...process.env, HOME: home, DESKTOP_FOLDER: desktop, APPS_FOLDER: applications },
+  });
+}
+
+describe("SteamOS Desktop launchers (Bash subprocess)", () => {
+  it("creates the Decky launcher but skips EmuDeck when its target is a folder", () => {
+    const home = fixture();
+    const desktop = path.join(home, "Desktop");
+    const applications = path.join(home, "Applications");
+    fs.mkdirSync(desktop);
+    fs.mkdirSync(applications);
+    fs.mkdirSync(path.join(applications, "EmuDeck.AppImage"));
+    const result = runDesktopLaunchers(home);
+    expect(result.status, result.stderr).toBe(0);
+    expect(fs.readFileSync(path.join(desktop, "decky_installer.desktop"), "utf8")).toBe(deckyDesktopContent);
+    expect(fs.existsSync(path.join(desktop, "EmuDeck.desktop"))).toBe(false);
+  });
+  it("creates the EmuDeck launcher when its AppImage exists", () => {
+    const home = fixture();
+    const desktop = path.join(home, "Desktop");
+    const applications = path.join(home, "Applications");
+    fs.mkdirSync(desktop);
+    fs.mkdirSync(applications);
+    fs.writeFileSync(path.join(applications, "EmuDeck.AppImage"), "fixture AppImage");
+    const result = runDesktopLaunchers(home);
+    const launcher = path.join(desktop, "EmuDeck.desktop");
+    expect(result.status, result.stderr).toBe(0);
+    expect(fs.readFileSync(launcher, "utf8")).toBe(emudeckDesktopContent);
+    expect(fs.statSync(launcher).mode & 0o111).toBe(0o111);
+  });
+  it("preserves existing Desktop launchers", () => {
+    const home = fixture();
+    const desktop = path.join(home, "Desktop");
+    const applications = path.join(home, "Applications");
+    fs.mkdirSync(desktop);
+    fs.mkdirSync(applications);
+    fs.writeFileSync(path.join(applications, "EmuDeck.AppImage"), "fixture AppImage");
+    fs.writeFileSync(path.join(desktop, "EmuDeck.desktop"), "user EmuDeck entry");
+    fs.writeFileSync(path.join(desktop, "decky_installer.desktop"), "user Decky entry");
+    const result = runDesktopLaunchers(home);
+    expect(result.status, result.stderr).toBe(0);
+    expect(fs.readFileSync(path.join(desktop, "EmuDeck.desktop"), "utf8")).toBe("user EmuDeck entry");
+    expect(fs.readFileSync(path.join(desktop, "decky_installer.desktop"), "utf8")).toBe("user Decky entry");
+  });
 });
 
 describe("SteamOS preflight and private logging (Bash subprocess)", () => {
@@ -363,5 +457,19 @@ describe("SteamOS Decky delegation (Bash subprocess)", () => {
     expect(fs.readFileSync(path.join(home, "request"), "utf8")).toContain("binary-cache/bashrc-installer__install-bashrc.sh");
     expect(fs.existsSync(fs.readFileSync(path.join(home, "download"), "utf8").trim())).toMatchInlineSnapshot(`false`);
     expect(fs.readFileSync(path.join(home, "homebrew/services/PluginLoader"), "utf8")).toMatchInlineSnapshot(`"existing service"`);
+  });
+});
+
+describe("SteamOS Decky failure reporting (Bash subprocess)", () => {
+  it("continues setup and exits successfully after recording a Decky failure", () => {
+    const script = `function _bootstrap_decky_loader_plugins_themes() { return 37; }
+function _prompt() { return 0; }
+DO_DECKY_SETUP=1
+${deckyResultSource}
+${deckyCompletionSource}`;
+    const result = spawnSync("/bin/bash", ["-c", script], { encoding: "utf8", timeout: 15000 });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain(">>> Decky setup failed; continuing with independent SteamOS steps.");
+    expect(result.stdout).toContain(">>> Decky setup failed earlier; review its output and re-run this script after fixing it.");
   });
 });

@@ -11,6 +11,8 @@ Run as the normal Linux desktop account, **not** with `sudo`:
 The installer is on-demand only and can share a comma-separated `--files=` selection.
 The self-extracting bootstrap includes Node helpers, inventory, and approved repository ZIPs; `run.sh` supplies Node.
 SteamOS [`setup.bash`](../software/scripts/steamos/setup.bash) delegates through that bootstrap after explicit confirmation.
+Decky failures mark setup incomplete, but SteamOS setup continues independent steps and can still exit successfully after confirmation.
+Inspect `~/Desktop/decky-install-*/install.log` for the failing phase; the outer script's exit status alone does not prove Decky installation succeeded.
 Other setup choices and shortcut tooling remain separate. Decky validation and installation use Node.js, not Python.
 
 Linux desktops excluding WSL are supported. CI and dry-run selections skip downloads and protected writes.
