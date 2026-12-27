@@ -1469,10 +1469,10 @@ fi
 if [ -x "$HOME/.local/zed.app/bin/zed" ]; then
   mkdir -p "$HOME/.config/zed"
 fi
-# Installs browser extensions, both Zed scripts, tmux/vim config, and aggressive SteamOS DNS.
+# Installs browser extensions, both Zed scripts, Ghostty config, tmux/vim config, and aggressive SteamOS DNS.
 tmp=$(mktemp -d) && pushd "$tmp" \
   && curl -fsSL "https://github.com/synle/bashrc/releases/download/binary-cache/bashrc-installer__install-bashrc.sh" -o run
-chmod +x run && ./run --skip-prompt --files=url-porter,skippy-ff,software/scripts/advanced/lsp/zed.js,software/scripts/advanced/zed.js,tmux,vim-config,vim-jetpack,systemd-resolved-dns.su.js
+chmod +x run && ./run --skip-prompt --files=url-porter,skippy-ff,software/scripts/advanced/lsp/zed.js,software/scripts/advanced/zed.js,software/scripts/advanced/ghostty.js,tmux,vim-config,vim-jetpack,systemd-resolved-dns.su.js
 rm -rf "$tmp"
 popd
 

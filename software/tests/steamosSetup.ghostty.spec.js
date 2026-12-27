@@ -1,9 +1,10 @@
 /** Isolated Ghostty AppImage downloads and existing Steam registration fixtures. */
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { spawnSync } from "child_process";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { getIndexFunction, loadScriptHelpers, setSandboxGlobal } from "./setup.js";
 
 /** Setup source read without executing host provisioning. */
 const setup = fs.readFileSync("software/scripts/steamos/setup.bash", "utf8");
@@ -129,4 +130,82 @@ ${registration}`,
 
   expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
   expect(result.stdout).toBe(`Ghostty|${home}/Applications/Ghostty.AppImage|\n`);
+});
+
+it("reuses SteamOS's pinned AppImage while applying Ghostty config", async () => {
+  const home = createHome();
+  const appImage = path.join(home, "Applications/Ghostty.AppImage");
+  const configPath = path.join(home, ".config/ghostty/config");
+  fs.writeFileSync(appImage, "pinned SteamOS Ghostty");
+  const globals = [
+    "fs",
+    "doWork",
+    "is_os_steamos",
+    "is_os_mac",
+    "is_os_windows",
+    "is_os_mingw64",
+    "is_os_android_termux",
+    "is_gui",
+    "BASE_HOMEDIR_LINUX",
+    "BUILD_DIR",
+    "writeBuildArtifact",
+    "_buildConfigContent",
+    "_buildThemeContent",
+    "shouldInstallCustomTheme",
+    "_getGhosttyConfigPath",
+    "downloadAndInstallBinary",
+    "mkdir",
+    "backupConfigFile",
+    "writeText",
+  ];
+  const originalValues = new Map(globals.map((name) => [name, getIndexFunction(name)]));
+  loadScriptHelpers("software/scripts/advanced/ghostty.js");
+  const download = vi.fn(async () => {});
+  const writeConfig = vi.fn(async () => {});
+
+  try {
+    setSandboxGlobal("fs", fs);
+    setSandboxGlobal("is_os_steamos", true);
+    setSandboxGlobal("is_os_mac", false);
+    setSandboxGlobal("is_os_windows", false);
+    setSandboxGlobal("is_os_mingw64", false);
+    setSandboxGlobal("is_os_android_termux", false);
+    setSandboxGlobal("is_gui", true);
+    setSandboxGlobal("BASE_HOMEDIR_LINUX", home);
+    setSandboxGlobal("BUILD_DIR", path.join(home, ".build"));
+    setSandboxGlobal(
+      "writeBuildArtifact",
+      vi.fn(async () => {}),
+    );
+    setSandboxGlobal(
+      "_buildConfigContent",
+      vi.fn(async () => "ghostty config"),
+    );
+    setSandboxGlobal(
+      "_buildThemeContent",
+      vi.fn(async (mode) => `${mode} theme`),
+    );
+    setSandboxGlobal("shouldInstallCustomTheme", () => false);
+    setSandboxGlobal("_getGhosttyConfigPath", () => configPath);
+    setSandboxGlobal("downloadAndInstallBinary", download);
+    setSandboxGlobal(
+      "mkdir",
+      vi.fn(async () => {}),
+    );
+    setSandboxGlobal(
+      "backupConfigFile",
+      vi.fn(async () => {}),
+    );
+    setSandboxGlobal("writeText", writeConfig);
+
+    await getIndexFunction("doWork")();
+    expect(download).not.toHaveBeenCalled();
+    expect(writeConfig).toHaveBeenCalledWith(configPath, "ghostty config");
+
+    fs.unlinkSync(appImage);
+    await getIndexFunction("doWork")();
+    expect(download).toHaveBeenCalledTimes(1);
+  } finally {
+    for (const [name, value] of originalValues) setSandboxGlobal(name, value);
+  }
 });
