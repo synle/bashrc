@@ -103,8 +103,21 @@ function runChoices(sudoStatus, dependencyStatus = 0, packageCommand = "pacman",
       `function pgrep() { return 1; }
 function _prompt() {
   printf 'choice:%s\\n' "$1"
-  [ "$1" = 'Enable wake-up for all supported USB devices (may cause accidental wake-ups)?' ] && printf 'usb default:%s\\n' "\${2:-N}"
-  [ "$1" = 'Run Flatpak update (flatpak update)?' ] && [ "\${2:-N}" = Y ]
+  case "$1" in
+    'Run system upgrade (sudo pacman -Syu / paru -Syu)?')
+      printf 'system default:%s\\n' "\${2:-N}"
+      [ "\${2:-N}" = Y ]
+      ;;
+    'Run Flatpak update (flatpak update)?')
+      printf 'Flatpak default:%s\\n' "\${2:-N}"
+      [ "\${2:-N}" = Y ]
+      ;;
+    'Enable wake-up for all supported USB devices (may cause accidental wake-ups)?')
+      printf 'usb default:%s\\n' "\${2:-N}"
+      return 1
+      ;;
+    *) return 1 ;;
+  esac
 }
 function sudo() { printf 'sudo:%s\\n' "$*"; return ${sudoStatus}; }
 function mkdir() { echo 'folders created'; }
@@ -217,11 +230,13 @@ describe("SteamOS startup prompts (subprocess)", () => {
       "choice:Clear all user-defined non-Steam shortcuts from the active Steam account?",
       "choice:Install Decky Loader, plugins, and CSS Loader themes?",
       "choice:Run system upgrade (sudo pacman -Syu / paru -Syu)?",
+      "system default:Y",
       "choice:Run Flatpak update (flatpak update)?",
+      "Flatpak default:Y",
       "choice:Enable wake-up for all supported USB devices (may cause accidental wake-ups)?",
       "usb default:N",
       "folders created",
-      "upgrade flags:0:1",
+      "upgrade flags:1:1",
       "ready for installation",
       "",
     ]);

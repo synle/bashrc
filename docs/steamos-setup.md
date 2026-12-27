@@ -115,8 +115,8 @@ Favorite calls use the `org.kde.ActivityManager.ResourcesLinking` interface at `
 Steam `[DEBUG]` messages are silent unless `DEBUG=1`; normal progress, errors, and SteamTinkerLaunch output remain visible.
 Use `DEBUG=1 /bin/bash software/scripts/steamos/setup.bash` or export `DEBUG=1` before running setup to enable them.
 After required installation and before downloads, setup asks whether to clear user-defined shortcuts, install Decky, upgrade the system, update Flatpak, and enable USB wake-up.
-The system-upgrade prompt controls only `sudo pacman -Syu --noconfirm` and the existing conditional CachyOS `paru -Syu --noconfirm` call.
-A separate Flatpak-update prompt sits directly below it, defaults to Yes, and controls only `flatpak update -y`.
+The system-upgrade prompt defaults to Yes and controls only `sudo pacman -Syu --noconfirm` and the existing conditional CachyOS `paru -Syu --noconfirm` call.
+A separate Flatpak-update prompt sits directly below it, also defaults to Yes, and controls only `flatpak update -y`.
 Neither upgrade choice gates required installation or Brave installation.
 Every named setup section has matching `# --- BEGIN - <section> ---` and `# --- END - <section> ---` markers.
 Each yes/no call includes `# --- prompt - <section> ---` on the same line to identify its execution section.

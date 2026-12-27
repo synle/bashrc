@@ -205,7 +205,7 @@ else
   DO_DECKY_SETUP=0
 fi
 
-if _prompt "Run system upgrade (sudo pacman -Syu / paru -Syu)?"; then # --- prompt - Optional system upgrades ---
+if _prompt "Run system upgrade (sudo pacman -Syu / paru -Syu)?" Y; then # --- prompt - Optional system upgrades ---
   DO_SYSTEM_UPGRADE=1
 else
   DO_SYSTEM_UPGRADE=0
