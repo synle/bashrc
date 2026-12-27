@@ -316,6 +316,10 @@ Symmetric pattern: every Prettier-handled language gets `formatter: "prettier"`;
 
 **Debug.**
 
+The commands below use the default `~/.config/zed/settings.json`.
+If `$XDG_CONFIG_HOME/zed` exists, Zed setup and its LSP companion select that folder first.
+Substitute its `settings.json` path in the commands.
+
 - `Cmd+Shift+P` → `zed: open log` — search for `UndefinedParserError` or `Formatting failed: prettier at ...`. The log includes the file path and which prettier instance was invoked.
 - Inspect the live settings: `python3 -c "import json; s=json.load(open('$HOME/.config/zed/settings.json')); print(s.get('languages', {}))"` — confirm the per-language `formatter` pins are deployed.
 
@@ -323,7 +327,7 @@ Symmetric pattern: every Prettier-handled language gets `formatter: "prettier"`;
 
 **Symptom.** Zed log shows it's launching a built-in version of a language server (jdtls, rust-analyzer, etc.) — not our shared install. Errors look like "Server reset the connection" with no stderr that matches our wrapper's behavior. Manual `<binary> < /dev/null` from a terminal succeeds, but Zed still fails.
 
-**Cause.** Zed has built-in language support for most major LSP servers and downloads/manages them itself. Our `lsp.<name>.binary.path` override in `software/scripts/advanced/lsp/zed.js` only takes effect once it's actually written to `~/.config/zed/settings.json`. If the deploy hasn't run, Zed continues to use its bundled copy.
+**Cause.** Zed has built-in language support for most major LSP servers and downloads/manages them itself. Our `lsp.<name>.binary.path` override in `software/scripts/advanced/lsp/zed.js` only takes effect once it's written to the selected Zed `settings.json`. If the deploy hasn't run, Zed continues to use its bundled copy.
 
 **Fix.** Deploy the override:
 

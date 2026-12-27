@@ -440,9 +440,17 @@ ${LINE_BREAK_HASH}
 ${LINE_BREAK_HASH}
 REPO_BUILD="${BASH_PROFILE_CODE_REPO_RAW_URL}/.build"
 
-# Resolve potential paths with wildcards
+# Resolve existing User folders in the same Linux root order as local deployment.
 W_PATH=$(ls -d {/mnt/c,/c}/Users/*/AppData/Roaming/Sublime*Text*/Packages/User 2>/dev/null | head -n 1)
-L_PATH=$(ls -d $HOME/.config/sublime-text*/Packages/User 2>/dev/null | head -n 1)
+L_PATH=""
+for root in "\${XDG_CONFIG_HOME:-}" "$HOME/.config" "$HOME/.var/app/com.sublimetext.three/config"; do
+    [ -n "$root" ] || continue
+    for candidate in "$root"/sublime-text*/Packages/User; do
+        [ -d "$candidate" ] || continue
+        L_PATH="$candidate"
+        break 2
+    done
+done
 M_PATH=$(ls -d "$HOME/Library/Application Support/Sublime Text"*/Packages/User 2>/dev/null | head -n 1)
 
 if [ -n "$W_PATH" ] && [ -d "$W_PATH" ]; then

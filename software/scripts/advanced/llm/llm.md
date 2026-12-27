@@ -119,7 +119,10 @@ Run a single one:
 | Pi       | `~/.pi/agent/AGENTS.md`                                        | `~/.agents/skills/`                              | `~/.pi/agent/keybindings.json`                                                   | `~/.pi/agent/settings.json`                                                          | `~/.pi/agent/mcp.json::mcpServers`       |
 | Zed      | `~/.config/zed/AGENTS.md` (Windows: `%APPDATA%/Zed/AGENTS.md`) | —                                                | `~/.config/zed/keymap.json` (macOS/Linux), `%APPDATA%/Zed/keymap.json` (Windows) | `~/.config/zed/settings.json` (macOS/Linux), `%APPDATA%/Zed/settings.json` (Windows) | `settings.json::context_servers`         |
 
-Run `./run --files="advanced/zed.js"` to reconcile the shared MCP registry into Zed's `context_servers` setting and deploy shared always-on instructions. Instructions are written only when the Zed config directory already exists; deployment does not create it just for `AGENTS.md`. Existing user content outside the managed block is preserved.
+The Zed row shows the default macOS/Linux path. When `$XDG_CONFIG_HOME/zed` exists, Zed setup and its LSP companion select it before `~/.config/zed`.
+Instructions are written only when the selected Zed config folder exists. Deployment does not create the folder just for `AGENTS.md`.
+Run `./run --files="advanced/zed.js"` to reconcile the shared MCP registry into Zed's `context_servers` setting and deploy shared always-on instructions.
+Existing user content outside the managed block is preserved.
 
 Zed uses `agent.tool_permissions.default: "allow"` to auto-approve most tool actions and `agent.single_file_review: false` to keep inline per-file Keep/Reject controls off. The aggregate Review Changes pane remains available; Zed has no supported setting to auto-keep edits. Zed is an editor consumer, not one of the five LLM CLI adapters.
 

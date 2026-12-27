@@ -59,7 +59,7 @@ function _getGhosttyConfigPath() {
  * folder, so a theme written here shadows any of the ~460 shipped themes with the same name.
  * That is what lets `theme = light:Sy Light,dark:Sy Dark` resolve to our COLOR_MAP palettes.
  *
- * @returns {string} Absolute path to `~/.config/ghostty/themes`.
+ * @returns {string} Absolute path to the selected Ghostty config folder's `themes` subfolder.
  */
 function _getGhosttyThemeFolder() {
   return path.join(path.dirname(_getGhosttyConfigPath()), "themes");
@@ -128,7 +128,7 @@ function _renderKeybindLines(bindings) {
  * @param {boolean} [options.is_prebuilt_config] - When true, always name the custom `Sy Dark` /
  *   `Sy Light` themes. Prebuilt artifacts ship alongside `ghostty-theme-{dark,light}`, so the
  *   config they carry must reference those files regardless of this machine's own gate.
- * @returns {Promise<string>} Full text of `~/.config/ghostty/config`.
+ * @returns {Promise<string>} Full text for the selected Ghostty config file.
  */
 async function _buildConfigContent(isOsMac, { is_prebuilt_config = false } = {}) {
   // The custom names resolve to files this script writes into themes/; the fallback names
@@ -322,7 +322,7 @@ async function _buildConfigContent(isOsMac, { is_prebuilt_config = false } = {})
 
 /**
  * Main entry. Writes prebuilt mac + linux config build artifacts and, when running
- * on a supported OS, deploys the resolved config to ~/.config/ghostty/config.
+ * on a supported OS, deploys the resolved config to the selected Ghostty path.
  */
 async function doWork() {
   // ---- Prebuilt artifacts (used by setup scripts and webapp downloads) ----

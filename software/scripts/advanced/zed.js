@@ -202,17 +202,17 @@ function _buildZedLanguageModelsBlock(providers) {
  * @returns {Promise<string|null>} Absolute path to the Zed config dir, or null.
  */
 async function _getPathZed() {
-  /** @type {string[]} Candidate config-dir locations to probe in order. First existing folder wins. */
-  const candidates = [];
   if (is_os_windows) {
-    candidates.push(path.join(getWindowAppDataRoamingUserPath(), "Zed"));
+    const candidate = path.join(getWindowAppDataRoamingUserPath(), "Zed");
+    return pathExists(candidate) ? candidate : null;
   }
   if (is_os_mac || is_os_ubuntu || is_os_arch_linux || is_os_redhat || is_os_steamos || is_os_chromeos) {
-    if (process.env.XDG_CONFIG_HOME) candidates.push(path.join(process.env.XDG_CONFIG_HOME, "zed"));
-    candidates.push(path.join(BASE_HOMEDIR_LINUX, ".config/zed"));
-  }
-  for (const candidate of candidates) {
-    if (pathExists(candidate)) return candidate;
+    const roots = [process.env.XDG_CONFIG_HOME, path.join(BASE_HOMEDIR_LINUX, ".config")];
+    for (const root of roots) {
+      if (!root) continue;
+      const candidate = path.join(root, "zed");
+      if (pathExists(candidate)) return candidate;
+    }
   }
   return null;
 }
