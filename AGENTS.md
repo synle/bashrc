@@ -658,8 +658,9 @@ Full annotated list in **`DEV.md` → Make Targets**. The agent-relevant ones:
 `make format` (after touching BEGIN/END markers, the CI binary list, script indexes, or
 JSDoc), `make lint` (oxlint; `.oxlintrc.json` disables `no-unused-vars`,
 `no-useless-escape`, `no-control-regex` — SOURCE-inlined libs and bash/ANSI-generating
-code make them noise), `make test_unit`, `make precommit` (lint, formatter, tool bundles, and unit tests),
-`make test_profile`, `make test_buildconfig`, `make test_dryrun`,
+code make them noise), `make test_unit`, `make precommit` (light checks and tests related to uncommitted files),
+`make precommit_full` (same checks and the complete default unit suite), `make test_profile`,
+`make test_buildconfig`, `make test_dryrun`,
 `make new-script name= os= type=`, `make doctor`, and `make validate` (the full gate; CI-owned
 for routine agent work; §14.1). The formatter is **oxfmt** (`npm run format`), not prettier,
 despite the `format_prettier` target name; shell formatting is `shfmt -w -i 2 -bn -sr`.
@@ -678,7 +679,8 @@ file in `profileSyntax.spec.js`, and add or update unit tests whenever you touch
 - **Unit/integration boundary.** Put long-running or resource-sensitive subprocess, browser, native-tool, and network tests under `software/tests/integration/`.
   This includes the audited tmux, autocomplete VCS, Git/Delta, Vim, and fuzzy-navigation fixtures, alongside browser and live URL checks.
   Keep fast, isolated unit fixtures in the default suite; do not place new slow suites beside unit specs or rely on a `.slow.spec.js` suffix for exclusion.
-  The default unit configuration excludes the integration tree, so `make precommit` never runs those integration tests.
+  The default unit configuration excludes the integration tree, so neither precommit target runs integration tests.
+  `make precommit` selects related unit tests; `make precommit_full` runs the complete default unit suite.
   `make validate` runs `test_integration_local`; explicit live/local integration targets and CI retain the heavier checks.
   Moving tests does not fix their subprocess deadlines or resource-isolation defects.
 - **Prefer inline snapshots.** Use `toMatchInlineSnapshot` for stable structured output instead of `toMatchObject`, external `toMatchSnapshot`, or bulky literal-object assertions.
@@ -985,22 +987,24 @@ Dry runs skip formatting. Formatting failures return nonzero without replacing a
 
 Use the scope table below to select local checks; ordinary Markdown and shared guidance have separate validation paths.
 For `build-main` triage, §14.2 overrides local reproduction and runtime-gate requirements unless the user explicitly requests local execution.
-For changes requiring the runtime gate, run `make precommit` once after the final edit and before each commit. It runs `lint`, `npm run format`, the tool-bundle build, then the complete default unit suite.
+For routine, incremental code changes, run `make precommit` after the final edit and before each commit. It runs lint, formatting, tool-bundle builds, and Vitest's changed-test selection for uncommitted files.
+Vitest selects tests through its module dependency graph, so it may miss tests whose relationship exists only through subprocesses, generated files, runtime configuration, or other indirect behavior.
+Run `make precommit_full` for major changes, broad refactors, shared pipeline or common-tool changes, uncertain test relationships, or when complete default-unit coverage is needed. It runs the same non-test checks and every test in the default unit suite.
 After each commit, run only fast, focused unit tests for changed behavior.
 
-`make precommit` uses dot reporting and failing-test console logs.
+Both precommit targets use dot reporting and show console logs for failing tests.
 `make test_unit` and `make validate` retain verbose reporting.
 The default unit suite includes short isolated subprocess fixtures, but excludes `software/tests/integration/**`.
 Audited native-process tests and browser checks run only through explicit integration targets, full validation, or CI.
 CI/CD owns additional build, integration, profile, dry-run, and shellcheck suites.
 Routine agent work must not run `make validate`; use it only for an explicit local request.
 
-| Rung | Command                                                                 | Cost    | When                                      |
-| ---- | ----------------------------------------------------------------------- | ------- | ----------------------------------------- |
-| 1    | `/bin/bash -n <file>.sh` / `node --check <file>.js`                     | instant | Right after editing one file              |
-| 2    | `npx vitest run --config vitest.config.js software/tests/<one>.spec.js` | ~1s     | After one file or one concern             |
-| 3    | `make precommit`                                                        | varies  | After the last edit, before each commit   |
-| 4    | `make validate`                                                         | minutes | Explicit local request only; otherwise CI |
+| Rung | Command                                                                 | Cost    | When                                            |
+| ---- | ----------------------------------------------------------------------- | ------- | ----------------------------------------------- |
+| 1    | `/bin/bash -n <file>.sh` / `node --check <file>.js`                     | instant | Right after editing one file                    |
+| 2    | `npx vitest run --config vitest.config.js software/tests/<one>.spec.js` | ~1s     | After one file or one concern                   |
+| 3    | `make precommit`; use `make precommit_full` for broad changes           | varies  | Routine default; full suite when scope warrants |
+| 4    | `make validate`                                                         | minutes | Explicit local request only; otherwise CI       |
 
 Rung 2 accepts several specs and a name filter, so one call covers a related group:
 
@@ -1014,7 +1018,7 @@ Validation by scope; use focused local checks and leave heavier suites to CI/CD:
 | Touched                                                 | Required local checks                                                                                      |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | A `software/scripts/` script                            | Focused unit spec, then `make precommit`; installer execution is CI-owned                                  |
-| `software/index.js`, `run.sh`, `bootstrap/`             | Focused specs, syntax checks, then `make precommit`; full integration gate is CI-owned                     |
+| `software/index.js`, `run.sh`, `bootstrap/`             | Focused specs, syntax checks, then `make precommit_full`; full integration gate is CI-owned                |
 | A `.sh` / `.bash` / profile partial                     | `/bin/bash -n <file>`, focused specs, then `make precommit`; assembled profile checks are CI-owned         |
 | BEGIN/END markers, `ci-binaries.json`, script indexes   | Regenerate affected sources; focused specs and `make precommit`; buildconfig checks are CI-owned           |
 | `presets.jsonc`                                         | `npx vitest run --config vitest.config.js software/tests/presets.spec.js`, then `make precommit`           |

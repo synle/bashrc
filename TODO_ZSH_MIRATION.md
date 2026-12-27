@@ -375,7 +375,7 @@ Use the repository's [validation cadence](./AGENTS.md) and [testing map](./DEV.m
 - [ ] Reserve zsh `-f` for syntax or intentionally startup-free probes; it is not proof that a managed `.zshrc` loaded successfully.
 - [ ] Place slow PTY, native-terminal, and resource-sensitive subprocess fixtures under `software/tests/integration/`.
 - [ ] Keep test source ASCII-only; represent Unicode cases with escapes or constructed bytes.
-- [ ] Run focused checks, then `make precommit` once after the final implementation edit.
+- [ ] Run focused checks, then `make precommit_full` once after the final implementation edit.
 - [ ] Leave installer/idempotency and heavier integration checks to their documented CI or explicitly authorized local paths.
 - [ ] Do not run `make validate` for routine agent work; it requires an explicit local request.
 - [ ] Measure at least 80% changed-code line and branch coverage where available; report unavailable metrics rather than claiming shell coverage from JavaScript coverage.

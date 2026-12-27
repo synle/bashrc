@@ -130,7 +130,8 @@ tmp=$(mktemp -d) && cd "$tmp" && git clone --depth 1 https://github.com/synle/ba
 make setup               # Full setup from local files
 make setup_local_profile # Profile refresh only
 make setup_prod          # Bootstrap from GitHub
-make precommit           # Lint + default unit tests
+make precommit           # Fast checks + tests related to uncommitted files
+make precommit_full      # Same checks + complete default unit suite
 make validate            # Full local validation gate
 make build_installer     # .build/install-bashrc.sh
 make test_all            # All test suites (skips coverage)

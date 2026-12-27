@@ -296,8 +296,8 @@ _precommit_checks:
 	npm run format 2> >(command grep -v '^>>> Decky ' >&2)
 	$(BUILD_TOOL_BUNDLES_COMMAND) 2> >(command grep -v '^>>> Decky ' >&2)
 
-# Keep the existing default on the full suite until the light target is adopted.
-precommit: precommit_full
+# Make light validation the default; reserve the full unit suite for broad coverage.
+precommit: precommit_light
 
 # Run shared checks, then the complete default unit suite.
 precommit_full: _precommit_checks

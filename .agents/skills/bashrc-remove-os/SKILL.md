@@ -96,10 +96,10 @@ npx vitest run --config vitest.config.js software/tests/osDetection.spec.js soft
 
 ### 11. Validate
 
-Run the required local gate:
+Run the full default unit suite for this cross-platform removal:
 
 ```bash
-make precommit
+make precommit_full
 ```
 
 Run `make validate` only when the user explicitly requests the full local gate; CI owns routine integration, profile, dry-run, and shellcheck suites.

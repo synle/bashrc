@@ -157,10 +157,14 @@ Read `software/scripts/advanced/llm/llm.md` → Memory promotion bridge before c
 
 For `build-main` debugging, fixes, or triage, follow [AGENTS.md §14.2](AGENTS.md#142-upstream-first-main-build-triage) instead of the local test and snapshot commands below.
 
-For other code changes, run `make precommit`; it runs `lint`, `npm run format`, the tool-bundle build, then the default unit suite.
+For routine, incremental code changes, run `make precommit`; it runs lint, formatting, tool-bundle builds, and Vitest's changed-test selection for uncommitted files.
+Vitest uses its module dependency graph, so it may miss tests whose relationship exists only through subprocesses, generated files, runtime configuration, or other indirect behavior.
+Run `make precommit_full` for major changes, broad refactors, shared pipeline or common-tool changes, uncertain test relationships, or when complete default-unit coverage is needed.
+It runs the same non-test checks and every test in the default unit suite. Use `make validate` only when you explicitly request the broader local gate; CI owns it otherwise.
 
 ```bash
 make precommit
+make precommit_full
 npx vitest run --config vitest.config.js software/tests/parseRawArgs.spec.js
 ```
 
@@ -215,7 +219,8 @@ See [coverage limits](docs/development-testing.md#coverage); JavaScript coverage
 ## Make Targets
 
 ```bash
-make precommit       # lint, formatter, tool bundles, and default unit tests
+make precommit       # fast checks and tests related to uncommitted files
+make precommit_full  # same checks and the complete default unit suite
 make build_webapp    # webapp build with repository environment
 make build_installer # self-extracting installer
 make format          # generators, repository formatters, and tool bundles

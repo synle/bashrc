@@ -100,10 +100,10 @@ After Steps 4–10, run the normal undo path only if local uninstall was request
 ./run --remove --files="<name>.js"
 ```
 
-Then delete the scripts recorded in Step 3 and run the required local gate:
+Then delete the scripts recorded in Step 3 and run the full default unit suite for this cross-platform removal:
 
 ```bash
-make precommit
+make precommit_full
 ```
 
 Run `make validate` only when the user explicitly requests the full local gate; CI owns routine integration, profile, dry-run, and shellcheck suites. The script-list config and build artifacts regenerate automatically.

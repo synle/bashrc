@@ -7,8 +7,9 @@
 Suites are split across dedicated Vitest configs so each can run independently:
 
 ```bash
-make test_unit             # fast unit/convention and short isolated subprocess specs
-make precommit             # lint + complete default unit suite, quiet output
+make test_unit             # complete default unit suite, verbose output
+make precommit             # fast default: lint, formatting, bundles, and tests related to uncommitted files
+make precommit_full        # same checks + complete default unit suite, quiet output
 make test_coverage         # Unit tests + istanbul coverage report
 make test_profile          # bash -n syntax checks for assembled profile scripts
 make test_integration      # native-process checks + browsers and URL checks against the live deploy
@@ -19,10 +20,12 @@ make test_all              # unit + profile + live integration + buildconfig + d
 make validate              # full local gate; routine agent work leaves heavier suites to CI
 ```
 
-`make precommit` uses dot reporting and shows console logs only for failing tests; direct subprocess or stderr output can still appear.
-Only precommit filters raw `>>> Decky ` progress lines from stderr; other diagnostics and the test exit status remain intact.
-`npm test` and `make test_unit` retain verbose unit output. `make validate` additionally runs local integration; `make precommit` never runs integration.
-Format changed files separately before committing; `npm run build` does not run formatting.
+Both precommit targets use dot reporting and show console logs only for failing tests; direct subprocess or stderr output can still appear.
+Precommit targets filter raw `>>> Decky ` progress lines from stderr; other diagnostics and the test exit status remain intact.
+`make precommit` runs Vitest's changed-test selection for staged, unstaged, and untracked files. Vitest matches changed paths against each test's module dependency graph, so tests connected only through subprocesses, generated files, runtime configuration, or other indirect behavior may be missed.
+Use `make precommit_full` for major changes, broad refactors, shared pipeline or common-tool changes, uncertain test relationships, or broader default-unit regression coverage.
+`make precommit_full` runs every test in the default unit suite, but not integration, profile, or build-config suites. `make validate` additionally runs local integration; neither precommit target runs integration.
+`npm test` and `make test_unit` retain verbose unit output. Format changed files separately before committing; `npm run build` does not run formatting.
 The default unit suite collects `software/tests/**/*.spec.js` and `tests/**/*.test.js`.
 The main CI workflow runs this suite once with coverage; Vitest owns its threshold gate.
 The coverage summary reports measured totals without a separate threshold comparison.
@@ -251,7 +254,8 @@ make build_all             # configs, hosts, webapp, postbuild
 make build_installer       # .build/install-bashrc.sh self-extracting installer
 make build_android         # docs/android/build/{android-mobile,android-tv-fire}_{debloat,restore}.sh standalone host scripts
 make test_unit             # vitest, vitest.config.js
-make precommit             # lint + complete default unit suite, dot reporter and failing-test console logs
+make precommit             # fast default: lint, format, bundles, tests related to uncommitted files
+make precommit_full        # same checks + complete default unit suite
 make lint                  # oxlint correctness pass (.oxlintrc.json)
 make validate_shell_prep # save tracked shell sources to a temporary JSON list
 make validate_shell_agnostic_printf # fixed-format printf / echo rule
