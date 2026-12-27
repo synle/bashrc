@@ -244,6 +244,8 @@ async function install(options = {}) {
   try {
     const folder = path.join(work, "packages");
     const pins = await stage(folder, { ...options, pins: options.pins ?? (options.inventory ?? inventory).decky_packages, report });
+    report(">>> Decky phase=desktop-archive-export");
+    preservePackageArchives(folder, pins, desktop, report);
     report(">>> Decky phase=loader-version-check");
     const releaseFile = path.join(work, "loader-release.json");
     await download(LOADER_RELEASE_URL + selectedVersion, releaseFile);
@@ -313,6 +315,49 @@ async function install(options = {}) {
   } finally {
     fs.closeSync(log);
     fs.rmSync(work, { recursive: true, force: true });
+  }
+}
+
+/** Preserve validated package ZIPs in versioned Desktop category folders without replacing conflicting user data. */
+function preservePackageArchives(packageFolder, pins, desktop, report) {
+  /** Create one Desktop folder component or reject links and non-directory entries. */
+  function ensureFolder(folder) {
+    try {
+      fs.mkdirSync(folder, { mode: 0o700 });
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    }
+    const entry = fs.lstatSync(folder);
+    if (!entry.isDirectory() || entry.isSymbolicLink()) throw new Error(`Desktop archive folder is not a real directory: ${folder}`);
+  }
+
+  ensureFolder(desktop);
+  const archiveRoot = path.join(desktop, "decky_loader");
+  ensureFolder(archiveRoot);
+  for (const pin of pins) {
+    const sourceFolder = path.posix.dirname(pin.path);
+    const archiveName = path.posix.basename(pin.path);
+    if (!["decky_plugin", "decky_css_loader"].includes(sourceFolder) || !/^[A-Za-z0-9_-]+_v[0-9.]+\.zip$/.test(archiveName))
+      throw new Error("Desktop export requires a selected versioned Decky package archive");
+    const category = sourceFolder === "decky_css_loader" ? "style_css_plugins" : "core_plugins";
+    const categoryFolder = path.join(archiveRoot, category);
+    ensureFolder(categoryFolder);
+    const source = path.join(packageFolder, sourceFolder, archiveName);
+    const target = path.join(categoryFolder, archiveName);
+    const payload = fs.readFileSync(source);
+    if (crypto.createHash("sha256").update(payload).digest("hex") !== pin.sha256)
+      throw new Error(`staged package hash changed before Desktop export: ${path.basename(source)}`);
+    try {
+      const existing = fs.lstatSync(target);
+      if (!existing.isFile() || existing.isSymbolicLink() || existing.nlink !== 1)
+        throw new Error(`Desktop package destination is not a regular single-link file: ${target}`);
+      if (!fs.readFileSync(target).equals(payload))
+        throw new Error(`Desktop package destination conflicts with selected archive: ${target}`);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      fs.writeFileSync(target, payload, { flag: "wx", mode: 0o600 });
+    }
+    report(`>>> Decky package archive saved: ${target}`);
   }
 }
 

@@ -259,6 +259,57 @@ fi
 
 # --- END - Legacy AppImage migration ---
 
+# --- BEGIN - Desktop launchers ---
+# Add requested launchers only when their target does not already exist.
+# No arguments. Returns nonzero when a launcher cannot be created safely.
+function _install_steamos_desktop_launchers() {
+  local emudeck_launcher="$DESKTOP_FOLDER/EmuDeck.desktop"
+  local decky_launcher="$DESKTOP_FOLDER/decky_installer.desktop"
+
+  if [ -f "$APPS_FOLDER/EmuDeck.AppImage" ] && [ ! -e "$emudeck_launcher" ] && [ ! -L "$emudeck_launcher" ]; then
+    if ! (
+      set -o noclobber
+      printf '%s\n' \
+        '#!/usr/bin/env xdg-open' \
+        '[Desktop Entry]' \
+        '' \
+        'Name=EmuDeck' \
+        'Exec=/home/syle/Applications/EmuDeck.AppImage' \
+        'Icon=/home/syle/.local/share/icons/emudeck/EmuDeck.png' \
+        'Terminal=false' \
+        'Type=Application' \
+        'Categories=Game;' \
+        'StartupNotify=false' > "$emudeck_launcher"
+    ); then
+      printf '>>> Desktop launcher creation failed: %s\n' "$emudeck_launcher" >&2
+      return 1
+    fi
+    chmod +x "$emudeck_launcher" || return 1
+  fi
+
+  if [ ! -e "$decky_launcher" ] && [ ! -L "$decky_launcher" ]; then
+    if ! (
+      set -o noclobber
+      printf '%s\n' \
+        '#!/usr/bin/env xdg-open' \
+        '[Desktop Entry]' \
+        'Name=Install Decky' \
+        'Exec=sh -c "rm -f /tmp/user_install_script.sh; if curl -S -s -L -O --output-dir /tmp/ --connect-timeout 60 https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/user_install_script.sh; then bash /tmp/user_install_script.sh; else echo '\''Something went wrong, please report this if it is a bug'\''; read; fi"' \
+        'Icon=steamdeck-gaming-return' \
+        'Terminal=true' \
+        'Type=Application' \
+        'StartupNotify=false' > "$decky_launcher"
+    ); then
+      printf '>>> Desktop launcher creation failed: %s\n' "$decky_launcher" >&2
+      return 1
+    fi
+    chmod +x "$decky_launcher" || return 1
+  fi
+}
+_install_steamos_desktop_launchers || exit 1
+
+# --- END - Desktop launchers ---
+
 # --- BEGIN - Zed background installation ---
 # Install the official Linux bundle concurrently; join before Zed configuration and desktop registration.
 (
