@@ -426,28 +426,187 @@ curl -fsSL "https://raw.githubusercontent.com/synle/bashrc/HEAD/assets/steamos/s
 # --- END - SponsorBlock config (vendor-verified export for the YouTube blocker) ---
 
 # --- BEGIN - Decky Loader + plugins + CSS Loader themes ---
+# --- BEGIN - Temporary Decky debug logging ---
+STEAMOS_DECKY_DEBUG_FOLDER="$HOME/Desktop/debug"
+STEAMOS_DECKY_DEBUG_LOG=""
+STEAMOS_DECKY_RUN_LOG=""
+
+# Write one tagged Decky checkpoint to the terminal, setup log, and debug log when available.
+# Args: diagnostic message. Returns success so logging failures do not mask installer status.
+function _decky_debug() {
+  local message="$*"
+  printf '[debug-decky] %s\n' "$message"
+  if [ -n "${STEAMOS_DECKY_DEBUG_LOG:-}" ] && ! printf '[debug-decky] %s\n' "$message" >> "$STEAMOS_DECKY_DEBUG_LOG"; then
+    printf '[debug-decky] Could not append to %s.\n' "$STEAMOS_DECKY_DEBUG_LOG" >&2
+  fi
+  return 0
+}
+
+# Create private per-run debug files without blocking Decky installation if the folder is unavailable.
+# No arguments. Sets debug-log paths or leaves installer output attached to the setup log only.
+function _initialize_decky_debug_logs() {
+  if ! mkdir -p "$STEAMOS_DECKY_DEBUG_FOLDER"; then
+    _decky_debug "Could not create debug folder: $STEAMOS_DECKY_DEBUG_FOLDER"
+    STEAMOS_DECKY_RUN_LOG=/dev/null
+    return 0
+  fi
+  STEAMOS_DECKY_DEBUG_LOG=$(mktemp "$STEAMOS_DECKY_DEBUG_FOLDER/decky-debug.XXXXXX.log") || {
+    _decky_debug "Could not create the Decky checkpoint log."
+    STEAMOS_DECKY_RUN_LOG=/dev/null
+    return 0
+  }
+  STEAMOS_DECKY_RUN_LOG=$(mktemp "$STEAMOS_DECKY_DEBUG_FOLDER/decky-installer.XXXXXX.log") || {
+    _decky_debug "Could not create the nested installer log; terminal output remains captured by the setup log."
+    STEAMOS_DECKY_RUN_LOG=/dev/null
+  }
+  _decky_debug "Checkpoint log: ${STEAMOS_DECKY_DEBUG_LOG:-unavailable}"
+  _decky_debug "Nested installer log: $STEAMOS_DECKY_RUN_LOG"
+  _decky_debug "SteamOS setup log: ${STEAMOS_SETUP_LOG:-unavailable}"
+}
+
+# Run the nested installer while saving its complete output and preserving its exit status.
+# Args: executable installer path. Returns the installer's status, not tee's status.
+function _run_decky_installer_with_log() {
+  local installer="$1" status=0 had_errexit=0
+  local -a pipeline_status=()
+  _decky_debug "Launching selected script with installer=$installer selector=software/scripts/decky-and-css-loader.standalone.js"
+  case "$-" in *e*) had_errexit=1; set +e ;; esac
+  "$installer" --skip-prompt --files=software/scripts/decky-and-css-loader.standalone.js < /dev/null 2>&1 | command tee "$STEAMOS_DECKY_RUN_LOG"
+  pipeline_status=("${PIPESTATUS[@]}")
+  [ "$had_errexit" -eq 0 ] || set -e
+  status="${pipeline_status[0]:-1}"
+  _decky_debug "Nested installer exit=$status tee_exit=${pipeline_status[1]:-unknown}"
+  return "$status"
+}
+
+# Report installed paths, Loader service state, and available Decky logs before the final prompt.
+# No arguments. Reads only Decky paths and diagnostics; does not change installed state.
+function _decky_final_diagnostics() {
+  local path file found=0 runtime_log_found=0 loader_version service_state journal_output journal_status line
+  _decky_debug "Final Decky inspection begins; HOME=$HOME"
+
+  for path in \
+    "$HOME/homebrew/services/PluginLoader" \
+    "$HOME/homebrew/services/.loader.version" \
+    "$HOME/homebrew/plugins/HueSync" \
+    "$HOME/homebrew/plugins/volume-boost" \
+    "$HOME/homebrew/plugins/DeckyPlumber" \
+    "$HOME/homebrew/themes" \
+    "$HOME/Desktop/decky_loader"; do
+    if [ -e "$path" ]; then
+      _decky_debug "Path present: $path"
+    else
+      _decky_debug "Path missing: $path"
+    fi
+  done
+
+  for path in "$HOME"/homebrew/plugins/*; do
+    [ -d "$path" ] || continue
+    _decky_debug "Installed plugin folder: $path"
+  done
+  for path in "$HOME"/homebrew/themes/*; do
+    [ -d "$path" ] || continue
+    _decky_debug "Installed theme folder: $path"
+  done
+
+  if [ -r "$HOME/homebrew/services/.loader.version" ]; then
+    if declare -F print_action_summary >/dev/null; then
+      print_action_summary "$HOME/homebrew/services/.loader.version" cat
+    fi
+    loader_version=$(command cat "$HOME/homebrew/services/.loader.version" 2>&1)
+    _decky_debug "Loader version stamp: $loader_version"
+  fi
+
+  if type -P systemctl >/dev/null 2>&1; then
+    if service_state=$(systemctl show --no-pager --property=ActiveState --property=SubState --property=MainPID plugin_loader.service 2>&1); then
+      while IFS= read -r line; do _decky_debug "Loader service: $line"; done <<< "$service_state"
+    else
+      _decky_debug "Loader service query failed: $service_state"
+    fi
+  else
+    _decky_debug "systemctl is unavailable; Loader service state was not queried."
+  fi
+
+  if type -P journalctl >/dev/null 2>&1; then
+    if journal_output=$(journalctl -u plugin_loader.service --no-pager -n 100 2>&1); then
+      journal_status=0
+    else
+      journal_status=$?
+    fi
+    _decky_debug "Loader journal exit=$journal_status lines follow."
+    while IFS= read -r line; do _decky_debug "Loader journal: $line"; done <<< "$journal_output"
+  else
+    _decky_debug "journalctl is unavailable; Loader service logs were not queried."
+  fi
+
+  [ -f "$STEAMOS_DECKY_RUN_LOG" ] && [ "$STEAMOS_DECKY_RUN_LOG" != /dev/null ] && found=1
+  for file in "$HOME"/Desktop/decky-install-*/install.log; do
+    [ -f "$file" ] || continue
+    runtime_log_found=1
+    found=1
+  done
+  [ -f "$STEAMOS_DECKY_DEBUG_LOG" ] && found=1
+  if [ "$runtime_log_found" -eq 0 ]; then
+    _decky_debug "No Decky runtime install.log files found under $HOME/Desktop/decky-install-*"
+  fi
+  if [ "$found" -eq 0 ]; then
+    _decky_debug "No Decky debug or installer output logs were found."
+  fi
+  _decky_debug "Full Decky log dump begins before the final prompt."
+
+  if [ -f "$STEAMOS_DECKY_DEBUG_LOG" ]; then
+    if declare -F print_action_summary >/dev/null; then print_action_summary "$STEAMOS_DECKY_DEBUG_LOG" cat; fi
+    command cat "$STEAMOS_DECKY_DEBUG_LOG"
+  fi
+  if [ -f "$STEAMOS_DECKY_RUN_LOG" ] && [ "$STEAMOS_DECKY_RUN_LOG" != /dev/null ]; then
+    _decky_debug "Dumping nested installer output: $STEAMOS_DECKY_RUN_LOG"
+    if declare -F print_action_summary >/dev/null; then print_action_summary "$STEAMOS_DECKY_RUN_LOG" cat; fi
+    command cat "$STEAMOS_DECKY_RUN_LOG"
+  fi
+  for file in "$HOME"/Desktop/decky-install-*/install.log; do
+    [ -f "$file" ] || continue
+    _decky_debug "Dumping Decky runtime log: $file"
+    if declare -F print_action_summary >/dev/null; then print_action_summary "$file" cat; fi
+    command cat "$file"
+  done
+  _decky_debug "Full Decky log dump finished."
+}
+# --- END - Temporary Decky debug logging ---
+
 # Delegate the opt-in Decky installation to the standard bootstrap, which supplies Node.js.
-# Returns its exit status; writes only a private temporary installer before delegation.
+# Returns its exit status; keeps a private copy of nested installer output for final diagnostics.
 function _bootstrap_decky_loader_plugins_themes() {
-  local installer_folder status=0
-  installer_folder=$(mktemp -d) || return 1
-  # Use the shared installer so setup does not maintain a second Decky installation flow.
-  printf '%s\n' ">>> Decky bootstrap: downloading the shared installer into a private temporary folder."
+  local installer_folder status=0 download_bytes
+  _initialize_decky_debug_logs
+  _decky_debug "Bootstrap begins at $(date -u '+%Y-%m-%dT%H:%M:%SZ'); Decky setup selected=$DO_DECKY_SETUP"
+  _decky_debug "Downloading pinned installer URL into a private temporary folder."
+  installer_folder=$(mktemp -d) || {
+    status=$?
+    _decky_debug "Could not create installer temp folder; status=$status"
+    return "$status"
+  }
+  _decky_debug "Installer temp folder=$installer_folder"
   if curl -fsSL --connect-timeout 15 --max-time 120 \
     "https://github.com/synle/bashrc/releases/download/binary-cache/bashrc-installer__install-bashrc.sh" \
     -o "$installer_folder/run" \
     && chmod +x "$installer_folder/run"; then
-    printf '%s\n' ">>> Decky bootstrap: starting the standard Decky Loader, plugin, and theme installer."
-    "$installer_folder/run" --skip-prompt --files=software/scripts/decky-and-css-loader.standalone.js < /dev/null || status=$?
+    download_bytes=$(wc -c < "$installer_folder/run")
+    _decky_debug "Installer download complete; bytes=$download_bytes executable=yes"
+    _decky_debug "Starting standard Decky Loader, plugin, and theme installer."
+    if _run_decky_installer_with_log "$installer_folder/run"; then
+      status=0
+    else
+      status=$?
+    fi
   else
     status=$?
+    _decky_debug "Installer download or executable preparation failed; status=$status"
     printf '%s\n' ">>> Decky bootstrap: installer download or executable preparation failed (status $status)." >&2
   fi
-  # Preserve the installer result while removing only this invocation's temporary files.
-  printf '%s\n' ">>> Decky bootstrap: removing the private temporary installer."
+  _decky_debug "Removing only the temporary installer: $installer_folder/run"
   rm -f "$installer_folder/run"
   rmdir "$installer_folder"
-  printf '%s\n' ">>> Decky bootstrap: finished with status $status."
+  _decky_debug "Bootstrap finished at $(date -u '+%Y-%m-%dT%H:%M:%SZ'); exit=$status"
   return "$status"
 }
 # --- END - Decky Loader + plugins + CSS Loader themes ---
@@ -1946,6 +2105,7 @@ fi
 # --- END - Switch update files ---
 
 # --- BEGIN - Done - Final clean up and confirmation ---
+_decky_final_diagnostics
 if [ "$decky_setup_failed" -eq 1 ]; then
   printf '%s\n' ">>> Decky setup failed earlier; review its output and re-run this script after fixing it."
 fi
