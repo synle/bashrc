@@ -67,9 +67,9 @@
       "version": "3.10.0"
     },
     {
-      "path": "assets/steamos/decky_loader_plugins/HLTB_for_Deck_v2.0.12.zip",
+      "path": "assets/steamos/decky_loader_plugins/HLTB_for_Deck_v2.1.0.zip",
       "name": "HLTB for Deck",
-      "version": "2.0.12"
+      "version": "2.1.0"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/AutoFlatpaks_v1.6.8.zip",
@@ -87,9 +87,9 @@
       "version": "2.1.3"
     },
     {
-      "path": "assets/steamos/decky_loader_plugins/Decky_LSFG-VK_v0.14.4.zip",
+      "path": "assets/steamos/decky_loader_plugins/Decky_LSFG-VK_v0.15.0.zip",
       "name": "Decky LSFG-VK",
-      "version": "0.14.4"
+      "version": "0.15.0"
     },
     {
       "path": "decky_plugin/Decky-Framegen_v0.17.zip",
