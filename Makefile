@@ -288,14 +288,24 @@ test: test_all
 # ---- Workflow ----
 ################################################################################
 
-# Run checks, repository formatting, bundle generation, then the default unit suite.
-.PHONY: precommit
-precommit:
+# Shared non-test checks for both precommit suites.
+.PHONY: _precommit_checks precommit precommit_full precommit_light
+_precommit_checks:
 	set -e
 	$(LINT_COMMAND)
 	npm run format 2> >(command grep -v '^>>> Decky ' >&2)
 	$(BUILD_TOOL_BUNDLES_COMMAND) 2> >(command grep -v '^>>> Decky ' >&2)
+
+# Keep the existing default on the full suite until the light target is adopted.
+precommit: precommit_full
+
+# Run shared checks, then the complete default unit suite.
+precommit_full: _precommit_checks
 	npm test -- --reporter=dot --silent=passed-only 2> >(command grep -v '^>>> Decky ' >&2)
+
+# Run shared checks, then only tests related to uncommitted files.
+precommit_light: _precommit_checks
+	npm test -- --changed --reporter=dot --silent=passed-only 2> >(command grep -v '^>>> Decky ' >&2)
 
 # Optional shell portability checks run after required validation and never gate this target.
 # Set VALIDATE_SHELL_AGNOSTIC=0 to skip this step.
