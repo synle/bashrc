@@ -135,7 +135,6 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
     expect(fs.readdirSync(file("Desktop")).sort()).toMatchInlineSnapshot(`
       [
         "debug-logs",
-        "decky",
       ]
     `);
   });
