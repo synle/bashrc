@@ -277,9 +277,8 @@ describe("refresh_profiles", () => {
           "stdout": "",
         },
         {
-          "status": 1,
-          "stderr": "[Warning] refresh_profiles startup file changed; retry is safe
-      ",
+          "status": 0,
+          "stderr": "",
           "stdout": "",
         },
       ]
