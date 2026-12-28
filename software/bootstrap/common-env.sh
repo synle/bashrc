@@ -40,7 +40,7 @@ export SY_ROOT_FOLDER="$HOME/_extra"
 # machine left holding the old folder is told about it rather than stranded.
 export LLM_ROOT_FOLDER="$SY_ROOT_FOLDER/ai_llm"
 export LIMITED_SUPPORT_OSES="is_os_android_termux,is_os_mingw64"
-export ALL_OS_FLAGS="is_os_mac,is_os_ubuntu,is_os_chromeos,is_os_mingw64,is_os_android_termux,is_os_arch_linux,is_os_steamos,is_os_redhat,is_os_windows,is_os_wsl"
+export ALL_OS_FLAGS="is_os_mac,is_os_ubuntu,is_os_chromeos,is_os_mingw64,is_os_android_termux,is_os_cachyos,is_os_arch_linux,is_os_steamos,is_os_redhat,is_os_windows,is_os_wsl"
 
 # _detect_work_profile - Classify managed/work machines without changing non-macOS defaults.
 #

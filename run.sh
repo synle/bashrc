@@ -52,7 +52,7 @@
 # --- Repo & Path Constants ---
 ################################################################################
 # BEGIN software/bootstrap/common-env.sh
-# software/bootstrap/common-env.sh | c1399d9d67587dffc51821bc7492de91 | 14.0 KB
+# software/bootstrap/common-env.sh | 6ce56c8b7a1ad611c58e2525d7152abe | 14.0 KB
 # Shared environment constants sourced by run.sh (via BEGIN/END) and vite.config.js.
 export TZ=UTC
 export REPO_OWNER="synle" # GitHub owner of this repo and of personal repos
@@ -93,7 +93,7 @@ export SY_ROOT_FOLDER="$HOME/_extra"
 # machine left holding the old folder is told about it rather than stranded.
 export LLM_ROOT_FOLDER="$SY_ROOT_FOLDER/ai_llm"
 export LIMITED_SUPPORT_OSES="is_os_android_termux,is_os_mingw64"
-export ALL_OS_FLAGS="is_os_mac,is_os_ubuntu,is_os_chromeos,is_os_mingw64,is_os_android_termux,is_os_arch_linux,is_os_steamos,is_os_redhat,is_os_windows,is_os_wsl"
+export ALL_OS_FLAGS="is_os_mac,is_os_ubuntu,is_os_chromeos,is_os_mingw64,is_os_android_termux,is_os_cachyos,is_os_arch_linux,is_os_steamos,is_os_redhat,is_os_windows,is_os_wsl"
 
 # _detect_work_profile - Classify managed/work machines without changing non-macOS defaults.
 #
@@ -574,7 +574,11 @@ is_os_mac=0 && _detect_os --name "darwin" --path "/Applications" --bin "brew" &&
 is_os_chromeos=0 && _detect_os --name "cros" --path "/dev/.cros_milestone" && is_os_chromeos=1
 is_os_mingw64=0 && _detect_os --name "msys, cygwin" --path "/mingw64" && is_os_mingw64=1
 is_os_android_termux=0 && _detect_os --env "TERMUX_VERSION" --path "/data/data/com.termux" && is_os_android_termux=1
-is_os_arch_linux=0 && _detect_os --name "arch, steamos" --bin "pacman" && is_os_arch_linux=1
+is_os_cachyos=0 && _detect_os --name "cachyos" && is_os_cachyos=1
+is_os_arch_linux=0
+if ! ((is_os_cachyos)); then
+  _detect_os --name "arch, steamos" --bin "pacman" && is_os_arch_linux=1
+fi
 is_os_steamos=0 && _detect_os --name "steamos" && is_os_steamos=1
 # Manual SteamOS setup can identify Arch-derived handhelds before flags are persisted.
 # Only explicit 0/1 overrides are honored; unset or invalid values retain detection.
@@ -585,7 +589,7 @@ is_os_redhat=0 && _detect_os --name "fedora, rhel, centos, rocky, alma" --bin "d
 # is_os_ubuntu MUST come last among Linux distro flags so a host-kernel
 # /proc/version match can't override a real arch/redhat/etc. detection.
 is_os_ubuntu=0
-if ! ((is_os_mac || is_os_chromeos || is_os_mingw64 || is_os_android_termux || is_os_arch_linux || is_os_steamos || is_os_redhat)); then
+if ! ((is_os_mac || is_os_chromeos || is_os_mingw64 || is_os_android_termux || is_os_cachyos || is_os_arch_linux || is_os_steamos || is_os_redhat)); then
   _detect_os --name "ubuntu, debian, mint" --bin "apt-get" && is_os_ubuntu=1
 fi
 # is_os_windows / is_os_wsl are independent overlays — WSL Ubuntu legitimately
