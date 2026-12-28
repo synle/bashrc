@@ -139,31 +139,9 @@ describe("SteamOS long package output (Bash subprocess)", () => {
     expect(result.stderr).not.toContain("flatpak error stream");
   });
 
-  it("runs AUR-only paru upgrades on CachyOS when system upgrades are selected", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "steamos-aur-upgrade-"));
-    folders.push(home);
-    const binFolder = path.join(home, "bin");
-    fs.mkdirSync(binFolder);
-    fs.mkdirSync(path.join(home, "Desktop/debug-logs"), { recursive: true });
-    fs.writeFileSync(path.join(home, "os-release"), "ID=cachyos\n");
-    fs.writeFileSync(path.join(binFolder, "paru"), '#!/bin/bash\nprintf "%s\\n" "$@" > "$HOME/arguments"\n', { mode: 0o755 });
-    const aurUpgrade = extractSetupSection(
-      source,
-      "# --- BEGIN - Optional AUR upgrades ---",
-      "# --- END - Optional AUR upgrades ---",
-    ).replace("/etc/os-release", '"$HOME/os-release"');
-    const result = spawnSync(
-      "/bin/bash",
-      ["--noprofile", "--norc", "-c", `${logger}\nSTEAMOS_SETUP_STARTED=20261025-08\nDO_SYSTEM_UPGRADE=1\n${aurUpgrade}`],
-      {
-        encoding: "utf8",
-        timeout: 5000,
-        env: { ...process.env, HOME: home, PATH: `${binFolder}:${process.env.PATH}`, BASHRC_TEMP_ROOT_DIR: home, BASH_ENV: "", ENV: "" },
-      },
-    );
-
-    expect(result.status, result.stderr).toBe(0);
-    expect(fs.readFileSync(path.join(home, "arguments"), "utf8")).toBe("-Sua\n--noconfirm\n");
+  it("keeps system upgrades pacman-only", () => {
+    expect(source).toContain('_prompt "Update system packages and Flatpak apps/runtimes?" Y');
+    expect(source).not.toContain("paru");
   });
 
   it.each([
@@ -236,8 +214,8 @@ describe("SteamOS long package output (Bash subprocess)", () => {
 function sudo() { "$@"; }
 function pacman() { printf 'pacman:%s\\n' "$*" >> "$HOME/calls"; return ${pacmanStatus}; }
 function flatpak() { printf 'flatpak:%s\\n' "$*" >> "$HOME/calls"; }
-DO_SYSTEM_UPGRADE=${system}
-DO_FLATPAK_UPGRADE=${flatpak}
+_SHOULD_UPDATE_PACMAN_PACKAGES=${system}
+_SHOULD_UPDATE_FLATPAK_PACKAGES=${flatpak}
 ${upgrades}`,
         ],
         {

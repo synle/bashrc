@@ -218,17 +218,13 @@ else
   CLEAR_DECKY_PLUGINS=0
 fi
 
-if _prompt "Run system upgrade (sudo pacman -Syu / paru -Sua)?" Y; then # --- prompt - Optional system upgrades ---
-  DO_SYSTEM_UPGRADE=1
+if _prompt "Update system packages and Flatpak apps/runtimes?" Y; then # --- prompt - Optional system upgrades ---
+  _SHOULD_UPDATE_SOFTWARE_PACKAGES=1
 else
-  DO_SYSTEM_UPGRADE=0
+  _SHOULD_UPDATE_SOFTWARE_PACKAGES=0
 fi
-
-if _prompt "Run Flatpak update (flatpak update)?" Y; then # --- prompt - Optional Flatpak updates ---
-  DO_FLATPAK_UPGRADE=1
-else
-  DO_FLATPAK_UPGRADE=0
-fi
+_SHOULD_UPDATE_PACMAN_PACKAGES=$_SHOULD_UPDATE_SOFTWARE_PACKAGES
+_SHOULD_UPDATE_FLATPAK_PACKAGES=$_SHOULD_UPDATE_SOFTWARE_PACKAGES
 
 # Use the shared hardware classification; unknown hosts keep the safer No default.
 USB_WAKE_PROMPT_DEFAULT=N
@@ -1639,7 +1635,7 @@ fi
 # --- END - ProtonUp-Qt (AppImage) ---
 
 # --- BEGIN - Optional system upgrades ---
-if [ "$DO_SYSTEM_UPGRADE" -eq 1 ]; then
+if [ "$_SHOULD_UPDATE_PACMAN_PACKAGES" -eq 1 ]; then
   printf '%s\n' ">>> Updating system (pacman -Syu)"
   _run_long_install "System upgrade" sudo pacman -Syu --noconfirm
 else
@@ -1648,7 +1644,7 @@ fi
 # --- END - Optional system upgrades ---
 
 # --- BEGIN - Optional Flatpak updates ---
-if [ "$DO_FLATPAK_UPGRADE" -eq 1 ]; then
+if [ "$_SHOULD_UPDATE_FLATPAK_PACKAGES" -eq 1 ]; then
   _run_long_install "Flatpak update" flatpak update -y
 else
   printf '%s\n' ">>> Skipped Flatpak update: flatpak update -y"
@@ -1712,18 +1708,6 @@ if type -P pacman > /dev/null && pacman -Q kate > /dev/null 2>&1; then
 fi
 
 # --- END - Remove Kate ---
-
-# --- BEGIN - Optional AUR upgrades ---
-if type -P paru > /dev/null && grep -q '^ID=cachyos' /etc/os-release 2> /dev/null; then
-  if [ "$DO_SYSTEM_UPGRADE" -eq 1 ]; then
-    printf '%s\n' ">>> CachyOS with paru detected - updating AUR packages"
-    _run_long_install "AUR upgrade" paru -Sua --noconfirm
-  else
-    printf '%s\n' ">>> Skipped AUR upgrade: paru -Sua --noconfirm"
-  fi
-fi
-
-# --- END - Optional AUR upgrades ---
 
 # --- BEGIN - USB wake-up ---
 # Install or refresh the USB wake unit and reload systemd without changing its enabled state.

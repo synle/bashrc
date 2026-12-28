@@ -43,6 +43,5 @@ describe("SteamOS fixture extraction", () => {
     );
     expect(section).toContain("--skip-prompt --files=url-porter,skippy-ff");
     expect(section).not.toContain("_prompt");
-    expect(section).not.toContain("# --- BEGIN - Optional AUR upgrades ---");
   });
 });

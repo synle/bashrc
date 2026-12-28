@@ -120,12 +120,13 @@ KDE integration requires a running Desktop Mode session, Python, qdbus, and kbui
 Favorite calls use the `org.kde.ActivityManager.ResourcesLinking` interface at `/ActivityManager/Resources/Linking`; D-Bus failures retain their diagnostic output.
 Steam `[DEBUG]` messages are silent unless `DEBUG=1`; normal progress, errors, and SteamTinkerLaunch output remain visible.
 Use `DEBUG=1 /bin/bash software/scripts/steamos/setup.bash` or export `DEBUG=1` before running setup to enable them.
-After required installation and before downloads, setup asks whether to clear user-defined shortcuts or Decky plugins, upgrade the system, update Flatpak, and enable USB wake-up.
+After required installation and before downloads, setup asks whether to clear user-defined shortcuts or Decky plugins, update software, and enable USB wake-up.
 Decky package installation always runs; only plugin clearing requires confirmation.
-The system-upgrade prompt defaults to Yes and runs `sudo pacman -Syu --noconfirm`.
-On CachyOS with `paru` installed, the same choice also runs `paru -Sua --noconfirm` for AUR packages only.
-A separate Flatpak-update prompt sits directly below it, also defaults to Yes, and controls only `flatpak update -y`.
-Neither upgrade choice gates required installation or Brave installation.
+One software-update prompt defaults to Yes and controls separate pacman and Flatpak update blocks.
+Pacman runs only `sudo pacman -Syu --noconfirm`; Flatpak runs `flatpak update -y`.
+Setup does not update AUR packages; use CachyOS System Update for a more comprehensive CachyOS update.
+Both commands suppress package-manager confirmations; sudo may still request authentication.
+The software-update choice does not gate required installation or Brave installation.
 Every named setup section has matching `# --- BEGIN - <section> ---` and `# --- END - <section> ---` markers.
 Each yes/no call includes `# --- prompt - <section> ---` on the same line to identify its execution section.
 The final completion acknowledgment remains at the end.

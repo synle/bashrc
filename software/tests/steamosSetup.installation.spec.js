@@ -216,7 +216,7 @@ _add_steam_shortcut Example "$1"`,
   it("always adds Decky to the shared installer after the other selected scripts", () => {
     const deckyClearPrompt = setupSource.indexOf('_prompt "Do you want to clear Decky Loader plugins and CSS Loader plugins?" N');
     const deckyDefault = setupSource.indexOf("DO_DECKY_SETUP=1");
-    const upgradePrompt = setupSource.indexOf('_prompt "Run system upgrade');
+    const upgradePrompt = setupSource.indexOf('_prompt "Update system packages and Flatpak apps/runtimes?"');
     const sharedFunction = setupSource.indexOf("function _run_steamos_shared_installer()");
     const deckyGate = setupSource.indexOf('if [ "$DO_DECKY_SETUP" -eq 1 ]; then', sharedFunction);
     const sourceRefresh = setupSource.indexOf("~refresh-source.standalone.js", deckyGate);

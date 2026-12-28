@@ -85,11 +85,12 @@ print(json.dumps({"status": os.waitstatus_to_exitcode(status), "output": output.
  * @param {number} [dependencyStatus=0] Exit status returned by required installation.
  * @param {string} [packageCommand="pacman"] Fixture command name; another name simulates missing pacman.
  * @param {string} [systemDesktop="0"] Shared desktop classification passed to the fixture.
+ * @param {boolean} [updateSoftware=true] Whether the combined software-update choice is Yes.
  * @returns {import("child_process").SpawnSyncReturns<string>} Captured shell result.
  * @throws {Error} If creating the test-owned workspace fails.
  * @description Creates temporary fixture files; afterEach removes them.
  */
-function runChoices(sudoStatus, dependencyStatus = 0, packageCommand = "pacman", systemDesktop = "0") {
+function runChoices(sudoStatus, dependencyStatus = 0, packageCommand = "pacman", systemDesktop = "0", updateSoftware = true) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "steamos-prompts-"));
   workspaces.push(folder);
   const binFolder = path.join(folder, "bin");
@@ -108,13 +109,10 @@ function _prompt() {
       printf 'Decky clear default:%s\\n' "\${2:-N}"
       return 1
       ;;
-    'Run system upgrade (sudo pacman -Syu / paru -Sua)?')
-      printf 'system default:%s\\n' "\${2:-N}"
-      [ "\${2:-N}" = Y ]
-      ;;
-    'Run Flatpak update (flatpak update)?')
-      printf 'Flatpak default:%s\\n' "\${2:-N}"
-      [ "\${2:-N}" = Y ]
+    'Update system packages and Flatpak apps/runtimes?')
+      printf 'software update default:%s\\n' "\${2:-N}"
+      [ "\${2:-N}" = Y ] || return 1
+      return ${updateSoftware ? 0 : 1}
       ;;
     'Enable wake-up for all supported USB devices (may cause accidental wake-ups)?')
       printf 'usb default:%s\\n' "\${2:-N}"
@@ -129,7 +127,7 @@ function _start_steamos_setup_log() { printf '%s\\n' 'account verified'; }
 function _run_long_install() { shift; printf 'install:%s\\n' "$*"; return ${dependencyStatus}; }
 ${requiredSource}
 ${choicesSource}
-printf 'upgrade flags:%s:%s\\n' "$DO_SYSTEM_UPGRADE" "$DO_FLATPAK_UPGRADE"
+printf 'upgrade flags:%s:%s:%s\\n' "$_SHOULD_UPDATE_SOFTWARE_PACKAGES" "$_SHOULD_UPDATE_PACMAN_PACKAGES" "$_SHOULD_UPDATE_FLATPAK_PACKAGES"
 echo 'ready for installation'`,
     ],
     {
@@ -171,7 +169,6 @@ describe("SteamOS setup fixture boundaries", () => {
         "Browser Extensions + editors (via the synle/bashrc installer)",
         "Syncthing",
         "Remove Kate",
-        "Optional AUR upgrades",
         "USB wake-up",
         "Limine bootloader: set menu timeout + quiet boot",
         "Setting up the icons for SteamOS",
@@ -194,7 +191,6 @@ describe("SteamOS setup fixture boundaries", () => {
         "Steam shortcuts",
         "Decky plugins",
         "Optional system upgrades",
-        "Optional Flatpak updates",
         "USB wake-up",
         "Done - Final clean up and confirmation",
       ]
@@ -236,17 +232,22 @@ describe("SteamOS startup prompts (subprocess)", () => {
       "choice:Clear all user-defined non-Steam shortcuts from the active Steam account?",
       "choice:Do you want to clear Decky Loader plugins and CSS Loader plugins?",
       "Decky clear default:N",
-      "choice:Run system upgrade (sudo pacman -Syu / paru -Sua)?",
-      "system default:Y",
-      "choice:Run Flatpak update (flatpak update)?",
-      "Flatpak default:Y",
+      "choice:Update system packages and Flatpak apps/runtimes?",
+      "software update default:Y",
       "choice:Enable wake-up for all supported USB devices (may cause accidental wake-ups)?",
       "usb default:N",
       "folders created",
-      "upgrade flags:1:1",
+      "upgrade flags:1:1:1",
       "ready for installation",
       "",
     ]);
+  });
+
+  it("clears both update flags when the combined software-update choice is declined", () => {
+    const result = runChoices(0, 0, "pacman", "0", false);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("upgrade flags:0:0:0\n");
   });
 
   it.each([
