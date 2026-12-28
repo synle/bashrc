@@ -150,8 +150,8 @@ PC is unavailable. Keep host shortcuts if you still use them there.
 ## Decky package bundle
 
 [`software/metadata/decky-packages.json`](../../software/metadata/decky-packages.json) owns the exact Loader version and all plugin/theme selections.
-Compact entries require only `path`, `name`, and `version`.
-Their hand-picked ZIPs live in [`decky_loader_plugins/`](decky_loader_plugins/); the shared runtime derives trusted hashes, native roots, kinds, and theme IDs.
+Compact entries require `path`, `name`, `version`, `created_at`, and `updated_at`.
+Their hand-picked ZIPs live in [`decky_loader_plugins/`](decky_loader_plugins/); the shared runtime validates timestamps and derives trusted hashes, native roots, kinds, and theme IDs. See the [Decky inventory reference](../../docs/steamos-decky-installation.md#authoritative-inventory) for timestamp semantics.
 Rich HTTPS/hash entries remain supported. Selection and version authority stays in JSON, not this attribution section.
 Decky-Framegen uses a verified upstream release URL and SHA-256 because its ZIP exceeds GitHub's 100 MiB normal-file limit.
 It joins the generated release bundle without adding an oversized Git object or requiring Git LFS.

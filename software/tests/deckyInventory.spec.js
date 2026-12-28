@@ -6,6 +6,8 @@ import path from "path";
 import packages from "../scripts/decky/decky-packages.common.js";
 import zip from "../scripts/decky/decky-zip.common.js";
 import inventory from "../metadata/decky-packages.json";
+/** Fixed, valid UTC timestamp used by compact and rich inventory fixtures. */
+const FIXTURE_TIMESTAMP = "2026-01-01T00:00:00.000Z";
 /** Private test roots cleaned after every case, including rejected inputs. */
 const roots = [];
 /** Return a private repository fixture containing an optional installable plugin or theme ZIP. */
@@ -28,7 +30,18 @@ function fixture({ theme = false, entries } = {}) {
     ),
   );
   fs.writeFileSync(file, payload);
-  return { root, file, payload, selection: { path: relative, name: "Example", version: "2.0" } };
+  return {
+    root,
+    file,
+    payload,
+    selection: {
+      path: relative,
+      name: "Example",
+      version: "2.0",
+      created_at: FIXTURE_TIMESTAMP,
+      updated_at: FIXTURE_TIMESTAMP,
+    },
+  };
 }
 
 /** Create an explicitly unsafe filesystem fixture; return its repository paths without invoking the consumer. */
@@ -61,17 +74,20 @@ describe("compact Decky repository inventory", () => {
     const pins = packages.resolvePackages(inventory.decky_packages);
     expect(pins.find((p) => p.name === "HueSync")).toMatchInlineSnapshot(`
       {
+        "created_at": "2026-10-22T14:14:02.000Z",
         "local_path": "assets/steamos/decky_loader_plugins/HueSync_v3.10.0.zip",
         "name": "HueSync",
         "path": "decky_plugin/HueSync_v3.10.0.zip",
         "root": "HueSync",
         "sha256": "99d66d71209e9a6744bc178380132dfb316d788161c5c6270a5f24541a92fc37",
         "source": "assets/steamos/decky_loader_plugins/HueSync_v3.10.0.zip",
+        "updated_at": "2026-11-20T06:17:50.000Z",
         "version": "3.10.0",
       }
     `);
     expect(pins.find((p) => p.name === "Centered Home")).toMatchInlineSnapshot(`
       {
+        "created_at": "2026-10-22T14:50:27.000Z",
         "local_path": "assets/steamos/decky_loader_plugins/Centered_Home_v1.3.zip",
         "name": "Centered Home",
         "path": "decky_css_loader/Centered_Home_v1.3.zip",
@@ -79,6 +95,7 @@ describe("compact Decky repository inventory", () => {
         "sha256": "3432aee99cfbca1fefa5660a819a3223683d8d80c3dd5fe83aa94c4e48e26ba2",
         "source": "assets/steamos/decky_loader_plugins/Centered_Home_v1.3.zip",
         "theme_id": "865407ae-fb14-4db7-b123-61f6995ed757",
+        "updated_at": "2026-10-25T16:08:30.000Z",
         "version": "1.3",
       }
     `);
@@ -91,12 +108,14 @@ describe("compact Decky repository inventory", () => {
 
     expect(pin).toMatchInlineSnapshot(`
       {
+        "created_at": "2026-11-20T06:17:51.000Z",
         "local_path": "assets/steamos/decky_loader_plugins/DeckyPlumber_v0.1.8.zip",
         "name": "DeckyPlumber",
         "path": "decky_plugin/DeckyPlumber_v0.1.8.zip",
         "root": "DeckyPlumber",
         "sha256": "027fe82e3d59c7bc8221ed2d60fb3e7e47db11dfdc8f7494ae3f21a5b67d6919",
         "source": "assets/steamos/decky_loader_plugins/DeckyPlumber_v0.1.8.zip",
+        "updated_at": "2026-11-20T06:17:51.000Z",
         "version": "0.1.8",
       }
     `);
@@ -107,11 +126,13 @@ describe("compact Decky repository inventory", () => {
   it("pins the verified Framegen stable archive without committing the oversized ZIP", () => {
     expect(inventory.decky_packages.find((p) => p.name === "Decky-Framegen")).toMatchInlineSnapshot(`
       {
+        "created_at": "2026-10-25T16:15:01.000Z",
         "name": "Decky-Framegen",
         "path": "decky_plugin/Decky-Framegen_v0.17.zip",
         "root": "Decky-Framegen",
         "sha256": "3300b617e3d979b483d03f995c75c829d6d54beaa4ac8dfae300c2560e4fc60f",
         "source": "https://github.com/xXJSONDeruloXx/Decky-Framegen",
+        "updated_at": "2026-10-25T16:15:01.000Z",
         "url": "https://github.com/xXJSONDeruloXx/Decky-Framegen/releases/download/v0.17/Decky-Framegen.zip",
         "version": "0.17",
       }
@@ -124,12 +145,14 @@ describe("compact Decky repository inventory", () => {
     const [pin] = packages.resolvePackages([f.selection], f.root);
     expect(pin).toMatchInlineSnapshot(`
       {
+        "created_at": "2026-01-01T00:00:00.000Z",
         "local_path": "assets/steamos/decky_loader_plugins/Example_v2.0.zip",
         "name": "Example",
         "path": "decky_plugin/Example_v2.0.zip",
         "root": "Native Root",
         "sha256": "b0ca98a642b990cd155956f3cfa1ff16a2cb9dad5ec5774072288466dcae24b1",
         "source": "assets/steamos/decky_loader_plugins/Example_v2.0.zip",
+        "updated_at": "2026-01-01T00:00:00.000Z",
         "version": "2.0",
       }
     `);
@@ -140,6 +163,7 @@ describe("compact Decky repository inventory", () => {
     const f = fixture({ theme: true });
     expect(packages.resolvePackages([f.selection], f.root)[0]).toMatchInlineSnapshot(`
       {
+        "created_at": "2026-01-01T00:00:00.000Z",
         "local_path": "assets/steamos/decky_loader_plugins/Example_v2.0.zip",
         "name": "Example",
         "path": "decky_css_loader/Example_v2.0.zip",
@@ -147,6 +171,7 @@ describe("compact Decky repository inventory", () => {
         "sha256": "43d28ab5a10874bd979e9cf643c61423f4fa98737c5c72619468ed5c2e9e8e03",
         "source": "assets/steamos/decky_loader_plugins/Example_v2.0.zip",
         "theme_id": "theme-id",
+        "updated_at": "2026-01-01T00:00:00.000Z",
         "version": "2.0",
       }
     `);
@@ -157,6 +182,8 @@ describe("compact Decky repository inventory", () => {
       path: "decky_plugin/Example_v2.0.zip",
       name: "Example",
       version: "2.0",
+      created_at: FIXTURE_TIMESTAMP,
+      updated_at: FIXTURE_TIMESTAMP,
       root: "Native Root",
       url: "https://example.test/plugin.zip",
       sha256: "a".repeat(64),
@@ -164,10 +191,12 @@ describe("compact Decky repository inventory", () => {
     expect(packages.resolvePackages([pin])).toMatchInlineSnapshot(`
       [
         {
+          "created_at": "2026-01-01T00:00:00.000Z",
           "name": "Example",
           "path": "decky_plugin/Example_v2.0.zip",
           "root": "Native Root",
           "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "updated_at": "2026-01-01T00:00:00.000Z",
           "url": "https://example.test/plugin.zip",
           "version": "2.0",
         },
@@ -195,6 +224,27 @@ describe("compact Decky repository inventory", () => {
     expect(() => packages.resolvePackages([{ ...f.selection, version }], f.root)).toThrow("package version");
   });
 
+  it("requires both canonical UTC history timestamps", () => {
+    const f = fixture();
+    expect(() => packages.resolvePackages([{ ...f.selection, created_at: undefined }], f.root)).toThrow(
+      "package entry requires valid UTC created_at and updated_at timestamps",
+    );
+    expect(() => packages.resolvePackages([{ ...f.selection, updated_at: "2026-01-01" }], f.root)).toThrow(
+      "package entry requires valid UTC created_at and updated_at timestamps",
+    );
+  });
+
+  it("rejects package update timestamps earlier than creation", () => {
+    const f = fixture();
+    expect(
+      () =>
+        packages.resolvePackages(
+          [{ ...f.selection, created_at: "2026-01-02T00:00:00.000Z", updated_at: "2026-01-01T00:00:00.000Z" }],
+          f.root,
+        ),
+    ).toThrow("package updated_at must not precede created_at");
+  });
+
   it.each([
     "",
     "/tmp/Example_v2.0.zip",
@@ -210,7 +260,9 @@ describe("compact Decky repository inventory", () => {
 
   it("rejects unknown compact fields instead of weakening hash validation", () => {
     const f = fixture();
-    expect(() => packages.resolvePackages([{ ...f.selection, sha256: "ignore" }], f.root)).toThrow("accepts only path, name, and version");
+    expect(() => packages.resolvePackages([{ ...f.selection, sha256: "ignore" }], f.root)).toThrow(
+      "accepts only path, name, version, created_at, and updated_at",
+    );
   });
 
   it.each(["symlink", "hardlink", "parent symlink", "empty", "oversized", "folder"])("rejects a %s source before parsing", (kind) => {

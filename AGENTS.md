@@ -70,8 +70,9 @@ OS flags set by `run.sh` (detection order matters, §8): `is_os_mac`, `is_os_chr
   (refreshed by `software/tools/ci-download-release-binaries.sh`). `assets/binaries/` is gitignored.
   Exception: owner-approved Decky ZIPs may live under `assets/steamos/decky_loader_plugins/`.
   `software/metadata/decky-packages.json` declares an exact `decky_loader_version` and
-  `decky_packages`; repository ZIP entries require only `path`, `name`, and `version`.
-  The runtime derives hashes, roots, kinds, and theme IDs from those trusted bytes;
+  `decky_packages`; repository ZIP entries require `path`, `name`, `version`, `created_at`,
+  and `updated_at`. The timestamps use UTC ISO-8601 and record registry and pin history.
+  The runtime validates and carries them with hashes, roots, kinds, and theme IDs;
   rich HTTPS/hash pins remain supported. Never accept an unpinned arbitrary remote ZIP.
   `make build_decky_bundle` generates the release bundle; the self-extracting installer
   includes the approved ZIP folder. Reruns reapply selected files, restart

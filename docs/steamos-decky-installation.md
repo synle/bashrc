@@ -30,18 +30,22 @@ The runtime rejects root and mismatched HOME before creating logs or downloading
   "decky_loader_version": "3.3.0",
   "decky_packages": [
     {
-      "path": "assets/steamos/decky_loader_plugins/HueSync_v3.9.0.zip",
-      "name": "HueSync",
-      "version": "3.9.0"
+      "path": "assets/steamos/decky_loader_plugins/SteamGridDB_v1.9.0.zip",
+      "name": "SteamGridDB",
+      "version": "1.9.0",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-12-28T00:01:08.000Z"
     }
   ]
 }
 ```
 
 This example shows one entry; the canonical inventory retains all selected plugins and themes.
-Versions are hand-picked repository versions, not automatic upstream-latest selections.
-Selected repository archives live in `assets/steamos/decky_loader_plugins/`; Decky-Framegen uses a pinned upstream release archive.
-That folder is the only approved source for compact entries requiring `path`, `name`, and `version`.
+Compact repository entries require `path`, `name`, `version`, `created_at`, and `updated_at`.
+Versions remain hand-picked pins rather than automatic upstream-latest selections. Selected repository archives live in `assets/steamos/decky_loader_plugins/`; Decky-Framegen uses a pinned upstream release archive.
+`created_at` records the UTC commit timestamp that first added the entry to the registry. `updated_at` records the latest commit that changed its selected version or artifact pin.
+Keep `created_at` unchanged. Set both fields when adding an entry, and update only `updated_at` when its version or artifact pin changes.
+Use canonical UTC ISO-8601 timestamps in `YYYY-MM-DDTHH:mm:ss.sssZ` form. These fields record repository history, not upstream publication dates.
 
 The runtime derives SHA-256, actual native archive root, plugin/theme kind, and theme ID from trusted repository bytes.
 It verifies embedded identity, version, and compiled plugin payload before installation.
@@ -53,7 +57,7 @@ The selected ZIP replaces any same-name file there; live plugins and themes stil
 Each package install is attempted even when Loader setup or another package fails; unavailable or invalid archives cannot be installed.
 Upstream attribution remains in [`assets/steamos/README.md`](../assets/steamos/README.md).
 
-Existing rich entries remain supported with bundle `path`, `name`, `version`, `root`, HTTPS `url`, `sha256`, and optional `source`/`theme_id`.
+Existing rich entries remain supported with `path`, `name`, `version`, `created_at`, `updated_at`, `root`, HTTPS `url`, `sha256`, and optional `source`/`theme_id`.
 Arbitrary remote ZIPs still require an independently verified hash; calculating a hash after an untrusted download does not establish authenticity.
 Migrating a former array-only inventory requires wrapping it under `decky_packages` and adding an exact stable `decky_loader_version`.
 
@@ -92,7 +96,7 @@ A changed repository ZIP produces a new trusted hash, so an older cache cannot o
 Downloads run in complete concurrent batches of **3**; a failed batch waits for in-flight work and starts no further batch.
 
 Bundle paths remain `decky_plugin/` and `decky_css_loader/`, with `<name>_v<version>.zip` filenames.
-`metadata.json` records provenance, hashes, identities, versions, roots, theme IDs, and repository source paths.
+`metadata.json` records provenance, hashes, identities, versions, `created_at`/`updated_at`, roots, theme IDs, and repository source paths.
 Remote bundle metadata cannot change the selected inventory or derived trusted hashes.
 Validation covers SHA-256, ZIP32 paths/types/bounds/CRC, selected root, identity, version, theme ID, and nonempty plugin `dist/index.js`.
 No downloaded plugin code executes during validation.
@@ -141,10 +145,11 @@ Downloads stay unprivileged; upstream Loader bootstrap, protected archive writes
 ## Refresh and build
 
 The repo-local [`bashrc-refresh-steamos-decky-plugins` skill](../.agents/skills/bashrc-refresh-steamos-decky-plugins/SKILL.md) discovers verified installable updates.
-Without package arguments it checks every selected entry; supplied names scope a partial refresh.
-It compares GitHub stable releases, the approved Decky store, and approved DeckThemes blobs without silently downgrading newer verified pins.
-For compact entries, it verifies candidate bytes before adding a versioned repository ZIP and changing the inventory path/version.
-Existing hand-picked versions stay unchanged until an explicit refresh selects replacements.
+Without package arguments it checks every entry in the current inventory; supplied names scope a partial refresh.
+Each run reads the live Decky index at [plugins.deckbrew.xyz](https://plugins.deckbrew.xyz/plugins), checks upstream stable releases, and reads each selected DeckThemes record and current blob.
+The skill reconciles every selected package name and the total count against the canonical inventory. Prior audit JSON is historical evidence and cannot replace live queries.
+For store ZIPs, the index hash identifies the artifact; validate downloaded bytes against that hash before validating or pinning them. Keep newer verified pins instead of downgrading to an older store listing.
+When a verified version or artifact pin changes, preserve `created_at` and set `updated_at` to the UTC change time. Keep unchanged pins and timestamps unchanged.
 Building alone does not discover updates, change pins, install packages, commit, or publish releases.
 
 ```bash

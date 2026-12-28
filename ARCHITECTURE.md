@@ -111,8 +111,8 @@ Keep its title/URL inventory in the script, not a second registry.
 
 ## Decky package flow
 
-`software/metadata/decky-packages.json` owns the exact Loader version and selected package list.
-Compact entries reference trusted ZIPs in `assets/steamos/decky_loader_plugins/`; the shared package module derives hashes, native roots, kinds, and theme IDs.
+`software/metadata/decky-packages.json` owns the exact Loader version, selected package list, and UTC `created_at`/`updated_at` history.
+Compact entries reference trusted ZIPs in `assets/steamos/decky_loader_plugins/`; the shared package module validates timestamps and derives hashes, native roots, kinds, and theme IDs.
 Rich HTTPS/hash entries remain supported. The self-extracting installer includes approved ZIPs, and cache recovery cannot override their derived hashes.
 Every installation reapplies selected archive members, restarts `plugin_loader.service`, and verifies it is active without removing unrelated plugins/settings.
 SteamOS installs required pacman tools after account validation/logging and sudo authentication, before optional choices or application work.

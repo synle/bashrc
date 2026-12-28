@@ -4,97 +4,135 @@
     {
       "path": "assets/steamos/decky_loader_plugins/Centered_Home_v1.3.zip",
       "name": "Centered Home",
-      "version": "1.3"
+      "version": "1.3",
+      "created_at": "2026-10-22T14:50:27.000Z",
+      "updated_at": "2026-10-25T16:08:30.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/Clean_Gameview_v1.7.zip",
       "name": "Clean Gameview",
-      "version": "1.7"
+      "version": "1.7",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-10-25T16:08:30.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/Faster_Transition_Animations_v1.1.zip",
       "name": "Faster Transition Animations",
-      "version": "1.1"
+      "version": "1.1",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-10-25T16:08:30.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/Mini_Carousel_v1.0.zip",
       "name": "Mini Carousel",
-      "version": "1.0"
+      "version": "1.0",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-10-25T16:08:30.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/No_Home_Edge_Fade_v1.2.zip",
       "name": "No Home Edge Fade",
-      "version": "1.2"
+      "version": "1.2",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-10-25T16:08:30.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/No_Home_Recent_Text_v1.0.zip",
       "name": "No Home Recent Text",
-      "version": "1.0"
+      "version": "1.0",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-10-25T16:08:30.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/No_Home_Text_v1.0.zip",
       "name": "No Home Text",
-      "version": "1.0"
+      "version": "1.0",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-10-25T16:08:30.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/Obsidian_v4.2.zip",
       "name": "Obsidian",
-      "version": "4.2"
+      "version": "4.2",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-10-25T16:08:30.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/Round_v2.7.zip",
       "name": "Round",
-      "version": "2.7"
+      "version": "2.7",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-10-25T16:08:30.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/EmuDecky_v1.0.10.zip",
       "name": "EmuDecky",
-      "version": "1.0.10"
+      "version": "1.0.10",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-10-25T16:08:30.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/ProtonDB_Badges_v1.4.1.zip",
       "name": "ProtonDB Badges",
-      "version": "1.4.1"
+      "version": "1.4.1",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-12-10T03:41:28.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/SteamGridDB_v1.9.0.zip",
       "name": "SteamGridDB",
-      "version": "1.9.0"
+      "version": "1.9.0",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-12-28T00:01:08.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/HueSync_v3.10.0.zip",
       "name": "HueSync",
-      "version": "3.10.0"
+      "version": "3.10.0",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-11-20T06:17:50.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/HLTB_for_Deck_v2.1.0.zip",
       "name": "HLTB for Deck",
-      "version": "2.1.0"
+      "version": "2.1.0",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-12-27T19:11:44.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/AutoFlatpaks_v1.6.8.zip",
       "name": "AutoFlatpaks",
-      "version": "1.6.8"
+      "version": "1.6.8",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-10-25T16:08:30.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/Volume_Boost_v0.0.7.zip",
       "name": "Volume Boost",
-      "version": "0.0.7"
+      "version": "0.0.7",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-10-25T16:08:30.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/CSS_Loader_v2.1.3.zip",
       "name": "CSS Loader",
-      "version": "2.1.3"
+      "version": "2.1.3",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-10-25T16:08:30.000Z"
     },
     {
       "path": "assets/steamos/decky_loader_plugins/Decky_LSFG-VK_v0.15.0.zip",
       "name": "Decky LSFG-VK",
-      "version": "0.15.0"
+      "version": "0.15.0",
+      "created_at": "2026-10-22T14:14:02.000Z",
+      "updated_at": "2026-12-27T19:11:44.000Z"
     },
     {
       "path": "decky_plugin/Decky-Framegen_v0.17.zip",
       "name": "Decky-Framegen",
       "version": "0.17",
+      "created_at": "2026-10-25T16:15:01.000Z",
+      "updated_at": "2026-10-25T16:15:01.000Z",
       "root": "Decky-Framegen",
       "source": "https://github.com/xXJSONDeruloXx/Decky-Framegen",
       "url": "https://github.com/xXJSONDeruloXx/Decky-Framegen/releases/download/v0.17/Decky-Framegen.zip",
@@ -103,7 +141,9 @@
     {
       "path": "assets/steamos/decky_loader_plugins/DeckyPlumber_v0.1.8.zip",
       "name": "DeckyPlumber",
-      "version": "0.1.8"
+      "version": "0.1.8",
+      "created_at": "2026-11-20T06:17:51.000Z",
+      "updated_at": "2026-11-20T06:17:51.000Z"
     }
   ]
 }

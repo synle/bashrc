@@ -8,6 +8,26 @@ const { LIMITS, readZip } = require("./decky-zip.common.js");
 const REPO_ROOT = path.resolve(__dirname, "../../..");
 /** Only this owner-approved asset folder accepts compact repository ZIP entries. */
 const ASSET_FOLDER = "assets/steamos/decky_loader_plugins/";
+/** Canonical UTC timestamp shape for package registry history. */
+const PACKAGE_TIMESTAMP_PATTERN = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/;
+
+/** Validate created_at and updated_at on entry (object); return both strings or throw on invalid UTC format/order. */
+function packageTimestamps(entry) {
+  const fields = [entry.created_at, entry.updated_at];
+  if (
+    fields.some(
+      (value) =>
+        typeof value !== "string" ||
+        !PACKAGE_TIMESTAMP_PATTERN.test(value) ||
+        Number.isNaN(Date.parse(value)) ||
+        new Date(value).toISOString() !== value,
+    )
+  )
+    throw new Error("package entry requires valid UTC created_at and updated_at timestamps");
+  if (Date.parse(entry.updated_at) < Date.parse(entry.created_at))
+    throw new Error("package updated_at must not precede created_at");
+  return { created_at: entry.created_at, updated_at: entry.updated_at };
+}
 
 /** Validate relative repository archive name (string); return it or throw before filesystem/network access. */
 function repositoryArchivePath(value) {
@@ -67,7 +87,7 @@ function validatePackage(payload, pin) {
   if (theme && manifest.id !== pin.theme_id) throw new Error("theme ID does not match the selected identity");
 }
 
-/** Resolve compact or rich selections (object[]) beneath repoRoot (string); return validated pins, rejecting duplicates and unsafe inputs. */
+/** Resolve compact or rich selections (object[]) beneath repoRoot (string); validate UTC timestamps and return install pins, rejecting duplicates and unsafe inputs. */
 function resolvePackages(selections, repoRoot = REPO_ROOT) {
   if (!Array.isArray(selections)) throw new Error("decky_packages must be an array");
   const paths = new Set();
@@ -78,6 +98,7 @@ function resolvePackages(selections, repoRoot = REPO_ROOT) {
       throw new Error("package name must be a nonempty identity without separators or control characters");
     if (typeof entry.version !== "string" || entry.version.length > 32 || !/^[0-9]+(?:\.[0-9]+)*$/.test(entry.version))
       throw new Error("package version must be a numeric dotted version");
+    const timestamps = packageTimestamps(entry);
     let pin;
     if (entry.url !== undefined) {
       if (
@@ -94,10 +115,10 @@ function resolvePackages(selections, repoRoot = REPO_ROOT) {
         Object.hasOwn(entry, "local_path")
       )
         throw new Error("upstream package requires a safe bundle path, root, HTTPS url, and SHA-256");
-      pin = { ...entry };
+      pin = { ...entry, ...timestamps };
     } else {
-      if (Object.keys(entry).some((key) => !["path", "name", "version"].includes(key)))
-        throw new Error("repository package accepts only path, name, and version");
+      if (Object.keys(entry).some((key) => !["path", "name", "version", "created_at", "updated_at"].includes(key)))
+        throw new Error("repository package accepts only path, name, version, created_at, and updated_at");
       const relative = repositoryArchivePath(entry.path);
       const payload = readRepositoryArchive(relative, repoRoot);
       const members = readZip(payload);
@@ -113,6 +134,7 @@ function resolvePackages(selections, repoRoot = REPO_ROOT) {
         path: `${theme ? "decky_css_loader" : "decky_plugin"}/${path.basename(relative)}`,
         name: entry.name,
         version: entry.version,
+        ...timestamps,
         root,
         source: relative,
         local_path: relative,

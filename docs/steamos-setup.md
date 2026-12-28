@@ -5,7 +5,7 @@
 ## Refreshing SteamOS Decky Plugins
 
 `software/metadata/decky-packages.json` declares an exact `decky_loader_version` and `decky_packages`.
-Compact entries require only `path`, `name`, and `version`; approved hand-picked ZIPs live under `assets/steamos/decky_loader_plugins/`.
+Compact entries require `path`, `name`, `version`, `created_at`, and `updated_at`; approved hand-picked ZIPs live under `assets/steamos/decky_loader_plugins/`.
 The shared Node runtime derives hashes, native roots, package kinds, and theme IDs, while retaining rich HTTPS/hash entry support.
 The self-extracting installer includes those ZIPs. Missing or stale cached packages recover from selected repository bytes or pinned upstream URLs.
 Reruns overwrite selected archive members, restart `plugin_loader.service`, and verify it is active; unrelated plugins and settings remain.
@@ -15,13 +15,9 @@ SteamOS setup delegates to the same standard script. For a checked update of eve
 Refresh all pinned Decky plugins and CSS Loader themes to the latest verified installable releases.
 ```
 
-The repo-local `bashrc-refresh-steamos-decky-plugins` skill defaults to all entries; supply
-package names only for a partial refresh. It discovers current stable releases,
-verifies artifacts, updates pins, tests, builds, and reports updated/current/blocked
-packages. Building alone does not discover updates.
+The repo-local `bashrc-refresh-steamos-decky-plugins` skill defaults to all current inventory entries; supply package names only for a partial refresh. It reads live store and theme records, checks upstream stable releases, validates artifacts, and reports every selected package. Prior audit reports are historical evidence; they cannot replace live queries. Building alone does not discover updates.
 
-Query upstream releases/store records, verify temporary candidate SHA-256, ZIP safety,
-identity/version, compiled plugin payload, and theme IDs before changing inventory pins.
+The skill requires exact inventory-name and count parity before it finishes. It also keeps `created_at` and `updated_at` aligned with Git history and verified pin changes. See the [Decky installation reference](steamos-decky-installation.md#authoritative-inventory) for timestamp semantics.
 Keep newer verified releases; do not downgrade merely to match older store listings.
 Use `<name>_v<version>.zip` filenames. Compact entries derive theme IDs and hashes from verified committed bytes; rich entries retain explicit pins.
 Store metadata alone is not an archive. Preserve upstream attribution in `assets/steamos/README.md` and leave unverified candidates unchanged.
