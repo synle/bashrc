@@ -35,13 +35,26 @@ describe("SteamOS fixture extraction", () => {
     );
   });
 
-  it("bounds editor delegation independently of the position of Kate removal", () => {
+  it("keeps editor setup delegated through the prompt-suppressing installer", () => {
     const section = extractSetupSection(
       setupSource,
       "# --- BEGIN - Browser Extensions + editors (via the synle/bashrc installer) ---",
       "# --- END - Browser Extensions + editors (via the synle/bashrc installer) ---",
     );
-    expect(section).toContain("--skip-prompt --files=url-porter,skippy-ff");
+    const sharedInstaller = extractSetupSection(
+      setupSource,
+      "function _run_steamos_shared_installer()",
+      "\n# --- END - Decky Loader + plugins + CSS Loader themes ---",
+    );
+    const loggedInstaller = extractSetupSection(
+      setupSource,
+      "function _run_shared_installer_with_log()",
+      "\n# Report installed paths, Loader service state, and shared-installer logs before the final prompt.",
+    );
+
+    expect(section).toContain("_run_steamos_shared_installer");
     expect(section).not.toContain("_prompt");
+    expect(sharedInstaller).toContain('--skip-prompt --files="$selectors" < /dev/null');
+    expect(loggedInstaller).toContain('--skip-prompt --files="$selectors" < /dev/null');
   });
 });

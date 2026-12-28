@@ -114,6 +114,7 @@ describe("SteamOS long package output (Bash subprocess)", () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "steamos-flatpak-log-"));
     folders.push(home);
     fs.mkdirSync(path.join(home, "bin"));
+    fs.mkdirSync(path.join(home, "Desktop/debug-logs"), { recursive: true });
     fs.writeFileSync(
       path.join(home, "bin/flatpak"),
       '#!/bin/bash\nprintf "%s\\n" "$@" > "$HOME/arguments"\necho "flatpak verbose"\necho "flatpak error stream" >&2\n',
@@ -149,17 +150,18 @@ describe("SteamOS long package output (Bash subprocess)", () => {
       status: 0,
       expectedStatus: 0,
       argumentsText:
-        "-S\n--needed\n--noconfirm\nvim\ntmux\nfuse2\npython-yaml\npython-pip\np7zip\nsyncthing\n-S\n--needed\n--noconfirm\nvim\ntmux\nfuse2\npython-yaml\npython-pip\np7zip\nsyncthing\n",
+        "-S\n--needed\n--noconfirm\nvim\ntmux\nfuse2\np7zip\nsyncthing\n-S\n--needed\n--noconfirm\nvim\ntmux\nfuse2\np7zip\nsyncthing\n",
     },
     {
       status: 17,
       expectedStatus: 1,
-      argumentsText: "-S\n--needed\n--noconfirm\nvim\ntmux\nfuse2\npython-yaml\npython-pip\np7zip\nsyncthing\n",
+      argumentsText: "-S\n--needed\n--noconfirm\nvim\ntmux\nfuse2\np7zip\nsyncthing\n",
     },
   ])("installs required tools without confirmation on reruns with pacman status $status", ({ status, expectedStatus, argumentsText }) => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "steamos-required-tools-"));
     folders.push(home);
     fs.mkdirSync(path.join(home, "bin"));
+    fs.mkdirSync(path.join(home, "Desktop/debug-logs"), { recursive: true });
     fs.writeFileSync(path.join(home, "bin/pacman"), `#!/bin/bash\nprintf '%s\\n' "$@" >> "$HOME/arguments"\nexit ${status}\n`, {
       mode: 0o755,
     });
@@ -199,6 +201,7 @@ describe("SteamOS long package output (Bash subprocess)", () => {
     ({ system, flatpak, pacmanStatus, calls }) => {
       const home = fs.mkdtempSync(path.join(os.tmpdir(), "steamos-upgrade-choices-"));
       folders.push(home);
+      fs.mkdirSync(path.join(home, "Desktop/debug-logs"), { recursive: true });
       fs.writeFileSync(path.join(home, "calls"), "");
       const upgrades =
         extractSetupSection(source, "# --- BEGIN - Optional system upgrades ---", "# --- END - Optional system upgrades ---") +
