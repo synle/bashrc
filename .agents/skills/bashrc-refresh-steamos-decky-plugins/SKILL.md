@@ -21,28 +21,36 @@ not a source-code archive or an unchecked store version. Building the bundle alo
 never discovers updates or changes pins. Preserve the selected package set, including
 Centered Home, unless the user explicitly requests an addition or removal.
 The default scope is `decky_packages`; change the separate exact `decky_loader_version` only when explicitly requested.
+Prior audit reports are historical evidence, not current inventory. Query live sources on every run; a release published after a prior audit was not available to that run.
 
 ## Steps
 
-1. Confirm repository root, branch, and worktree state. Read the canonical inventory,
-   `docs/steamos-decky-installation.md`, and shared Decky runtime. Preserve unrelated edits.
-   Read `decky_packages` from the inventory object, not a top-level array.
-   Resolve compact entries through `decky-packages.common.js`; derive native roots, hashes, package kinds, and theme IDs from their trusted ZIPs.
+1. Confirm repository root, branch, and worktree state. Read the canonical inventory, `docs/steamos-decky-installation.md`, and shared Decky runtime. Preserve unrelated edits.
+   Read `decky_packages` from the inventory object, not a top-level array. Record its exact package names and count before filtering the requested scope.
+   For an all-package refresh, the selected names must equal every inventory name. For a named refresh, require an exact, duplicate-free match for every requested name.
+   Require `created_at` and `updated_at` on every selected entry. Validate their canonical UTC timestamp format and ensure `updated_at` is not earlier than `created_at`.
+   Resolve compact entries through `decky-packages.common.js`; derive native roots, hashes, package kinds, and theme IDs from trusted ZIPs.
    Resolve upstream attribution from rich entry sources or `assets/steamos/README.md`; missing or ambiguous provenance blocks that package.
-2. For every selected plugin, query its verified upstream's latest stable release and
-   current approved store version. For every selected theme, query the DeckThemes record
-   using its resolved `theme_id` and inspect the approved current download blob. Compare actual
-   versions rather than publication dates or lexicographic strings. Exclude drafts,
-   prereleases, disabled themes, and unapproved submissions unless explicitly requested.
-   Keep newer verified installed-artifact pins rather than downgrading to an older store
-   listing. Store metadata alone does not establish an installable artifact.
-3. Download candidates outside the checkout. For themes, inspect the current approved
-   DeckThemes blob and its dependencies. Never execute plugin code.
+2. For every selected plugin, query its upstream's latest stable release and the live approved index at `https://plugins.deckbrew.xyz/plugins` during this invocation.
+   Match the store record by exact package name. Require `visible=true`, inspect its version records, and verify the stable artifact hash.
+   Compare parsed version components, not lexicographic strings or release dates. Confirm ambiguous suffix semantics against upstream metadata.
+   A missing GitHub release does not mean the store has no release. A missing store record does not end the upstream release check.
+   Report both source results. Keep a newer verified installed artifact instead of downgrading to an older store listing.
+   For every selected theme, query the DeckThemes record by its resolved `theme_id`. Require an approved, enabled record and inspect its current download blob and dependencies.
+3. Download candidate artifacts outside the checkout. Use a store record's exact `artifact` URL when present.
+   Otherwise, use the verified store hash at `https://cdn.tzatzikiweeb.moe/file/steam-deck-homebrew/versions/<hash>.zip`.
+   Require a 64-character SHA-256 hash and compare downloaded bytes with that hash before archive validation.
+   For themes, download the record's current approved blob. Never execute plugin code.
 4. Validate SHA-256, safe ZIP32 entries and CRC, one selected root, exact identity/version,
-   nonempty compiled plugin `dist/index.js`, and theme ID where applicable. Use the shared
-   Node validator against independently checked candidate pins; no Python tooling.
+   nonempty compiled plugin `dist/index.js`, theme ID, and timestamp fields where applicable.
+   Use the shared Node validator against independently checked candidate pins; no Python tooling.
 5. Update only verified selections in `software/metadata/decky-packages.json`.
-   For compact entries, add the independently verified candidate ZIP under `assets/steamos/decky_loader_plugins/` and set only `path`, `name`, and `version`.
+   Compact entries require `path`, `name`, `version`, `created_at`, and `updated_at`. Rich entries retain their existing required pins plus both timestamps.
+   Derive historical `created_at` from the earliest Git commit that added the package name. Derive historical `updated_at` from the latest commit that changed its version or selected artifact pins.
+   Store both values as UTC ISO-8601 timestamps in `YYYY-MM-DDTHH:mm:ss.sssZ` form. If history cannot verify either value, stop for that package and do not guess.
+   When adding a package, set both fields to its verified insertion time. When changing its version or artifact pins, preserve `created_at` and set `updated_at` to the UTC time of that pin change.
+   Do not change either timestamp during a no-op audit, documentation-only change, or bundle rebuild.
+   For compact entries, add the independently verified candidate ZIP under `assets/steamos/decky_loader_plugins/` and update only its package pin and `updated_at`.
    Do not overwrite an existing archive with different bytes without explicit approval; prefer a distinct versioned filename.
    Preserve upstream attribution in `assets/steamos/README.md` and record the exact artifact URL and old/new SHA-256 values in the update evidence.
    For rich entries, retain exact HTTPS URL, SHA-256, root, version, and applicable theme ID pins.
@@ -57,13 +65,12 @@ The default scope is `decky_packages`; change the separate exact `decky_loader_v
 
    The builder bypasses the cache, reads repository ZIPs, and downloads rich-entry upstream artifacts in complete batches of three.
    It validates all packages and atomically replaces successful output.
-   Check that `metadata.json` matches resolved inventory metadata and contains every selected package.
+   Check that `metadata.json` matches resolved inventory metadata, including both timestamps, and contains every selected package.
 
 7. Run the verification commands below, re-read the inventory and diff, and report every
-   selected package in a table: package, previous version, latest discovered version,
-   resulting pin, and outcome (`updated`, `already current`, or `blocked` with reason).
-   Record exact verified URLs and old/new SHA-256 values for updates. Update documentation
-   only where its contract changes. Never create a second package-selection list.
+   selected package in a table: package, previous version, latest verified upstream/store versions, resulting pin, outcome, and timestamp changes.
+   Record exact verified URLs and old/new SHA-256 values for updates. Reconcile the final row names and count against the selected inventory before reporting completion.
+   Update documentation only where its contract changes. Never create a second package-selection list.
    Commit, push, release publication, and live installation require separate authorization.
 
 ## Safety
@@ -73,6 +80,8 @@ Never:
 - commit generated bundles or place source ZIPs outside the approved `assets/steamos/decky_loader_plugins/` folder
 - change the Loader pin without an explicit request or silently use floating latest behavior
 - infer an artifact URL, substitute source-code ZIPs, or accept an unverified store hash
+- treat a prior audit report or cached store response as current evidence
+- change `created_at` for an existing package or refresh timestamps during a no-op audit
 - execute downloaded plugin code during validation
 - delete installed themes/settings or drop a selected package during a version refresh
 - replace an old output before the replacement passes complete validation
