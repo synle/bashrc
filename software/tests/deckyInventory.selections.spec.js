@@ -105,7 +105,7 @@ describe("Decky selected package inventory", () => {
         {
           "kind": "plugin",
           "name": "SteamGridDB",
-          "version": "1.8.1",
+          "version": "1.9.0",
         },
         {
           "kind": "plugin",

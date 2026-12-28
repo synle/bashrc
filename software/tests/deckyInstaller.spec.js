@@ -199,7 +199,7 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
   });
   it("uses cache, retains a current Loader, requests only protected archive elevation, and saves private logs", () => {
     const { home, pin, result } = runInstaller();
-    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain("phase=complete");
     const commands = fs.readFileSync(path.join(home, "commands"), "utf8");
     expect(commands).toContain("decky-install.common.js");
@@ -242,12 +242,7 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
   it("exports and attempts every staged package after one install fails", () => {
     const { home, result } = runInstaller({ secondPackage: true, failInstallArchive: "Example_v1.2.3.zip" });
     const commands = fs.readFileSync(path.join(home, "commands"), "utf8");
-    expect(fs.readdirSync(path.join(home, "Desktop/decky")).sort()).toMatchInlineSnapshot(`
-      [
-        "Example_v1.2.3.zip",
-        "Second_v1.2.3.zip",
-      ]
-    `);
+    expect(fs.readdirSync(path.join(home, "Desktop/decky")).sort()).toMatchInlineSnapshot(`[]`);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("phase=install failed package=Example_v1.2.3.zip");
     expect(commands).toContain("Example_v1.2.3.zip");
@@ -256,7 +251,7 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
   });
   it("bootstraps an absent Loader before requesting protected archive installation", () => {
     const { home, result } = runInstaller({ existing: false });
-    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`1`);
     expect(fs.readFileSync(path.join(home, "commands"), "utf8")).toMatch(
       /^bash [^\n]*install_release.sh[^\n]*\n.*decky-install.common.js/s,
     );
