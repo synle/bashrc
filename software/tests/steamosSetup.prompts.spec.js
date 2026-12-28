@@ -12,11 +12,14 @@ const setupSource = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(impo
 /** Test-owned homes and executable folders removed after each subprocess test. */
 const workspaces = [];
 
-/** Prompt definition without account validation or installation side effects. */
-const promptSource = extractSetupSection(setupSource, "function _prompt()", "# Validate the invoking account");
+/** Local truthy helper used by the startup-choice fixture. */
+const truthySource = extractSetupSection(setupSource, "function is_truthy()", "function prompt_yes_no()");
+/** Prompt helpers exercised with a controlling terminal. */
+const promptSource = extractSetupSection(setupSource, "function is_truthy()", "# Validate the invoking account");
 /** Account preflight and required installation, excluding startup-file edits and optional choices. */
 const requiredSource = extractSetupSection(setupSource, "_start_steamos_setup_log || exit 1", "# --- BEGIN - Shell update alias ---");
 /** Initial choices and folder setup, excluding unrelated provisioning and downloads. */
+const startupBackupSource = extractSetupSection(setupSource, "function _backup_startup_file()", "function _register_setup_update_alias()");
 const choicesSource =
   extractSetupSection(setupSource, "# --- BEGIN - Initial setup choices ---", "# --- END - Initial setup choices ---") +
   "\n" +
@@ -69,7 +72,7 @@ finally:
     _, status = os.waitpid(pid, 0)
 print(json.dumps({"status": os.waitstatus_to_exitcode(status), "output": output.decode().replace("\\r\\n", "\\n")}))
 `,
-      `${promptSource}\n_prompt "Continue?" "$1"; status=$?; printf '\\nanswer=%s\\n' "$status"; exit "$status"`,
+      `${promptSource}\nprompt_yes_no "Continue?" "$1"; status=$?; printf '\\nanswer=%s\\n' "$status"; exit "$status"`,
       defaultChoice,
       reply,
     ],
@@ -86,23 +89,28 @@ print(json.dumps({"status": os.waitstatus_to_exitcode(status), "output": output.
  * @param {string} [packageCommand="pacman"] Fixture command name; another name simulates missing pacman.
  * @param {string} [systemDesktop="0"] Shared desktop classification passed to the fixture.
  * @param {boolean} [updateSoftware=true] Whether the combined software-update choice is Yes.
+ * @param {object} [options] Saved or explicit USB default and fixture-home callback.
  * @returns {import("child_process").SpawnSyncReturns<string>} Captured shell result.
  * @throws {Error} If creating the test-owned workspace fails.
  * @description Creates temporary fixture files; afterEach removes them.
  */
-function runChoices(sudoStatus, dependencyStatus = 0, packageCommand = "pacman", systemDesktop = "0", updateSoftware = true) {
+function runChoices(sudoStatus, dependencyStatus = 0, packageCommand = "pacman", systemDesktop = "0", updateSoftware = true, options = {}) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "steamos-prompts-"));
   workspaces.push(folder);
   const binFolder = path.join(folder, "bin");
   fs.mkdirSync(binFolder);
   fs.writeFileSync(path.join(binFolder, "pgrep"), "#!/bin/bash\nexit 1\n", { mode: 0o755 });
   fs.writeFileSync(path.join(binFolder, packageCommand), "#!/bin/bash\nexit 99\n", { mode: 0o755 });
+  if (options.savedUsbDefault !== undefined) fs.writeFileSync(path.join(folder, ".bashrc"), options.savedUsbDefault);
+  if (options.onHome) options.onHome(folder);
   return spawnSync(
     "/bin/bash",
     [
+      "--noprofile",
+      "--norc",
       "-c",
       `function pgrep() { return 1; }
-function _prompt() {
+function prompt_yes_no() {
   printf 'choice:%s\\n' "$1"
   case "$1" in
     'Do you want to clear Decky Loader plugins and CSS Loader plugins?')
@@ -126,15 +134,24 @@ function mkdir() { echo 'folders created'; }
 function _start_steamos_setup_log() { printf '%s\\n' 'account verified'; }
 function _run_long_install() { shift; printf 'install:%s\\n' "$*"; return ${dependencyStatus}; }
 ${requiredSource}
+${truthySource}
+${startupBackupSource}
 ${choicesSource}
-printf 'upgrade flags:%s:%s:%s\\n' "$_SHOULD_UPDATE_SOFTWARE_PACKAGES" "$_SHOULD_UPDATE_PACMAN_PACKAGES" "$_SHOULD_UPDATE_FLATPAK_PACKAGES"
+printf 'upgrade flags:%s:%s\\n' "$STEAMOS_PACKAGE_UPDATE_PACMAN" "$STEAMOS_PACKAGE_UPDATE_FLATPAK"
 echo 'ready for installation'`,
     ],
     {
       encoding: "utf8",
       timeout: 5000,
       cwd: folder,
-      env: { HOME: folder, PATH: binFolder, BASH_ENV: "", ENV: "", is_system_desktop: systemDesktop },
+      env: {
+        HOME: folder,
+        PATH: `${binFolder}:${process.env.PATH}`,
+        BASH_ENV: "/dev/null",
+        ENV: "",
+        is_system_desktop: systemDesktop,
+        ...(options.explicitUsbDefault === undefined ? {} : { STEAMOS_USB_WAKE_PROMPT_DEFAULT: options.explicitUsbDefault }),
+      },
     },
   );
 }
@@ -183,7 +200,7 @@ describe("SteamOS setup fixture boundaries", () => {
   });
 
   it("links every yes/no prompt to its named execution section", () => {
-    const prompts = setupSource.split("\n").filter((line) => /^\s*(?:if|until)\b.*_prompt\s/.test(line));
+    const prompts = setupSource.split("\n").filter((line) => /^\s*(?:if|until)\b.*prompt_yes_no\s/.test(line));
 
     expect(prompts.map((line) => line.match(/# --- prompt - (.+) ---$/)?.[1])).toMatchInlineSnapshot(`
       [
@@ -202,6 +219,8 @@ describe("SteamOS startup prompts (subprocess)", () => {
   it.each([
     ["Y", "", 0, "[\u001b[0;31mY\u001b[0m/n]"],
     ["N", "", 1, "[y/\u001b[0;31mN\u001b[0m]"],
+    ["1", "", 0, "[\u001b[0;31mY\u001b[0m/n]"],
+    ["0", "", 1, "[y/\u001b[0;31mN\u001b[0m]"],
     ["y", "no", 1, "[\u001b[0;31mY\u001b[0m/n]"],
     ["n", "YES", 0, "[y/\u001b[0;31mN\u001b[0m]"],
     ["Y", "invalid", 1, "[\u001b[0;31mY\u001b[0m/n]"],
@@ -220,8 +239,8 @@ describe("SteamOS startup prompts (subprocess)", () => {
     );
     const result = runChoices(0);
 
-    expect(setupSource).toContain("DO_DECKY_SETUP=1");
-    expect(setupSource).toContain('_prompt "Do you want to clear Decky Loader plugins and CSS Loader plugins?" N');
+    expect(setupSource).toContain("STEAMOS_DECKY_SETUP_ENABLED=1");
+    expect(setupSource).toContain('prompt_yes_no "Do you want to clear Decky Loader plugins and CSS Loader plugins?" N');
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(result.stdout.split("\n")).toEqual([
@@ -235,9 +254,9 @@ describe("SteamOS startup prompts (subprocess)", () => {
       "choice:Update system packages and Flatpak apps/runtimes?",
       "software update default:Y",
       "choice:Enable wake-up for all supported USB devices (may cause accidental wake-ups)?",
-      "usb default:N",
+      "usb default:0",
       "folders created",
-      "upgrade flags:1:1:1",
+      "upgrade flags:1:1",
       "ready for installation",
       "",
     ]);
@@ -247,19 +266,60 @@ describe("SteamOS startup prompts (subprocess)", () => {
     const result = runChoices(0, 0, "pacman", "0", false);
 
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain("upgrade flags:0:0:0\n");
+    expect(result.stdout).toContain("upgrade flags:0:0\n");
   });
 
   it.each([
-    ["detected desktop", "1", "Y"],
-    ["battery-powered system", "0", "N"],
-    ["missing detection", "", "N"],
-    ["invalid detection", "yes", "N"],
+    ["detected desktop", "1", "1"],
+    ["battery-powered system", "0", "0"],
+    ["missing detection", "", "0"],
+    ["invalid detection", "yes", "0"],
   ])("defaults USB wake to %s hardware state", (_label, systemDesktop, expectedDefault) => {
     const result = runChoices(0, 0, "pacman", systemDesktop);
 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain(`usb default:${expectedDefault}\n`);
+  });
+
+  it("uses a saved literal USB default without sourcing .bashrc", () => {
+    let home;
+    const savedBashrc = 'touch "$HOME/bashrc-was-sourced"\nSTEAMOS_USB_WAKE_PROMPT_DEFAULT=1\n';
+    const result = runChoices(0, 0, "pacman", "0", true, { savedUsbDefault: savedBashrc, onHome: (value) => (home = value) });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("usb default:1\n");
+    expect(fs.readFileSync(path.join(home, ".bashrc"), "utf8")).toBe(savedBashrc);
+    expect(fs.existsSync(path.join(home, "bashrc-was-sourced"))).toBe(false);
+  });
+
+  it("persists a numeric hardware default with startup backups", () => {
+    let home;
+    const originalBashrc = "# fixture startup\n";
+    const result = runChoices(0, 0, "pacman", "1", true, { savedUsbDefault: originalBashrc, onHome: (value) => (home = value) });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("usb default:1\n");
+    expect(fs.readFileSync(path.join(home, ".bashrc"), "utf8")).toBe(`${originalBashrc}\nSTEAMOS_USB_WAKE_PROMPT_DEFAULT=1\n`);
+    expect(fs.readFileSync(path.join(home, ".bashrc.bak_original"), "utf8")).toBe(originalBashrc);
+    expect(fs.readFileSync(path.join(home, ".bashrc.bak_latest"), "utf8")).toBe(originalBashrc);
+  });
+
+  it("uses and normalizes an explicit USB default before saved settings", () => {
+    const result = runChoices(0, 0, "pacman", "0", true, {
+      savedUsbDefault: "STEAMOS_USB_WAKE_PROMPT_DEFAULT=0\n",
+      explicitUsbDefault: "yes",
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("usb default:1\n");
+  });
+
+  it("does not create a missing .bashrc", () => {
+    let home;
+    const result = runChoices(0, 0, "pacman", "1", true, { onHome: (value) => (home = value) });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(fs.existsSync(path.join(home, ".bashrc"))).toBe(false);
   });
 
   it("aborts before application setup when sudo authentication fails", () => {

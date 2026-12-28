@@ -53,7 +53,7 @@ describe("SteamOS fixture extraction", () => {
     );
 
     expect(section).toContain("_run_steamos_shared_installer");
-    expect(section).not.toContain("_prompt");
+    expect(section).not.toContain("prompt_yes_no");
     expect(sharedInstaller).toContain('--skip-prompt --files="$selectors" < /dev/null');
     expect(loggedInstaller).toContain('--skip-prompt --files="$selectors" < /dev/null');
   });

@@ -23,7 +23,7 @@ const desktopLaunchersSource = setupSource.split("# --- BEGIN - Desktop launcher
 /** Shared installer failure handler, exercised separately from later setup steps. */
 const sharedInstallerFailureSource = setupSource.slice(
   setupSource.indexOf("if ! _run_steamos_shared_installer; then"),
-  setupSource.indexOf('\nif [ "$DO_DECKY_SETUP" -eq 1 ]; then\n  _install_optional_decky_plumber_dependencies'),
+  setupSource.indexOf('\nif [ "$STEAMOS_DECKY_SETUP_ENABLED" -eq 1 ]; then\n  _install_optional_decky_plumber_dependencies'),
 );
 /** Final setup warning and prompt, used to verify its exit status after a Decky failure. */
 const deckyCompletionSource = setupSource.slice(
@@ -530,7 +530,7 @@ describe("SteamOS Decky delegation (Bash subprocess)", () => {
       '#!/bin/bash\nprintf "%s\\n" "$*" > "$HOME/request"\nprintf "%s\\n" "${@: -1}" > "$HOME/download"\ncp "$HOME/bootstrap" "${@: -1}"\n',
       { mode: 0o755 },
     );
-    const result = spawnSync("/bin/bash", ["-c", `DO_DECKY_SETUP=1\n${deckySource}\n_run_steamos_shared_installer`], {
+    const result = spawnSync("/bin/bash", ["-c", `STEAMOS_DECKY_SETUP_ENABLED=1\n${deckySource}\n_run_steamos_shared_installer`], {
       encoding: "utf8",
       timeout: 15000,
       env: { ...process.env, HOME: home, PATH: `${home}/bin:${process.env.PATH}` },
@@ -549,8 +549,8 @@ describe("SteamOS shared installer failure reporting (Bash subprocess)", () => {
   it("continues setup and reports a shared installer failure", () => {
     const script = `function _run_steamos_shared_installer() { return 37; }
 function _decky_final_diagnostics() { :; }
-function _prompt() { return 0; }
-CLEAR_DECKY_PLUGINS=0
+function prompt_yes_no() { return 0; }
+STEAMOS_DECKY_CLEAR_PLUGINS_DEPLOYED=0
 shared_installer_failed=0
 ${sharedInstallerFailureSource}
 ${deckyCompletionSource}`;

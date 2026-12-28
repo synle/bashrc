@@ -214,11 +214,11 @@ _add_steam_shortcut Example "$1"`,
   });
 
   it("always adds Decky to the shared installer after the other selected scripts", () => {
-    const deckyClearPrompt = setupSource.indexOf('_prompt "Do you want to clear Decky Loader plugins and CSS Loader plugins?" N');
-    const deckyDefault = setupSource.indexOf("DO_DECKY_SETUP=1");
-    const upgradePrompt = setupSource.indexOf('_prompt "Update system packages and Flatpak apps/runtimes?"');
+    const deckyClearPrompt = setupSource.indexOf('prompt_yes_no "Do you want to clear Decky Loader plugins and CSS Loader plugins?" N');
+    const deckyDefault = setupSource.indexOf("STEAMOS_DECKY_SETUP_ENABLED=1");
+    const upgradePrompt = setupSource.indexOf('prompt_yes_no "Update system packages and Flatpak apps/runtimes?"');
     const sharedFunction = setupSource.indexOf("function _run_steamos_shared_installer()");
-    const deckyGate = setupSource.indexOf('if [ "$DO_DECKY_SETUP" -eq 1 ]; then', sharedFunction);
+    const deckyGate = setupSource.indexOf('if [ "$STEAMOS_DECKY_SETUP_ENABLED" -eq 1 ]; then', sharedFunction);
     const sourceRefresh = setupSource.indexOf("~refresh-source.standalone.js", deckyGate);
     const deckySelector = setupSource.indexOf("software/scripts/decky-and-css-loader.standalone.js", deckyGate);
     const zedWait = setupSource.indexOf('if ! wait "$ZED_INSTALL_PID"; then');
@@ -236,7 +236,7 @@ _add_steam_shortcut Example "$1"`,
   });
 
   it("waits for explicit confirmation before finishing", () => {
-    expect(setupSource).toContain('until _prompt "Finish and exit setup?"; do');
+    expect(setupSource).toContain('until prompt_yes_no "Finish and exit setup?"; do');
   });
 
   it("keeps an existing SteamTinkerLaunch installation untouched", () => {

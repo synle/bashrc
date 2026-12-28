@@ -52,8 +52,18 @@ sudo pacman -S --needed --noconfirm vim tmux fuse2 p7zip syncthing
 
 There is no yes/no prompt or package confirmation for required tools; existing sudo authentication may still request a password.
 Missing pacman, failed authentication, or required installation failure stops setup before later work.
-Setup clears `~/Desktop/decky/*` before Decky plugin work unless `CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP=0` (defaults to `1`, no prompt).
-It exports validated selected plugin and theme archives to `~/Desktop/decky/<archive>.zip` only when `DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP=1` (defaults to `0`, no prompt).
+Setup clears `~/Desktop/decky/*` before Decky plugin work unless `STEAMOS_DECKY_CLEAR_DESKTOP_BACKUP=0` (defaults to `1`, no prompt).
+It exports validated selected plugin and theme archives to `~/Desktop/decky/<archive>.zip` only when `STEAMOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP=1` (defaults to `0`, no prompt).
+The former `CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP` and `DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP` environment names remain accepted as fallbacks; canonical names take precedence.
+Setup choices use these canonical flags:
+
+- `STEAMOS_CLEAR_USER_STEAM_SHORTCUTS`: Clear user-defined Steam shortcuts.
+- `STEAMOS_DECKY_SETUP_ENABLED`: Include Decky in the shared installer.
+- `STEAMOS_DECKY_CLEAR_PLUGINS_DEPLOYED`: Clear deployed Decky plugins.
+- `STEAMOS_PACKAGE_UPDATE_PACMAN`: Run the system package update.
+- `STEAMOS_PACKAGE_UPDATE_FLATPAK`: Run Flatpak updates.
+- `STEAMOS_SETUP_USB_KEEP_AWAKE`: Enable the USB wake service.
+
 When archive export is off, setup removes the backup folder if it is empty after cleanup.
 It then attempts the Loader and every staged package; a package failure is logged without stopping later package attempts.
 Unavailable or invalid archives cannot be installed, but their failures do not block other selected packages.
@@ -174,7 +184,9 @@ The subprocess specs exercise isolated fixtures, not live Steam/Brave playback. 
 
 ### USB wake-up
 
-The prompt defaults to Yes only when shared hardware detection sets `is_system_desktop=1`; otherwise it defaults to No. The user can override either default.
+The prompt uses `STEAMOS_USB_WAKE_PROMPT_DEFAULT`, normalized to `0` or `1`. An explicit environment value wins, then a literal setting in an existing `.bashrc`, then hardware detection (`is_system_desktop=1` selects Yes).
+Explicit values treat `1`, `true`, `y`, and `yes` as Yes, case-insensitively; all other values select No.
+Setup persists the resolved numeric setting only when an existing `.bashrc` lacks it. Setup never sources `.bashrc` or creates a missing file.
 Setup writes or refreshes `/etc/systemd/system/usb-wake-all.service` on every run, then reloads systemd.
 A Yes answer enables and starts the oneshot service; a No answer disables and stops it. The unit file remains installed either way.
 An existing unit receives `.bak_original` and `.bak_latest` backups before replacement; the original backup is never overwritten.

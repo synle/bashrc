@@ -2,6 +2,7 @@
 
 # setup.bash - SteamOS / Steam Deck post-install helpers
 # Manual only: not run by default; run from Desktop Mode (Konsole) when needed.
+# Setup-owned options use STEAMOS_; Decky options use STEAMOS_DECKY_; shared OS flags stay unchanged.
 # User-specific paths must always derive from "$HOME"; never hardcode account names.
 # Re-running overwrites existing downloads.
 # Required Brave install, run before remaining setup. Use Flatpak's generated Steam fields:
@@ -12,22 +13,31 @@
 # This manual entry point also targets Arch-derived handheld installations.
 # Export identity for child installers; the explicit override survives run.sh detection.
 export is_os_steamos=1 _IS_OS_STEAMOS_OVERRIDE=1
-STEAMOS_SCRIPT_FOLDER="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 # --- BEGIN - Setup diagnostics ---
+# Clone only the truthy values needed by this standalone script; consolidate with shared helpers later.
+# TODO: replace these local copies with is_truthy from common-env.sh and prompt_yes_no from common-functions.bash.
+# is_truthy <value>: recognize the standalone script's accepted true values.
+# Returns 0 for 1, true, y, or yes, case-insensitively; otherwise returns 1.
+function is_truthy() {
+  local value
+  value=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
+  case "$value" in 1 | true | y | yes) return 0 ;; *) return 1 ;; esac
+}
+
 # Print a yes/no prompt with only the default choice in red; read from /dev/tty.
-# $1: prompt text; $2: optional default (Y or N; defaults to N).
+# $1: prompt text; $2: optional default (Y/N or 1/0; defaults to N).
 # Return 0 for Yes, 1 for No, invalid input, or unavailable terminal/input.
-function _prompt() {
+function prompt_yes_no() {
   local prompt="$1" default="${2:-N}" reply="" hint='[y/\033[0;31mN\033[0m]'
-  case "$default" in [Yy]*) hint='[\033[0;31mY\033[0m/n]' ;; esac
+  case "$default" in [Yy]* | 1) hint='[\033[0;31mY\033[0m/n]' ;; esac
   (: < /dev/tty) 2> /dev/null || return 1
   printf '>>> %s %b ' "$prompt" "$hint" > /dev/tty
   read -r reply < /dev/tty || return 1
   case "$reply" in
   [Yy] | [Yy][Ee][Ss]) return 0 ;;
   [Nn] | [Nn][Oo]) return 1 ;;
-  "") case "$default" in [Yy]*) return 0 ;; esac ;;
+  "") is_truthy "$default"; return $? ;;
   esac
   return 1
 }
@@ -47,9 +57,9 @@ function _start_steamos_setup_log() {
       return 1
     fi
   done
-  local account_record account_name account_uid account_gid account_home ignored
+  local account_record account_home
   account_record=$(getent passwd "$(id -u)") || return 1
-  IFS=: read -r account_name ignored account_uid account_gid ignored account_home ignored <<< "$account_record"
+  IFS=: read -r _ _ _ _ _ account_home _ <<< "$account_record"
   if [ -z "$account_home" ] || [ "$(cd -- "$HOME" && pwd -P)" != "$(cd -- "$account_home" && pwd -P)" ]; then
     printf '%s\n' ">>> SteamOS setup: HOME does not match the invoking account; refusing installation." >&2
     return 1
@@ -139,6 +149,17 @@ fi
 # --- END - Required system dependencies ---
 
 # --- BEGIN - Shell update alias ---
+# Save stable original/latest snapshots before changing an existing startup file.
+# $1: existing Bash startup file. Returns nonzero when a required backup fails.
+function _backup_startup_file() {
+  local startup_file="$1"
+  [ -f "$startup_file" ] || return 1
+  if [ ! -e "${startup_file}.bak_original" ] && ! cp -p "$startup_file" "${startup_file}.bak_original"; then
+    return 1
+  fi
+  cp -p "$startup_file" "${startup_file}.bak_latest"
+}
+
 # Append the setup alias only to existing Bash startup files without a direct update alias.
 # No arguments. Returns nonzero on read, backup, or append failure; never creates startup files.
 # Saves original/latest backups and logs each add or skip; existing aliases remain untouched.
@@ -162,14 +183,8 @@ function _register_setup_update_alias() {
       continue
     fi
     # The fetched standalone script cannot assume shared backup helpers are installed.
-    if [ ! -e "${startup_file}.bak_original" ]; then
-      printf '%s\n' ">>> Shell update alias: saving ${startup_file}.bak_original."
-      if ! cp -p "$startup_file" "${startup_file}.bak_original"; then
-        status=1
-        continue
-      fi
-    fi
-    if ! cp -p "$startup_file" "${startup_file}.bak_latest"; then
+    if ! _backup_startup_file "$startup_file"; then
+      printf '%s\n' ">>> Shell update alias: could not back up $startup_file; leaving it unchanged." >&2
       status=1
       continue
     fi
@@ -199,61 +214,104 @@ if ! type -P pgrep > /dev/null; then
 fi
 
 while pgrep -x steam > /dev/null 2>&1; do
-  if ! _prompt "Steam is open. Close Steam now, then answer Yes to recheck; No aborts setup." Y; then # --- prompt - Steam shortcuts ---
+  if ! prompt_yes_no "Steam is open. Close Steam now, then answer Yes to recheck; No aborts setup." Y; then # --- prompt - Steam shortcuts ---
     printf '%s\n' ">>> Steam setup stopped. Close Steam and re-run setup." >&2
     exit 1
   fi
 done
 
-if _prompt "Clear all user-defined non-Steam shortcuts from the active Steam account?" Y; then # --- prompt - Steam shortcuts ---
-  CLEAR_USER_STEAM_SHORTCUTS=1
+if prompt_yes_no "Clear all user-defined non-Steam shortcuts from the active Steam account?" Y; then # --- prompt - Steam shortcuts ---
+  STEAMOS_CLEAR_USER_STEAM_SHORTCUTS=1
 else
-  CLEAR_USER_STEAM_SHORTCUTS=0
+  STEAMOS_CLEAR_USER_STEAM_SHORTCUTS=0
 fi
 
-DO_DECKY_SETUP=1
-if _prompt "Do you want to clear Decky Loader plugins and CSS Loader plugins?" N; then # --- prompt - Decky plugins ---
-  CLEAR_DECKY_PLUGINS=1
+STEAMOS_DECKY_SETUP_ENABLED=1
+if prompt_yes_no "Do you want to clear Decky Loader plugins and CSS Loader plugins?" N; then # --- prompt - Decky plugins ---
+  STEAMOS_DECKY_CLEAR_PLUGINS_DEPLOYED=1
 else
-  CLEAR_DECKY_PLUGINS=0
+  STEAMOS_DECKY_CLEAR_PLUGINS_DEPLOYED=0
 fi
-if [ -z "${DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP+x}" ]; then
-  DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP=0
+if [ -n "${STEAMOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP+x}" ]; then
+  :
+elif [ -n "${DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP+x}" ]; then
+  STEAMOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP="$DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP"
+else
+  STEAMOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP=0
 fi
-if [ -z "${CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP+x}" ]; then
-  CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP=1
+if [ -n "${STEAMOS_DECKY_CLEAR_DESKTOP_BACKUP+x}" ]; then
+  :
+elif [ -n "${CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP+x}" ]; then
+  STEAMOS_DECKY_CLEAR_DESKTOP_BACKUP="$CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP"
+else
+  STEAMOS_DECKY_CLEAR_DESKTOP_BACKUP=1
 fi
-case "$DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP" in
+case "$STEAMOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP" in
 0 | 1) ;;
 *)
-  printf '%s\n' ">>> Invalid DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP value: expected 0 or 1." >&2; exit 1
+  printf '%s\n' ">>> Invalid STEAMOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP value: expected 0 or 1." >&2; exit 1
   ;;
 esac
-case "$CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP" in
+case "$STEAMOS_DECKY_CLEAR_DESKTOP_BACKUP" in
 0 | 1) ;;
 *)
-  printf '%s\n' ">>> Invalid CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP value: expected 0 or 1." >&2; exit 1
+  printf '%s\n' ">>> Invalid STEAMOS_DECKY_CLEAR_DESKTOP_BACKUP value: expected 0 or 1." >&2; exit 1
   ;;
 esac
+export STEAMOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP
+# The bundled installer still reads this legacy environment name.
+DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP="$STEAMOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP"
 export DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP
-
-if _prompt "Update system packages and Flatpak apps/runtimes?" Y; then # --- prompt - Optional system upgrades ---
-  _SHOULD_UPDATE_SOFTWARE_PACKAGES=1
-else
-  _SHOULD_UPDATE_SOFTWARE_PACKAGES=0
+if [ -n "${CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP+x}" ]; then
+  export CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP="$STEAMOS_DECKY_CLEAR_DESKTOP_BACKUP"
 fi
-_SHOULD_UPDATE_PACMAN_PACKAGES=$_SHOULD_UPDATE_SOFTWARE_PACKAGES
-_SHOULD_UPDATE_FLATPAK_PACKAGES=$_SHOULD_UPDATE_SOFTWARE_PACKAGES
 
-# Use the shared hardware classification; unknown hosts keep the safer No default.
-USB_WAKE_PROMPT_DEFAULT=N
-if [ "${is_system_desktop:-0}" = "1" ]; then
-  USB_WAKE_PROMPT_DEFAULT=Y
-fi
-if _prompt "Enable wake-up for all supported USB devices (may cause accidental wake-ups)?" "$USB_WAKE_PROMPT_DEFAULT"; then # --- prompt - USB wake-up ---
-  DO_USB_WAKE_SETUP=1
+if prompt_yes_no "Update system packages and Flatpak apps/runtimes?" Y; then # --- prompt - Optional system upgrades ---
+  STEAMOS_PACKAGE_UPDATE_PACMAN=1
+  STEAMOS_PACKAGE_UPDATE_FLATPAK=1
 else
-  DO_USB_WAKE_SETUP=0
+  STEAMOS_PACKAGE_UPDATE_PACMAN=0
+  STEAMOS_PACKAGE_UPDATE_FLATPAK=0
+fi
+
+# Resolve an explicit setting, a literal saved setting, then the detected hardware default.
+steamos_usb_wake_default_found=0
+if [ -f "$HOME/.bashrc" ]; then
+  while IFS= read -r steamos_bashrc_line || [ -n "$steamos_bashrc_line" ]; do
+    case "$steamos_bashrc_line" in
+      STEAMOS_USB_WAKE_PROMPT_DEFAULT=0 | STEAMOS_USB_WAKE_PROMPT_DEFAULT=1)
+        steamos_usb_wake_default_found=1
+        steamos_usb_wake_saved_default="${steamos_bashrc_line##*=}"
+        break
+        ;;
+    esac
+  done < "$HOME/.bashrc"
+fi
+if [ -n "${STEAMOS_USB_WAKE_PROMPT_DEFAULT+x}" ]; then
+  if is_truthy "$STEAMOS_USB_WAKE_PROMPT_DEFAULT"; then
+    STEAMOS_USB_WAKE_PROMPT_DEFAULT=1
+  else
+    STEAMOS_USB_WAKE_PROMPT_DEFAULT=0
+  fi
+elif [ "$steamos_usb_wake_default_found" -eq 1 ]; then
+  STEAMOS_USB_WAKE_PROMPT_DEFAULT="$steamos_usb_wake_saved_default"
+elif [ "${is_system_desktop:-0}" = "1" ]; then
+  STEAMOS_USB_WAKE_PROMPT_DEFAULT=1
+else
+  STEAMOS_USB_WAKE_PROMPT_DEFAULT=0
+fi
+if [ -f "$HOME/.bashrc" ] && [ "$steamos_usb_wake_default_found" -eq 0 ]; then
+  if _backup_startup_file "$HOME/.bashrc" \
+    && printf '\nSTEAMOS_USB_WAKE_PROMPT_DEFAULT=%s\n' "$STEAMOS_USB_WAKE_PROMPT_DEFAULT" >> "$HOME/.bashrc"; then
+    steamos_usb_wake_default_found=1
+  else
+    printf '%s\n' ">>> USB wake prompt default: could not persist the setting in $HOME/.bashrc." >&2
+  fi
+fi
+if prompt_yes_no "Enable wake-up for all supported USB devices (may cause accidental wake-ups)?" "$STEAMOS_USB_WAKE_PROMPT_DEFAULT"; then # --- prompt - USB wake-up ---
+  STEAMOS_SETUP_USB_KEEP_AWAKE=1
+else
+  STEAMOS_SETUP_USB_KEEP_AWAKE=0
 fi
 
 # --- END - Initial setup choices ---
@@ -645,14 +703,14 @@ function _clear_decky_plugins() {
 # No arguments. Returns nonzero if the backup folder is unsafe or required cleanup fails.
 function _prepare_decky_plugins_backup_from_desktop() {
   local archive_root="$HOME/Desktop/decky" entry has_entries=0
-  if [ "$CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP" -eq 0 ] && [ "$DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP" -eq 1 ]; then
+  if [ "$STEAMOS_DECKY_CLEAR_DESKTOP_BACKUP" -eq 0 ] && [ "$STEAMOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP" -eq 1 ]; then
     return 0
   fi
   if [ -L "$HOME/Desktop" ] || [ -L "$archive_root" ]; then
     printf '%s\n' ">>> Decky Desktop backup preparation refused: Desktop or decky folder is a symlink." >&2
     return 1
   fi
-  if [ "$CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP" -eq 1 ] && [ -d "$archive_root" ]; then
+  if [ "$STEAMOS_DECKY_CLEAR_DESKTOP_BACKUP" -eq 1 ] && [ -d "$archive_root" ]; then
     for entry in "$archive_root"/* "$archive_root"/.[!.]* "$archive_root"/..?*; do
       [ -e "$entry" ] || [ -L "$entry" ] || continue
       if ! command rm -rf -- "$entry"; then
@@ -662,7 +720,7 @@ function _prepare_decky_plugins_backup_from_desktop() {
     done
     printf '%s\n' ">>> Decky Desktop backup entries cleared."
   fi
-  if [ "$DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP" -eq 0 ] && [ -d "$archive_root" ]; then
+  if [ "$STEAMOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP" -eq 0 ] && [ -d "$archive_root" ]; then
     for entry in "$archive_root"/* "$archive_root"/.[!.]* "$archive_root"/..?*; do
       if [ -e "$entry" ] || [ -L "$entry" ]; then
         has_entries=1
@@ -682,10 +740,10 @@ function _prepare_decky_plugins_backup_from_desktop() {
 function _run_steamos_shared_installer() {
   local installer_folder status=0 download_bytes selectors
   selectors="url-porter,skippy-ff,software/scripts/advanced/lsp/zed.js,software/scripts/advanced/zed.js,software/scripts/advanced/ghostty.js,tmux,vim-config,vim-jetpack,systemd-resolved-dns.su.js"
-  if [ "$DO_DECKY_SETUP" -eq 1 ]; then
+  if [ "$STEAMOS_DECKY_SETUP_ENABLED" -eq 1 ]; then
     _initialize_decky_debug_logs
     selectors="$selectors,~refresh-source.standalone.js,software/scripts/decky-and-css-loader.standalone.js"
-    _decky_debug "Decky installation runs after the other selected scripts; Desktop archive export=$DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP."
+    _decky_debug "Decky installation runs after the other selected scripts; Desktop archive export=$STEAMOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP."
   fi
 
   printf '%s\n' ">>> Downloading the shared SteamOS installer once."
@@ -696,7 +754,7 @@ function _run_steamos_shared_installer() {
     && chmod +x "$installer_folder/run"; then
     download_bytes=$(wc -c < "$installer_folder/run")
     printf '>>> Shared installer downloaded: %s bytes.\n' "$download_bytes"
-    if [ "$DO_DECKY_SETUP" -eq 1 ]; then
+    if [ "$STEAMOS_DECKY_SETUP_ENABLED" -eq 1 ]; then
       if _run_shared_installer_with_log "$installer_folder/run" "$selectors"; then
         status=0
       else
@@ -710,12 +768,12 @@ function _run_steamos_shared_installer() {
   else
     status=$?
     printf '>>> Shared installer download or executable preparation failed (status %s).\n' "$status" >&2
-    [ "$DO_DECKY_SETUP" -eq 1 ] && _decky_debug "Shared installer download failed; status=$status"
+    [ "$STEAMOS_DECKY_SETUP_ENABLED" -eq 1 ] && _decky_debug "Shared installer download failed; status=$status"
   fi
 
   rm -f "$installer_folder/run"
   rmdir "$installer_folder"
-  [ "$DO_DECKY_SETUP" -eq 1 ] && _decky_debug "Shared installer finished; exit=$status"
+  [ "$STEAMOS_DECKY_SETUP_ENABLED" -eq 1 ] && _decky_debug "Shared installer finished; exit=$status"
   return "$status"
 }
 # --- END - Decky Loader + plugins + CSS Loader themes ---
@@ -909,10 +967,10 @@ except (OSError, UnicodeError, ValueError) as error:
 PY
 }
 
-if [ "$CLEAR_USER_STEAM_SHORTCUTS" -eq 1 ]; then
+if [ "$STEAMOS_CLEAR_USER_STEAM_SHORTCUTS" -eq 1 ]; then
   if ! _clear_user_steam_shortcuts "$HOME/Desktop"; then
     printf '%s\n' ">>> Steam shortcut cleanup failed; continuing without clearing shortcuts." >&2
-    CLEAR_USER_STEAM_SHORTCUTS=0
+    STEAMOS_CLEAR_USER_STEAM_SHORTCUTS=0
   fi
 fi
 
@@ -1688,7 +1746,7 @@ fi
 # --- END - ProtonUp-Qt (AppImage) ---
 
 # --- BEGIN - Optional system upgrades ---
-if [ "$_SHOULD_UPDATE_PACMAN_PACKAGES" -eq 1 ]; then
+if [ "$STEAMOS_PACKAGE_UPDATE_PACMAN" -eq 1 ]; then
   printf '%s\n' ">>> Updating system (pacman -Syu)"
   _run_long_install "System upgrade" sudo pacman -Syu --noconfirm
 else
@@ -1697,7 +1755,7 @@ fi
 # --- END - Optional system upgrades ---
 
 # --- BEGIN - Optional Flatpak updates ---
-if [ "$_SHOULD_UPDATE_FLATPAK_PACKAGES" -eq 1 ]; then
+if [ "$STEAMOS_PACKAGE_UPDATE_FLATPAK" -eq 1 ]; then
   _run_long_install "Flatpak update" flatpak update -y
 else
   printf '%s\n' ">>> Skipped Flatpak update: flatpak update -y"
@@ -1731,10 +1789,10 @@ if [ -x "$HOME/.local/zed.app/bin/zed" ]; then
 fi
 if ! _prepare_decky_plugins_backup_from_desktop; then
   shared_installer_failed=1
-  DO_DECKY_SETUP=0
-  CLEAR_DECKY_PLUGINS=0
+  STEAMOS_DECKY_SETUP_ENABLED=0
+  STEAMOS_DECKY_CLEAR_PLUGINS_DEPLOYED=0
 fi
-if [ "$CLEAR_DECKY_PLUGINS" -eq 1 ] && ! _clear_decky_plugins; then
+if [ "$STEAMOS_DECKY_CLEAR_PLUGINS_DEPLOYED" -eq 1 ] && ! _clear_decky_plugins; then
   shared_installer_failed=1
 fi
 # Run editor, browser, and optional Decky scripts through one shared installer download.
@@ -1742,7 +1800,7 @@ if ! _run_steamos_shared_installer; then
   shared_installer_failed=1
   printf '%s\n' ">>> Shared SteamOS installer failed; continuing with remaining setup steps." >&2
 fi
-if [ "$DO_DECKY_SETUP" -eq 1 ]; then
+if [ "$STEAMOS_DECKY_SETUP_ENABLED" -eq 1 ]; then
   _install_optional_decky_plumber_dependencies
 fi
 
@@ -1812,7 +1870,7 @@ USB_WAKE_SERVICE
 
 # Keep the unit installed while applying the user's enable/disable choice.
 if _install_usb_wake_service; then
-  if [ "$DO_USB_WAKE_SETUP" -eq 1 ]; then
+  if [ "$STEAMOS_SETUP_USB_KEEP_AWAKE" -eq 1 ]; then
     printf '%s\n' ">>> USB wake: enabling the service now and at boot."
     USB_WAKE_SYSTEMD_ACTION=enable
   else
@@ -1820,7 +1878,7 @@ if _install_usb_wake_service; then
     USB_WAKE_SYSTEMD_ACTION=disable
   fi
   if sudo systemctl "$USB_WAKE_SYSTEMD_ACTION" --now usb-wake-all.service; then
-    if [ "$DO_USB_WAKE_SETUP" -eq 1 ]; then
+    if [ "$STEAMOS_SETUP_USB_KEEP_AWAKE" -eq 1 ]; then
       printf '%s\n' ">>> USB wake: enabled now and at boot for devices exposing power/wakeup."
     else
       printf '%s\n' ">>> USB wake: disabled; the service file remains installed."
@@ -2204,7 +2262,7 @@ if [ "$shared_installer_failed" -eq 1 ]; then
 fi
 printf '%s\n' ">>> Done. Launch each .desktop file from Desktop Mode to start installation."
 printf '%s\n' ">>> AppImages live in $APPS_FOLDER/ - run them directly."
-until _prompt "Finish and exit setup?"; do # --- prompt - Done - Final clean up and confirmation ---
+until prompt_yes_no "Finish and exit setup?"; do # --- prompt - Done - Final clean up and confirmation ---
   :
 done
 # --- END - Done - Final clean up and confirmation ---

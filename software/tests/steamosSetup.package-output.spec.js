@@ -141,7 +141,7 @@ describe("SteamOS long package output (Bash subprocess)", () => {
   });
 
   it("keeps system upgrades pacman-only", () => {
-    expect(source).toContain('_prompt "Update system packages and Flatpak apps/runtimes?" Y');
+    expect(source).toContain('prompt_yes_no "Update system packages and Flatpak apps/runtimes?" Y');
     expect(source).not.toContain("paru");
   });
 
@@ -176,7 +176,7 @@ describe("SteamOS long package output (Bash subprocess)", () => {
         "--noprofile",
         "--norc",
         "-c",
-        `${logger}\nfunction sudo() { [ "$1" = -v ] && return 0; "$@"; }\nfunction _prompt() { exit 99; }\n${dependencies}\n${dependencies}`,
+        `${logger}\nfunction sudo() { [ "$1" = -v ] && return 0; "$@"; }\nfunction prompt_yes_no() { exit 99; }\n${dependencies}\n${dependencies}`,
       ],
       {
         encoding: "utf8",
@@ -217,8 +217,8 @@ describe("SteamOS long package output (Bash subprocess)", () => {
 function sudo() { "$@"; }
 function pacman() { printf 'pacman:%s\\n' "$*" >> "$HOME/calls"; return ${pacmanStatus}; }
 function flatpak() { printf 'flatpak:%s\\n' "$*" >> "$HOME/calls"; }
-_SHOULD_UPDATE_PACMAN_PACKAGES=${system}
-_SHOULD_UPDATE_FLATPAK_PACKAGES=${flatpak}
+STEAMOS_PACKAGE_UPDATE_PACMAN=${system}
+STEAMOS_PACKAGE_UPDATE_FLATPAK=${flatpak}
 ${upgrades}`,
         ],
         {

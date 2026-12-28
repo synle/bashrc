@@ -47,7 +47,7 @@ function runUsbWakeSetup(choice) {
     *) return 99 ;;
   esac
 }
-DO_USB_WAKE_SETUP=${choice}
+STEAMOS_SETUP_USB_KEEP_AWAKE=${choice}
 ${fixtureSource}`;
   const result = spawnSync("/bin/bash", ["-c", shellSource], {
     encoding: "utf8",

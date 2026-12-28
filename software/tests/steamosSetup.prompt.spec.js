@@ -74,7 +74,7 @@ function curl() {
 }
 function wait() { return 0; }
 ${platformSource}
-DO_DECKY_SETUP=${deckySetup}
+STEAMOS_DECKY_SETUP_ENABLED=${deckySetup}
 shared_installer_failed=0
 ${sharedSource}
 ${sharedSource}
@@ -121,6 +121,6 @@ ${sharedSource}
         "installer.bash",
       ]
     `);
-    expect(fs.existsSync(path.join(folder, "Desktop", "debug"))).toBe(hasDeckyDebug);
+    expect(fs.existsSync(path.join(folder, "Desktop", "debug-logs"))).toBe(hasDeckyDebug);
   });
 });
