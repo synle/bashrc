@@ -217,9 +217,25 @@ if _prompt "Do you want to clear Decky Loader plugins and CSS Loader plugins?" N
 else
   CLEAR_DECKY_PLUGINS=0
 fi
-DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP=0
+if [ -z "${DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP+x}" ]; then
+  DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP=0
+fi
+if [ -z "${CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP+x}" ]; then
+  CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP=1
+fi
+case "$DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP" in
+0 | 1) ;;
+*)
+  printf '%s\n' ">>> Invalid DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP value: expected 0 or 1." >&2; exit 1
+  ;;
+esac
+case "$CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP" in
+0 | 1) ;;
+*)
+  printf '%s\n' ">>> Invalid CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP value: expected 0 or 1." >&2; exit 1
+  ;;
+esac
 export DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP
-CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP=1
 
 if _prompt "Update system packages and Flatpak apps/runtimes?" Y; then # --- prompt - Optional system upgrades ---
   _SHOULD_UPDATE_SOFTWARE_PACKAGES=1
@@ -625,26 +641,39 @@ function _clear_decky_plugins() {
   done
   printf '%s\n' ">>> Decky plugin folders cleared."
 }
-# Clear only top-level entries in the Decky Desktop backup folder before Decky plugin work.
-# No arguments. Returns nonzero if the backup folder is unsafe or any entry cannot be removed.
-function _clear_decky_plugins_backup_from_desktop() {
-  local archive_root="$HOME/Desktop/decky" entry
-  if [ -L "$HOME/Desktop" ] || [ -L "$archive_root" ]; then
-    printf '%s\n' ">>> Decky Desktop backup clear refused: Desktop or decky folder is a symlink." >&2
-    return 1
-  fi
-  if [ ! -d "$archive_root" ]; then
-    printf '%s\n' ">>> Decky Desktop backup folder is absent; nothing to clear."
+# Clear requested Desktop archives and remove an empty folder when no export will recreate it.
+# No arguments. Returns nonzero if the backup folder is unsafe or required cleanup fails.
+function _prepare_decky_plugins_backup_from_desktop() {
+  local archive_root="$HOME/Desktop/decky" entry has_entries=0
+  if [ "$CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP" -eq 0 ] && [ "$DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP" -eq 1 ]; then
     return 0
   fi
-  for entry in "$archive_root"/* "$archive_root"/.[!.]* "$archive_root"/..?*; do
-    [ -e "$entry" ] || [ -L "$entry" ] || continue
-    if ! command rm -rf -- "$entry"; then
-      printf '%s\n' ">>> Decky Desktop backup clear failed at: $entry" >&2
+  if [ -L "$HOME/Desktop" ] || [ -L "$archive_root" ]; then
+    printf '%s\n' ">>> Decky Desktop backup preparation refused: Desktop or decky folder is a symlink." >&2
+    return 1
+  fi
+  if [ "$CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP" -eq 1 ] && [ -d "$archive_root" ]; then
+    for entry in "$archive_root"/* "$archive_root"/.[!.]* "$archive_root"/..?*; do
+      [ -e "$entry" ] || [ -L "$entry" ] || continue
+      if ! command rm -rf -- "$entry"; then
+        printf '%s\n' ">>> Decky Desktop backup clear failed at: $entry" >&2
+        return 1
+      fi
+    done
+    printf '%s\n' ">>> Decky Desktop backup entries cleared."
+  fi
+  if [ "$DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP" -eq 0 ] && [ -d "$archive_root" ]; then
+    for entry in "$archive_root"/* "$archive_root"/.[!.]* "$archive_root"/..?*; do
+      if [ -e "$entry" ] || [ -L "$entry" ]; then
+        has_entries=1
+        break
+      fi
+    done
+    if [ "$has_entries" -eq 0 ] && ! rmdir -- "$archive_root"; then
+      printf '%s\n' ">>> Decky Desktop backup folder is empty but could not be removed: $archive_root" >&2
       return 1
     fi
-  done
-  printf '%s\n' ">>> Decky Desktop backup folders cleared."
+  fi
 }
 # --- END - Decky logging and plugin cleanup ---
 
@@ -1700,8 +1729,10 @@ fi
 if [ -x "$HOME/.local/zed.app/bin/zed" ]; then
   mkdir -p "$HOME/.config/zed"
 fi
-if [ "$CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP" -eq 1 ] && ! _clear_decky_plugins_backup_from_desktop; then
+if ! _prepare_decky_plugins_backup_from_desktop; then
   shared_installer_failed=1
+  DO_DECKY_SETUP=0
+  CLEAR_DECKY_PLUGINS=0
 fi
 if [ "$CLEAR_DECKY_PLUGINS" -eq 1 ] && ! _clear_decky_plugins; then
   shared_installer_failed=1

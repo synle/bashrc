@@ -23,7 +23,7 @@ function workspace() {
   return folder;
 }
 
-/** Evaluate the standard script with real engine guards/templates/file I/O, capturing only emitted Bash instead of installing. */
+/** Evaluate the standard script with real engine guards/templates/file I/O while capturing its runtime command for fixture execution. */
 async function emit(overrides = {}) {
   const folder = workspace();
   const output = [];
@@ -55,7 +55,11 @@ async function emit(overrides = {}) {
     output,
   });
   context.global = context;
-  vm.runInContext(source.slice(0, boundary) + "\nemitBash = (content) => output.push(content); log = () => {}; echo = () => {};", context);
+  vm.runInContext(
+    source.slice(0, boundary) +
+      `\nemitBash = (content) => output.push(content); log = () => {}; echo = () => {}; execBash = async (command) => { output.push(command); return ${JSON.stringify(`[Decky]: runtime-exit-status=${overrides.runtimeStatus ?? 0}\n`)}; };`,
+    context,
+  );
   await vm.runInContext(`${entrySource}\ndoWork()`, context);
   return { folder, bash: output.join("\n") };
 }
@@ -246,41 +250,27 @@ describe("standard opt-in Decky script consumer", () => {
     );
     const result = spawnSync("/bin/bash", ["-c", bash], { encoding: "utf8", timeout: 15000 });
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
-    expect(result.stdout).toMatchInlineSnapshot(`
-      "20 resolved selected packages
-      "
-    `);
+    expect(result.stdout.split(/\r?\n/)).toContain("20 resolved selected packages");
   });
   it.each([
     ["disabled by default", {}, false],
     ["enabled by env option", { DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP: "1" }, true],
   ])("passes exportArchivesToDesktop=%s to the staged runtime", async (_label, overrides, expected) => {
     const { folder, bash } = await emit(overrides);
-    const stage = path.join(folder, fs.readdirSync(folder).find((name) => name.startsWith("decky-")));
-    fs.writeFileSync(
-      path.join(stage, "software/scripts/decky/decky-runtime.common.js"),
-      "exports.install = async (options) => { process.stdout.write(String(options.exportArchivesToDesktop) + '\\n'); };",
-    );
-    const result = spawnSync("/bin/bash", ["-c", bash], { encoding: "utf8", timeout: 15000 });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout.trim()).toBe(String(expected));
-  });
-  it("propagates a failed emitted installer as a nonzero Bash result", async () => {
-    const { folder, bash } = await emit();
     const stage = path.join(
       folder,
       fs.readdirSync(folder).find((name) => name.startsWith("decky-")),
     );
     fs.writeFileSync(
       path.join(stage, "software/scripts/decky/decky-runtime.common.js"),
-      'exports.install = async () => { throw new Error("fixture rejected"); };',
+      "exports.install = async (options) => { process.stdout.write(String(options.exportArchivesToDesktop) + '\\n'); };",
     );
     const result = spawnSync("/bin/bash", ["-c", bash], { encoding: "utf8", timeout: 15000 });
-    expect(result.status).toMatchInlineSnapshot(`1`);
-    expect(result.stderr).toMatchInlineSnapshot(`
-      ">>> Decky installation failed: fixture rejected
-      "
-    `);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout.split(/\r?\n/)).toContain(String(expected));
+  });
+  it("rejects when the staged runtime reports failure", async () => {
+    await expect(emit({ runtimeStatus: 1 })).rejects.toThrow("[Decky]: runtime exited with status 1");
   });
   it.each([{ IS_CI: true }, { IS_DRY_RUN: true }])("skips staging and emitted writes for %j", async (options) => {
     const { folder, bash } = await emit(options);

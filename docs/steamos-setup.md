@@ -54,6 +54,7 @@ There is no yes/no prompt or package confirmation for required tools; existing s
 Missing pacman, failed authentication, or required installation failure stops setup before later work.
 Setup clears `~/Desktop/decky/*` before Decky plugin work unless `CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP=0` (defaults to `1`, no prompt).
 It exports validated selected plugin and theme archives to `~/Desktop/decky/<archive>.zip` only when `DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP=1` (defaults to `0`, no prompt).
+When archive export is off, setup removes the backup folder if it is empty after cleanup.
 It then attempts the Loader and every staged package; a package failure is logged without stopping later package attempts.
 Unavailable or invalid archives cannot be installed, but their failures do not block other selected packages.
 When DeckyPlumber installs, setup attempts its `python-pip`, `python-yaml`, and plugin-local `pyyaml` dependencies after the package batch.

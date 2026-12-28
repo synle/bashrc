@@ -54,6 +54,7 @@ Source symlinks, hardlinks, unsafe paths, missing files, oversized files, and du
 The self-extracting installer carries the ZIP folder; local runs read their checkout, while remote script runs fetch approved repository paths.
 SteamOS setup clears `~/Desktop/decky/*` before Decky plugin work unless `CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP=0` (defaults to `1`, no prompt).
 It exports validated selected ZIPs to `~/Desktop/decky/` only when `DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP=1` (defaults to `0`, no prompt).
+When archive export is off, setup removes the backup folder if it is empty after cleanup.
 When enabled, the selected ZIP replaces any same-name file there; live plugins and themes still install under Decky's normal `~/homebrew/plugins/` and `~/homebrew/themes/` folders.
 Each package install is attempted even when Loader setup or another package fails; unavailable or invalid archives cannot be installed.
 Upstream attribution remains in [`assets/steamos/README.md`](../assets/steamos/README.md).

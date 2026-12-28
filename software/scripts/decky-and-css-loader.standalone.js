@@ -51,7 +51,7 @@ async function doWork() {
           await require(${JSON.stringify(runtimePath)}).install({
             repoRoot: ${JSON.stringify(repositoryRoot)},
             repositoryUrl: ${JSON.stringify(repositoryUrl)},
-            exportArchivesToDesktop: getRuntimeOption("DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP", parseBoolean),
+            exportArchivesToDesktop: ${JSON.stringify(getRuntimeOption("DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP", parseBoolean))},
           });
           process.stderr.write(${JSON.stringify(`${debugPrefix}: Runtime installation resolved`)} + "\\n");
         } catch (error) {
