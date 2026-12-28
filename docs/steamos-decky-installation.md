@@ -10,9 +10,10 @@ Run as the normal Linux desktop account, **not** with `sudo`:
 
 The installer is on-demand only and can share a comma-separated `--files=` selection.
 The self-extracting bootstrap includes Node helpers, inventory, and approved repository ZIPs; `run.sh` supplies Node.
-SteamOS [`setup.bash`](../software/scripts/steamos/setup.bash) delegates through that bootstrap after explicit confirmation.
-Decky failures mark setup incomplete, but SteamOS setup continues independent steps and can still exit successfully after confirmation.
-Inspect `~/Desktop/decky-install-*/install.log` for the failing phase; the outer script's exit status alone does not prove Decky installation succeeded.
+SteamOS [`setup.bash`](../software/scripts/steamos/setup.bash) includes the Decky installer in its shared bootstrap.
+A default-No prompt controls whether setup clears existing plugin folders before installation.
+Decky failures mark setup incomplete, but SteamOS setup continues independent steps and can still exit successfully.
+Inspect `~/Desktop/debug-logs/<UTC-hour>-decky-runtime.txt` for the failing phase; the outer script's exit status alone does not prove Decky installation succeeded.
 Other setup choices and shortcut tooling remain separate. Decky validation and installation use Node.js, not Python.
 
 Linux desktops excluding WSL are supported. CI and dry-run selections skip downloads and protected writes.
@@ -47,7 +48,7 @@ It verifies embedded identity, version, and compiled plugin payload before insta
 Names and filenames need not match native archive roots.
 Source symlinks, hardlinks, unsafe paths, missing files, oversized files, and duplicate installation roots fail closed.
 The self-extracting installer carries the ZIP folder; local runs read their checkout, while remote script runs fetch approved repository paths.
-SteamOS setup exports every validated selected ZIP to `~/Desktop/dekcy/` before installation.
+SteamOS setup exports every validated selected ZIP to `~/Desktop/decky/` before installation.
 The selected ZIP replaces any same-name file there; live plugins and themes still install under Decky's normal `~/homebrew/plugins/` and `~/homebrew/themes/` folders.
 Each package install is attempted even when Loader setup or another package fails; unavailable or invalid archives cannot be installed.
 Upstream attribution remains in [`assets/steamos/README.md`](../assets/steamos/README.md).
@@ -118,18 +119,18 @@ Correct the reported cause and rerun to reapply the selected files.
 
 ## Saved diagnostics and long package output
 
-The Decky installer prints its private `~/Desktop/decky-install-*/install.log` path.
-It records staging, protected write/readback output, Loader version/bootstrap checks, service restart/active checks, and failures.
-The folder is mode `700`; the log is mode `600`. Temporary download work is removed on success or failure; logs persist.
-SteamOS setup also retains its private Desktop `steamos-setup.XXXXXX` stdout/stderr log with timestamp, identity, OS/kernel, Bash version, and source checksum.
-Streamed setup cannot record a source checksum.
+The Decky installer appends runtime diagnostics to `~/Desktop/debug-logs/<UTC-hour>-decky-runtime.txt`.
+The log records staging, protected write/readback output, Loader version/bootstrap checks, service restart/active checks, and failures.
+The log file uses mode `600`; temporary download work is removed on success or failure.
+SteamOS setup appends stdout/stderr to `<UTC-hour>-bashrc.txt` and package-manager output to `<UTC-hour>-bashrc-packages.txt` in the same folder.
+The shared installer output uses `<UTC-hour>-decky.txt` in that folder.
+The UTC-hour prefix uses `YYYYMMDD-HH`; repeated runs in the same hour append instead of overwriting.
+The SteamOS log retains identity, OS/kernel, Bash version, and source checksum; streamed setup cannot record a source checksum.
 
 SteamOS installs required pacman tools without confirmation immediately after account validation, logging, and sudo authentication.
-It then collects operational yes/no choices, including independent system/Flatpak upgrades and USB wake-up, before downloads and application installation.
+It then collects operational yes/no choices, including Decky plugin clearing, independent system/Flatpak upgrades, and USB wake-up, before downloads and application installation.
+The Decky clear defaults to No and removes only top-level entries under `~/homebrew/plugins/`; CSS Loader themes remain untouched.
 The final completion acknowledgment remains at the end.
-Only long pacman, Flatpak, and paru operations redirect stdout/stderr to one private per-run file:
-`sy-log-<UTC-start-time>-steamos-setup-output.<unique>.txt`.
-The temporary root uses `BASHRC_TEMP_ROOT_DIR`, then `TMPDIR`, then `/tmp`.
 Progress, failure status, and log location remain visible. Short setup output is not suppressed.
 Package commands cannot consume streamed setup input; Flatpak installation accepts its package confirmation noninteractively.
 

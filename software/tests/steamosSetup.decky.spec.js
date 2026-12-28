@@ -304,7 +304,8 @@ describe("SteamOS preflight and private logging (Bash subprocess)", () => {
     const home = fixture();
     const result = runPreflight(home, { stream });
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
-    const logPath = path.join(home, "Desktop", fs.readdirSync(path.join(home, "Desktop"))[0]);
+    const logFolder = path.join(home, "Desktop/debug-logs");
+    const logPath = path.join(logFolder, fs.readdirSync(logFolder)[0]);
     const log = fs.readFileSync(logPath, "utf8");
     expect(log).toContain("stdout marker");
     expect(log).toContain("stderr marker");
@@ -494,6 +495,26 @@ describe("Decky protected Node installation (simulated Linux privilege boundary)
   });
 });
 
+describe("SteamOS Decky plugin cleanup (Bash subprocess)", () => {
+  it("clears plugin entries without deleting CSS Loader themes", () => {
+    const home = fixture();
+    const pluginFolder = path.join(home, "homebrew/plugins");
+    const themeFolder = path.join(home, "homebrew/themes/Centered Home");
+    fs.mkdirSync(path.join(pluginFolder, "Example"), { recursive: true });
+    fs.writeFileSync(path.join(pluginFolder, "Example/plugin.json"), "plugin");
+    fs.mkdirSync(themeFolder, { recursive: true });
+    fs.writeFileSync(path.join(themeFolder, "settings.json"), "theme");
+    const result = spawnSync("/bin/bash", ["-c", `${deckySource}\n_clear_decky_plugins`], {
+      encoding: "utf8",
+      timeout: 15000,
+      env: { ...process.env, HOME: home },
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(fs.readdirSync(pluginFolder)).toMatchInlineSnapshot(`[]`);
+    expect(fs.readFileSync(path.join(themeFolder, "settings.json"), "utf8")).toMatchInlineSnapshot(`"theme"`);
+  });
+});
+
 describe("SteamOS Decky delegation (Bash subprocess)", () => {
   it.each([0, 37])("runs the shared installer with Decky selected, cleans its private download, and propagates status=%s", (status) => {
     const home = fixture();
@@ -523,6 +544,7 @@ describe("SteamOS shared installer failure reporting (Bash subprocess)", () => {
     const script = `function _run_steamos_shared_installer() { return 37; }
 function _decky_final_diagnostics() { :; }
 function _prompt() { return 0; }
+CLEAR_DECKY_PLUGINS=0
 shared_installer_failed=0
 ${sharedInstallerFailureSource}
 ${deckyCompletionSource}`;

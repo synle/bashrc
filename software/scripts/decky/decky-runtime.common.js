@@ -284,16 +284,21 @@ async function install(options = {}) {
   if (account.uid === 0 || !home || fs.realpathSync(home) !== fs.realpathSync(account.homedir))
     throw new Error("HOME must match a non-root invoking account");
   const desktop = path.join(home, "Desktop");
-  fs.mkdirSync(desktop, { recursive: true });
-  const logFolder = fs.mkdtempSync(path.join(desktop, "decky-install-"));
-  const logFile = path.join(logFolder, "install.log");
-  const log = fs.openSync(logFile, "wx", 0o600);
+  const logFolder = path.join(desktop, "debug-logs");
+  fs.mkdirSync(logFolder, { recursive: true, mode: 0o700 });
+  const logFolderStat = fs.lstatSync(logFolder);
+  if (!logFolderStat.isDirectory() || logFolderStat.isSymbolicLink()) throw new Error("Decky log folder must be a real directory");
+  const startedAt = new Date().toISOString();
+  const logHour = `${startedAt.slice(0, 4)}${startedAt.slice(5, 7)}${startedAt.slice(8, 10)}-${startedAt.slice(11, 13)}`;
+  const logFile = path.join(logFolder, `${logHour}-decky-runtime.txt`);
+  const log = fs.openSync(logFile, fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT | fs.constants.O_NOFOLLOW, 0o600);
+  fs.fchmodSync(log, 0o600);
   /** Persist phase diagnostics and display them; downloaded code is never executed by staging. */
   function report(message) {
     fs.writeSync(log, `${message}\n`);
     process.stderr.write(`${message}\n`);
   }
-  report(`>>> Decky private log: ${logFile}`);
+  report(`>>> Decky runtime log: ${logFile}`);
   const commandOptions = { stdio: ["ignore", log, log] };
   const failures = [];
   /** Record one failed phase and continue with remaining packages.
@@ -419,13 +424,13 @@ async function install(options = {}) {
   }
 }
 
-/** Export selected archives to Desktop/dekcy and report each package failure without stopping later exports.
+/** Export selected archives to Desktop/decky and report each package failure without stopping later exports.
  * @param {string} packageFolder - Private folder containing validated package ZIPs.
  * @param {object[]} pins - Validated selected package pins.
  * @param {string} desktop - User Desktop folder.
  * @param {(message: string) => void} report - Diagnostic output callback.
  * @param {(pin: object, error: Error) => void} onFailure - Callback for a failed archive export.
- * @returns {void} Copies each valid archive under Desktop/dekcy.
+ * @returns {void} Copies each valid archive under Desktop/decky.
  * @throws {Error} If the Desktop or export root cannot be created safely.
  */
 function preservePackageArchives(packageFolder, pins, desktop, report, onFailure) {
@@ -445,7 +450,7 @@ function preservePackageArchives(packageFolder, pins, desktop, report, onFailure
   }
 
   ensureFolder(desktop);
-  const archiveRoot = path.join(desktop, "dekcy");
+  const archiveRoot = path.join(desktop, "decky");
   ensureFolder(archiveRoot);
   for (const pin of pins) {
     try {

@@ -106,7 +106,7 @@ function runInstaller({
     fs.writeFileSync(path.join(home, "homebrew/services/.loader.version"), "v3.3.0\n");
   }
   if (desktopConflict) {
-    const destination = path.join(home, "Desktop/dekcy");
+    const destination = path.join(home, "Desktop/decky");
     fs.mkdirSync(destination, { recursive: true });
     fs.writeFileSync(path.join(destination, archiveName), "pre-existing archive");
   }
@@ -126,11 +126,11 @@ function runInstaller({
   return { home, pin, pins, result };
 }
 
-/** Return this fixture's private Decky install-log folder or throw when installation never created one. */
-function installerLogFolder(home) {
-  const folderName = fs.readdirSync(path.join(home, "Desktop")).find((name) => name.startsWith("decky-install-"));
-  if (!folderName) throw new Error("Decky installer log folder missing");
-  return path.join(home, "Desktop", folderName);
+/** Return this fixture's hourly Decky runtime log or throw when installation never created one. */
+function installerLogFile(home) {
+  const logName = fs.readdirSync(path.join(home, "Desktop/debug-logs")).find((name) => name.endsWith("-decky-runtime.txt"));
+  if (!logName) throw new Error("Decky runtime log missing");
+  return path.join(home, "Desktop/debug-logs", logName);
 }
 
 afterEach(() => {
@@ -186,7 +186,7 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
       });
       if (fails) await expect(operation).rejects.toThrow(options.badCache ? "fixture unavailable" : "sudo failed status=42");
       else await operation;
-      const log = fs.readFileSync(path.join(installerLogFolder(home), "install.log"), "utf8");
+      const log = fs.readFileSync(installerLogFile(home), "utf8");
       expect(log).toContain(fails ? "phase=failed" : "phase=complete");
     } finally {
       Object.defineProperty(process, "platform", platform);
@@ -207,12 +207,12 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
     );
     expect(commands).not.toContain("install_release.sh");
     expect(fs.readFileSync(path.join(home, "homebrew/services/PluginLoader"), "utf8")).toMatchInlineSnapshot(`"existing service"`);
-    const logFolder = installerLogFolder(home);
-    expect(fs.statSync(logFolder).mode & 0o777).toBe(0o700);
-    expect(fs.statSync(path.join(logFolder, "install.log")).mode & 0o777).toBe(0o600);
-    const log = fs.readFileSync(path.join(logFolder, "install.log"), "utf8");
+    const logFile = installerLogFile(home);
+    expect(fs.statSync(path.join(home, "Desktop/debug-logs")).mode & 0o777).toBe(0o700);
+    expect(fs.statSync(logFile).mode & 0o777).toBe(0o600);
+    const log = fs.readFileSync(logFile, "utf8");
     expect(log).toContain("phase=staged package=Example_v1.2.3.zip");
-    const exported = path.join(home, "Desktop/dekcy/Example_v1.2.3.zip");
+    const exported = path.join(home, "Desktop/decky/Example_v1.2.3.zip");
     expect(crypto.createHash("sha256").update(fs.readFileSync(exported)).digest("hex")).toBe(pin.sha256);
     expect(log).toContain("step=1 archive-export");
     expect(log).toContain("protected child diagnostic");
@@ -220,13 +220,13 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
   });
   it("exports CSS Loader theme archives to the Decky Desktop folder", () => {
     const { home, pin, result } = runInstaller({ packageKind: "theme" });
-    const exported = path.join(home, "Desktop/dekcy/Example_Theme_v1.2.3.zip");
+    const exported = path.join(home, "Desktop/decky/Example_Theme_v1.2.3.zip");
     expect(result.status, result.stderr).toBe(0);
     expect(crypto.createHash("sha256").update(fs.readFileSync(exported)).digest("hex")).toBe(pin.sha256);
   });
   it("refreshes the Desktop archive copy before installing it", () => {
     const { home, pin, result } = runInstaller({ desktopConflict: true });
-    const destination = path.join(home, "Desktop/dekcy/Example_v1.2.3.zip");
+    const destination = path.join(home, "Desktop/decky/Example_v1.2.3.zip");
     expect(result.status, result.stderr).toBe(0);
     expect(crypto.createHash("sha256").update(fs.readFileSync(destination)).digest("hex")).toBe(pin.sha256);
     expect(fs.readFileSync(path.join(home, "commands"), "utf8")).toContain("decky-install.common.js");
@@ -234,7 +234,7 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
   it("exports and attempts every staged package after one install fails", () => {
     const { home, result } = runInstaller({ secondPackage: true, failInstallArchive: "Example_v1.2.3.zip" });
     const commands = fs.readFileSync(path.join(home, "commands"), "utf8");
-    expect(fs.readdirSync(path.join(home, "Desktop/dekcy")).sort()).toMatchInlineSnapshot(`
+    expect(fs.readdirSync(path.join(home, "Desktop/decky")).sort()).toMatchInlineSnapshot(`
       [
         "Example_v1.2.3.zip",
         "Second_v1.2.3.zip",
@@ -273,7 +273,7 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
     expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toContain(diagnostic);
     expect(result.stderr).not.toContain("phase=complete");
-    const log = fs.readFileSync(path.join(installerLogFolder(home), "install.log"), "utf8");
+    const log = fs.readFileSync(installerLogFile(home), "utf8");
     expect(log).toContain(diagnostic);
     expect(log).toContain("phase=failed");
     expect(log).not.toContain("phase=complete");

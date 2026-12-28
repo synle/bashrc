@@ -4,7 +4,7 @@
  * @returns {Promise<void>} Resolves after all selected packages install; rejects when staging or runtime execution fails.
  */
 async function doWork() {
-  const debugPrefix = "[debug-decky] TODO: REMOVE ME - I am debug log, should be removed when done debugging";
+  const debugPrefix = "[Decky]";
   /** Write one temporary Decky diagnostic through the runner's stderr logger.
    * @param {string} message - Diagnostic event to report.
    * @returns {void} Writes one tagged message to stderr.

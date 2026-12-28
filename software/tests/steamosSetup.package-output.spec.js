@@ -17,13 +17,18 @@ const folders = [];
 function run({ status = 0, twice = false, badRoot = false } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "steamos-package-log-"));
   folders.push(home);
+  const logFolder = path.join(home, "Desktop/debug-logs");
+  if (badRoot) {
+    fs.mkdirSync(path.dirname(logFolder), { recursive: true });
+    fs.writeFileSync(logFolder, "not a directory");
+  } else fs.mkdirSync(logFolder, { recursive: true });
   const result = spawnSync(
     "/bin/bash",
     [
       "-c",
       `
 ${logger}
-STEAMOS_SETUP_STARTED=20261025-080000
+STEAMOS_SETUP_STARTED=20261025-08
 function verbose_command() {
   printf '%s\\n' "$@" >> "$HOME/arguments"
   echo 'verbose stdout'
@@ -45,14 +50,12 @@ exit "$status"
       env: {
         ...process.env,
         HOME: home,
-        TMPDIR: home,
-        BASHRC_TEMP_ROOT_DIR: badRoot ? path.join(home, "missing") : home,
         BASH_ENV: "",
         ENV: "",
       },
     },
   );
-  const logs = fs.readdirSync(home).filter((name) => name.startsWith("sy-log-"));
+  const logs = badRoot ? [] : fs.readdirSync(logFolder);
   return { ...result, home, logs };
 }
 
@@ -69,9 +72,9 @@ describe("SteamOS long package output (Bash subprocess)", () => {
     expect(result.stdout).not.toContain("verbose stdout");
     expect(result.stderr).not.toContain("verbose stderr");
     expect(result.logs.length).toMatchInlineSnapshot(`1`);
-    expect(result.logs[0]).toMatch(/^sy-log-20261025-080000-steamos-setup-output\.[A-Za-z0-9]+\.txt$/);
-    expect(fs.statSync(path.join(result.home, result.logs[0])).mode & 0o777).toBe(0o600);
-    expect(fs.readFileSync(path.join(result.home, result.logs[0]), "utf8")).toBe(
+    expect(result.logs[0]).toMatch(/^20261025-08-bashrc-packages\.txt$/);
+    expect(fs.statSync(path.join(result.home, "Desktop/debug-logs", result.logs[0])).mode & 0o777).toBe(0o600);
+    expect(fs.readFileSync(path.join(result.home, "Desktop/debug-logs", result.logs[0]), "utf8")).toBe(
       "\n>>> Package operation\nverbose stdout\nverbose stderr\n>>> Exit status: 0\n",
     );
     expect(fs.readFileSync(path.join(result.home, "arguments"), "utf8")).toMatchInlineSnapshot(`
@@ -85,7 +88,7 @@ describe("SteamOS long package output (Bash subprocess)", () => {
     const result = run({ twice: true });
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.logs.length).toMatchInlineSnapshot(`1`);
-    expect(fs.readFileSync(path.join(result.home, result.logs[0]), "utf8")).toBe(
+    expect(fs.readFileSync(path.join(result.home, "Desktop/debug-logs", result.logs[0]), "utf8")).toBe(
       "\n>>> Package operation\nverbose stdout\nverbose stderr\n>>> Exit status: 0\n\n>>> Second operation\nverbose stdout\nverbose stderr\n>>> Exit status: 0\n",
     );
   });
@@ -95,7 +98,9 @@ describe("SteamOS long package output (Bash subprocess)", () => {
     expect(result.status).toMatchInlineSnapshot(`23`);
     expect(result.stderr).toContain("Package operation failed (status 23); review");
     expect(result.stderr).not.toContain("verbose stderr");
-    expect(fs.readFileSync(path.join(result.home, result.logs[0]), "utf8")).toContain("verbose stderr\n>>> Exit status: 23\n");
+    expect(fs.readFileSync(path.join(result.home, "Desktop/debug-logs", result.logs[0]), "utf8")).toContain(
+      "verbose stderr\n>>> Exit status: 23\n",
+    );
   });
 
   it("does not execute a package command when its log cannot be created", () => {
@@ -139,6 +144,7 @@ describe("SteamOS long package output (Bash subprocess)", () => {
     folders.push(home);
     const binFolder = path.join(home, "bin");
     fs.mkdirSync(binFolder);
+    fs.mkdirSync(path.join(home, "Desktop/debug-logs"), { recursive: true });
     fs.writeFileSync(path.join(home, "os-release"), "ID=cachyos\n");
     fs.writeFileSync(path.join(binFolder, "paru"), '#!/bin/bash\nprintf "%s\\n" "$@" > "$HOME/arguments"\n', { mode: 0o755 });
     const aurUpgrade = extractSetupSection(
@@ -148,7 +154,7 @@ describe("SteamOS long package output (Bash subprocess)", () => {
     ).replace("/etc/os-release", '"$HOME/os-release"');
     const result = spawnSync(
       "/bin/bash",
-      ["--noprofile", "--norc", "-c", `${logger}\nSTEAMOS_SETUP_STARTED=20261025-080000\nDO_SYSTEM_UPGRADE=1\n${aurUpgrade}`],
+      ["--noprofile", "--norc", "-c", `${logger}\nSTEAMOS_SETUP_STARTED=20261025-08\nDO_SYSTEM_UPGRADE=1\n${aurUpgrade}`],
       {
         encoding: "utf8",
         timeout: 5000,

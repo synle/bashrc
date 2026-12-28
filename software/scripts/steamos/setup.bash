@@ -33,14 +33,14 @@ function _prompt() {
 
 # Validate the invoking account and persist setup diagnostics before any installation.
 # No arguments. Returns nonzero on root invocation, HOME mismatch, or log setup failure.
-# Redirects subsequent stdout/stderr to both the terminal and a private Desktop log.
+# Redirects subsequent stdout/stderr to both the terminal and a private hourly Desktop log.
 function _start_steamos_setup_log() {
   if [ "$(id -u)" -eq 0 ]; then
     printf '%s\n' ">>> SteamOS setup: run as your normal desktop user, not root or sudo; protected Decky writes elevate separately." >&2
     return 1
   fi
   local binary
-  for binary in getent tee mktemp; do
+  for binary in getent tee mktemp chmod date; do
     if ! type -P "$binary" > /dev/null; then
       printf '%s\n' ">>> SteamOS setup: required command unavailable: $binary" >&2
       return 1
@@ -53,11 +53,18 @@ function _start_steamos_setup_log() {
     printf '%s\n' ">>> SteamOS setup: HOME does not match the invoking account; refusing installation." >&2
     return 1
   fi
-  mkdir -p "$HOME/Desktop" || return 1
-  STEAMOS_SETUP_LOG=$(mktemp "$HOME/Desktop/steamos-setup.XXXXXX") || return 1
+  STEAMOS_DEBUG_LOG_FOLDER="$HOME/Desktop/debug-logs"
+  mkdir -p "$STEAMOS_DEBUG_LOG_FOLDER" || return 1
+  chmod 700 "$STEAMOS_DEBUG_LOG_FOLDER" || return 1
+  STEAMOS_SETUP_STARTED=$(date -u '+%Y%m%d-%H') || return 1
+  STEAMOS_SETUP_LOG="$STEAMOS_DEBUG_LOG_FOLDER/$STEAMOS_SETUP_STARTED-bashrc.txt"
+  (
+    umask 077
+    : >> "$STEAMOS_SETUP_LOG"
+  ) || return 1
+  chmod 600 "$STEAMOS_SETUP_LOG" || return 1
   exec > >(tee -a "$STEAMOS_SETUP_LOG") 2>&1
   printf '%s\n' ">>> SteamOS setup log: $STEAMOS_SETUP_LOG"
-  STEAMOS_SETUP_STARTED=$(date -u '+%Y%m%d-%H%M%S') || return 1
   STEAMOS_PACKAGE_LOG=""
   date -u '+>>> SteamOS setup started: %Y-%m-%dT%H:%M:%SZ'
   printf '>>> SteamOS setup identity: '
@@ -79,16 +86,20 @@ function _start_steamos_setup_log() {
   return 0
 }
 
-# Run a verbose installation with stdout/stderr captured in one private timestamped log per setup run.
+# Run a verbose installation with stdout/stderr appended to one private hourly log.
 # $1: public operation label; remaining arguments: command and literal arguments. Returns the command's status.
 # Prints progress and log location only; stdin is closed so package managers cannot consume streamed setup input.
 function _run_long_install() {
-  local label="$1" status log_root started
+  local label="$1" status started
   shift
   if [ -z "${STEAMOS_PACKAGE_LOG:-}" ]; then
-    log_root="${BASHRC_TEMP_ROOT_DIR:-${TMPDIR:-/tmp}}"
-    started="${STEAMOS_SETUP_STARTED:-$(date -u '+%Y%m%d-%H%M%S')}"
-    STEAMOS_PACKAGE_LOG=$(mktemp "$log_root/sy-log-$started-steamos-setup-output.XXXXXX.txt") || return 1
+    started="${STEAMOS_SETUP_STARTED:-$(date -u '+%Y%m%d-%H')}"
+    STEAMOS_PACKAGE_LOG="$HOME/Desktop/debug-logs/$started-bashrc-packages.txt"
+    (
+      umask 077
+      : >> "$STEAMOS_PACKAGE_LOG"
+    ) || return 1
+    chmod 600 "$STEAMOS_PACKAGE_LOG" || return 1
   fi
   printf '%s\n' ">>> $label; output log: $STEAMOS_PACKAGE_LOG"
   printf '\n>>> %s\n' "$label" >> "$STEAMOS_PACKAGE_LOG" || return 1
@@ -200,6 +211,11 @@ else
 fi
 
 DO_DECKY_SETUP=1
+if _prompt "Do you want to clear Decky Loader plugins and CSS Loader plugins?" N; then # --- prompt - Decky plugins ---
+  CLEAR_DECKY_PLUGINS=1
+else
+  CLEAR_DECKY_PLUGINS=0
+fi
 
 if _prompt "Run system upgrade (sudo pacman -Syu / paru -Sua)?" Y; then # --- prompt - Optional system upgrades ---
   DO_SYSTEM_UPGRADE=1
@@ -422,41 +438,33 @@ curl -fsSL "https://raw.githubusercontent.com/synle/bashrc/HEAD/assets/steamos/s
 # --- END - SponsorBlock config (vendor-verified export for the YouTube blocker) ---
 
 # --- BEGIN - Decky Loader + plugins + CSS Loader themes ---
-# --- BEGIN - Temporary Decky debug logging ---
-STEAMOS_DECKY_DEBUG_FOLDER="$HOME/Desktop/debug"
-STEAMOS_DECKY_DEBUG_PREFIX='[debug-decky] TODO: REMOVE ME - I am debug log, should be removed when done debugging'
-STEAMOS_DECKY_DEBUG_LOG=""
+# --- BEGIN - Decky logging and plugin cleanup ---
 STEAMOS_SHARED_RUN_LOG=""
 
-# Write one tagged Decky checkpoint to the terminal, setup log, and debug log when available.
+# Write one Decky checkpoint to the SteamOS setup log.
 # Args: diagnostic message. Returns success so logging failures do not mask installer status.
 function _decky_debug() {
-  local message="$*"
-  printf '%s: %s\n' "$STEAMOS_DECKY_DEBUG_PREFIX" "$message"
-  if [ -n "${STEAMOS_DECKY_DEBUG_LOG:-}" ] && ! printf '%s: %s\n' "$STEAMOS_DECKY_DEBUG_PREFIX" "$message" >> "$STEAMOS_DECKY_DEBUG_LOG"; then
-    printf '%s: Could not append to %s.\n' "$STEAMOS_DECKY_DEBUG_PREFIX" "$STEAMOS_DECKY_DEBUG_LOG" >&2
-  fi
-  return 0
+  printf '>>> Decky %s\n' "$*"
 }
 
-# Create private per-run debug files without blocking Decky installation if the folder is unavailable.
-# No arguments. Sets debug-log paths or leaves installer output attached to the setup log only.
+# Create the hourly shared-installer log in the centralized Desktop diagnostics folder.
+# No arguments. Uses /dev/null if the log cannot be opened; setup logging remains active.
 function _initialize_decky_debug_logs() {
-  if ! mkdir -p "$STEAMOS_DECKY_DEBUG_FOLDER"; then
-    _decky_debug "Could not create debug folder: $STEAMOS_DECKY_DEBUG_FOLDER"
+  local log_hour="${STEAMOS_SETUP_STARTED:-$(date -u '+%Y%m%d-%H')}"
+  if ! mkdir -p "$HOME/Desktop/debug-logs"; then
+    _decky_debug "Could not create log folder: $HOME/Desktop/debug-logs"
     STEAMOS_SHARED_RUN_LOG=/dev/null
     return 0
   fi
-  STEAMOS_DECKY_DEBUG_LOG=$(mktemp "$STEAMOS_DECKY_DEBUG_FOLDER/decky-debug.XXXXXX.log") || {
-    _decky_debug "Could not create the Decky checkpoint log."
+  STEAMOS_SHARED_RUN_LOG="$HOME/Desktop/debug-logs/$log_hour-decky.txt"
+  if ! (
+    umask 077
+    : >> "$STEAMOS_SHARED_RUN_LOG"
+  ) || ! chmod 600 "$STEAMOS_SHARED_RUN_LOG"; then
+    _decky_debug "Could not create the shared-installer log; terminal output remains captured by the setup log."
     STEAMOS_SHARED_RUN_LOG=/dev/null
     return 0
-  }
-  STEAMOS_SHARED_RUN_LOG=$(mktemp "$STEAMOS_DECKY_DEBUG_FOLDER/shared-installer.XXXXXX.log") || {
-    _decky_debug "Could not create the shared installer log; terminal output remains captured by the setup log."
-    STEAMOS_SHARED_RUN_LOG=/dev/null
-  }
-  _decky_debug "Checkpoint log: ${STEAMOS_DECKY_DEBUG_LOG:-unavailable}"
+  fi
   _decky_debug "Shared installer log: $STEAMOS_SHARED_RUN_LOG"
   _decky_debug "SteamOS setup log: ${STEAMOS_SETUP_LOG:-unavailable}"
 }
@@ -472,7 +480,7 @@ function _run_shared_installer_with_log() {
     set +e
     ;;
   esac
-  "$installer" --skip-prompt --files="$selectors" < /dev/null 2>&1 | command tee "$STEAMOS_SHARED_RUN_LOG"
+  "$installer" --skip-prompt --files="$selectors" < /dev/null 2>&1 | command tee -a "$STEAMOS_SHARED_RUN_LOG"
   pipeline_status=("${PIPESTATUS[@]}")
   [ "$had_errexit" -eq 0 ] || set -e
   status="${pipeline_status[0]:-1}"
@@ -480,10 +488,10 @@ function _run_shared_installer_with_log() {
   return "$status"
 }
 
-# Report installed paths, Loader service state, and available Decky logs before the final prompt.
+# Report installed paths, Loader service state, and shared-installer logs before the final prompt.
 # No arguments. Reads only Decky paths and diagnostics; does not change installed state.
 function _decky_final_diagnostics() {
-  local path file found=0 runtime_log_found=0 loader_version service_state journal_output journal_status line
+  local path found=0 loader_version service_state journal_output journal_status line
   _decky_debug "Final Decky inspection begins; HOME=$HOME"
 
   for path in \
@@ -493,7 +501,7 @@ function _decky_final_diagnostics() {
     "$HOME/homebrew/plugins/volume-boost" \
     "$HOME/homebrew/plugins/DeckyPlumber" \
     "$HOME/homebrew/themes" \
-    "$HOME/Desktop/dekcy"; do
+    "$HOME/Desktop/decky"; do
     if [ -e "$path" ]; then
       _decky_debug "Path present: $path"
     else
@@ -541,36 +549,17 @@ function _decky_final_diagnostics() {
   fi
 
   [ -f "$STEAMOS_SHARED_RUN_LOG" ] && [ "$STEAMOS_SHARED_RUN_LOG" != /dev/null ] && found=1
-  for file in "$HOME"/Desktop/decky-install-*/install.log; do
-    [ -f "$file" ] || continue
-    runtime_log_found=1
-    found=1
-  done
-  [ -f "$STEAMOS_DECKY_DEBUG_LOG" ] && found=1
-  if [ "$runtime_log_found" -eq 0 ]; then
-    _decky_debug "No Decky runtime install.log files found under $HOME/Desktop/decky-install-*"
-  fi
   if [ "$found" -eq 0 ]; then
-    _decky_debug "No Decky debug or installer output logs were found."
+    _decky_debug "No shared-installer output log was found."
   fi
-  _decky_debug "Full Decky log dump begins before the final prompt."
+  _decky_debug "Shared-installer output dump begins before the final prompt."
 
-  if [ -f "$STEAMOS_DECKY_DEBUG_LOG" ]; then
-    if declare -F print_action_summary > /dev/null; then print_action_summary "$STEAMOS_DECKY_DEBUG_LOG" cat; fi
-    command cat "$STEAMOS_DECKY_DEBUG_LOG"
-  fi
   if [ -f "$STEAMOS_SHARED_RUN_LOG" ] && [ "$STEAMOS_SHARED_RUN_LOG" != /dev/null ]; then
     _decky_debug "Dumping shared installer output: $STEAMOS_SHARED_RUN_LOG"
     if declare -F print_action_summary > /dev/null; then print_action_summary "$STEAMOS_SHARED_RUN_LOG" cat; fi
     command cat "$STEAMOS_SHARED_RUN_LOG"
   fi
-  for file in "$HOME"/Desktop/decky-install-*/install.log; do
-    [ -f "$file" ] || continue
-    _decky_debug "Dumping Decky runtime log: $file"
-    if declare -F print_action_summary > /dev/null; then print_action_summary "$file" cat; fi
-    command cat "$file"
-  done
-  _decky_debug "Full Decky log dump finished."
+  _decky_debug "Shared-installer output dump finished."
 }
 
 # Run a DeckyPlumber dependency command without allowing its failure to stop setup.
@@ -614,7 +603,28 @@ function _install_optional_decky_plumber_dependencies() {
   _decky_debug "Optional DeckyPlumber dependency attempts finished; Decky package state remains unchanged."
   return 0
 }
-# --- END - Temporary Decky debug logging ---
+# Clear only top-level plugin entries after explicit confirmation; themes remain untouched.
+# No arguments. Returns nonzero if the plugin folder is unsafe or any entry cannot be removed.
+function _clear_decky_plugins() {
+  local plugins_folder="$HOME/homebrew/plugins" entry
+  if [ -L "$HOME/homebrew" ] || [ -L "$plugins_folder" ]; then
+    printf '%s\n' ">>> Decky plugin clear refused: homebrew or plugins folder is a symlink." >&2
+    return 1
+  fi
+  if [ ! -d "$plugins_folder" ]; then
+    printf '%s\n' ">>> Decky plugin folder is absent; nothing to clear."
+    return 0
+  fi
+  for entry in "$plugins_folder"/* "$plugins_folder"/.[!.]* "$plugins_folder"/..?*; do
+    [ -e "$entry" ] || [ -L "$entry" ] || continue
+    if ! command rm -rf -- "$entry"; then
+      printf '%s\n' ">>> Decky plugin clear failed at: $entry" >&2
+      return 1
+    fi
+  done
+  printf '%s\n' ">>> Decky plugin folders cleared."
+}
+# --- END - Decky logging and plugin cleanup ---
 
 # Download the shared installer once; always run Decky after independent setup scripts.
 # No arguments. Returns nonzero when the installer download or selected script run fails.
@@ -1668,6 +1678,9 @@ fi
 if [ -x "$HOME/.local/zed.app/bin/zed" ]; then
   mkdir -p "$HOME/.config/zed"
 fi
+if [ "$CLEAR_DECKY_PLUGINS" -eq 1 ] && ! _clear_decky_plugins; then
+  shared_installer_failed=1
+fi
 # Run editor, browser, and optional Decky scripts through one shared installer download.
 if ! _run_steamos_shared_installer; then
   shared_installer_failed=1
@@ -2147,7 +2160,6 @@ if [ "$shared_installer_failed" -eq 1 ]; then
 fi
 printf '%s\n' ">>> Done. Launch each .desktop file from Desktop Mode to start installation."
 printf '%s\n' ">>> AppImages live in $APPS_FOLDER/ - run them directly."
-finish_choice=""
 until _prompt "Finish and exit setup?"; do # --- prompt - Done - Final clean up and confirmation ---
   :
 done

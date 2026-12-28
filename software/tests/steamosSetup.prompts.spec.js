@@ -104,6 +104,10 @@ function runChoices(sudoStatus, dependencyStatus = 0, packageCommand = "pacman",
 function _prompt() {
   printf 'choice:%s\\n' "$1"
   case "$1" in
+    'Do you want to clear Decky Loader plugins and CSS Loader plugins?')
+      printf 'Decky clear default:%s\\n' "\${2:-N}"
+      return 1
+      ;;
     'Run system upgrade (sudo pacman -Syu / paru -Sua)?')
       printf 'system default:%s\\n' "\${2:-N}"
       [ "\${2:-N}" = Y ]
@@ -156,7 +160,7 @@ describe("SteamOS setup fixture boundaries", () => {
         "EmuDeck",
         "SponsorBlock config (vendor-verified export for the YouTube blocker)",
         "Decky Loader + plugins + CSS Loader themes",
-        "Temporary Decky debug logging",
+        "Decky logging and plugin cleanup",
         "Steam shortcuts",
         "Ghostty (AppImage)",
         "Moonlight (AppImage)",
@@ -188,6 +192,7 @@ describe("SteamOS setup fixture boundaries", () => {
       [
         "Steam shortcuts",
         "Steam shortcuts",
+        "Decky plugins",
         "Optional system upgrades",
         "Optional Flatpak updates",
         "USB wake-up",
@@ -220,7 +225,7 @@ describe("SteamOS startup prompts (subprocess)", () => {
     const result = runChoices(0);
 
     expect(setupSource).toContain("DO_DECKY_SETUP=1");
-    expect(setupSource).not.toContain('_prompt "Install Decky Loader, plugins, and CSS Loader themes?"');
+    expect(setupSource).toContain('_prompt "Do you want to clear Decky Loader plugins and CSS Loader plugins?" N');
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stderr).toMatchInlineSnapshot(`""`);
     expect(result.stdout.split("\n")).toEqual([
@@ -229,6 +234,8 @@ describe("SteamOS startup prompts (subprocess)", () => {
       ">>> Installing required tools: vim, tmux, fuse2, p7zip and syncthing",
       "install:sudo pacman -S --needed --noconfirm vim tmux fuse2 p7zip syncthing",
       "choice:Clear all user-defined non-Steam shortcuts from the active Steam account?",
+      "choice:Do you want to clear Decky Loader plugins and CSS Loader plugins?",
+      "Decky clear default:N",
       "choice:Run system upgrade (sudo pacman -Syu / paru -Sua)?",
       "system default:Y",
       "choice:Run Flatpak update (flatpak update)?",

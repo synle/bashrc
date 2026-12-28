@@ -132,16 +132,10 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
       "v3.3.0
       "
     `);
-    expect(
-      fs
-        .readdirSync(file("Desktop"))
-        .map((name) => (name === "dekcy" ? name : name.startsWith("decky-install-") ? "decky-install-log" : "unexpected"))
-        .sort(),
-    ).toMatchInlineSnapshot(`
+    expect(fs.readdirSync(file("Desktop")).sort()).toMatchInlineSnapshot(`
       [
-        "decky-install-log",
-        "decky-install-log",
-        "dekcy",
+        "debug-logs",
+        "decky",
       ]
     `);
   });

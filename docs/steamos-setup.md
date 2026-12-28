@@ -56,7 +56,7 @@ sudo pacman -S --needed --noconfirm vim tmux fuse2 p7zip syncthing
 
 There is no yes/no prompt or package confirmation for required tools; existing sudo authentication may still request a password.
 Missing pacman, failed authentication, or required installation failure stops setup before later work.
-Setup always exports every validated selected plugin and theme archive to `~/Desktop/dekcy/<archive>.zip` before installation.
+Setup always exports every validated selected plugin and theme archive to `~/Desktop/decky/<archive>.zip` before installation.
 It then attempts the Loader and every staged package; a package failure is logged without stopping later package attempts.
 Unavailable or invalid archives cannot be installed, but their failures do not block other selected packages.
 When DeckyPlumber installs, setup attempts its `python-pip`, `python-yaml`, and plugin-local `pyyaml` dependencies after the package batch.
@@ -83,7 +83,7 @@ It retains Desktop `grid` and then backs it up as `grid-YYYY-MM-DD.tar.gz`, addi
 The backup also runs when Desktop `grid` exists without an input archive.
 Extraction or backup failures stop setup with an error; source icons remain available.
 
-Close Steam before changing shortcuts. The script records a private `steamos-setup.*` log on the Desktop.
+Close Steam before changing shortcuts. Setup writes hourly diagnostics to `~/Desktop/debug-logs/`.
 Setup registers every top-level `~/Applications/*.AppImage` in Steam, making it executable when needed.
 It creates `~/Desktop/EmuDeck.desktop` only when `~/Applications/EmuDeck.AppImage` exists and the launcher is absent.
 It creates `~/Desktop/decky_installer.desktop` only when that launcher is absent.
@@ -101,6 +101,9 @@ Shortcut titles use filenames without `.AppImage`; `ES-DE.AppImage` retains the 
 An existing `~/Applications/ES-DE.AppImage` skips the EmuDeck installer download.
 Zed installs through its official installer in the background; setup waits before running both Zed configuration scripts, Ghostty config, browser extensions, tmux/vim, and DNS configuration.
 Decky always joins the same shared-installer invocation; its selector runs last after the independent setup scripts.
+Before installation, setup asks whether to clear Decky Loader plugins and CSS Loader plugins; the default is No.
+A Yes answer removes top-level entries under `~/homebrew/plugins/` before reinstalling selected packages.
+The clear does not remove CSS Loader themes under `~/homebrew/themes/`.
 The Ghostty script reuses the pinned `~/Applications/Ghostty.AppImage` when it is nonempty, avoiding a second AppImage install.
 Setup exports `is_os_steamos=1` and `_IS_OS_STEAMOS_OVERRIDE=1` to the single shared-installer call, including on Arch-derived handheld installations.
 `run.sh` accepts only `0` or `1` for that explicit override before persisting OS flags; unset or invalid values retain normal detection.
@@ -121,8 +124,8 @@ KDE integration requires a running Desktop Mode session, Python, qdbus, and kbui
 Favorite calls use the `org.kde.ActivityManager.ResourcesLinking` interface at `/ActivityManager/Resources/Linking`; D-Bus failures retain their diagnostic output.
 Steam `[DEBUG]` messages are silent unless `DEBUG=1`; normal progress, errors, and SteamTinkerLaunch output remain visible.
 Use `DEBUG=1 /bin/bash software/scripts/steamos/setup.bash` or export `DEBUG=1` before running setup to enable them.
-After required installation and before downloads, setup asks whether to clear user-defined shortcuts, upgrade the system, update Flatpak, and enable USB wake-up.
-Decky installation always runs without a prompt.
+After required installation and before downloads, setup asks whether to clear user-defined shortcuts or Decky plugins, upgrade the system, update Flatpak, and enable USB wake-up.
+Decky package installation always runs; only plugin clearing requires confirmation.
 The system-upgrade prompt defaults to Yes and runs `sudo pacman -Syu --noconfirm`.
 On CachyOS with `paru` installed, the same choice also runs `paru -Sua --noconfirm` for AUR packages only.
 A separate Flatpak-update prompt sits directly below it, also defaults to Yes, and controls only `flatpak update -y`.
@@ -130,8 +133,10 @@ Neither upgrade choice gates required installation or Brave installation.
 Every named setup section has matching `# --- BEGIN - <section> ---` and `# --- END - <section> ---` markers.
 Each yes/no call includes `# --- prompt - <section> ---` on the same line to identify its execution section.
 The final completion acknowledgment remains at the end.
-Long pacman, Flatpak, and paru operations capture stdout/stderr in a private `sy-log-<UTC-start-time>-steamos-setup-output.<unique>.txt` file.
-Its temporary root uses `BASHRC_TEMP_ROOT_DIR`, then `TMPDIR`, then `/tmp`; short progress, failure status, and log location remain visible.
+Setup appends stdout/stderr to `<UTC-hour>-bashrc.txt` and package-manager output to `<UTC-hour>-bashrc-packages.txt` under `~/Desktop/debug-logs/`.
+The shared Decky installer output uses `<UTC-hour>-decky.txt`; the Decky runtime uses `<UTC-hour>-decky-runtime.txt`.
+The UTC-hour prefix uses `YYYYMMDD-HH`; repeated runs in the same hour append instead of overwriting.
+Short progress, failure status, and log location remain visible.
 The shortcut-clearing prompt defaults to Yes; declining preserves existing entries for title-based updates.
 Clearing affects all user-defined non-Steam shortcuts in the selected account; review that prompt deliberately.
 
