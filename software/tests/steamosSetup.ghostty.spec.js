@@ -132,7 +132,10 @@ ${registration}`,
   expect(result.stdout).toBe(`Ghostty|${home}/Applications/Ghostty.AppImage|\n`);
 });
 
-it("reuses SteamOS's pinned AppImage while applying Ghostty config", async () => {
+it.each([
+  ["SteamOS", "is_os_steamos"],
+  ["CachyOS", "is_os_cachyos"],
+])("reuses %s's pinned AppImage while applying Ghostty config", async (_osName, osFlag) => {
   const home = createHome();
   const appImage = path.join(home, "Applications/Ghostty.AppImage");
   const configPath = path.join(home, ".config/ghostty/config");
@@ -141,6 +144,7 @@ it("reuses SteamOS's pinned AppImage while applying Ghostty config", async () =>
     "fs",
     "doWork",
     "is_os_steamos",
+    "is_os_cachyos",
     "is_os_mac",
     "is_os_windows",
     "is_os_mingw64",
@@ -165,7 +169,9 @@ it("reuses SteamOS's pinned AppImage while applying Ghostty config", async () =>
 
   try {
     setSandboxGlobal("fs", fs);
-    setSandboxGlobal("is_os_steamos", true);
+    setSandboxGlobal("is_os_steamos", false);
+    setSandboxGlobal("is_os_cachyos", false);
+    setSandboxGlobal(osFlag, true);
     setSandboxGlobal("is_os_mac", false);
     setSandboxGlobal("is_os_windows", false);
     setSandboxGlobal("is_os_mingw64", false);

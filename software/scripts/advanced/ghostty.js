@@ -323,7 +323,7 @@ async function _buildConfigContent(isOsMac, { is_prebuilt_config = false } = {})
 /**
  * Main entry. Writes prebuilt mac + linux config build artifacts and, when running
  * on a supported OS, deploys the resolved config to the selected Ghostty path.
- * On SteamOS, it reuses a nonempty `~/Applications/Ghostty.AppImage` instead of installing a second copy.
+ * On SteamOS and CachyOS, it reuses a nonempty `~/Applications/Ghostty.AppImage` instead of installing a second copy.
  */
 async function doWork() {
   // ---- Prebuilt artifacts (used by setup scripts and webapp downloads) ----
@@ -357,12 +357,12 @@ async function doWork() {
   // write below is deliberately NOT gated — it costs nothing and is already in
   // place the day the machine gains a display.
   if (!is_os_mac && !is_os_windows && !is_os_mingw64 && !is_os_android_termux) {
-    let steamOsAppImageInstalled = false;
-    if (is_os_steamos) {
-      const steamOsAppImage = path.join(BASE_HOMEDIR_LINUX, "Applications", "Ghostty.AppImage");
+    let platformAppImageInstalled = false;
+    if (is_os_steamos || is_os_cachyos) {
+      const platformAppImage = path.join(BASE_HOMEDIR_LINUX, "Applications", "Ghostty.AppImage");
       try {
-        const appImageStat = fs.statSync(steamOsAppImage);
-        steamOsAppImageInstalled = appImageStat.isFile() && appImageStat.size > 0;
+        const appImageStat = fs.statSync(platformAppImage);
+        platformAppImageInstalled = appImageStat.isFile() && appImageStat.size > 0;
       } catch (error) {
         if (error.code !== "ENOENT") throw error;
       }
@@ -370,8 +370,9 @@ async function doWork() {
 
     if (!is_gui) {
       log(">>> Skipped Ghostty AppImage: No GUI display available (config still written)");
-    } else if (steamOsAppImageInstalled) {
-      log(">>> SteamOS Ghostty AppImage already present; skipping duplicate installation.");
+    } else if (platformAppImageInstalled) {
+      const platformName = is_os_cachyos ? "CachyOS" : "SteamOS";
+      log(`>>> ${platformName} Ghostty AppImage already present; skipping duplicate installation.`);
     } else {
       const GHOSTTY_APPIMAGE_REPO = "pkgforge-dev/ghostty-appimage";
       await downloadAndInstallBinary(GHOSTTY_APPIMAGE_REPO, (ver, isArm64) => `Ghostty-${ver}-${isArm64 ? "aarch64" : "x86_64"}.AppImage`);
