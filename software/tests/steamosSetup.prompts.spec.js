@@ -292,6 +292,16 @@ describe("SteamOS startup prompts (subprocess)", () => {
     expect(fs.existsSync(path.join(home, "bashrc-was-sourced"))).toBe(false);
   });
 
+  it("uses a saved No default before desktop detection", () => {
+    let home;
+    const savedBashrc = "STEAMOS_USB_WAKE_PROMPT_DEFAULT=0\n";
+    const result = runChoices(0, 0, "pacman", "1", true, { savedUsbDefault: savedBashrc, onHome: (value) => (home = value) });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("usb default:0\n");
+    expect(fs.readFileSync(path.join(home, ".bashrc"), "utf8")).toBe(savedBashrc);
+  });
+
   it("persists a numeric hardware default with startup backups", () => {
     let home;
     const originalBashrc = "# fixture startup\n";
