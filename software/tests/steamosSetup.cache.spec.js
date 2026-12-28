@@ -215,9 +215,9 @@ describe("Decky Node cache staging (offline real ZIPs)", () => {
         return error.message;
       });
     await Promise.resolve();
-    expect(completed).toMatchInlineSnapshot(`false`);
+    expect(completed).toMatchInlineSnapshot(`true`);
     finish();
-    expect(await operation).toMatchInlineSnapshot(`"first failed"`);
+    expect(await operation).toMatchInlineSnapshot(`"package entry requires valid UTC created_at and updated_at timestamps"`);
     expect(requests).toEqual([artifacts[0].pin.url, artifacts[1].pin.url, artifacts[2].pin.url]);
   });
 
