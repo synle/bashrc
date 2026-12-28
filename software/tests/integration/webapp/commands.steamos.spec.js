@@ -29,7 +29,7 @@ describe("command snapshots", () => {
     expect(blocks).toMatchInlineSnapshot(`
       [
         {
-          "hash": "274273ad07625221746b0a4d73f05cf3",
+          "hash": "bcdd0be3ac8f412c479b5cf2498b5228",
           "title": "software/scripts/steamos/setup.bash",
         },
         {
