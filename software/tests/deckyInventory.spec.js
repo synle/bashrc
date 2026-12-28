@@ -236,12 +236,11 @@ describe("compact Decky repository inventory", () => {
 
   it("rejects package update timestamps earlier than creation", () => {
     const f = fixture();
-    expect(
-      () =>
-        packages.resolvePackages(
-          [{ ...f.selection, created_at: "2026-01-02T00:00:00.000Z", updated_at: "2026-01-01T00:00:00.000Z" }],
-          f.root,
-        ),
+    expect(() =>
+      packages.resolvePackages(
+        [{ ...f.selection, created_at: "2026-01-02T00:00:00.000Z", updated_at: "2026-01-01T00:00:00.000Z" }],
+        f.root,
+      ),
     ).toThrow("package updated_at must not precede created_at");
   });
 

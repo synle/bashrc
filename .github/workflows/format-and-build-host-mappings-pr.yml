@@ -36,7 +36,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          WORKFLOW_FILE: .github/workflows/format-and-build-host-mappings-pr.yml
+          WORKFLOW_FILE: format-and-build-host-mappings-pr.yml
         run: |
           list_previous_runs() {
             for status in queued in_progress; do

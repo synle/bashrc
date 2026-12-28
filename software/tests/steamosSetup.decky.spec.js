@@ -31,20 +31,25 @@ const deckyCompletionSource = setupSource.slice(
   setupSource.indexOf("# --- END - Done - Final clean up and confirmation ---") +
     "# --- END - Done - Final clean up and confirmation ---".length,
 );
-/** Exact launcher contents requested for EmuDeck. */
-const emudeckDesktopContent = [
-  "#!/usr/bin/env xdg-open",
-  "[Desktop Entry]",
-  "",
-  "Name=EmuDeck",
-  "Exec=/home/syle/Applications/EmuDeck.AppImage",
-  "Icon=/home/syle/.local/share/icons/emudeck/EmuDeck.png",
-  "Terminal=false",
-  "Type=Application",
-  "Categories=Game;",
-  "StartupNotify=false",
-  "",
-].join("\n");
+/** Build expected EmuDeck launcher contents for the supplied test home.
+ * @param {string} home Isolated test home.
+ * @returns {string} Complete desktop entry content.
+ */
+function emudeckDesktopContent(home) {
+  return [
+    "#!/usr/bin/env xdg-open",
+    "[Desktop Entry]",
+    "",
+    "Name=EmuDeck",
+    `Exec=${path.join(home, "Applications/EmuDeck.AppImage")}`,
+    `Icon=${path.join(home, ".local/share/icons/emudeck/EmuDeck.png")}`,
+    "Terminal=false",
+    "Type=Application",
+    "Categories=Game;",
+    "StartupNotify=false",
+    "",
+  ].join("\n");
+}
 /** Exact launcher contents requested for CachyOS updates. */
 const cachyUpdateDesktopContent = [
   "[Desktop Entry]",
@@ -237,7 +242,8 @@ describe("SteamOS Desktop launchers (Bash subprocess)", () => {
     const result = runDesktopLaunchers(home);
     const launcher = path.join(desktop, "EmuDeck.desktop");
     expect(result.status, result.stderr).toBe(0);
-    expect(fs.readFileSync(launcher, "utf8")).toBe(emudeckDesktopContent);
+    expect(fs.readFileSync(launcher, "utf8")).toBe(emudeckDesktopContent(home));
+    expect(setupSource).not.toMatch(/\/home\/[^/\s]+/);
     expect(fs.statSync(launcher).mode & 0o111).toBe(0o111);
   });
   it("creates update and Gaming Mode launchers only when their commands are available", () => {

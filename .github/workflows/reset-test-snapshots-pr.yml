@@ -37,7 +37,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          WORKFLOW_FILE: .github/workflows/reset-test-snapshots-pr.yml
+          WORKFLOW_FILE: reset-test-snapshots-pr.yml
         run: |
           list_previous_runs() {
             for status in queued in_progress; do

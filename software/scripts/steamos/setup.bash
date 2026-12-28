@@ -2,6 +2,7 @@
 
 # setup.bash - SteamOS / Steam Deck post-install helpers
 # Manual only: not run by default; run from Desktop Mode (Konsole) when needed.
+# User-specific paths must always derive from "$HOME"; never hardcode account names.
 # Re-running overwrites existing downloads.
 # Required Brave install, run before remaining setup. Use Flatpak's generated Steam fields:
 # flatpak install --user flathub com.brave.Browser
@@ -329,14 +330,15 @@ function _install_steamos_desktop_launchers() {
   local gaming_mode_launcher="$desktop_folder/steamos-gamemode.desktop"
 
   mkdir -p "$desktop_folder" || return 1
+  # Desktop Entry does not reliably expand "$HOME"; embed its current value, never a hardcoded username.
   if _should_add_shortcut_emudeck; then
     _create_desktop_shortcut "$emudeck_launcher" \
       '#!/usr/bin/env xdg-open' \
       '[Desktop Entry]' \
       '' \
       'Name=EmuDeck' \
-      'Exec=/home/syle/Applications/EmuDeck.AppImage' \
-      'Icon=/home/syle/.local/share/icons/emudeck/EmuDeck.png' \
+      "Exec=$HOME/Applications/EmuDeck.AppImage" \
+      "Icon=$HOME/.local/share/icons/emudeck/EmuDeck.png" \
       'Terminal=false' \
       'Type=Application' \
       'Categories=Game;' \

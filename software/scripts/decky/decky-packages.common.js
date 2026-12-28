@@ -24,8 +24,7 @@ function packageTimestamps(entry) {
     )
   )
     throw new Error("package entry requires valid UTC created_at and updated_at timestamps");
-  if (Date.parse(entry.updated_at) < Date.parse(entry.created_at))
-    throw new Error("package updated_at must not precede created_at");
+  if (Date.parse(entry.updated_at) < Date.parse(entry.created_at)) throw new Error("package updated_at must not precede created_at");
   return { created_at: entry.created_at, updated_at: entry.updated_at };
 }
 
