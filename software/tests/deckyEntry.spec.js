@@ -42,6 +42,7 @@ async function emit(overrides = {}) {
         is_os_wsl: overrides.is_os_wsl ? "1" : "0",
         CI: overrides.IS_CI ? "1" : "0",
         IS_DRY_RUN: overrides.IS_DRY_RUN ? "1" : "0",
+        DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP: overrides.DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP,
         BASHRC_TEMP_DIR: folder,
       },
     },
@@ -249,6 +250,20 @@ describe("standard opt-in Decky script consumer", () => {
       "20 resolved selected packages
       "
     `);
+  });
+  it.each([
+    ["disabled by default", {}, false],
+    ["enabled by env option", { DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP: "1" }, true],
+  ])("passes exportArchivesToDesktop=%s to the staged runtime", async (_label, overrides, expected) => {
+    const { folder, bash } = await emit(overrides);
+    const stage = path.join(folder, fs.readdirSync(folder).find((name) => name.startsWith("decky-")));
+    fs.writeFileSync(
+      path.join(stage, "software/scripts/decky/decky-runtime.common.js"),
+      "exports.install = async (options) => { process.stdout.write(String(options.exportArchivesToDesktop) + '\\n'); };",
+    );
+    const result = spawnSync("/bin/bash", ["-c", bash], { encoding: "utf8", timeout: 15000 });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout.trim()).toBe(String(expected));
   });
   it("propagates a failed emitted installer as a nonzero Bash result", async () => {
     const { folder, bash } = await emit();

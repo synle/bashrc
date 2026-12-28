@@ -217,6 +217,9 @@ if _prompt "Do you want to clear Decky Loader plugins and CSS Loader plugins?" N
 else
   CLEAR_DECKY_PLUGINS=0
 fi
+DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP=0
+export DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP
+CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP=1
 
 if _prompt "Update system packages and Flatpak apps/runtimes?" Y; then # --- prompt - Optional system upgrades ---
   _SHOULD_UPDATE_SOFTWARE_PACKAGES=1
@@ -622,6 +625,27 @@ function _clear_decky_plugins() {
   done
   printf '%s\n' ">>> Decky plugin folders cleared."
 }
+# Clear only top-level entries in the Decky Desktop backup folder before Decky plugin work.
+# No arguments. Returns nonzero if the backup folder is unsafe or any entry cannot be removed.
+function _clear_decky_plugins_backup_from_desktop() {
+  local archive_root="$HOME/Desktop/decky" entry
+  if [ -L "$HOME/Desktop" ] || [ -L "$archive_root" ]; then
+    printf '%s\n' ">>> Decky Desktop backup clear refused: Desktop or decky folder is a symlink." >&2
+    return 1
+  fi
+  if [ ! -d "$archive_root" ]; then
+    printf '%s\n' ">>> Decky Desktop backup folder is absent; nothing to clear."
+    return 0
+  fi
+  for entry in "$archive_root"/* "$archive_root"/.[!.]* "$archive_root"/..?*; do
+    [ -e "$entry" ] || [ -L "$entry" ] || continue
+    if ! command rm -rf -- "$entry"; then
+      printf '%s\n' ">>> Decky Desktop backup clear failed at: $entry" >&2
+      return 1
+    fi
+  done
+  printf '%s\n' ">>> Decky Desktop backup folders cleared."
+}
 # --- END - Decky logging and plugin cleanup ---
 
 # Download the shared installer once; always run Decky after independent setup scripts.
@@ -632,7 +656,7 @@ function _run_steamos_shared_installer() {
   if [ "$DO_DECKY_SETUP" -eq 1 ]; then
     _initialize_decky_debug_logs
     selectors="$selectors,~refresh-source.standalone.js,software/scripts/decky-and-css-loader.standalone.js"
-    _decky_debug "Decky archive export and installation run after the other selected scripts."
+    _decky_debug "Decky installation runs after the other selected scripts; Desktop archive export=$DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP."
   fi
 
   printf '%s\n' ">>> Downloading the shared SteamOS installer once."
@@ -1675,6 +1699,9 @@ if ! wait "$ZED_INSTALL_PID"; then
 fi
 if [ -x "$HOME/.local/zed.app/bin/zed" ]; then
   mkdir -p "$HOME/.config/zed"
+fi
+if [ "$CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP" -eq 1 ] && ! _clear_decky_plugins_backup_from_desktop; then
+  shared_installer_failed=1
 fi
 if [ "$CLEAR_DECKY_PLUGINS" -eq 1 ] && ! _clear_decky_plugins; then
   shared_installer_failed=1

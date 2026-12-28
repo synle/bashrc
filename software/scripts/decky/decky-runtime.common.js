@@ -321,11 +321,15 @@ async function install(options = {}) {
       continueOnPackageFailure: true,
       onPackageFailure: (pin, error) => recordFailure("package-stage", error, pin),
     });
-    report(">>> Decky step=1 archive-export");
-    try {
-      preservePackageArchives(folder, pins, desktop, report, (pin, error) => recordFailure("archive-export", error, pin));
-    } catch (error) {
-      recordFailure("archive-export", error);
+    if (options.exportArchivesToDesktop) {
+      report(">>> Decky step=1 archive-export");
+      try {
+        preservePackageArchives(folder, pins, desktop, report, (pin, error) => recordFailure("archive-export", error, pin));
+      } catch (error) {
+        recordFailure("archive-export", error);
+      }
+    } else {
+      report(">>> Decky step=1 archive-export skipped");
     }
     report(">>> Decky step=2 package-install");
     let loaderFailed = false;

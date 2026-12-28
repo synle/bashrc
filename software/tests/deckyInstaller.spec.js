@@ -34,6 +34,7 @@ function runInstaller({
   desktopConflict = false,
   secondPackage = false,
   failInstallArchive = "",
+  exportArchivesToDesktop = true,
 } = {}) {
   const home = workspace();
   const theme = packageKind === "theme";
@@ -116,6 +117,7 @@ function runInstaller({
     require('os').userInfo = () => ({uid:${root ? 0 : 12345},gid:23456,homedir:${JSON.stringify(badHome ? "/" : home)}});
     require(${JSON.stringify(path.resolve("software/scripts/decky/decky-runtime.common.js"))}).install({
       pins: ${JSON.stringify(pins)},
+      exportArchivesToDesktop: ${exportArchivesToDesktop},
       downloader: async (_url, target) => { ${badCache ? 'throw new Error("fixture unavailable");' : 'fs.copyFileSync(process.env.HOME + "/cache.zip", target);'} }
     }).catch(error => { process.stderr.write(error.message + '\\n'); process.exitCode=1; });`;
   const result = spawnSync(process.execPath, ["-e", source], {
@@ -217,6 +219,12 @@ describe("shared Node installer orchestration (subprocess, elevation simulated)"
     expect(log).toContain("step=1 archive-export");
     expect(log).toContain("protected child diagnostic");
     expect(log).toContain("phase=complete");
+  });
+  it("skips the Desktop archive backup when export is disabled", () => {
+    const { home, result } = runInstaller({ exportArchivesToDesktop: false });
+    expect(result.status, result.stderr).toBe(0);
+    expect(fs.existsSync(path.join(home, "Desktop/decky"))).toBe(false);
+    expect(fs.readFileSync(installerLogFile(home), "utf8")).toContain("step=1 archive-export skipped");
   });
   it("exports CSS Loader theme archives to the Decky Desktop folder", () => {
     const { home, pin, result } = runInstaller({ packageKind: "theme" });
