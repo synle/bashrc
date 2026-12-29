@@ -1,4 +1,4 @@
-/** Real browser fingerprints for the TV - FireTV command and every direct body child. */
+/** Real browser fingerprints for the Setup Fire TV command and every direct body child. */
 import { describe, expect, it } from "vitest";
 import { commandBrowser, selectCommand } from "./commands.helpers.js";
 
@@ -6,7 +6,7 @@ import { commandBrowser, selectCommand } from "./commands.helpers.js";
 const browser = commandBrowser();
 
 describe("command snapshots", () => {
-  it("TV - FireTV keeps its current block titles, content, links, and count", async () => {
+  it("Setup Fire TV keeps its current block titles, content, links, and count", async () => {
     const { blocks, errors } = await selectCommand(browser.page, "command-option-tv---firetv");
     expect(errors).toMatchInlineSnapshot(`[]`);
     // Hashes fingerprint live-fetched rendered source; legitimate source changes can make this snapshot stale.

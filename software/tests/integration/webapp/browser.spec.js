@@ -90,9 +90,10 @@ describe("webapp integration test", () => {
       await page.goto(WEBAPP_URL, { waitUntil: "networkidle0", timeout: TIMEOUT });
       await page.waitForSelector('[data-testid="tab-navigation"]', { timeout: 10000 });
 
-      // collect all Setup nav buttons
+      // Reveal all options, then collect enabled Setup tabs.
+      await page.click('[data-testid="navigation-options-toggle"]');
       const setupButtons = await page.$$eval('[data-testid="tab-navigation"] button[data-nav-idx^="command-option-setup"]', (buttons) =>
-        buttons.map((b) => ({ idx: b.dataset.navIdx, text: b.textContent })),
+        buttons.filter((button) => !button.disabled).map((button) => ({ idx: button.dataset.navIdx, text: button.textContent })),
       );
       expect(setupButtons.length).toBeGreaterThan(0);
 

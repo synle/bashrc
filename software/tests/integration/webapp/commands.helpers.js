@@ -109,7 +109,7 @@ export async function readCommand(page, lineCountTitles = []) {
 }
 
 /**
- * Click one actual command and wait until downloads and rendered fingerprints settle.
+ * Expand navigation when needed, then select one command and wait until downloads and rendered fingerprints settle.
  * @param {import("puppeteer").Page} page - Private browser page.
  * @param {string} command - Literal data-nav-idx of the command to select.
  * @param {string[]} [lineCountTitles=[]] Exact additional source titles whose hidden-line count metadata is normalized.
@@ -124,6 +124,12 @@ export async function selectCommand(page, command, lineCountTitles = []) {
   page.on("requestfinished", finished);
   page.on("requestfailed", finished);
   try {
+    const commandIsVisible = await page.$$eval(
+      COMMAND_SELECTOR,
+      (buttons, target) => buttons.some((button) => button.dataset.navIdx === target),
+      command,
+    );
+    if (!commandIsVisible) await page.click('[data-testid="navigation-options-toggle"]');
     await page.click(`${COMMAND_SELECTOR}[data-nav-idx="${command}"]`);
     await page.waitForFunction(
       (id) => document.querySelector("#topNavigationContainer button.selected")?.getAttribute("data-nav-idx") === id,

@@ -79,6 +79,7 @@ describe("webapp integration test", () => {
         await page.evaluateOnNewDocument(() => Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }));
         await page.goto(WEBAPP_URL, { waitUntil: "networkidle0", timeout: TIMEOUT });
         await page.waitForSelector('[data-testid="tab-navigation"]', { timeout: 10000 });
+        await page.click('[data-testid="navigation-options-toggle"]');
 
         const tabLabels = await page.$$eval(COMMAND_SELECTOR, (buttons) => buttons.map((button) => button.textContent.trim()));
         expect(tabLabels).toMatchInlineSnapshot(`
@@ -86,16 +87,17 @@ describe("webapp integration test", () => {
             "Setup Mac",
             "Setup Windows",
             "Setup Ubuntu",
-            "Setup Redhat",
-            "Setup Arch Linux",
+            "Setup CachyOS",
             "Setup Steamos",
             "Setup Android",
             "Setup Chromeos",
-            "Setup Mingw64",
+            "Setup Fire TV",
+            "Setup Redhat",
+            "Setup Arch Linux",
             "Setup WSL",
-            "TV - FireTV",
-            "Setup Lightweight Profile",
             "Setup Etc Hosts",
+            "Setup Mingw64",
+            "Setup Lightweight Profile",
             "Test Full Run live",
             "Test Custom Run",
           ]

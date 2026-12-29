@@ -188,6 +188,22 @@ input {
   gap: var(--spaceSize3);
 }
 
+#topNavigationContainer .nav-options-toggle {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--colorTextLink);
+  font-weight: normal;
+  text-decoration: underline;
+  text-transform: none;
+}
+
+#topNavigationContainer .nav-radio-group > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 #mainBodyContainer {
   display: flex;
   flex-direction: column;

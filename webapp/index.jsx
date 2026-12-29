@@ -293,6 +293,15 @@ const OS_FLAGS = OS_NOTES_LIST.map((e) => e.key)
   .filter((k) => (window.OS_FLAGS || []).includes(k))
   .sort((a, b) => (a === currentSystemFlag ? -1 : b === currentSystemFlag ? 1 : 0));
 
+/** OS options shown after Fire TV and before Etc Hosts. @type {string[]} */
+const LATE_OS_FLAGS = ["is_os_redhat", "is_os_arch_linux", "is_os_wsl"];
+
+/** Mingw64 remains disabled and directly precedes Lightweight. */
+const MINGW64_OS_FLAG = "is_os_mingw64";
+
+/** Number of navigation options shown before the user expands the list. */
+const DEFAULT_VISIBLE_NAVIGATION_OPTIONS = 8;
+
 /**
  * Lookup map from OS flag key to its OS notes entry. Built from OS_NOTES_LIST.
  * @type {Object<string, {key: string, label: string, Component: Function}>}
@@ -752,27 +761,42 @@ function MainBodyContainer() {
 }
 
 /**
- * Top tab bar navigation that renders a button for each available configuration.
- * Highlights the currently selected tab and updates the hash route on click.
- * Consumes MainAppContext for the configs list and route handling.
- * @returns {React.ReactElement} The top navigation tab bar.
+ * Tab navigation that shows eight options by default and reveals the full list on request.
+ * Keeps the selected route active and disables options marked unavailable in the config.
+ * @returns {React.ReactElement} The expandable top navigation.
  */
 function TopNavigationContainer() {
   const { appData, route, setRoute } = useContext(MainAppContext);
+  const [showAllNavigationOptions, setShowAllNavigationOptions] = useState(false);
+  const visibleConfigs = showAllNavigationOptions ? appData.configs : appData.configs.slice(0, DEFAULT_VISIBLE_NAVIGATION_OPTIONS);
+  const hasHiddenOptions = appData.configs.length > DEFAULT_VISIBLE_NAVIGATION_OPTIONS;
 
   return (
     <div id="topNavigationContainer" data-testid="tab-navigation">
       <div className="nav-radio-group">
-        {appData.configs.map((config) => (
+        {visibleConfigs.map((config) => (
           <button
             key={config.idx}
+            type="button"
             data-nav-idx={config.idx}
             className={route === config.idx ? "selected" : ""}
+            disabled={config.disabled}
             onClick={() => setRoute(config.idx)}
           >
             {config.text}
           </button>
         ))}
+        {hasHiddenOptions && (
+          <button
+            type="button"
+            className="nav-options-toggle"
+            data-testid="navigation-options-toggle"
+            aria-expanded={showAllNavigationOptions}
+            onClick={() => setShowAllNavigationOptions((showAll) => !showAll)}
+          >
+            {showAllNavigationOptions ? "Show Fewer Items" : "Show All Items"}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -2058,29 +2082,37 @@ function App() {
           const entry = OS_KEY_TO_NOTES_MAP[flag];
           if (!entry) return null;
           return {
+            osFlag: flag,
             text: `Setup ${entry.label}`,
+            disabled: flag === MINGW64_OS_FLAG,
             renderBody: () => <GenericNotesDom osFlag={flag} />,
           };
         }).filter(Boolean);
+        const earlyOsConfigs = osConfigs.filter(({ osFlag }) => !LATE_OS_FLAGS.includes(osFlag) && osFlag !== MINGW64_OS_FLAG);
+        const lateOsConfigs = LATE_OS_FLAGS.map((flag) => osConfigs.find((config) => config.osFlag === flag)).filter(Boolean);
+        const mingw64Config = osConfigs.find((config) => config.osFlag === MINGW64_OS_FLAG);
 
         const configs = [
-          ...osConfigs,
+          ...earlyOsConfigs,
           {
-            text: "TV - FireTV",
+            idx: "command-option-tv---firetv",
+            text: "Setup Fire TV",
             renderBody: () => <FireTVNotesDom />,
           },
-          {
-            text: "Setup Lightweight Profile",
-            renderBody: () => (
-              <ScriptOutputSection script={`curl -s {{BASH_PROFILE_CODE_REPO_RAW_URL}}/run.sh?raw=1 | bash -s -- --preset=lightweight`} />
-            ),
-          },
+          ...lateOsConfigs,
           {
             text: "Setup Etc Hosts",
             renderBody: () => (
               <ScriptOutputSection
                 script={`{{SETUP_HOSTS_SCRIPT}}\n\n# Windows\n# c:\\Windows\\System32\\Drivers\\etc\\hosts\n\n# Linux\n# /etc/hosts\n\n{{IP_ADDRESS_MAPPING_CONFIGS}}`}
               />
+            ),
+          },
+          ...(mingw64Config ? [mingw64Config] : []),
+          {
+            text: "Setup Lightweight Profile",
+            renderBody: () => (
+              <ScriptOutputSection script={`curl -s {{BASH_PROFILE_CODE_REPO_RAW_URL}}/run.sh?raw=1 | bash -s -- --preset=lightweight`} />
             ),
           },
           {
