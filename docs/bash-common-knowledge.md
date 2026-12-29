@@ -53,8 +53,8 @@ command &> file.log        # bash shorthand
 command > file.log 2>&1    # POSIX equivalent
 
 # Redirect both stdout and stderr to a file (append)
-command &>> file.log       # bash shorthand
-command >> file.log 2>&1   # POSIX equivalent
+command &>> file.log       # Bash 4.0+ only; unsupported by this repo's Bash 3.2 floor
+command >> file.log 2>&1   # POSIX-compatible form used in this repo
 ```
 
 ### Discarding Output with `/dev/null`
@@ -92,35 +92,35 @@ Reading from `/dev/null` gives immediate EOF. This is critical when a command ru
 **Real-world problem this solves:** In this repo, scripts run inside `bash <<'DELIM' ... DELIM` heredocs. If a command like `brew install` spawns a subprocess that reads stdin, it can consume the remaining heredoc content, causing the bash session to exit prematurely.
 
 ```bash
-# Without < /dev/null: brew's subprocess reads the heredoc's stdin, eating remaining commands
-brew install pkg &>> $BASHRC_TEMP_DIR/fullsetup.log      # DANGEROUS inside heredoc
+# Without < /dev/null: brew's subprocess can read the heredoc's stdin and consume remaining commands
+brew install pkg >> "$BASHRC_TEMP_DIR/fullsetup.log" 2>&1  # DANGEROUS inside heredoc
 
-# With < /dev/null: brew gets empty stdin, heredoc is preserved
-brew install pkg < /dev/null &>> $BASHRC_TEMP_DIR/fullsetup.log   # SAFE
+# With < /dev/null: brew gets empty stdin, and the heredoc is preserved
+brew install pkg < /dev/null >> "$BASHRC_TEMP_DIR/fullsetup.log" 2>&1  # SAFE
 ```
 
-All `_full-setup.sh` scripts use this pattern:
+Package-manager calls in `_full-setup.sh` scripts use this Bash 3.2-compatible form:
 
 ```bash
 # mac/_full-setup.sh
-brew install $install_flags "$pkg_name" < /dev/null &>> $BASHRC_TEMP_DIR/fullsetup.log
+run_native brew install $install_flags "$pkg_name" < /dev/null >> "$BASHRC_TEMP_DIR/fullsetup.log" 2>&1
 
 # ubuntu/_full-setup.sh
-sudo apt-get install -y --fix-missing $@ < /dev/null &>> $BASHRC_TEMP_DIR/fullsetup.log
+sudo apt-get install -y --fix-missing "$@" < /dev/null >> "$BASHRC_TEMP_DIR/fullsetup.log" 2>&1
 
 # arch_linux/_full-setup.sh
-sudo pacman -S --noconfirm --needed $@ < /dev/null &>> $BASHRC_TEMP_DIR/fullsetup.log
+sudo pacman -S --noconfirm --needed "$@" < /dev/null >> "$BASHRC_TEMP_DIR/fullsetup.log" 2>&1
 ```
 
 ### Combining Redirections
 
 ```bash
 # Detach stdin + log all output (both stdout and stderr) to a file
-command < /dev/null &>> logfile.log
+command < /dev/null >> logfile.log 2>&1
 
 # Breakdown:
 #   < /dev/null   →  stdin comes from /dev/null (immediate EOF, prevents stdin stealing)
-#   &>>           →  append both stdout AND stderr to logfile.log
+#   >> logfile.log 2>&1 → append stdout and stderr to logfile.log
 ```
 
 ### Redirecting Between File Descriptors
@@ -1228,7 +1228,7 @@ command >> file         # stdout → file (append)
 command 2> file         # stderr → file (overwrite)
 command 2>> file        # stderr → file (append)
 command &> file         # stdout+stderr → file (overwrite)
-command &>> file        # stdout+stderr → file (append)
+command &>> file        # stdout+stderr → file (append; Bash 4.0+)
 command > /dev/null     # discard stdout
 command 2> /dev/null    # discard stderr
 command &> /dev/null    # discard both
@@ -1249,7 +1249,7 @@ command1 | command2     # stdout of 1 → stdin of 2
 
 ```bash
 # Silent install, keep errors visible, detach stdin (safe in heredocs)
-command < /dev/null &>> logfile.log
+command < /dev/null >> logfile.log 2>&1
 
 # Check if binary exists (fully silent)
 type -P binary &> /dev/null

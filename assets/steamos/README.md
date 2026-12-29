@@ -7,13 +7,12 @@ build-generated release bundle, with repository ZIPs and pinned upstream recover
 
 ## Steam shortcuts for apps
 
-Run these steps in Desktop Mode (Konsole). The setup helper downloads Moonlight
-6.2.0 as `~/Apps/Moonlight.AppImage`, downloads `~/Apps/ProtonUp-Qt.AppImage`,
-installs Brave from Flathub as an early prerequisite, then adds its
-Steam shortcuts after installation. It attempts to add each with
-`_add_steam_shortcut` and five Brave site tiles with `_add_url_steam_shortcut` in
+Run these steps in Desktop Mode (Konsole). The setup helper downloads Moonlight 6.2.0 and ProtonUp-Qt 2.16.0 into
+`~/Applications/`, then adds their Steam shortcuts after installation. It first
+moves top-level AppImages from legacy `~/Apps/` without replacing existing files.
+It installs Brave from Flathub as an early prerequisite, then registers Brave and
+seven site tiles with `_add_url_steam_shortcut` in
 [`software/scripts/steamos/setup.bash`](../../software/scripts/steamos/setup.bash).
-Leave Proton compatibility disabled.
 
 Brave installs only with `flatpak install --user flathub com.brave.Browser`.
 
@@ -31,7 +30,7 @@ type -P steamtinkerlaunch
 If automatic installation fails, open ProtonUp-Qt in Desktop Mode:
 
 ```bash
-"$HOME/Apps/ProtonUp-Qt.AppImage"
+"$HOME/Applications/ProtonUp-Qt.AppImage"
 ```
 
 Select the Steam installation, choose **Add version**, and install
@@ -104,23 +103,24 @@ Removing a shortcut does not remove its AppImage. Do not delete or replace
 `shortcuts.vdf` by hand: it contains other shortcuts too, and Steam can
 overwrite edits made while it runs.
 
-### Dedicated Brave site windows
+### Brave site tiles
 
-Chromium's `--app=<URL>` switch opens a page in an app-style window.
-Preview Netflix in Desktop Mode:
+The setup helper registers the Brave tile and these site tiles: Netflix,
+Disney+, Prime Video, Apple TV+, Crunchyroll, YouTube, and Plex. It reads the
+current title and URL inventory from the setup script. The Brave tile opens the
+Fav URL; Plex currently uses a local HTTP URL.
 
-```bash
-flatpak run --command=brave com.brave.Browser --app=https://www.netflix.com/
-```
+Each tile launches the Flathub Brave app in kiosk mode with X11 selection and
+smooth-scrolling animations disabled. The X11 option is a compatibility
+workaround for reported hangs, not a confirmed diagnosis or guaranteed fix.
+The scrolling option is a behavior preference, not a measured performance
+improvement. Setup accepts HTTP or HTTPS URLs and does not use `--app=` or Steam
+URI forwarding for site tiles.
 
-The setup helper adds **Netflix**, **Disney+**, **Prime Video**, **YouTube**, and
-**Plex** as separate Steam tiles using `_add_url_steam_shortcut <title> <url>`.
-Plex opens `https://app.plex.tv/desktop/`. Each tile launches Brave with
-`--app=<url>` and checks `AppName` for an exact title match, so the Brave
-browser shortcut does not block site tiles. Re-running setup updates a tile's
-URL when its title already exists. Add another site by adding a call with a
-distinct title and HTTPS URL to the setup script. Close Steam and re-run setup
-if registration was skipped; restart Steam to see updated tiles.
+Re-running setup updates an existing shortcut by exact title. Close Steam
+before setup changes shortcuts, then restart Steam to see updates. Verify
+playback and stability on the target SteamOS host; fixture tests do not prove
+live browser behavior.
 
 For a deliberate replacement, `_upsert_url_steam_shortcut <title> <url>` is
 available but not called by setup. With Steam closed, it backs up the local
