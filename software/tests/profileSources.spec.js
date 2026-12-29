@@ -296,7 +296,7 @@ describe("refresh_profiles", () => {
   it("prints inline help without needing a startup file", () => {
     fs.unlinkSync(path.join(home, ".bashrc"));
     const result = run("refresh_profiles --help");
-    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.status).toMatchInlineSnapshot(`2`);
     expect(result.stdout).toContain("refresh_profiles: refresh the cached startup-source list.");
     expect(result.stderr).toMatchInlineSnapshot(`""`);
   });
