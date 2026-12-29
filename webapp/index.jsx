@@ -264,6 +264,7 @@ const OS_NOTES_LIST = [
   { key: "is_os_ubuntu", Component: LinuxNotesDom },
   { key: "is_os_redhat", Component: LinuxNotesDom },
   { key: "is_os_arch_linux", Component: LinuxNotesDom },
+  { key: "is_os_cachyos", label: "CachyOS", Component: CachyOSNotesDom },
   { key: "is_os_steamos", Component: SteamOSNotesDom },
   { key: "is_os_android_termux", label: "Android", Component: AndroidNotesDom },
   { key: "is_os_chromeos", Component: LinuxNotesDom },
@@ -1559,32 +1560,19 @@ function LinuxNotesDom({ osFlag }) {
 }
 
 /**
- * SteamOS / Steam Deck setup notes page. Shows the manual SteamOS setup script before the general bootstrap,
- * followed by the standard Linux documentation, configuration, and application links.
- * @returns {React.ReactElement} The SteamOS setup notes section; displayed scripts are not executed.
+ * CachyOS setup notes page. Shows only the shared bootstrap script for this dedicated system.
+ * @returns {React.ReactElement} The CachyOS bootstrap instructions.
+ */
+function CachyOSNotesDom() {
+  return <DynamicTextArea path="/software/bootstrap/setup.sh" />;
+}
+
+/**
+ * SteamOS setup notes page. Shows only the manual setup script.
+ * @returns {React.ReactElement} The SteamOS manual setup instructions.
  */
 function SteamOSNotesDom() {
-  return (
-    <>
-      <TargetSystemOSWarningDom targetDomString="is_os_steamos" />
-      <DynamicTextArea path="/software/scripts/steamos/setup.bash" />
-      <DynamicTextArea path="/software/bootstrap/setup.sh" />
-      <DynamicTextArea path="/docs/linux/README.md" />
-      <DynamicTextArea path="/assets/fonts/install.sh" />
-      <DynamicTextArea path="/.build/gitconfig" />
-      <DynamicTextArea path="/.build/gitignore_global" />
-      <DynamicTextArea path="/.build/ssh-config" />
-      <DynamicTextArea path="/.build/inputrc" />
-      <DynamicTextArea path="/.build/vimrc" />
-      <DynamicTextArea path="/docs/android/sponsorblock.json" />
-      <DynamicTextArea path="/docs/game-streaming-moonlight-steamlink.md" />
-      <PreCompiledProfileDom osFlag="is_os_steamos" />
-      <CommonEditorSetupDom />
-      {/* SteamOS */}
-      <div className="form-label">Other Applications</div>
-      <div className="link-group">{CommonOtherAppDom}</div>
-    </>
-  );
+  return <DynamicTextArea path="/software/scripts/steamos/setup.bash" />;
 }
 
 /**
