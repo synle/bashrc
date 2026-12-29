@@ -26,7 +26,7 @@ describe("command snapshots", () => {
           "title": "scriptToRunOptions",
         },
         {
-          "hash": "224e00039c3b8f2628cf19f59e9fa1f4",
+          "hash": "b635fe9b8bc7f174e4d98742480d412e",
           "title": "OS TYPE",
         },
         {
