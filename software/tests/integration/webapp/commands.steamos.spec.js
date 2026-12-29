@@ -18,6 +18,20 @@ describe("command snapshots", () => {
     expect(blocks.map((block) => block.title)).toMatchInlineSnapshot(`
       [
         "software/scripts/steamos/setup.bash",
+        "software/bootstrap/setup.sh",
+        "docs/linux/README.md",
+        "assets/fonts/install.sh",
+        ".build/gitconfig",
+        ".build/gitignore_global",
+        ".build/ssh-config",
+        ".build/inputrc",
+        ".build/vimrc",
+        "docs/android/sponsorblock.json",
+        "docs/game-streaming-moonlight-steamlink.md",
+        ".build/sublime-text-setup",
+        ".build/sublime-text-ext",
+        "OTHER APPLICATIONS",
+        "link-group",
       ]
     `);
     expect(errors).toMatchInlineSnapshot(`[]`);

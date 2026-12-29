@@ -13,11 +13,18 @@ describe("platform-specific navigation", () => {
         "Setup Ubuntu",
         "Setup Windows",
         "Setup Mac",
-        "Setup CachyOS",
+        "Setup Redhat",
+        "Setup Arch Linux",
         "Setup Steamos",
         "Setup Android",
         "Setup Chromeos",
-        "Setup Fire TV",
+        "Setup Mingw64",
+        "Setup WSL",
+        "TV - FireTV",
+        "Setup Lightweight Profile",
+        "Setup Etc Hosts",
+        "Test Full Run live",
+        "Test Custom Run",
       ]
     `);
 
