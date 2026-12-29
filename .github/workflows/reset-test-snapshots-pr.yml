@@ -221,9 +221,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email \
             '41898282+github-actions[bot]@users.noreply.github.com'
-          coauthor='223556219+Copilot@users.noreply.github.com'
-          git commit -m 'Refresh test snapshots' \
-            -m "Co-authored-by: Copilot <$coauthor>"
+          git commit -m 'Refresh test snapshots'
           expected_branch_sha=$(git ls-remote origin \
             "refs/heads/$branch" | cut -f1)
           git push \

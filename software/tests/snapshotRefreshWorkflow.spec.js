@@ -303,4 +303,20 @@ describe("snapshot refresh automation", () => {
     expect(fs.readFileSync(path.join(data.folder, "summary"), "utf8")).toMatchInlineSnapshot(`""`);
     expect(fs.existsSync(path.join(data.folder, "test-snapshots-pr.md"))).toMatchInlineSnapshot(`false`);
   });
+
+  it.each([
+    ["test-snapshot", TEST_SNAPSHOT_WORKFLOW, "test-snapshots.patch", "automation/test-snapshots"],
+    ["host-mapping", HOST_MAPPINGS_WORKFLOW, "format-host-mappings.patch", "automation/format-host-mappings"],
+  ])("commits $name updates without co-author trailers", (_name, workflow, patchFile, branch) => {
+    const data = fixture();
+    fs.writeFileSync(path.join(data.folder, "README.md"), "generated mapping\n");
+    const patch = git(data.folder, "diff", "--binary");
+    fs.writeFileSync(path.join(data.folder, patchFile), `${patch}\n`);
+    git(data.folder, "restore", "README.md");
+
+    const result = run(data, workflow.jobs.publish.steps.at(-1).run);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(git(data.remote, "log", "-1", "--format=%B", branch)).not.toContain("Co-authored-by:");
+  });
 });
