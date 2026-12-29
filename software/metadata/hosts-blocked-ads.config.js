@@ -5,7 +5,7 @@ const BLOCKED_HOST_SOURCE_URLS = set`
   https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts
 `;
 
-/** Fetches blocked ad hosts, normalizes www variants, and writes generated host lists. */
+/** Fetches and normalizes host lists, sorts entries, and writes the generated files. */
 async function doWork() {
   log(LINE_BREAK_HASH);
   log(">> BLOCKED_HOST_SOURCE_URLS");
@@ -47,11 +47,7 @@ async function doWork() {
 
   const allHosts = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
 
-  const dedupedHosts = consolidateHosts(allHosts, { addWww: false }).sort((a, b) => {
-    const ha = getRootDomainFrom(a);
-    const hb = getRootDomainFrom(b);
-    return ha.localeCompare(hb) || a.localeCompare(b);
-  });
+  const dedupedHosts = consolidateHosts(allHosts, { addWww: false }).sort();
 
   log(">> Total Hosts", dedupedHosts.length);
 
