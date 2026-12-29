@@ -61,7 +61,7 @@ beforeAll(() => {
     library +
       `
 getAllRepoSoftwareFiles = async () => ["software/scripts/alpha.js", "software/scripts/alpine.js", "software/scripts/beta.js"];
-readText = async () => fs.readFileSync("software/bootstrap/common-functions.bash", "utf8");
+readText = async () => fs.readFileSync("software/bootstrap/common-env-helpers.bash", "utf8");
 _runScripts = async (files) => {
   for (const file of files) emitBash("printf '%s\\n' " + JSON.stringify("EXECUTED:" + file));
 };
@@ -121,7 +121,7 @@ describe.skipIf(process.platform === "win32")("selector terminal integration", (
 
   it.each(["al*", "--file=al*", "--files=*l*", "@pack-*", "--preset=*pack*"])("accepts Enter for broad selector %s", (arg) => {
     const result = runTerminal([arg]);
-    expect(result.status).toMatchInlineSnapshot(`1`);
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.output).toContain("Do you wish to continue");
     expect(result.output).toContain("EXECUTED:software/scripts/alpha.js");
     expect(result.output).toContain("EXECUTED:software/scripts/alpine.js");

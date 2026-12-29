@@ -52,7 +52,7 @@
 # --- Repo & Path Constants ---
 ################################################################################
 # BEGIN software/bootstrap/common-env.sh
-# software/bootstrap/common-env.sh | 891c98dc27b2908d9febbe26d0919c1d | 15.1 KB
+# software/bootstrap/common-env.sh | 3a8cb6041301177884630d7dbe4b21ab | 15.5 KB
 # Shared environment constants and helpers sourced by run.sh (via BEGIN/END) and vite.config.js.
 export TZ=UTC
 export REPO_OWNER="synle" # GitHub owner of this repo and of personal repos
@@ -280,6 +280,12 @@ function h5() { printf '\033[0;35m%s\033[0m\n' "$@"; }
 function h6() { printf '\033[0;31m%s\033[0m\n' "$@"; }
 function h7() { printf '\033[90m%s\033[0m\n' "$@"; }
 
+# --- Shared prompt helpers ---
+# BEGIN software/bootstrap/common-env-helpers.bash
+# software/bootstrap/common-env-helpers.bash | 3e916f3c712ade52d22158add547b842 | 2.6 KB
+# Shared shell helpers for truthy checks and terminal prompts.
+# Keep these definitions side-effect free so setup can source them without host probes.
+
 # is_help_arg <arg>: return 0 for a help request, otherwise 1, including missing input.
 # Recognizes help, --help, -help, /help, -h, ?, -?, and /? case-insensitively; prints nothing.
 # Use tr for Bash 3.2 and quote question-mark patterns so they cannot match arbitrary characters.
@@ -346,6 +352,7 @@ function prompt_yes_no() {
   case "$reply" in Y | YES) return 0 ;; esac
   return 1
 }
+# END software/bootstrap/common-env-helpers.bash
 # END software/bootstrap/common-env.sh
 
 ################################################################################

@@ -1,4 +1,6 @@
-# Decky installation, repository packages, permissions, and diagnostics
+# Decky installation for CachyOS and SteamOS
+
+This is the canonical CachyOS documentation home for the shared Decky runtime. The retained manual SteamOS setup uses the same inventory and installer.
 
 ## Opt-in installation
 
@@ -10,7 +12,7 @@ Run as the normal Linux desktop account, **not** with `sudo`:
 
 The installer is on-demand only and can share a comma-separated `--files=` selection.
 The self-extracting bootstrap includes Node helpers, inventory, and approved repository ZIPs; `run.sh` supplies Node.
-SteamOS [`setup.bash`](../software/scripts/steamos/setup.bash) includes the Decky installer in its shared bootstrap.
+The retained SteamOS [`setup.bash`](../software/scripts/steamos/setup.bash) includes the Decky installer in its shared bootstrap.
 A default-No prompt controls whether setup clears existing plugin folders before installation.
 Decky failures mark setup incomplete, but SteamOS setup continues independent steps and can still exit successfully.
 Inspect `~/Desktop/debug-logs/<UTC-hour>-decky-runtime.txt` for the failing phase; the outer script's exit status alone does not prove Decky installation succeeded.
@@ -147,7 +149,7 @@ Downloads stay unprivileged; upstream Loader bootstrap, protected archive writes
 
 ## Refresh and build
 
-The repo-local [`bashrc-refresh-steamos-decky-plugins` skill](../.agents/skills/bashrc-refresh-steamos-decky-plugins/SKILL.md) discovers verified installable updates.
+The repo-local [`bashrc-refresh-cachyos-decky-plugins` skill](../.agents/skills/bashrc-refresh-cachyos-decky-plugins/SKILL.md) discovers verified installable updates.
 Without package arguments it checks every entry in the current inventory; supplied names scope a partial refresh.
 Each run reads the live Decky index at [plugins.deckbrew.xyz](https://plugins.deckbrew.xyz/plugins), checks upstream stable releases, and reads each selected DeckThemes record and current blob.
 The skill reconciles every selected package name and the total count against the canonical inventory. Prior audit JSON is historical evidence and cannot replace live queries.

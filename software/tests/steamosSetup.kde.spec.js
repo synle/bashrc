@@ -71,7 +71,11 @@ wait "$ZED_INSTALL_PID"
     { encoding: "utf8", timeout: 5000, env: { ...process.env, HOME: home, BASH_ENV: "", ENV: "" } },
   );
   expect(result.status).toMatchInlineSnapshot(`19`);
-  expect(setup.indexOf('wait "$ZED_INSTALL_PID"')).toBeLessThan(setup.indexOf("--files=url-porter,skippy-ff"));
+  const waitIndex = setup.indexOf('if ! wait "$ZED_INSTALL_PID"; then');
+  const sharedInstallerIndex = setup.indexOf("if ! _run_steamos_shared_installer; then");
+  expect(waitIndex).not.toBe(-1);
+  expect(sharedInstallerIndex).not.toBe(-1);
+  expect(waitIndex).toBeLessThan(sharedInstallerIndex);
 });
 
 it("persists launcher icons and adds favorites and pins only once by name", () => {

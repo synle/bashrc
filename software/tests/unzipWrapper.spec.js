@@ -5,15 +5,14 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync,
 import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
+import { extractCommonEnvFunction } from "./commonEnvFunction.helpers.js";
 
 /** Checkout root containing the actual shell implementation. */
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 /** Full profile partial evaluated without loading an interactive shell. */
 const PROFILE = readFileSync(path.join(ROOT, "software/scripts/bash-file-utils.profile.bash"), "utf8");
-/** Shared source containing the real help and confirmation definitions. */
-const COMMON = readFileSync(path.join(ROOT, "software/bootstrap/common-functions.bash"), "utf8");
-/** Minimal helper definitions; no installer initialization or external configuration. */
-const HELPERS = COMMON.match(/^function (?:is_help_arg|prompt_yes_no)\(\) \{[\s\S]*?^\}/gm).join("\n");
+/** Real help and confirmation definitions, extracted without bootstrap side effects. */
+const HELPERS = ["is_help_arg", "prompt_yes_no"].map(extractCommonEnvFunction).join("\n");
 /** Stable example archive filename, unrelated to the test runner's clock. */
 const ARCHIVE = "bashrc.patch-20261025-090534.zip";
 /** Test-owned temporary root, always removed after the case. */

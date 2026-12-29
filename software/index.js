@@ -6410,7 +6410,7 @@ function _mergeScriptTimings(timings) {
  */
 async function _confirmSelectorMatches(confirmations) {
   if (confirmations.length === 0) return;
-  const functions = await readText`software/bootstrap/common-functions.bash`;
+  const functions = await readText`software/bootstrap/common-env-helpers.bash`;
   for (const { keyword, mode, matches } of confirmations) {
     log(colorRed(`Warning: This keyword matches multiple ${mode}: ${keyword}\n${matches.map((match) => `- ${match}`).join("\n")}`));
     if (_parsedArgs.skipPrompt) continue;

@@ -6,13 +6,21 @@ import path from "path";
 import runtime from "../scripts/decky/decky-runtime.common.js";
 import zip from "../scripts/decky/decky-zip.common.js";
 
+/** Fixed valid UTC history metadata required by the package contract. */
+const FIXTURE_TIMESTAMP = "2026-01-01T00:00:00.000Z";
 /** Test-owned roots removed after each integration case. */
 const roots = [];
 /** Return a private repository and minimal entry; write actual ZIP bytes without executing its payload. */
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "decky-repository-"));
   roots.push(root);
-  const selection = { path: "assets/steamos/decky_loader_plugins/Example_v2.0.zip", name: "Example", version: "2.0" };
+  const selection = {
+    path: "assets/steamos/decky_loader_plugins/Example_v2.0.zip",
+    name: "Example",
+    version: "2.0",
+    created_at: FIXTURE_TIMESTAMP,
+    updated_at: FIXTURE_TIMESTAMP,
+  };
   fs.mkdirSync(path.join(root, path.dirname(selection.path)), { recursive: true });
   return { root, selection };
 }
@@ -61,12 +69,14 @@ describe("Decky repository ZIP distribution (real archives, offline transport)",
     `);
     expect(pins[0]).toMatchInlineSnapshot(`
       {
+        "created_at": "2026-01-01T00:00:00.000Z",
         "local_path": "assets/steamos/decky_loader_plugins/Example_v2.0.zip",
         "name": "Example",
         "path": "decky_plugin/Example_v2.0.zip",
         "root": "native-plugin",
         "sha256": "7e09380043a5f87098ada646b99ed869af21acbe75a38d381e76fc4f405707cd",
         "source": "assets/steamos/decky_loader_plugins/Example_v2.0.zip",
+        "updated_at": "2026-01-01T00:00:00.000Z",
         "version": "2.0",
       }
     `);
@@ -117,12 +127,14 @@ describe("Decky repository ZIP distribution (real archives, offline transport)",
     `);
     expect(result[0]).toMatchInlineSnapshot(`
       {
+        "created_at": "2026-01-01T00:00:00.000Z",
         "local_path": "assets/steamos/decky_loader_plugins/Example_v2.0.zip",
         "name": "Example",
         "path": "decky_plugin/Example_v2.0.zip",
         "root": "native-plugin",
         "sha256": "d230efcaf9675231f97916b38a9b79fcc0bebdc2d74e364aa549db21d9b82e11",
         "source": "assets/steamos/decky_loader_plugins/Example_v2.0.zip",
+        "updated_at": "2026-01-01T00:00:00.000Z",
         "version": "2.0",
       }
     `);

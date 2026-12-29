@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync, symlinkSync, rmSync } from "f
 import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
+import { extractCommonEnvFunction } from "./commonEnvFunction.helpers.js";
 
 /** Repository root containing the profile source. */
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -13,9 +14,7 @@ const WRAPPER = readFileSync(path.join(ROOT, "software/bootstrap/profile-advance
   .split("# --- Document Conversion ---\n")[1]
   .split("# --- Aliases: Git ---")[0];
 /** Real help predicate shared by the profile and provisioning scripts. */
-const HELP = readFileSync(path.join(ROOT, "software/bootstrap/common-functions.bash"), "utf8").match(
-  /function is_help_arg\(\) \{[\s\S]*?\n\}/,
-)[0];
+const HELP = extractCommonEnvFunction("is_help_arg");
 
 /**
  * Source the wrapper twice and invoke it against recording uv/uvx executables.

@@ -34,21 +34,27 @@ the release, tag, and unknown assets stay. This is separate from Actions artifac
 cleanup. Read [scope, preconditions, and recovery](docs/release-cache-cleanup.md)
 before running it; no live cleanup is needed to verify the workflow locally.
 
-## Refreshing SteamOS Decky Plugins
+## CachyOS modular setup
 
-Use the repository's refresh skill to verify updates before changing package pins.
-See [refresh steps and focused checks](docs/steamos-setup.md#refreshing-steamos-decky-plugins).
-The [Decky installation reference](docs/steamos-decky-installation.md) owns runtime permissions, cache trust, and recovery details.
+`software/scripts/cachyos/setup.bash` is a manual entry, not a discoverable `./run --files=` script.
+Run it as the normal desktop user, never root or `sudo`.
+It delegates to `./run --setup`, which selects the CachyOS setup modules. See [CachyOS setup](docs/cachyos-setup.md#cachyos-modular-setup).
+
+## Refreshing CachyOS Decky Plugins
+
+Use the repository's CachyOS Decky refresh skill to verify updates before changing package pins.
+See [refresh steps and focused checks](docs/cachyos-setup.md#refreshing-cachyos-decky-plugins).
+The [Decky installation reference](docs/cachyos-decky-installation.md) owns runtime permissions, cache trust, and recovery details.
 
 ## SteamOS manual setup
 
 `software/scripts/steamos/setup.bash` is a manual Desktop Mode entry point, not a discoverable `./run --files=` script.
 Run it as the normal desktop user, never root or `sudo`.
-See [SteamOS setup](docs/steamos-setup.md#steamos-manual-setup) for commands, prompts, application handling, Switch updates, diagnostics, and validation.
+See [CachyOS setup](docs/cachyos-setup.md#steamos-manual-setup) for commands, prompts, application handling, Switch updates, diagnostics, and validation.
 
 ### USB wake-up
 
-Read [USB wake-up](docs/steamos-setup.md#usb-wake-up) for the hardware-based prompt default, persistent service, accidental-resume warning, disable command, and hardware limitations.
+Read [USB wake-up](docs/cachyos-setup.md#usb-wake-up) for the hardware-based prompt default, persistent service, accidental-resume warning, disable command, and hardware limitations.
 
 ## Running a Subset
 
@@ -323,8 +329,9 @@ logic (see AGENTS.md §2, Golden rules).
   `printRunInfo`. **Options:** `getRuntimeOption("KEY")` reads `--KEY=value` or the
   env var; `parseString` / `parseInteger` (clamping) / `parseBoolean`.
 
-Bootstrap environment helpers in `software/bootstrap/common-env.sh`: `is_help_arg`,
-`is_truthy`, and `prompt_yes_no`; `run.sh` serializes them into `~/.bash_syle_common`.
+Bootstrap input helpers in `software/bootstrap/common-env-helpers.bash`: `is_help_arg`,
+`is_truthy`, and `prompt_yes_no`. `common-env.sh` inlines the source.
+`run.sh` serializes the functions into `~/.bash_syle_common`.
 Bash equivalents in `software/bootstrap/common-functions.bash`: `safe_source`,
 `curl_bash_install`, `npm_install_global`, `has_persistent_binary`, `find_path`,
 `ensure_binary_alias`, `exit_if_not_sudo`, `safe_touch`/`safe_mkdir`/`safe_chown`/`safe_chmod`,

@@ -35,9 +35,9 @@ cp "$CODESPACE_DOTFILES_DIR/.build/vs-code-keys-combined" ~/.vscode-server/data/
 cp "$CODESPACE_DOTFILES_DIR/.build/vs-code-config" ~/.vscode-server/data/Machine/settings.json
 
 # Codespaces appends raw templates without expanding SOURCE markers.
-# Emit only shared helpers from common-env.sh; sourcing the full environment in each new shell reruns host probes.
+# Emit only shared helpers without running host probes in each new shell.
 _codespace_helpers=$(
-  . "$CODESPACE_DOTFILES_DIR/software/bootstrap/common-env.sh" > /dev/null || exit "$?"
+  . "$CODESPACE_DOTFILES_DIR/software/bootstrap/common-env-helpers.bash" > /dev/null || exit "$?"
   for _helper in is_help_arg is_truthy prompt_yes_no; do
     declare -F "$_helper" > /dev/null || exit 1
   done

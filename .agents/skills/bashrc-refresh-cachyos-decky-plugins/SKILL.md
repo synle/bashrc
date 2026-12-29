@@ -1,6 +1,6 @@
 ---
-name: bashrc-refresh-steamos-decky-plugins
-description: Update all pinned Decky plugins and CSS Loader themes to the latest verified installable releases, or refresh named packages. Use when asked to update Decky packages, check latest versions, or refresh the generated bundle inventory.
+name: bashrc-refresh-cachyos-decky-plugins
+description: Refresh pinned Decky plugins and CSS Loader themes used by CachyOS and the retained SteamOS setup. Use when asked to verify or update package pins.
 ---
 
 ## Purpose
@@ -25,7 +25,7 @@ Prior audit reports are historical evidence, not current inventory. Query live s
 
 ## Steps
 
-1. Confirm repository root, branch, and worktree state. Read the canonical inventory, `docs/steamos-decky-installation.md`, and shared Decky runtime. Preserve unrelated edits.
+1. Confirm repository root, branch, and worktree state. Read the canonical inventory, `docs/cachyos-decky-installation.md`, and shared Decky runtime. Preserve unrelated edits.
    Read `decky_packages` from the inventory object, not a top-level array. Record its exact package names and count before filtering the requested scope.
    For an all-package refresh, the selected names must equal every inventory name. For a named refresh, require an exact, duplicate-free match for every requested name.
    Require `created_at` and `updated_at` on every selected entry. Validate their canonical UTC timestamp format and ensure `updated_at` is not earlier than `created_at`.

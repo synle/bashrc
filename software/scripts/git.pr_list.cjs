@@ -128,7 +128,7 @@ function die(msg) {
 /**
  * Decide whether a string means "yes".
  *
- * JS mirror of the shell `is_truthy` helper in software/bootstrap/common-env.sh,
+ * JS mirror of the shell `is_truthy` helper in software/bootstrap/common-env-helpers.bash,
  * kept byte-compatible on purpose: `--me=1`, `--me=true`, `--me=Y`, and
  * `--me=yes` all mean the same thing here as they do in a profile function.
  * @param {string} value Raw flag value.

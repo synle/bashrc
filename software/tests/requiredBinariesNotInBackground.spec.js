@@ -16,7 +16,6 @@ const SETUP_FILES = [
   "software/scripts/redhat/_full-setup.sh",
   "software/scripts/arch_linux/_full-setup.sh",
   "software/scripts/chromeos/_full-setup.sh",
-  "software/scripts/steamos/_full-setup.sh",
 ];
 
 /**

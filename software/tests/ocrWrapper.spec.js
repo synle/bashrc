@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
+import { extractCommonEnvFunction } from "./commonEnvFunction.helpers.js";
 
 /** Repository root containing the profile source. */
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -14,9 +15,7 @@ const START = PROFILE.indexOf("# ocr: recognize text from local PDF, JPEG, and P
 const END = PROFILE.indexOf("# --- Aliases: Git ---", START);
 const WRAPPER = PROFILE.slice(START, END);
 /** Real help predicate shared by the profile. */
-const HELP = readFileSync(path.join(ROOT, "software/bootstrap/common-functions.bash"), "utf8").match(
-  /function is_help_arg\(\) \{[\s\S]*?\n\}/,
-)[0];
+const HELP = extractCommonEnvFunction("is_help_arg");
 
 /** Runs the profile wrapper with an isolated OCR package and fake npm installer. */
 function runOcr(args, { packageAvailable = true } = {}) {

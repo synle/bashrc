@@ -16,8 +16,8 @@ Follow AGENTS.md's installer priority: official `curl -fsSL` installer first, pa
 - `software/scripts/mac/_full-setup.sh` -> `installBrewPackage <name>`
 - `software/scripts/ubuntu/_full-setup.sh` -> `installAptPackage <name>`
 - `software/scripts/redhat/_full-setup.sh` -> `installDnfPackage <name>`
-- `software/scripts/arch_linux/_full-setup.sh` -> `installPacmanPackage <name>`
-- `software/scripts/steamos/_full-setup.sh` -> `installPacmanPackage <name>`
+- `software/scripts/arch_linux/_full-setup.sh` -> `installPacmanPackage <name>` (Arch Linux and SteamOS)
+- `software/scripts/cachyos/_full-setup.sh` -> `installPacmanPackage <name>`
 - `software/scripts/chromeos/_full-setup.sh` -> `installAptPackage <name>`
 - `software/scripts/windows/_winget-install.sh` -> add the verified winget ID to `winget_packages` under the matching `# --- Category ---` section; do not duplicate that list elsewhere.
 - Place entries alphabetically within the relevant package group.
@@ -27,7 +27,7 @@ Follow AGENTS.md's installer priority: official `curl -fsSL` installer first, pa
   brew search --formula <name>                  # mac
   apt-cache search --names-only '^<name>'       # ubuntu / chromeos
   dnf search <name>                             # redhat
-  pacman -Ss '^<name>$'                         # arch / steamos
+  pacman -Ss '^<name>$'                         # arch / steamos / cachyos
   winget search <name>                          # windows (copy the exact ID column)
   ```
 

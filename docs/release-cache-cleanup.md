@@ -59,7 +59,7 @@ Restore missing assets through their normal successful default-branch build/publ
 or re-upload a trusted saved copy. A rebuild restores current content, not deleted
 historical bytes or original asset IDs. Confirm the expected asset names and validate
 consumer downloads before relying on the cache again. For Decky, the trusted pins stay
-in `software/metadata/decky-packages.json`; see [bundle building and validation](steamos-decky-installation.md).
+in `software/metadata/decky-packages.json`; see [bundle building and validation](cachyos-decky-installation.md).
 
 ## Local verification
 

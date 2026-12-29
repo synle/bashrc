@@ -5,6 +5,8 @@ import path from "path";
 import { spawn, spawnSync } from "child_process";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+/** Side-effect-free prompt helpers required by the public refresh command. */
+const promptHelpers = path.resolve("software/bootstrap/common-env-helpers.bash");
 /** Canonical runtime sources, loaded without user configuration. */
 const loader = path.resolve("software/bootstrap/common-functions.bash");
 /** Refresh definitions use only Bash and native utilities. */
@@ -38,13 +40,14 @@ afterEach(() => {
 /** Prepare clean Bash with a pinned clock. @param {string} command Public invocation. @returns {object} Spawn arguments and options. */
 function invocation(command) {
   return {
-    args: ["--noprofile", "--norc", "-c", `. "$LOADER"; . "$RUNTIME"; ${command}`],
+    args: ["--noprofile", "--norc", "-c", `. "$PROMPT_HELPERS"; . "$LOADER"; . "$RUNTIME"; ${command}`],
     options: {
       env: {
         ...process.env,
         HOME: home,
         PATH: `${home}/clock:${process.env.PATH}`,
         BASH_ENV: "",
+        PROMPT_HELPERS: promptHelpers,
         LOADER: loader,
         RUNTIME: runtime,
         BASH_SYLE_COMMON_PATH: path.join(home, ".bash_syle_common"),
@@ -296,7 +299,7 @@ describe("refresh_profiles", () => {
   it("prints inline help without needing a startup file", () => {
     fs.unlinkSync(path.join(home, ".bashrc"));
     const result = run("refresh_profiles --help");
-    expect(result.status).toMatchInlineSnapshot(`2`);
+    expect(result.status).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("refresh_profiles: refresh the cached startup-source list.");
     expect(result.stderr).toMatchInlineSnapshot(`""`);
   });

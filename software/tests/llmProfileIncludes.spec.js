@@ -22,7 +22,8 @@ describe("LLM profile source dependencies", () => {
     const expand = getIndexFunction("_resolveSourceIncludes");
     const assembled = `${await expand(core, fileSystem[core])}\n${await expand(advanced, fileSystem[advanced])}`;
     expect(assembled.includes("function opencode() {")).toBe(true);
-    for (const helper of ["help-arg", "safe-source"]) {
+    expect(assembled).not.toContain("function is_help_arg() {");
+    for (const helper of ["safe-source"]) {
       const marker = `# BEGIN software/bootstrap/${helper}.bash`;
       expect(assembled.split("\n").filter((line) => line === marker)).toHaveLength(1);
     }

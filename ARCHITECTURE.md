@@ -15,7 +15,7 @@ CI regenerates build artifacts under `.build/`.
 | Path                                                           | Purpose                                                                                                                                                                                                                                                       |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `software/scripts/`                                            | Per-tool installers + OS subdirs (`mac/`, `ubuntu/`, `redhat/`, `arch_linux/`, `windows/`, `wsl/`, `mingw64/`, `chromeos/`, `steamos/`, `android_termux/`) and `advanced/` subtrees. `filterRepoScripts()` owns prefix ordering and explicit first/last pins. |
-| `software/bootstrap/`                                          | Bash entry points sourced by `run.sh`: `common-env.sh` (OS detection, env vars), `common-functions.bash`, `profile-core.sh`, `profile-advanced.sh`, `setup.sh`.                                                                                               |
+| `software/bootstrap/`                                          | Bash entry points sourced by `run.sh`: `common-env.sh` (OS detection, env vars), `common-env-helpers.bash` (pure prompt helpers), `common-functions.bash`, `profile-core.sh`, `profile-advanced.sh`, `setup.sh`.                                              |
 | `software/metadata/`                                           | Build-time config: autocomplete specs, host blocklists, `presets.jsonc`, `ci-binaries.json`, file associations, hostname/IP groups, canonical script list.                                                                                                    |
 | `software/metadata/autocomplete-complete-spec/`                | Tab-completion specs shared by bash + PowerShell; the folder and autocomplete registry define the current inventory.                                                                                                                                          |
 | `software/tools/`                                              | Dev tooling: `build-include.js` (marker-inline builder), `build-installer.js`, `doctor.sh`, `new-script.sh`, formatters.                                                                                                                                      |
@@ -36,8 +36,10 @@ CI regenerates build artifacts under `.build/`.
 - **`software/index.js`** — Dual-purpose: shared utility library (parsers, IO, network, platform detection, tagged templates) AND bootstrap orchestrator discovering + running scripts.
 - **`software/common.js`** — Helpers shared with individual scripts.
 - **`software/bootstrap/common-env.sh`** — Sets `REPO_PATH_IDENTIFIER`, `REPO_BRANCH_NAME`, `ALL_OS_FLAGS`; consumed by engine and `vite.config.js`.
+- **`software/bootstrap/common-env-helpers.bash`** — Owns side-effect-free help and prompt definitions; `common-env.sh` inlines them for `run.sh`.
 - **`software/scripts/_init.js` / `~cleanup.js` / `~wrapup.sh`** — Lifecycle scripts; `filterRepoScripts()` owns ordering, including scripts explicitly pinned after post-scripts.
-- **`software/scripts/steamos/setup.bash`** — Separate interactive Desktop Mode setup; not an installer selector. See `DEV.md` → SteamOS manual setup.
+- **`software/scripts/cachyos/setup.bash`** — Manual CachyOS entry point; delegates setup ordering to `./run --setup`.
+- **`software/scripts/steamos/setup.bash`** — Retained manual SteamOS Desktop Mode entry; not an installer selector. The auto-discovered SteamOS setup modules are retired. See `DEV.md` → SteamOS manual setup.
 - **`software/scripts/advanced/llm/_common/v_current/`** — Canonical shared instruction and skill bodies; named PR worker personas are retired.
 - **`software/scripts/advanced/llm/llm-common.js`** — Shared deployment registries and placeholder resolution; client setup scripts render the same sources.
 - **`software/tools/build-include.js`** — Include/marker compiler; resolves `theme/sy/_palette_{dark,light}.jsonc` and renders native-shaped Sy templates.
@@ -55,6 +57,7 @@ Use these sources instead of maintaining another inventory or registry:
 - `software/metadata/autocomplete.common.js` owns `DYNAMIC_TOKENS` and `expandSpecMacros`.
 - `software/metadata/script-list.config` is the canonical sorted script list.
 - `software/bootstrap/common-env.sh` owns `LIMITED_SUPPORT_OSES` and `ALL_OS_FLAGS`; build-time includes propagate them into `run.sh`.
+- `software/bootstrap/common-env-helpers.bash` owns `is_help_arg`, `is_truthy`, and `prompt_yes_no`; generated includes expose them to the runner, while helper-only consumers source the side-effect-free file.
 - `software/bootstrap/safe-source.bash` owns full source-once loading; generated inclusions serve common-functions and `run.sh`, which persists the loader in `~/.bash_syle_common`.
 - `software/bootstrap/profile-sources.bash` owns cached-source rendering and the eight-hour refresh policy; `_init.js` nests the initial block inside the bootstrap entry point, immediately after the common-profile source command.
 - `software/tools/build-include.js` owns BEGIN/END expansion and `{{map.key}}` theme bindings.

@@ -5,15 +5,14 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync,
 import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
+import { extractCommonEnvFunction } from "./commonEnvFunction.helpers.js";
 
 /** Checkout root containing the profile partial and shared prompt helpers. */
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 /** Full partial loaded exactly as a shell profile loads it. */
 const PROFILE = readFileSync(path.join(ROOT, "software/scripts/bash-file-utils.profile.bash"), "utf8");
-/** Shared shell helper source; extract only definitions to avoid installer side effects. */
-const COMMON = readFileSync(path.join(ROOT, "software/bootstrap/common-functions.bash"), "utf8");
-/** Real help and confirmation definitions used by the wrapper. */
-const HELPERS = COMMON.match(/^function (?:is_help_arg|prompt_yes_no)\(\) \{[\s\S]*?^\}/gm).join("\n");
+/** Real help and confirmation definitions, extracted without bootstrap side effects. */
+const HELPERS = ["is_help_arg", "prompt_yes_no"].map(extractCommonEnvFunction).join("\n");
 /** Frozen local timestamp from the test-owned date executable. */
 const STAMP = "20261025-123456";
 /** Per-test sandbox containing input, output, and clock fixtures. */

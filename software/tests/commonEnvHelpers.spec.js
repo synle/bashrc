@@ -57,7 +57,7 @@ function runPrompt(surface, args) {
 }
 
 describe("prompt_yes_no helper delivery", () => {
-  it("serializes all three helpers from the canonical common-env definitions", () => {
+  it("serializes all three helpers from the canonical helper source", () => {
     expect(PERSIST_COMMAND).toBeDefined();
     expect(RUN_SH.match(/^function (?:is_help_arg|is_truthy|prompt_yes_no)\(\) \{/gm)).toHaveLength(3);
   });
@@ -81,7 +81,7 @@ describe("prompt_yes_no helper delivery", () => {
 
 describe("Codespaces helper extraction", () => {
   it("appends only shared function definitions before profile sources", () => {
-    const start = INSTALL_SH.indexOf("# Emit only shared helpers from common-env.sh");
+    const start = INSTALL_SH.indexOf("# Emit only shared helpers without running host probes in each new shell.");
     const end = INSTALL_SH.indexOf('cat "$CODESPACE_DOTFILES_DIR/software/bootstrap/profile-core.sh"', start);
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);

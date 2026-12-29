@@ -8,7 +8,7 @@ const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 const PROFILE_CORE = path.join(ROOT_DIR, "software/bootstrap/profile-core.sh");
 const PROFILE_ADVANCED = path.join(ROOT_DIR, "software/bootstrap/profile-advanced.sh");
 const COMMON_FUNCTIONS = path.join(ROOT_DIR, "software/bootstrap/common-functions.bash");
-const COMMON_ENV = path.join(ROOT_DIR, "software/bootstrap/common-env.sh");
+const COMMON_ENV_HELPERS = path.join(ROOT_DIR, "software/bootstrap/common-env-helpers.bash");
 
 /**
  * Extract a function definition block by name from a bash source file.
@@ -36,8 +36,8 @@ const PAIRS = [
 ].map(([name, labelA, fileA, labelB, fileB]) => [name, labelA, extractFunction(fileA, name), labelB, extractFunction(fileB, name)]);
 
 describe("mirrored function parity (byte-identical bodies)", () => {
-  it("keeps prompt_yes_no authored only in common-env.sh", () => {
-    expect(extractFunction(COMMON_ENV, "prompt_yes_no")).toContain("function prompt_yes_no()");
+  it("keeps prompt_yes_no in the side-effect-free helper source", () => {
+    expect(extractFunction(COMMON_ENV_HELPERS, "prompt_yes_no")).toContain("function prompt_yes_no()");
     expect(fs.readFileSync(PROFILE_ADVANCED, "utf8")).not.toMatch(/^function prompt_yes_no\(\) \{/m);
     expect(fs.readFileSync(COMMON_FUNCTIONS, "utf8")).not.toMatch(/^function prompt_yes_no\(\) \{/m);
   });

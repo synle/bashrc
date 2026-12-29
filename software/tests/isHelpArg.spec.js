@@ -8,14 +8,18 @@ import { extractCommonEnvFunction } from "./commonEnvFunction.helpers.js";
 
 /** Checkout root containing the production helper and generated runner. */
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-/** Generated runner that should mirror common-env.sh helper definitions. */
+/** Generated runner that should mirror the canonical helper source. */
 const RUN_SH = fs.readFileSync(path.join(ROOT_DIR, "run.sh"), "utf8");
+/** Generated environment include that should mirror the canonical helper source. */
+const COMMON_ENV = fs.readFileSync(path.join(ROOT_DIR, "software/bootstrap/common-env.sh"), "utf8");
 /** Bootstrap source that must not retain another help predicate definition. */
 const COMMON_FUNCTIONS = fs.readFileSync(path.join(ROOT_DIR, "software/bootstrap/common-functions.bash"), "utf8");
 /** Interactive profile that must not retain another help predicate definition. */
 const PROFILE_ADVANCED = fs.readFileSync(path.join(ROOT_DIR, "software/bootstrap/profile-advanced.sh"), "utf8");
 /** Canonical help predicate extracted without running environment setup. */
 const HELP_ARG_BODY = extractCommonEnvFunction("is_help_arg");
+/** Generated environment copy checked against the canonical definition. */
+const COMMON_ENV_HELP_ARG_BODY = extractFunction(COMMON_ENV, "is_help_arg");
 /** Generated runner copy checked against the canonical definition. */
 const RUN_HELP_ARG_BODY = extractFunction(RUN_SH, "is_help_arg");
 
@@ -57,14 +61,16 @@ function runBashScript(script) {
 }
 
 describe("is_help_arg", () => {
-  it("keeps common-env.sh as the only authored definition", () => {
+  it("keeps common-env-helpers.bash as the only authored definition", () => {
+    expect(COMMON_ENV_HELP_ARG_BODY).toBe(HELP_ARG_BODY);
     expect(RUN_HELP_ARG_BODY).toBe(HELP_ARG_BODY);
     expect(COMMON_FUNCTIONS).not.toMatch(/^function is_help_arg\(\) \{/m);
     expect(PROFILE_ADVANCED).not.toMatch(/^function is_help_arg\(\) \{/m);
   });
 
   for (const [label, body] of [
-    ["common-env.sh", HELP_ARG_BODY],
+    ["common-env-helpers.bash", HELP_ARG_BODY],
+    ["common-env.sh generated copy", COMMON_ENV_HELP_ARG_BODY],
     ["run.sh generated copy", RUN_HELP_ARG_BODY],
   ]) {
     describe(label, () => {

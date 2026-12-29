@@ -19,6 +19,17 @@ function install() {
   return runtime.install({ pins: [], cacheUrl: null });
 }
 
+/** Read the timestamped runtime log created in the isolated Desktop folder.
+ * @returns {string} Recorded Decky installation phases.
+ * @throws {Error} When the runtime did not create its expected log file.
+ */
+function readRuntimeLog() {
+  const logFolder = file("Desktop/debug-logs");
+  const logName = fs.readdirSync(logFolder).find((name) => name.endsWith("-decky-runtime.txt"));
+  if (!logName) throw new Error("Decky runtime did not create its debug log");
+  return fs.readFileSync(path.join(logFolder, logName), "utf8");
+}
+
 /** Assert rejected setup leaves the existing Loader, stamp, plugins, and privileged commands untouched. */
 function expectUnchangedInstallation() {
   expect(fs.readFileSync(file("homebrew/services/PluginLoader"), "utf8")).toMatchInlineSnapshot(`"existing service"`);
@@ -28,8 +39,7 @@ function expectUnchangedInstallation() {
   `);
   expect(fs.readdirSync(file("homebrew/plugins"))).toMatchInlineSnapshot(`[]`);
   expect(fs.existsSync(file("commands"))).toMatchInlineSnapshot(`false`);
-  const logFolder = fs.readdirSync(file("Desktop"))[0];
-  const log = fs.readFileSync(file(`Desktop/${logFolder}/install.log`), "utf8");
+  const log = readRuntimeLog();
   expect(log).toContain("phase=failed");
   expect(log).not.toContain("phase=complete");
 }
@@ -243,8 +253,7 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
     fs.writeFileSync(file("homebrew/services/.loader.version"), "v3.3.0\n");
     fs.writeFileSync(file("service-failure"), operation);
     await expect(install()).rejects.toThrow("sudo failed status=44");
-    const logFolder = fs.readdirSync(file("Desktop"))[0];
-    const log = fs.readFileSync(file(`Desktop/${logFolder}/install.log`), "utf8");
+    const log = readRuntimeLog();
     expect(log).toContain("phase=failed");
     expect(log).not.toContain("phase=complete");
   });
@@ -253,8 +262,7 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
     fs.writeFileSync(file("bootstrap-version"), "v3.2.10\n");
     await expect(install()).rejects.toThrow("Decky Loader installed version does not match decky_loader_version");
     expect(fs.readdirSync(file("homebrew/plugins"))).toMatchInlineSnapshot(`[]`);
-    const logFolder = fs.readdirSync(file("Desktop"))[0];
-    const log = fs.readFileSync(file(`Desktop/${logFolder}/install.log`), "utf8");
+    const log = readRuntimeLog();
     expect(log).toContain("phase=failed");
     expect(log).not.toContain("phase=complete");
   });

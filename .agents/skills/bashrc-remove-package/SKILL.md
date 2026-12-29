@@ -26,8 +26,8 @@ Remove `installXxxPackage <name>` lines from all platform `_full-setup.sh` files
 - `software/scripts/mac/_full-setup.sh`
 - `software/scripts/ubuntu/_full-setup.sh`
 - `software/scripts/redhat/_full-setup.sh`
-- `software/scripts/arch_linux/_full-setup.sh`
-- `software/scripts/steamos/_full-setup.sh`
+- `software/scripts/arch_linux/_full-setup.sh` (also serves SteamOS)
+- `software/scripts/cachyos/_full-setup.sh`
 - `software/scripts/chromeos/_full-setup.sh`
 - `software/scripts/windows/_winget-install.sh` (winget packages in the `winget_packages=( ... )` array — single canonical list, called from WSL via winget.exe interop)
 

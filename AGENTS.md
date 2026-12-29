@@ -271,9 +271,7 @@ Profile registration is buffered: `registerProfileBlock` /
 - **`command <tool>`** to bypass shell aliases. **Always `command cat`** — a raw `cat`
   can be aliased to `bat` and mangle the byte stream. Only exception: the alias
   `c="command cat"`.
-- **`((var))` for boolean flags.** Every flag (`is_os_*`, `IS_CI`, `IS_FORCE_REFRESH`)
-  is `0`/`1`. Use `IS_CI`, not `$CI`. For user strings use `is_truthy` (`1`, `true`, `y`,
-  `yes`, case-insensitive). `software/bootstrap/common-env.sh` owns `is_help_arg`, `is_truthy`, and `prompt_yes_no`; `run.sh` persists all three in dependency order.
+- **`((var))` for boolean flags.** Every flag (`is_os_*`, `IS_CI`, `IS_FORCE_REFRESH`) is `0`/`1`. Use `IS_CI`, not `$CI`. Use `is_truthy` (`1`, `true`, `y`, `yes`, case-insensitive) for user strings. `software/bootstrap/common-env-helpers.bash` owns `is_help_arg`, `is_truthy`, and `prompt_yes_no`. `common-env.sh` inlines that source, and `run.sh` persists the functions in dependency order.
 - **Never put a literal `(` or `)` in a bash path/glob string** — bash 3.2 parses `*(`,
   `+(`, `?(`, `@(`, `!(` as extglob even inside double quotes. Write
   `"/mnt/c/Program*Files*86*/..."`. Enforced by `pathArrayValidation.spec.js`.
@@ -625,7 +623,7 @@ providers. Keep manual helpers available unless their invocation itself would be
   OS flags go above it; `is_os_windows` / `is_os_wsl` stay below (WSL Ubuntu legitimately
   sets both).
 - **Manual SteamOS identity** — preserve the explicit platform override through both installer delegations.
-  Read `docs/steamos-setup.md` → SteamOS manual setup for the override and DNS-selection contracts.
+  Read `docs/cachyos-setup.md` → SteamOS manual setup for the override and DNS-selection contracts.
 - **Never assume a binary exists** — `hasBinary()` / `has_persistent_binary` first.
 - **Quote paths.** Windows and macOS paths contain spaces.
 - **Required binaries must not install in the background** — nothing from the `required`
@@ -770,7 +768,7 @@ include repo-local skills.
 | `/bashrc-check`                         | Verifying session changes survived a merge/rebase/hook                                        |
 | `/bashrc-plan-and-commit`               | Multi-file change worth recording — writes `~/_extra/ai_llm/plans/bashrc-<feature>.{md,diff}` |
 | `/bashrc-refresh-llm-guidance`          | Distilling upstream agent guidance into this repo's context and local skills                  |
-| `/bashrc-refresh-steamos-decky-plugins` | Verifying Decky plugin/theme pins and rebuilding the generated binary-cache bundle            |
+| `/bashrc-refresh-cachyos-decky-plugins` | Verifying Decky plugin/theme pins and rebuilding the generated binary-cache bundle            |
 
 **One skill = one folder = one `SKILL.md`.** Do not use flat
 `.agents/skills/<name>.md` files; standalone Markdown support varies by loader.

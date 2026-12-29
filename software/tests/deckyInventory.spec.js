@@ -317,6 +317,8 @@ describe("compact Decky repository inventory", () => {
       path: "decky_plugin/Example_v2.0.zip",
       name: "Example",
       version: "2.0",
+      created_at: FIXTURE_TIMESTAMP,
+      updated_at: FIXTURE_TIMESTAMP,
       root: "Root",
       url: "https://example.test/a.zip",
       sha256: "a".repeat(64),

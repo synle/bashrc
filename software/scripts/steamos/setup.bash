@@ -15,8 +15,8 @@
 export is_os_steamos=1 _IS_OS_STEAMOS_OVERRIDE=1
 
 # --- BEGIN - Setup diagnostics ---
-# Clone only the truthy values needed by this standalone script; consolidate with shared helpers later.
-# TODO: replace these local copies with is_truthy from common-env.sh and prompt_yes_no from common-functions.bash.
+# Keep only helpers this standalone entry needs because it runs outside run.sh.
+# Shared definitions live in software/bootstrap/common-env-helpers.bash.
 # is_truthy <value>: recognize the standalone script's accepted true values.
 # Returns 0 for 1, true, y, or yes, case-insensitively; otherwise returns 1.
 function is_truthy() {

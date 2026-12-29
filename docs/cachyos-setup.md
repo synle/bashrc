@@ -1,8 +1,21 @@
-# SteamOS setup reference
+# CachyOS setup reference
 
 [Developer guide](../DEV.md). Run repository commands from the checkout root.
 
-## Refreshing SteamOS Decky Plugins
+This is the canonical documentation home for CachyOS setup and the retained SteamOS manual entry.
+CachyOS modules live under `software/scripts/cachyos/`; SteamOS keeps only `software/scripts/steamos/setup.bash` as a manual entry.
+
+## CachyOS modular setup
+
+Run the CachyOS entry as the normal desktop user, not root or `sudo`:
+
+```bash
+/bin/bash software/scripts/cachyos/setup.bash
+```
+
+The entry changes to the checkout root and delegates to `./run --setup`, which selects the CachyOS modules.
+
+## Refreshing CachyOS Decky Plugins
 
 `software/metadata/decky-packages.json` declares an exact `decky_loader_version` and `decky_packages`.
 Compact entries require `path`, `name`, `version`, `created_at`, and `updated_at`; approved hand-picked ZIPs live under `assets/steamos/decky_loader_plugins/`.
@@ -15,9 +28,9 @@ SteamOS setup delegates to the same standard script. For a checked update of eve
 Refresh all pinned Decky plugins and CSS Loader themes to the latest verified installable releases.
 ```
 
-The repo-local `bashrc-refresh-steamos-decky-plugins` skill defaults to all current inventory entries; supply package names only for a partial refresh. It reads live store and theme records, checks upstream stable releases, validates artifacts, and reports every selected package. Prior audit reports are historical evidence; they cannot replace live queries. Building alone does not discover updates.
+The repo-local `bashrc-refresh-cachyos-decky-plugins` skill defaults to all current inventory entries; supply package names only for a partial refresh. It reads live store and theme records, checks upstream stable releases, validates artifacts, and reports every selected package. Prior audit reports are historical evidence; they cannot replace live queries. Building alone does not discover updates.
 
-The skill requires exact inventory-name and count parity before it finishes. It also keeps `created_at` and `updated_at` aligned with Git history and verified pin changes. See the [Decky installation reference](steamos-decky-installation.md#authoritative-inventory) for timestamp semantics.
+The skill requires exact inventory-name and count parity before it finishes. It also keeps `created_at` and `updated_at` aligned with Git history and verified pin changes. See the [Decky installation reference](cachyos-decky-installation.md#authoritative-inventory) for timestamp semantics.
 Keep newer verified releases; do not downgrade merely to match older store listings.
 Use `<name>_v<version>.zip` filenames. Compact entries derive theme IDs and hashes from verified committed bytes; rich entries retain explicit pins.
 Store metadata alone is not an archive. Preserve upstream attribution in `assets/steamos/README.md` and leave unverified candidates unchanged.
@@ -25,7 +38,7 @@ Store metadata alone is not an archive. Preserve upstream attribution in `assets
 `make build_decky_bundle DECKY_BUNDLE_OUTPUT="$HOME/steamos-decky__bundle.zip"` builds
 and validates deterministic output with Node.js and curl; failed builds preserve existing
 output. CI builds without release credentials on PRs and publishes only on default-branch
-pushes. See [`docs/steamos-decky-installation.md`](steamos-decky-installation.md).
+pushes. See [`docs/cachyos-decky-installation.md`](cachyos-decky-installation.md).
 
 After a refresh, run:
 
@@ -33,6 +46,42 @@ After a refresh, run:
 /bin/bash -n software/scripts/steamos/setup.bash
 npx vitest run --config vitest.config.js software/tests/steamosSetup.cache.spec.js software/tests/steamosSetup.decky.spec.js software/tests/deckyZip.spec.js software/tests/deckyInstaller.spec.js
 git diff --check
+```
+
+## Steam Deck preparation
+
+These preparation steps support the retained manual SteamOS entry. SteamOS's root filesystem is immutable and resets after updates.
+
+Reference: [Install Arch packages on a Steam Deck](https://www.reddit.com/r/SteamDeck/comments/t8al0i/install_arch_packages_on_your_steam_deck/).
+
+Set an account password and unlock the root filesystem before package installation:
+
+```bash
+passwd
+sudo btrfs property set -ts / ro false
+```
+
+Initialize the pacman keyring before installing packages:
+
+```bash
+sudo pacman-key --init
+sudo pacman-key --populate archlinux
+```
+
+Optional manual package installs from the earlier Arch notes:
+
+```bash
+sudo pacman -Syu fzf
+sudo pacman -Syu bat
+```
+
+For a persistent user Node.js installation, install fnm and yarn:
+
+```bash
+curl -fsSL https://fnm.vercel.app/install | bash
+DEFAULT_FNM_NODE_VERSION=24
+fnm install $DEFAULT_FNM_NODE_VERSION
+npm install --global yarn
 ```
 
 ## SteamOS manual setup
@@ -78,7 +127,7 @@ alias update='curl -fsSL https://raw.githubusercontent.com/synle/bashrc/HEAD/sof
 
 Missing startup files are not created. Existing `update` aliases are preserved, even when their commands differ; commented-out aliases do not block installation.
 Open a new Bash session to load the alias. It reruns the complete interactive setup, including its shortcut-clearing prompt; it is not package-update-only.
-Later definitions from sourced profiles can override it, including the managed SteamOS profile's existing pacman `update` alias.
+Later definitions from sourced profiles can override it, including the managed Arch Linux profile's existing pacman `update` alias.
 
 Before final confirmation, setup moves top-level regular files containing the exact, case-sensitive text `- Update -` from `~/Emulation/roms/switch` into its `dlc` subfolder.
 Hidden matching files are included; folders, symbolic links, nested files, and nonmatching files remain unchanged.

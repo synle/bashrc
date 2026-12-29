@@ -202,7 +202,9 @@ Spec stems and families are relative to `software/tests/`, with `integration/` s
 - **`pathArrayValidation`** — `_X_PATHS` constants in `advanced/*.common.js` must be nonempty string arrays.
   Each entry starts with `/`, `~`, or a drive letter.
   Reject extglob prefixes, NUL, CR, LF, and TAB; rendered arrays must pass `bash -n`.
-- **`mirroredFunctionParity`** — `is_help_arg`, `get_native_arch`, `is_arch_translated`, `run_native`, `prompt_yes_no` must be **byte-identical** between `profile-*.sh` and `common-functions.bash`. Change one → change both.
+- **`mirroredFunctionParity`** — `get_native_arch`, `is_arch_translated`, and `run_native` must be **byte-identical** in `profile-core.sh` and `common-functions.bash`.
+  `is_help_arg`, `is_truthy`, and `prompt_yes_no` are owned by `common-env-helpers.bash`; generated copies in `common-env.sh` and `run.sh` come from that source.
+  SteamOS standalone setup keeps local `is_truthy` and `prompt_yes_no` definitions.
 - **`guiDetection`** — `_detect_gui_flags` replayed against fake env: flags always `0`/`1`, ssh forces `is_gui=0`, mac/windows always GUI, no other flag leaks. Add a case whenever you touch display detection.
 - **`requiredBinariesNotInBackground`** — No `required` binary may use `install*PackageInBackground`; see `AGENTS.md` §8.
 - **`fzfTerminalSafety`** — `_fuzzy_list_all`'s node call needs `< /dev/null` and `2> /dev/null`; `_fzf_info_line` must be `export -f`'d; every `--prompt=` has a matching case arm.

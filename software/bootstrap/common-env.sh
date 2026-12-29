@@ -227,6 +227,12 @@ function h5() { printf '\033[0;35m%s\033[0m\n' "$@"; }
 function h6() { printf '\033[0;31m%s\033[0m\n' "$@"; }
 function h7() { printf '\033[90m%s\033[0m\n' "$@"; }
 
+# --- Shared prompt helpers ---
+# BEGIN software/bootstrap/common-env-helpers.bash
+# software/bootstrap/common-env-helpers.bash | 3e916f3c712ade52d22158add547b842 | 2.6 KB
+# Shared shell helpers for truthy checks and terminal prompts.
+# Keep these definitions side-effect free so setup can source them without host probes.
+
 # is_help_arg <arg>: return 0 for a help request, otherwise 1, including missing input.
 # Recognizes help, --help, -help, /help, -h, ?, -?, and /? case-insensitively; prints nothing.
 # Use tr for Bash 3.2 and quote question-mark patterns so they cannot match arbitrary characters.
@@ -293,3 +299,4 @@ function prompt_yes_no() {
   case "$reply" in Y | YES) return 0 ;; esac
   return 1
 }
+# END software/bootstrap/common-env-helpers.bash

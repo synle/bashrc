@@ -7,7 +7,7 @@ import path from "path";
 
 /** Environment source and generated runner definitions, exercised independently. */
 const sources = [
-  ["common-env.sh", fs.readFileSync(new URL("../bootstrap/common-env.sh", import.meta.url), "utf8")],
+  ["common-env-helpers.bash", fs.readFileSync(new URL("../bootstrap/common-env-helpers.bash", import.meta.url), "utf8")],
   ["run.sh", fs.readFileSync(new URL("../../run.sh", import.meta.url), "utf8")],
 ];
 /** Runner serialization command, rather than a fixture copy of its behavior. */
