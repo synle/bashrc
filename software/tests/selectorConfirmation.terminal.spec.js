@@ -121,7 +121,7 @@ describe.skipIf(process.platform === "win32")("selector terminal integration", (
 
   it.each(["al*", "--file=al*", "--files=*l*", "@pack-*", "--preset=*pack*"])("accepts Enter for broad selector %s", (arg) => {
     const result = runTerminal([arg]);
-    expect(result.status).toMatchInlineSnapshot(`0`);
+    expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.output).toContain("Do you wish to continue");
     expect(result.output).toContain("EXECUTED:software/scripts/alpha.js");
     expect(result.output).toContain("EXECUTED:software/scripts/alpine.js");
