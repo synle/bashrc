@@ -95,20 +95,20 @@ function runInstaller({
   fs.writeFileSync(path.join(home, "bootstrap.sh"), fs.readFileSync("software/tests/fixtures/decky-loader-bootstrap.txt"));
   fs.writeFileSync(
     path.join(home, "bin/sudo"),
-    `#!/bin/bash\nprintf '%s\\n' "$*" >> "$HOME/commands"\necho 'protected child diagnostic'\nif [ "$1" = bash ]; then\n  ${bootstrapFailure ? "exit 43" : 'mkdir -p "$HOME/homebrew/services" "$HOME/homebrew/plugins"; printf service > "$HOME/homebrew/services/PluginLoader"; chmod 755 "$HOME/homebrew/services/PluginLoader"; printf v3.3.0 > "$HOME/homebrew/services/.loader.version"'}\nfi\nif [ -n "$FAIL_INSTALL_ARCHIVE" ] && [[ "$*" == *decky-install.common.js*"$FAIL_INSTALL_ARCHIVE"* ]]; then exit 42; fi\nexit ${sudoStatus}\n`,
+    `#!/bin/bash\nprintf '%s\\n' "$*" >> "$HOME/commands"\necho 'protected child diagnostic'\nif [ "$1" = bash ]; then\n  ${bootstrapFailure ? "exit 43" : 'mkdir -p "$HOME/homebrew/services" "$HOME/homebrew/plugins"; printf service > "$HOME/homebrew/services/PluginLoader"; chmod 755 "$HOME/homebrew/services/PluginLoader"; printf v4.0.0 > "$HOME/homebrew/services/.loader.version"'}\nfi\nif [ -n "$FAIL_INSTALL_ARCHIVE" ] && [[ "$*" == *decky-install.common.js*"$FAIL_INSTALL_ARCHIVE"* ]]; then exit 42; fi\nexit ${sudoStatus}\n`,
     { mode: 0o755 },
   );
   fs.writeFileSync(path.join(home, "bin/jq"), '#!/bin/bash\necho "fixture jq version"\n', { mode: 0o755 });
   fs.writeFileSync(
     path.join(home, "bin/curl"),
-    `#!/bin/bash\ncase "$*" in\n  *api.github.com/repos/SteamDeckHomebrew/decky-loader/releases/tags/v*) printf '{"tag_name":"v3.3.0","prerelease":false,"draft":false}' > "\${@: -1}" ;;\n  *) cp "$HOME/bootstrap.sh" "\${@: -1}" ;;\nesac\n`,
+    `#!/bin/bash\ncase "$*" in\n  *api.github.com/repos/SteamDeckHomebrew/decky-loader/releases/tags/v*) printf '{"tag_name":"v4.0.0","prerelease":false,"draft":false}' > "\${@: -1}" ;;\n  *) cp "$HOME/bootstrap.sh" "\${@: -1}" ;;\nesac\n`,
     { mode: 0o755 },
   );
   if (existing) {
     fs.mkdirSync(path.join(home, "homebrew/services"), { recursive: true });
     fs.mkdirSync(path.join(home, "homebrew/plugins"));
     fs.writeFileSync(path.join(home, "homebrew/services/PluginLoader"), "existing service", { mode: 0o755 });
-    fs.writeFileSync(path.join(home, "homebrew/services/.loader.version"), "v3.3.0\n");
+    fs.writeFileSync(path.join(home, "homebrew/services/.loader.version"), "v4.0.0\n");
   }
   if (desktopConflict) {
     const destination = path.join(home, "Desktop/decky");

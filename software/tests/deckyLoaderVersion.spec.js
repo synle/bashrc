@@ -57,9 +57,9 @@ beforeEach(() => {
   fs.mkdirSync(file("homebrew/plugins"));
   fs.writeFileSync(file("homebrew/services/PluginLoader"), "existing service", { mode: 0o755 });
   fs.writeFileSync(file("homebrew/services/.loader.version"), "v3.2.10\n");
-  // Fields recorded from the upstream stable release API during this investigation.
-  fs.writeFileSync(file("release.json"), '{"tag_name":"v3.3.0","prerelease":false,"draft":false}');
-  fs.writeFileSync(file("bootstrap-version"), "v3.3.0\n");
+  // Stable release selected from the upstream API for this fixture.
+  fs.writeFileSync(file("release.json"), '{"tag_name":"v4.0.0","prerelease":false,"draft":false}');
+  fs.writeFileSync(file("bootstrap-version"), "v4.0.0\n");
   fs.writeFileSync(file("bootstrap.sh"), fs.readFileSync("software/tests/fixtures/decky-loader-bootstrap.txt"));
   fs.writeFileSync(file("bin/jq"), "#!/bin/bash\nexit 0\n", { mode: 0o755 });
   fs.writeFileSync(
@@ -108,17 +108,17 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
   it("upgrades an existing outdated Loader instead of skipping it", async () => {
     await install();
     expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toMatchInlineSnapshot(`
-      "v3.3.0
+      "v4.0.0
       "
     `);
     expect(fs.readFileSync(file("homebrew/services/PluginLoader"), "utf8")).toMatchInlineSnapshot(`"service"`);
-    expect(JSON.parse(fs.readFileSync(file("selected-release.json"), "utf8")).tag_name).toMatchInlineSnapshot(`"v3.3.0"`);
+    expect(JSON.parse(fs.readFileSync(file("selected-release.json"), "utf8")).tag_name).toMatchInlineSnapshot(`"v4.0.0"`);
     expect(fs.readFileSync(file("downloads"), "utf8")).toContain(
       "https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/install_release.sh",
     );
   });
 
-  it.each(["v3.3.0\n", "3.3.0", " \nv3.3.0 \n"])("skips reinstalling a current Loader with stamp %j", async (stamp) => {
+  it.each(["v4.0.0\n", "4.0.0", " \nv4.0.0 \n"])("skips reinstalling a current Loader with stamp %j", async (stamp) => {
     fs.writeFileSync(file("homebrew/services/.loader.version"), stamp);
     await install();
     expect(fs.readFileSync(file("homebrew/services/PluginLoader"), "utf8")).toMatchInlineSnapshot(`"existing service"`);
@@ -126,7 +126,7 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
       "systemctl restart plugin_loader.service\nsystemctl is-active --quiet plugin_loader.service\n",
     );
     expect(fs.readFileSync(file("downloads"), "utf8")).toContain(
-      "https://api.github.com/repos/SteamDeckHomebrew/decky-loader/releases/tags/v3.3.0",
+      "https://api.github.com/repos/SteamDeckHomebrew/decky-loader/releases/tags/v4.0.0",
     );
     expect(fs.readFileSync(file("downloads"), "utf8")).not.toContain("install_release.sh");
   });
@@ -139,7 +139,7 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
       commands + "systemctl restart plugin_loader.service\nsystemctl is-active --quiet plugin_loader.service\n",
     );
     expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toMatchInlineSnapshot(`
-      "v3.3.0
+      "v4.0.0
       "
     `);
     expect(fs.readdirSync(file("Desktop")).sort()).toMatchInlineSnapshot(`
@@ -149,17 +149,17 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
     `);
   });
 
-  it.each(["", "not-a-version", "v3.3.0-pre1"])("repairs an unknown or nonstable installed stamp %j", async (stamp) => {
+  it.each(["", "not-a-version", "v4.0.0-pre1"])("repairs an unknown or nonstable installed stamp %j", async (stamp) => {
     fs.writeFileSync(file("homebrew/services/.loader.version"), stamp);
     await install();
     expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toMatchInlineSnapshot(`
-      "v3.3.0
+      "v4.0.0
       "
     `);
   });
 
   it("installs when the executable is absent despite a current version stamp", async () => {
-    fs.writeFileSync(file("homebrew/services/.loader.version"), "v3.3.0\n");
+    fs.writeFileSync(file("homebrew/services/.loader.version"), "v4.0.0\n");
     fs.unlinkSync(file("homebrew/services/PluginLoader"));
     await install();
     expect(fs.readFileSync(file("homebrew/services/PluginLoader"), "utf8")).toMatchInlineSnapshot(`"service"`);
@@ -169,13 +169,13 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
     fs.unlinkSync(file("homebrew/services/.loader.version"));
     await install();
     expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toMatchInlineSnapshot(`
-      "v3.3.0
+      "v4.0.0
       "
     `);
   });
 
   it("repairs a missing plugins folder despite a current version stamp", async () => {
-    fs.writeFileSync(file("homebrew/services/.loader.version"), "v3.3.0\n");
+    fs.writeFileSync(file("homebrew/services/.loader.version"), "v4.0.0\n");
     fs.rmdirSync(file("homebrew/plugins"));
     await install();
     expect(fs.statSync(file("homebrew/plugins")).isDirectory()).toMatchInlineSnapshot(`true`);
@@ -188,10 +188,10 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
     '"unexpected"',
     "{}",
     '{"tag_name":3}',
-    '{"tag_name":"v3.3.0-pre1","prerelease":false,"draft":false}',
-    '{"tag_name":"v3.3.0","prerelease":true,"draft":false}',
-    '{"tag_name":"v3.3.0","prerelease":false,"draft":true}',
-    '{"tag_name":"v3.3.0","prerelease":false}',
+    '{"tag_name":"v4.0.0-pre1","prerelease":false,"draft":false}',
+    '{"tag_name":"v4.0.0","prerelease":true,"draft":false}',
+    '{"tag_name":"v4.0.0","prerelease":false,"draft":true}',
+    '{"tag_name":"v4.0.0","prerelease":false}',
   ])("rejects invalid stable-release metadata %s before elevation", async (payload) => {
     fs.writeFileSync(file("release.json"), payload);
     await expect(install()).rejects.toThrow("Loader stable release metadata requires");
@@ -236,10 +236,10 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
     fs.writeFileSync(file("homebrew/services/.loader.version"), "v9.0.0\n");
     await install();
     expect(fs.readFileSync(file("homebrew/services/.loader.version"), "utf8")).toMatchInlineSnapshot(`
-      "v3.3.0
+      "v4.0.0
       "
     `);
-    expect(JSON.parse(fs.readFileSync(file("selected-release.json"), "utf8")).tag_name).toMatchInlineSnapshot(`"v3.3.0"`);
+    expect(JSON.parse(fs.readFileSync(file("selected-release.json"), "utf8")).tag_name).toMatchInlineSnapshot(`"v4.0.0"`);
   });
 
   it.each(["missing", "duplicate"])("fails closed on a %s upstream release selector", async (kind) => {
@@ -250,7 +250,7 @@ describe("Decky Loader stable-version installation (Linux and elevation simulate
   });
 
   it.each(["restart", "is-active"])("does not report completion when service %s fails", async (operation) => {
-    fs.writeFileSync(file("homebrew/services/.loader.version"), "v3.3.0\n");
+    fs.writeFileSync(file("homebrew/services/.loader.version"), "v4.0.0\n");
     fs.writeFileSync(file("service-failure"), operation);
     await expect(install()).rejects.toThrow("sudo failed status=44");
     const log = readRuntimeLog();

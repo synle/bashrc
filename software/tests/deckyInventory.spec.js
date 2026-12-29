@@ -329,12 +329,12 @@ describe("compact Decky repository inventory", () => {
 });
 describe("exact Decky Loader inventory version", () => {
   it("accepts the selected stable Loader version", () => {
-    expect(packages.loaderVersion(inventory)).toMatchInlineSnapshot(`"3.3.0"`);
+    expect(packages.loaderVersion(inventory)).toMatchInlineSnapshot(`"4.0.0"`);
   });
   it.each([null, [], {}, { decky_loader_version: "3.3.0" }])("rejects invalid inventory shape %j", (value) => {
     expect(() => packages.loaderVersion(value)).toThrow("inventory requires");
   });
-  it.each(["", "latest", "v3.3.0", "3.3", "3.3.0-pre1", 0])("rejects non-exact Loader version %j", (version) => {
+  it.each(["", "latest", "v4.0.0", "4.0", "4.0.0-pre1", 0])("rejects non-exact Loader version %j", (version) => {
     expect(() => packages.loaderVersion({ decky_loader_version: version, decky_packages: [] })).toThrow("decky_loader_version");
   });
 });

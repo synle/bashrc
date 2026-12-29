@@ -23,9 +23,11 @@ const CACHE_URL = "https://github.com/synle/bashrc/releases/download/binary-cach
 const LOADER_URL = "https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/install_release.sh";
 /** GitHub tagged-release endpoint; never use a floating latest release for an explicit Loader pin. */
 const LOADER_RELEASE_URL = "https://api.github.com/repos/SteamDeckHomebrew/decky-loader/releases/tags/v";
-/** Verified upstream selector; drift rejects installation rather than silently installing an unselected release. */
-const LOADER_SELECTOR =
-  'RELEASE=$(curl -s \'https://api.github.com/repos/SteamDeckHomebrew/decky-loader/releases\' | jq -r "first(.[] | select(.prerelease == "false"))")';
+/** Verified stable-release branch; drift rejects installation rather than silently installing an unselected release. */
+const LOADER_STABLE_SELECTOR = `else
+    RELEASE=$REL
+    VERSION=$(jq -r '.tag_name' <<< "\${RELEASE}")
+fi`;
 /** Bound simultaneous artifact downloads without an additional runtime dependency. */
 const DOWNLOAD_BATCH_SIZE = 3;
 
@@ -370,9 +372,18 @@ async function install(options = {}) {
         const bootstrap = path.join(work, "install_release.sh");
         await download(LOADER_URL, bootstrap);
         const script = fs.readFileSync(bootstrap, "utf8");
-        if (script.split("\n").filter((line) => line.startsWith("RELEASE=")).length !== 1 || !script.split("\n").includes(LOADER_SELECTOR))
+        if (script.split(LOADER_STABLE_SELECTOR).length !== 2)
           throw new Error("Loader bootstrap release selector changed; refusing an unpinned installation");
-        fs.writeFileSync(bootstrap, script.replace(LOADER_SELECTOR, 'RELEASE=$(command cat -- "$1")'));
+        fs.writeFileSync(
+          bootstrap,
+          script.replace(
+            LOADER_STABLE_SELECTOR,
+            `else
+    RELEASE=$(command cat -- "$1")
+    VERSION=$(jq -r '.tag_name' <<< "\${RELEASE}")
+fi`,
+          ),
+        );
         command("sudo", ["bash", bootstrap, releaseFile], commandOptions);
         fs.accessSync(service, fs.constants.X_OK);
         if (!fs.statSync(path.join(home, "homebrew/plugins")).isDirectory())

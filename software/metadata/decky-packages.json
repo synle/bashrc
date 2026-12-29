@@ -1,5 +1,5 @@
 {
-  "decky_loader_version": "3.3.0",
+  "decky_loader_version": "4.0.0",
   "decky_packages": [
     {
       "path": "assets/steamos/decky_loader_plugins/Centered_Home_v1.3.zip",

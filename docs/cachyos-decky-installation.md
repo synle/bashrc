@@ -29,7 +29,7 @@ The runtime rejects root and mismatched HOME before creating logs or downloading
 
 ```json
 {
-  "decky_loader_version": "3.3.0",
+  "decky_loader_version": "4.0.0",
   "decky_packages": [
     {
       "path": "assets/steamos/decky_loader_plugins/SteamGridDB_v1.9.0.zip",

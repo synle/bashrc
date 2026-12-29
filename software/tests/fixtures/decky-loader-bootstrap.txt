@@ -1,4 +1,11 @@
 #!/bin/bash
-# Release-selector fixture recorded from the upstream CLI installer; never downloads or installs anything.
-RELEASE=$(curl -s 'https://api.github.com/repos/SteamDeckHomebrew/decky-loader/releases' | jq -r "first(.[] | select(.prerelease == "false"))")
+# Stable-release selection excerpt recorded from the current upstream CLI installer; never downloads or installs anything.
+DLPRE=0
+REL='{"tag_name":"v4.0.0","prerelease":false,"draft":false}'
+if [[ "$DLPRE" -eq 1 ]]; then
+    RELEASE=$PRE
+else
+    RELEASE=$REL
+    VERSION=$(jq -r '.tag_name' <<< "${RELEASE}")
+fi
 printf '%s\n' "$RELEASE" > "$HOME/selected-release.json"
