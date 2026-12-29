@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+.build/** linguist-generated=true merge=binary
+*.generated linguist-generated=true merge=binary
