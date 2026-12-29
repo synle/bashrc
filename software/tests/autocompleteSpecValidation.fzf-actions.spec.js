@@ -5,10 +5,9 @@ import fs from "fs";
 import path from "path";
 
 import { execSync } from "child_process";
+import { AUTOCOMPLETE_TEST_ENV } from "./autocompleteSpecValidation.helpers.js";
 
 const commonSource = fs.readFileSync("software/metadata/autocomplete.common.js", "utf-8");
-
-const COMMON_ENV_PATH = path.resolve("software/bootstrap/common-env.sh");
 
 const vm = await import("vm");
 
@@ -37,7 +36,7 @@ function buildCompletionTestScript(specContent, compWords, compCword, setupCode 
     .join("3");
   return `#!/usr/bin/env bash
 set -uo pipefail
-source "${COMMON_ENV_PATH}"
+${AUTOCOMPLETE_TEST_ENV}
 source "${process.cwd()}/software/scripts/bash-fzf.profile.bash"
 ${setupCode}
 ${funcBody}
@@ -49,7 +48,7 @@ for r in "\${COMPREPLY[@]}"; do echo "$r"; done
 }
 
 function runCompletionScript(script, options = {}) {
-  const result = execSync("bash", { input: script, encoding: "utf-8", timeout: 10000, ...options });
+  const result = execSync("bash", { input: script, encoding: "utf-8", timeout: 10000, ...options, env: { ...process.env, BASH_ENV: "" } });
   return result
     .trim()
     .split("\n")
@@ -108,8 +107,8 @@ describe("bash-fzf.profile.bash (direct)", () => {
 
   /** Execute fixture shell code and return nonempty output lines; throws on failure. @param {string} script @returns {string[]} */
   function runFzfHelper(script) {
-    const full = `#!/usr/bin/env bash\nLINE_BREAK_HASH=${JSON.stringify("#".repeat(80))}\nsource "${COMMON_ENV_PATH}"\nsource "${fzfTemplatePath}"\n${script}`;
-    return execSync("bash", { input: full, encoding: "utf-8", cwd: tmpDir, timeout: 10000 })
+    const full = `#!/usr/bin/env bash\nLINE_BREAK_HASH=${JSON.stringify("#".repeat(80))}\n${AUTOCOMPLETE_TEST_ENV}\nsource "${fzfTemplatePath}"\n${script}`;
+    return execSync("bash", { input: full, encoding: "utf-8", cwd: tmpDir, timeout: 10000, env: { ...process.env, BASH_ENV: "" } })
       .trim()
       .split("\n")
       .filter((l) => l !== "");

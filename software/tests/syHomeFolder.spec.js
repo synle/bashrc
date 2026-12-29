@@ -60,13 +60,21 @@ describe("SY_ROOT_FOLDER", () => {
   });
 
   it("resolves to the same path in bash whether or not run.sh already exported it", () => {
+    const declaration = fs
+      .readFileSync(COMMON_ENV, "utf8")
+      .split("\n")
+      .find((line) => /^\s*export\s+SY_ROOT_FOLDER=/.test(line));
+    expect(declaration).toBeDefined();
     const script = `
       unset SY_ROOT_FOLDER
       HOME=/fake/home
-      . "${COMMON_ENV}" > /dev/null 2>&1
-      echo "$SY_ROOT_FOLDER"
+      ${declaration}
+      printf '%s\\n' "$SY_ROOT_FOLDER"
     `;
-    const resolved = execFileSync("bash", ["-c", script], { encoding: "utf8" }).trim();
+    const resolved = execFileSync("bash", ["--noprofile", "--norc", "-c", script], {
+      encoding: "utf8",
+      env: { ...process.env, BASH_ENV: "" },
+    }).trim();
 
     expect(resolved).toMatchInlineSnapshot(`"/fake/home/_extra"`);
   });

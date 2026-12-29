@@ -32,6 +32,8 @@ const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 const TMUX_CONFIG = path.join(ROOT_DIR, "software/scripts/advanced/tmux.config");
 const PR_LIST_CJS = path.join(ROOT_DIR, "software/scripts/git.pr_list.cjs");
 const GHOSTTY_JS = path.join(ROOT_DIR, "software/scripts/advanced/ghostty.js");
+/** Pure prompt helpers required by user-facing common-functions wrappers. */
+const COMMON_ENV_HELPERS = path.join(ROOT_DIR, "software/bootstrap/common-env-helpers.bash");
 const COMMON_FUNCTIONS = path.join(ROOT_DIR, "software/bootstrap/common-functions.bash");
 const PR_MERGE_CJS = path.join(ROOT_DIR, "software/scripts/git.pr_merge.cjs");
 const WORKTREE_CLEAN_CJS = path.join(ROOT_DIR, "software/scripts/git.worktree_clean.cjs");
@@ -102,17 +104,31 @@ describe("shared shell hyperlink helper (format_hyperlink)", () => {
 
   it("returns the bare URL (no escape) when stdout is not a TTY", () => {
     // execFileSync gives the child a pipe for stdout, so `[ -t 1 ]` is false.
-    const out = execFileSync("bash", ["-c", `source "${COMMON_FUNCTIONS}"; format_hyperlink "https://example.com/pr/1"`], {
-      encoding: "utf8",
-    });
+    const out = execFileSync(
+      "bash",
+      [
+        "--noprofile",
+        "--norc",
+        "-c",
+        `source "${COMMON_ENV_HELPERS}"; source "${COMMON_FUNCTIONS}"; format_hyperlink "https://example.com/pr/1"`,
+      ],
+      { encoding: "utf8", env: { ...process.env, BASH_ENV: "" } },
+    );
     expect(out).toMatchInlineSnapshot(`"https://example.com/pr/1"`);
     expect(out).not.toContain("\x1b]8;;");
   });
 
   it("preserves the custom label in piped output", () => {
-    const out = execFileSync("bash", ["-c", `source "${COMMON_FUNCTIONS}"; format_hyperlink "https://example.com/pr/1" "PR 1"`], {
-      encoding: "utf8",
-    });
+    const out = execFileSync(
+      "bash",
+      [
+        "--noprofile",
+        "--norc",
+        "-c",
+        `source "${COMMON_ENV_HELPERS}"; source "${COMMON_FUNCTIONS}"; format_hyperlink "https://example.com/pr/1" "PR 1"`,
+      ],
+      { encoding: "utf8", env: { ...process.env, BASH_ENV: "" } },
+    );
     expect(out).toMatchInlineSnapshot(`"PR 1"`);
   });
 });

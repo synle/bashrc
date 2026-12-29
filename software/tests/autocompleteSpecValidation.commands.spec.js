@@ -3,16 +3,12 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import fs from "fs";
 import path from "path";
 import { execSync } from "child_process";
+import { AUTOCOMPLETE_TEST_ENV } from "./autocompleteSpecValidation.helpers.js";
 
 // ---- load SPEC_COMMANDS and known tokens from autocomplete.common.js ----
 const commonSource = fs.readFileSync("software/metadata/autocomplete.common.js", "utf-8");
 
-/**
- * The single declaration of $SY_ROOT_FOLDER (software/bootstrap/common-env.sh). Profile
- * partials assume it was sourced first — sourcing it in every generated test script keeps
- * that contract without a second literal here.
- */
-const COMMON_ENV_PATH = path.resolve("software/bootstrap/common-env.sh");
+/** Autocomplete tests use a deterministic shell fixture without host probes. */
 
 // extract SPEC_COMMANDS array by evaluating the file in a sandbox
 const vm = await import("vm");
@@ -225,7 +221,7 @@ function buildCompletionTestScript(specContent, compWords, compCword, setupCode 
     .join("3");
   return `#!/usr/bin/env bash
 set -uo pipefail
-source "${COMMON_ENV_PATH}"
+${AUTOCOMPLETE_TEST_ENV}
 source "${process.cwd()}/software/scripts/bash-fzf.profile.bash"
 ${setupCode}
 ${funcBody}
@@ -244,7 +240,7 @@ for r in "\COMPREPLY[@]";doecho"r"; done
  * @returns {string[]} Completion results.
  */
 function runCompletionScript(script, options = {}) {
-  const result = execSync("bash", { input: script, encoding: "utf-8", timeout: 10000, ...options });
+  const result = execSync("bash", { input: script, encoding: "utf-8", timeout: 10000, ...options, env: { ...process.env, BASH_ENV: "" } });
   return result
     .trim()
     .split("\n")

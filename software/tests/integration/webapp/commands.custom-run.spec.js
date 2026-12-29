@@ -10,6 +10,7 @@ describe("command snapshots", () => {
     const { blocks, errors } = await selectCommand(browser.page, "command-option-test-custom-run");
     expect(browser.requestErrors).toEqual([]);
     expect(errors).toMatchInlineSnapshot(`[]`);
+    // The options hash tracks script-list.config; inspect inventory changes before refreshing it.
     expect(blocks).toMatchInlineSnapshot(`
       [
         {
@@ -21,7 +22,7 @@ describe("command snapshots", () => {
           "title": "SCRIPTS TO RUN",
         },
         {
-          "hash": "b1d8238a08752d47df558c5c7da59e8f",
+          "hash": "5316e5d887944f5c2d0d6aafde66e725",
           "title": "scriptToRunOptions",
         },
         {
