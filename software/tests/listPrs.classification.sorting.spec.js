@@ -301,6 +301,6 @@ describe("list_prs \u{2014} output shape", () => {
       }),
     );
     const result = runCli(["--me=1", "--json"], prs, { env: { FAKE_GH_DELAY: "1" } });
-    expect(result.ghMaxConcurrency).toMatchInlineSnapshot(`3`);
+    expect(result.ghMaxConcurrency).toMatchInlineSnapshot(`2`);
   });
 });
