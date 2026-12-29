@@ -198,7 +198,7 @@ function extractBashFunction(file, name) {
   return match[0];
 }
 
-const IS_HELP_ARG = extractBashFunction(COMMON_FUNCTIONS, "is_help_arg");
+const IS_HELP_ARG = extractBashFunction(COMMON_ENV, "is_help_arg");
 
 const IS_TRUTHY = extractBashFunction(COMMON_ENV, "is_truthy");
 
@@ -236,7 +236,7 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — shell wrappers", () => {
+describe("list_prs \u{2014} shell wrappers", () => {
   it("uses shared confirmation and seeds the requested bookmarks", () => {
     expect(PROFILE_SOURCE).toContain('command pr_merge "$@"');
     expect(INSTALLER_SOURCE).toContain("git.pr_merge.cjs");

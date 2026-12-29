@@ -35,7 +35,19 @@ cp "$CODESPACE_DOTFILES_DIR/.build/vs-code-keys-combined" ~/.vscode-server/data/
 cp "$CODESPACE_DOTFILES_DIR/.build/vs-code-config" ~/.vscode-server/data/Machine/settings.json
 
 # Codespaces appends raw templates without expanding SOURCE markers.
-command cat "$CODESPACE_DOTFILES_DIR/software/bootstrap/help-arg.bash" >> ~/.bashrc
+# Emit only shared helpers from common-env.sh; sourcing the full environment in each new shell reruns host probes.
+_codespace_helpers=$(
+  . "$CODESPACE_DOTFILES_DIR/software/bootstrap/common-env.sh" > /dev/null || exit "$?"
+  for _helper in is_help_arg is_truthy prompt_yes_no; do
+    declare -F "$_helper" > /dev/null || exit 1
+  done
+  declare -f is_help_arg is_truthy prompt_yes_no
+) || {
+  printf '%s\n' 'Codespaces setup: failed to extract shared shell helpers' >&2
+  exit 1
+}
+printf '%s\n' "$_codespace_helpers" >> "$HOME/.bashrc"
+unset _codespace_helpers _helper
 cat "$CODESPACE_DOTFILES_DIR/software/bootstrap/profile-core.sh" >> ~/.bashrc
 cat "$CODESPACE_DOTFILES_DIR/software/bootstrap/profile-advanced.sh" >> ~/.bashrc
 

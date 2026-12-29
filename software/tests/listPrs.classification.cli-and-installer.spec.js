@@ -198,7 +198,7 @@ function extractBashFunction(file, name) {
   return match[0];
 }
 
-const IS_HELP_ARG = extractBashFunction(COMMON_FUNCTIONS, "is_help_arg");
+const IS_HELP_ARG = extractBashFunction(COMMON_ENV, "is_help_arg");
 
 const IS_TRUTHY = extractBashFunction(COMMON_ENV, "is_truthy");
 
@@ -236,7 +236,7 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — CLI hygiene", () => {
+describe("list_prs \u{2014} CLI hygiene", () => {
   it("starts with a node shebang so the installed file is executable", () => {
     expect(CLI_SOURCE.startsWith("#!/usr/bin/env node")).toMatchInlineSnapshot(`true`);
   });
@@ -258,7 +258,7 @@ describe("list_prs — CLI hygiene", () => {
   });
 });
 
-describe("list_prs — installer", () => {
+describe("list_prs \u{2014} installer", () => {
   it("installs to ~/.local/bin/list_prs from the generated bundle", () => {
     expect(INSTALLER_SOURCE).toContain(".build/pr-list.js");
     expect(INSTALLER_SOURCE).toMatch(/\.local`?,?\s*`?bin/);

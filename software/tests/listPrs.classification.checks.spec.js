@@ -198,7 +198,7 @@ function extractBashFunction(file, name) {
   return match[0];
 }
 
-const IS_HELP_ARG = extractBashFunction(COMMON_FUNCTIONS, "is_help_arg");
+const IS_HELP_ARG = extractBashFunction(COMMON_ENV, "is_help_arg");
 
 const IS_TRUTHY = extractBashFunction(COMMON_ENV, "is_truthy");
 
@@ -236,17 +236,17 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — classification", () => {
+describe("list_prs \u{2014} classification", () => {
   it("flags a failed check red with the check name", () => {
     const row = rowFor({ checks: [FAILING_CHECK], reviewDecision: "APPROVED" });
-    expect(row.signal).toMatchInlineSnapshot(`"🔴"`);
+    expect(row.signal).toMatchInlineSnapshot(`"\u{D83D}\u{DD34}"`);
     expect(row.group).toMatchInlineSnapshot(`"NEEDS ATTENTION"`);
-    expect(row.status).toContain("CI FAILED — unit-tests");
+    expect(row.status).toContain("CI FAILED \u{2014} unit-tests");
   });
 
   it("counts a still-running check as a build in progress, not a failure", () => {
     const row = rowFor({ checks: [RUNNING_CHECK], reviewDecision: "REVIEW_REQUIRED" });
-    expect(row.signal).toMatchInlineSnapshot(`"🟡"`);
+    expect(row.signal).toMatchInlineSnapshot(`"\u{D83D}\u{DFE1}"`);
     expect(row.status).toContain("BUILD IN PROGRESS (1 running)");
   });
 
@@ -254,7 +254,7 @@ describe("list_prs — classification", () => {
     const gate = { __typename: "StatusContext", context: "codeowner-approval", state: "PENDING" };
     const row = rowFor({ checks: [PASSING_CHECK, gate], reviewDecision: "REVIEW_REQUIRED" });
     expect(row.status).toContain("CI PASSED");
-    expect(row.status).toContain("⏳ 1 approval gate");
+    expect(row.status).toContain("\u{23F3} 1 approval gate");
   });
 
   it("honors BASHRC_PR_GATE_CHECK_PATTERN for what counts as a gate", () => {
@@ -264,18 +264,18 @@ describe("list_prs — classification", () => {
     });
     const row = JSON.parse(stdout)[0];
     expect(row.status).toContain("CI PASSED");
-    expect(row.status).toContain("⏳ 1 approval gate");
+    expect(row.status).toContain("\u{23F3} 1 approval gate");
   });
 
   it("marks changes-requested red", () => {
     const row = rowFor({ checks: [PASSING_CHECK], reviewDecision: "CHANGES_REQUESTED" });
-    expect(row.signal).toMatchInlineSnapshot(`"🔴"`);
+    expect(row.signal).toMatchInlineSnapshot(`"\u{D83D}\u{DD34}"`);
     expect(row.status).toContain("CHANGES REQUESTED");
   });
 
   it("surfaces a merge conflict", () => {
     const row = rowFor({ checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeable: "CONFLICTING" });
-    expect(row.signal).toMatchInlineSnapshot(`"🔴"`);
+    expect(row.signal).toMatchInlineSnapshot(`"\u{D83D}\u{DD34}"`);
     expect(row.status).toContain("MERGE CONFLICT");
   });
 
@@ -286,7 +286,7 @@ describe("list_prs — classification", () => {
       { isResolved: true, comments: { nodes: [{ author: { login: "carol", __typename: "User" } }] } },
     ];
     const row = rowFor({ checks: [PASSING_CHECK], reviewDecision: "REVIEW_REQUIRED", threads });
-    expect(row.status).toContain("💬 2 open (1 human, 1 bot)");
+    expect(row.status).toContain("\u{D83D}\u{DCAC} 2 open (1 human, 1 bot)");
   });
 
   it("classifies a WIP/draft title into the not-ready group", () => {

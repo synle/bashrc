@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync
 import os from "os";
 import path from "path";
 import { getIndexConstant } from "../setup.js";
+import { extractCommonEnvFunction } from "../commonEnvFunction.helpers.js";
 
 /** Production navigation loaded twice to verify repeatable profile initialization. */
 const NAVIGATION = readFileSync("software/bootstrap/profile-advanced.sh", "utf8")
@@ -82,7 +83,7 @@ function navigate(folders, query, options = {}) {
       .join("\n");
     writeFileSync(
       path.join(folder, "navigation.bash"),
-      `${readFileSync("software/bootstrap/help-arg.bash", "utf8")}\n${helpers}\n${SEPARATOR_HELPERS}\n${NAVIGATION}`,
+      `${extractCommonEnvFunction("is_help_arg")}\n${helpers}\n${SEPARATOR_HELPERS}\n${NAVIGATION}`,
     );
     const script = `START_FOLDER="$PWD"
 . ./navigation.bash

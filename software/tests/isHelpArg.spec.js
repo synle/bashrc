@@ -1,53 +1,51 @@
-/** Tests for is_help_arg in the canonical helper and its bootstrap include. */
-import { describe, it, expect } from "vitest";
+/** Tests the canonical help predicate and its generated runner copy. */
+import { describe, expect, it } from "vitest";
 import { execSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { extractCommonEnvFunction } from "./commonEnvFunction.helpers.js";
 
+/** Checkout root containing the production helper and generated runner. */
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-/** Canonical help predicate source. */
-const HELP_ARG = path.join(ROOT_DIR, "software/bootstrap/help-arg.bash");
-const COMMON_FUNCTIONS = path.join(ROOT_DIR, "software/bootstrap/common-functions.bash");
+/** Generated runner that should mirror common-env.sh helper definitions. */
+const RUN_SH = fs.readFileSync(path.join(ROOT_DIR, "run.sh"), "utf8");
+/** Bootstrap source that must not retain another help predicate definition. */
+const COMMON_FUNCTIONS = fs.readFileSync(path.join(ROOT_DIR, "software/bootstrap/common-functions.bash"), "utf8");
+/** Interactive profile that must not retain another help predicate definition. */
+const PROFILE_ADVANCED = fs.readFileSync(path.join(ROOT_DIR, "software/bootstrap/profile-advanced.sh"), "utf8");
+/** Canonical help predicate extracted without running environment setup. */
+const HELP_ARG_BODY = extractCommonEnvFunction("is_help_arg");
+/** Generated runner copy checked against the canonical definition. */
+const RUN_HELP_ARG_BODY = extractFunction(RUN_SH, "is_help_arg");
 
 /**
- * Pull just the `is_help_arg` function body out of a file by line markers - the
- * surrounding scripts contain top-level statements (debug-tracing, env exports,
- * sourcing) that cannot run in a hermetic test harness.
- * @param {string} file - absolute path to the source file
- * @returns {string} the function definition block, ready to source in bash -c
+ * Extract one top-level Bash function from generated runner text.
+ * @param {string} source - Shell source containing the function.
+ * @param {string} name - Function name to extract.
+ * @returns {string} Complete function definition.
+ * @throws {Error} When the function is absent.
  */
-function extractIsHelpArg(file) {
-  const text = fs.readFileSync(file, "utf-8");
-  const lines = text.split("\n");
-  const start = lines.findIndex((l) => l.startsWith("function is_help_arg()"));
-  if (start === -1) throw new Error(`could not locate 'function is_help_arg()' in ${file}`);
-  let close = start + 1;
-  while (close < lines.length && lines[close] !== "}") close++;
-  if (close === lines.length) throw new Error(`could not locate closing brace of is_help_arg in ${file}`);
-  return lines.slice(start, close + 1).join("\n");
+function extractFunction(source, name) {
+  const match = source.match(new RegExp(`^function ${name}\\(\\) \\{[\\s\\S]*?^\\}`, "m"));
+  if (!match) throw new Error(`could not locate function ${name}`);
+  return match[0];
 }
 
-const HELP_ARG_BODY = extractIsHelpArg(HELP_ARG);
-const COMMON_FUNCTIONS_BODY = extractIsHelpArg(COMMON_FUNCTIONS);
-
 /**
- * Source the extracted function in bash, call it with one argument, exit with
- * the function's status. Pipes the script via stdin (not `bash -c "..."`) so
- * real newlines are preserved - `bash -c` over a JSON-stringified multi-line
- * string sees `\n` as literal backslash-n and fails to parse.
- * @param {string} body - extracted is_help_arg function definition
- * @param {string} arg - the argument to pass to is_help_arg
- * @returns {boolean} true if is_help_arg returned 0 (recognized as help trigger)
+ * Call the predicate in Bash and return whether it recognized the argument.
+ * @param {string} body - Function definition to execute.
+ * @param {string} arg - Argument passed without shell interpolation.
+ * @returns {boolean} True when the predicate returned success.
  */
 function callIsHelpArg(body, arg) {
   return runBashScript(`${body}\nis_help_arg ${JSON.stringify(arg)}`);
 }
 
 /**
- * Run a bash snippet via stdin, return true on exit 0.
- * @param {string} script
- * @returns {boolean}
+ * Run a Bash snippet through stdin and return its exit status as a boolean.
+ * @param {string} script - Bash program to execute.
+ * @returns {boolean} True when Bash exits successfully.
  */
 function runBashScript(script) {
   try {
@@ -58,67 +56,48 @@ function runBashScript(script) {
   }
 }
 
-describe("is_help_arg - help-arg.bash + common-functions.bash mirrored helper", () => {
-  it("the two copies have byte-identical bodies (any drift breaks consistency)", () => {
-    expect(COMMON_FUNCTIONS_BODY).toBe(HELP_ARG_BODY);
+describe("is_help_arg", () => {
+  it("keeps common-env.sh as the only authored definition", () => {
+    expect(RUN_HELP_ARG_BODY).toBe(HELP_ARG_BODY);
+    expect(COMMON_FUNCTIONS).not.toMatch(/^function is_help_arg\(\) \{/m);
+    expect(PROFILE_ADVANCED).not.toMatch(/^function is_help_arg\(\) \{/m);
   });
 
-  // Run every case against both copies - guarantees divergence shows up as a test
-  // failure, not a runtime surprise on whichever shell sourced the wrong copy.
   for (const [label, body] of [
-    ["help-arg.bash", HELP_ARG_BODY],
-    ["common-functions.bash", COMMON_FUNCTIONS_BODY],
+    ["common-env.sh", HELP_ARG_BODY],
+    ["run.sh generated copy", RUN_HELP_ARG_BODY],
   ]) {
     describe(label, () => {
-      describe("recognized triggers (lowercase)", () => {
+      describe("recognized triggers", () => {
         for (const arg of ["help", "--help", "-help", "/help", "-h", "?", "-?", "/?"]) {
-          it(`'${arg}' -> match`, () => {
+          it(`matches ${JSON.stringify(arg)}`, () => {
             expect(callIsHelpArg(body, arg)).toMatchInlineSnapshot(`true`);
           });
         }
       });
 
-      describe("recognized triggers (case-insensitive)", () => {
+      describe("case-insensitive triggers", () => {
         for (const arg of ["HELP", "Help", "--HELP", "--Help", "-HELP", "/HELP", "-H"]) {
-          it(`'${arg}' -> match`, () => {
+          it(`matches ${JSON.stringify(arg)}`, () => {
             expect(callIsHelpArg(body, arg)).toMatchInlineSnapshot(`true`);
           });
         }
       });
 
-      describe("non-help args do NOT match", () => {
-        for (const arg of [
-          "",
-          "foo",
-          "helpme",
-          "--helpme",
-          "-help-me",
-          "h", // bare 'h' alone is NOT a help trigger; require -h to avoid clobbering legitimate args
-          "?h",
-          "-h?",
-          "//?", // double slash, not a Windows trigger
-          "-",
-          "--",
-          "/",
-          "help me",
-        ]) {
-          it(`'${arg}' -> no match`, () => {
+      describe("non-help arguments", () => {
+        for (const arg of ["", "foo", "helpme", "--helpme", "-help-me", "h", "?h", "-h?", "//?", "-", "--", "/", "help me"]) {
+          it(`does not match ${JSON.stringify(arg)}`, () => {
             expect(callIsHelpArg(body, arg)).toMatchInlineSnapshot(`false`);
           });
         }
       });
 
-      describe("edge cases the case-insensitive lowering must handle", () => {
-        // tr-based lowercasing is locale-aware on some systems. Pure ASCII input
-        // must always work regardless of LC_ALL - these tests catch any
-        // accidental switch to a parameter expansion that requires bash 4.
-        it("'-h' with weird LC_ALL still matches", () => {
-          expect(runBashScript(`LC_ALL=C\n${body}\nis_help_arg "-h"`)).toMatchInlineSnapshot(`true`);
-        });
+      it("matches under the C locale", () => {
+        expect(runBashScript(`LC_ALL=C\n${body}\nis_help_arg "-h"`)).toMatchInlineSnapshot(`true`);
+      });
 
-        it("missing arg (zero positional params) -> no match", () => {
-          expect(runBashScript(`${body}\nis_help_arg`)).toMatchInlineSnapshot(`false`);
-        });
+      it("rejects a missing argument", () => {
+        expect(runBashScript(`${body}\nis_help_arg`)).toMatchInlineSnapshot(`false`);
       });
     });
   }

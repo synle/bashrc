@@ -4,6 +4,7 @@ import { spawnSync } from "child_process";
 import fs from "fs";
 import vm from "vm";
 import { getIndexFunction } from "./setup.js";
+import { extractCommonEnvFunction } from "./commonEnvFunction.helpers.js";
 
 /** Production shell helper, loaded without the rest of the user's profile. */
 const COMMON = fs.readFileSync("software/bootstrap/common-functions.bash", "utf8");
@@ -52,7 +53,7 @@ const HAS_PTY = process.platform !== "win32" && spawnSync("python3", ["--version
  * @returns {{status: number|null, output: string, error: string}} Captured process result.
  */
 function render(source, command, { tty = false, term = "xterm-256color", name = "format_hyperlink" } = {}) {
-  const help = COMMON.match(/^function is_help_arg\(\) \{[\s\S]*?^\}/m)[0];
+  const help = extractCommonEnvFunction("is_help_arg");
   const script = `${help}\n${shellFunction(source, name)}\n${command}`;
   // Make exports NO_COLOR=0; ripgrep disables hyperlinks whenever that variable exists.
   const env = { ...process.env, BASH_ENV: "/dev/null", TERM: term };

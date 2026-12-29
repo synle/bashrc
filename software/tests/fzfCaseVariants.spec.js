@@ -4,23 +4,22 @@ import { execFileSync, spawnSync } from "child_process";
 import { existsSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { extractCommonEnvFunction } from "./commonEnvFunction.helpers.js";
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-// The generated profile loads common-functions.bash before these partials, so
-// source the canonical help predicate before profile-core.sh in this fixture.
-// Keep the remaining partials in profile-advanced.sh order. The generator call
+// Inject the canonical help predicate, then keep profile partials in their
+// established order. The generator call
 // used to be bash-fzf's last statement; it now lives in cached
 // bash-dynamic-aliases.profile.bash. That cache partial writes to the real
 // ~/.bash_syle_cache, so tests call fzf_register_case_variants directly instead.
 const PARTIALS = [
-  "software/bootstrap/help-arg.bash",
   "software/bootstrap/profile-core.sh",
   "software/scripts/bash-history.profile.bash",
   "software/scripts/bash-fzf.profile.bash",
 ];
 
-// The generator, invoked explicitly after the partials load — the same call the
+// The generator, invoked explicitly after the partials load \u{2014} the same call the
 // cache partial makes, minus the caching so each test stays hermetic.
 const GENERATOR_CALL = "fzf_register_case_variants > /dev/null 2>&1";
 
@@ -39,7 +38,10 @@ const HAS_FZF = (() => {
  * @returns {string} Trimmed stdout of the snippet
  */
 function runInProfile(script) {
-  const preamble = PARTIALS.map((p) => `source "${path.join(ROOT_DIR, p)}" > /dev/null 2>&1`).join("\n");
+  const preamble = [
+    extractCommonEnvFunction("is_help_arg"),
+    ...PARTIALS.map((p) => `source "${path.join(ROOT_DIR, p)}" > /dev/null 2>&1`),
+  ].join("\n");
   const result = spawnSync("bash", ["-c", `${preamble}\n${GENERATOR_CALL}\n${script}`], {
     encoding: "utf8",
     env: { ...process.env, FZF_DEFAULT_OPTS: "" },
@@ -91,7 +93,7 @@ describe("fzf case-mode wrapper", () => {
   });
 
   it("never clobbers a name that already exists", () => {
-    // A generated name must never eat a command that already exists — `if`,
+    // A generated name must never eat a command that already exists \u{2014} `if`,
     // `id`, and a user's own helper all live in the same `i*` space.
     // Pre-defining the target name proves the skip.
     const out = runInProfile("function ifcd() { echo PRESERVED; }; fzf_register_case_variants; ifcd");

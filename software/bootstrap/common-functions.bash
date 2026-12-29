@@ -2,23 +2,6 @@
 # Shared shell functions for run.sh and SH scripts (via SOURCE markers).
 # Source of truth — inlined into run.sh via BEGIN/END, included in .sh scripts at runtime.
 
-# BEGIN software/bootstrap/help-arg.bash
-# software/bootstrap/help-arg.bash | bf16d3cb2cefcf8e3c12e535ffa31c27 | 595 B
-# Shared help predicate for bootstrap, installer scripts, and interactive profiles.
-
-# is_help_arg <arg>: return 0 for a help request, otherwise 1, including missing input.
-# Recognizes help, --help, -help, /help, -h, ?, -?, and /? case-insensitively; prints nothing.
-# Use tr for Bash 3.2 and quote question-mark patterns so they cannot match arbitrary characters.
-function is_help_arg() {
-  local arg
-  arg=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
-  case "$arg" in
-  help | --help | -help | /help | -h | '?' | '-?' | '/?') return 0 ;;
-  *) return 1 ;;
-  esac
-}
-# END software/bootstrap/help-arg.bash
-
 # get_native_arch - Prints the machine's real CPU architecture (arm64, x86_64, aarch64, ...).
 # On Apple Silicon `uname -m` reports x86_64 whenever the calling process is translated
 # by Rosetta 2, so hw.optional.arm64 is consulted first and wins. Everywhere else this
@@ -748,47 +731,6 @@ function is_force_refresh_stale() {
 # Used by dependency scripts to skip package index updates.
 function is_bash_syle_stale() {
   is_path_stale "$BASH_SYLE_PATH"
-}
-
-# prompt_yes_no <prompt> [default] - Asks the user a yes/no question.
-# `default` is "Y" or "N" (case-insensitive); defaults to "N".
-# Returns 0 on yes or the affirmative default; 1 on no, EOF, or no /dev/tty.
-# Reads from /dev/tty so it works inside `bash <<'EOF'` heredocs and other
-# piped contexts where stdin is already consumed.
-# Mirror of the same function in profile-advanced.sh — keep in sync.
-function prompt_yes_no() {
-  if is_help_arg "${1:-}"; then
-    printf '%s\n' "
-      prompt_yes_no: prompt the user with a yes/no question
-        Usage: prompt_yes_no <prompt> [default]
-        default: 'Y' or 'N' (case-insensitive); defaults to 'N'.
-        Returns 0 on yes or the affirmative default; 1 on no / EOF / no-tty.
-        Example: prompt_yes_no 'Continue?' && do_thing
-        Example: prompt_yes_no 'Skip step?' Y && skip_step
-    "
-    return 0
-  fi
-  local prompt="$1"
-  local default="${2:-N}"
-  local hint="[y/N]"
-  case "$default" in [Yy]*) hint="[Y/n]" ;; esac
-
-  # Probe /dev/tty by actually opening it. `[ -r /dev/tty ]` lies — the
-  # device node always exists, but open() returns ENXIO when the process has
-  # no controlling terminal (CI, daemons, piped shells).
-  (: < /dev/tty) 2> /dev/null || return 1
-
-  local reply=""
-  read -rp "$prompt $hint " reply < /dev/tty || return 1
-  reply="$(printf '%s\n' "$reply" | tr '[:lower:]' '[:upper:]' | xargs)"
-
-  if [ -z "$reply" ]; then
-    case "$default" in [Yy]*) return 0 ;; esac
-    return 1
-  fi
-
-  case "$reply" in Y | YES) return 0 ;; esac
-  return 1
 }
 
 # backup_config_file <path> - Snapshots a user config file before it is overwritten.

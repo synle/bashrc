@@ -198,7 +198,7 @@ function extractBashFunction(file, name) {
   return match[0];
 }
 
-const IS_HELP_ARG = extractBashFunction(COMMON_FUNCTIONS, "is_help_arg");
+const IS_HELP_ARG = extractBashFunction(COMMON_ENV, "is_help_arg");
 
 const IS_TRUTHY = extractBashFunction(COMMON_ENV, "is_truthy");
 
@@ -236,7 +236,7 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — shell wrappers", () => {
+describe("list_prs \u{2014} shell wrappers", () => {
   it("pr_list_my_open asks for every open PR of yours", () => {
     expect(runWrapper("pr_list_my_open --cwd").forwarded).toMatchInlineSnapshot(`
       [
@@ -306,7 +306,7 @@ describe("list_prs — shell wrappers", () => {
     ["list_pending_prs", "list_open_prs", "_list_prs_repos", "pr_list_all_open", "pr_list_needs_attention"].forEach((name) => {
       expect(PROFILE_SOURCE, `${name} should be gone from the profile`).not.toMatch(new RegExp(`\\b${name}\\b`));
     });
-    // The full renderer must no longer be embedded in the profile — it lives in the CLI now.
+    // The full renderer must no longer be embedded in the profile \u{2014} it lives in the CLI now.
     ["RENDER_JS_EOF", "PAIR_JS_EOF", "GQL_EOF"].forEach((marker) => {
       expect(PROFILE_SOURCE).not.toContain(marker);
     });

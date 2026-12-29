@@ -323,11 +323,12 @@ logic (see AGENTS.md §2, Golden rules).
   `printRunInfo`. **Options:** `getRuntimeOption("KEY")` reads `--KEY=value` or the
   env var; `parseString` / `parseInteger` (clamping) / `parseBoolean`.
 
-Bash equivalents in `software/bootstrap/common-functions.bash`: `is_help_arg`,
-`safe_source`, `curl_bash_install`, `npm_install_global`, `has_persistent_binary`,
-`find_path`, `prompt_yes_no`, `ensure_binary_alias`, `exit_if_not_sudo`,
-`safe_touch`/`safe_mkdir`/`safe_chown`/`safe_chmod`, `get_native_arch` / `run_native`,
-plus a logging `sudo` wrapper. `npm_install_global <pkg> [binary] [approved script package] [require package tree]` supports package-scoped lifecycle approval and strict package ownership when a different package provides the same binary. `tsc --declaration --allowJs` emits the full typed API into `software/types/` (`make format_jsdocs`) — read that when unsure of a signature.
+Bootstrap environment helpers in `software/bootstrap/common-env.sh`: `is_help_arg`,
+`is_truthy`, and `prompt_yes_no`; `run.sh` serializes them into `~/.bash_syle_common`.
+Bash equivalents in `software/bootstrap/common-functions.bash`: `safe_source`,
+`curl_bash_install`, `npm_install_global`, `has_persistent_binary`, `find_path`,
+`ensure_binary_alias`, `exit_if_not_sudo`, `safe_touch`/`safe_mkdir`/`safe_chown`/`safe_chmod`,
+`get_native_arch` / `run_native`, plus a logging `sudo` wrapper. `npm_install_global <pkg> [binary] [approved script package] [require package tree]` supports package-scoped lifecycle approval and strict package ownership when a different package provides the same binary. `tsc --declaration --allowJs` emits the full typed API into `software/types/` (`make format_jsdocs`) — read that when unsure of a signature.
 
 ## Where to Go Next
 

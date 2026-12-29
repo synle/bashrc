@@ -198,7 +198,7 @@ function extractBashFunction(file, name) {
   return match[0];
 }
 
-const IS_HELP_ARG = extractBashFunction(COMMON_FUNCTIONS, "is_help_arg");
+const IS_HELP_ARG = extractBashFunction(COMMON_ENV, "is_help_arg");
 
 const IS_TRUTHY = extractBashFunction(COMMON_ENV, "is_truthy");
 
@@ -236,7 +236,7 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — ready-to-merge filter", () => {
+describe("list_prs \u{2014} ready-to-merge filter", () => {
   it("hides the fully green PR by default and keeps it when --all is set", () => {
     expect(rowsFor([pullRequest(READY_TO_MERGE)])).toHaveLength(0);
     expect(rowsFor([pullRequest(READY_TO_MERGE)], ["--all"])).toHaveLength(1);

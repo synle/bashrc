@@ -7,13 +7,14 @@ import path from "path";
 import vm from "vm";
 import { fileURLToPath } from "url";
 import { getIndexFunction } from "./setup.js";
+import { extractCommonEnvFunction } from "./commonEnvFunction.helpers.js";
 
 /** Repository root containing the real profile sources. */
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 /** Production wrapper executed through the real Bash consumer. */
 const WRAPPER = readFileSync(path.join(ROOT, "software/bootstrap/profile-advanced.sh"), "utf8").match(/function adb\(\) \{[\s\S]*?\n\}/)[0];
 /** Production help predicate rather than a test-specific substitute. */
-const HELP = readFileSync(path.join(ROOT, "software/bootstrap/help-arg.bash"), "utf8").match(/function is_help_arg\(\) \{[\s\S]*?\n\}/)[0];
+const HELP = extractCommonEnvFunction("is_help_arg");
 
 /**
  * Invoke the production wrapper twice-loaded in an isolated Bash with recording executables.

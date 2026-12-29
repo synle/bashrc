@@ -198,7 +198,7 @@ function extractBashFunction(file, name) {
   return match[0];
 }
 
-const IS_HELP_ARG = extractBashFunction(COMMON_FUNCTIONS, "is_help_arg");
+const IS_HELP_ARG = extractBashFunction(COMMON_ENV, "is_help_arg");
 
 const IS_TRUTHY = extractBashFunction(COMMON_ENV, "is_truthy");
 
@@ -236,7 +236,7 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — scope resolution", () => {
+describe("list_prs \u{2014} scope resolution", () => {
   it("searches all of GitHub by default (no --repo flags)", () => {
     const { ghArgs } = runCli(["--me=1"], [pullRequest(AWAITING_REVIEW)]);
     const searchLine = ghArgs.find((line) => line.startsWith("search prs"));

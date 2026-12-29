@@ -3,14 +3,12 @@ import { spawnSync } from "child_process";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { extractCommonEnvFunction } from "./commonEnvFunction.helpers.js";
 
 /** Profile partial under test, loaded through its public shell function. */
 const PROFILE = path.resolve("software/scripts/bash-image.profile.bash");
 /** Production boolean and help definitions, without bootstrap side effects. */
-const HELPERS = [
-  fs.readFileSync("software/bootstrap/common-env.sh", "utf8").match(/^function is_truthy\(\) \{[\s\S]*?^\}/m)[0],
-  fs.readFileSync("software/bootstrap/common-functions.bash", "utf8").match(/^function is_help_arg\(\) \{[\s\S]*?^\}/m)[0],
-].join("\n");
+const HELPERS = [extractCommonEnvFunction("is_help_arg"), extractCommonEnvFunction("is_truthy")].join("\n");
 /** Test-owned sharp command captures arguments and simulates encoder outcomes, not image quality. */
 const ENCODER = `#!${process.execPath}
 const fs = require('fs');

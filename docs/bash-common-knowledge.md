@@ -919,8 +919,8 @@ for item in "${arr[@]}"; do
   echo "$item"
 done
 
-# Build a string from array (from this repo)
-cmd_string=$(printf ":%s" "${ignored_commands[@]}")
+# Build a colon-prefixed string from an array
+joined=$(printf ":%s" "${arr[@]}")
 ```
 
 ---

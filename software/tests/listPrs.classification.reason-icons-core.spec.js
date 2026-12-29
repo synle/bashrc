@@ -198,7 +198,7 @@ function extractBashFunction(file, name) {
   return match[0];
 }
 
-const IS_HELP_ARG = extractBashFunction(COMMON_FUNCTIONS, "is_help_arg");
+const IS_HELP_ARG = extractBashFunction(COMMON_ENV, "is_help_arg");
 
 const IS_TRUTHY = extractBashFunction(COMMON_ENV, "is_truthy");
 
@@ -236,17 +236,17 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — reason icons and auto-merge", () => {
+describe("list_prs \u{2014} reason icons and auto-merge", () => {
   const CASES = [
-    ["🗣️", "changes requested", { checks: [PASSING_CHECK], reviewDecision: "CHANGES_REQUESTED" }],
-    ["⚔️", "merge conflict", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeable: "CONFLICTING" }],
-    ["💥", "CI failed", { checks: [FAILING_CHECK], reviewDecision: "APPROVED" }],
-    ["🔨", "build running", { checks: [RUNNING_CHECK], reviewDecision: "APPROVED" }],
-    ["⏳", "awaiting review", AWAITING_REVIEW],
-    ["🔄", "behind base", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeStateStatus: "BEHIND" }],
-    ["🚀", "ready to merge", READY_TO_MERGE],
-    ["🛑", "draft", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true }],
-    ["▫", "placeholder draft", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true, title: "WIP: Placeholder" }],
+    ["\u{D83D}\u{DDE3}\u{FE0F}", "changes requested", { checks: [PASSING_CHECK], reviewDecision: "CHANGES_REQUESTED" }],
+    ["\u{2694}\u{FE0F}", "merge conflict", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeable: "CONFLICTING" }],
+    ["\u{D83D}\u{DCA5}", "CI failed", { checks: [FAILING_CHECK], reviewDecision: "APPROVED" }],
+    ["\u{D83D}\u{DD28}", "build running", { checks: [RUNNING_CHECK], reviewDecision: "APPROVED" }],
+    ["\u{23F3}", "awaiting review", AWAITING_REVIEW],
+    ["\u{D83D}\u{DD04}", "behind base", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", mergeStateStatus: "BEHIND" }],
+    ["\u{D83D}\u{DE80}", "ready to merge", READY_TO_MERGE],
+    ["\u{D83D}\u{DED1}", "draft", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true }],
+    ["\u{25AB}", "placeholder draft", { checks: [PASSING_CHECK], reviewDecision: "APPROVED", isDraft: true, title: "WIP: Placeholder" }],
   ];
 
   for (const [icon, label, overrides] of CASES) {
@@ -255,17 +255,17 @@ describe("list_prs — reason icons and auto-merge", () => {
     });
   }
 
-  it("uses 💬 for a green PR that still has open threads", () => {
+  it("uses \u{D83D}\u{DCAC} for a green PR that still has open threads", () => {
     const threads = [{ isResolved: false, comments: { nodes: [{ author: { login: "carol", __typename: "User" } }] } }];
-    expect(rowFor({ ...READY_TO_MERGE, threads }).reasonIcon).toMatchInlineSnapshot(`"💬"`);
+    expect(rowFor({ ...READY_TO_MERGE, threads }).reasonIcon).toMatchInlineSnapshot(`"\u{D83D}\u{DCAC}"`);
   });
 
   it("ranks a blocked human above broken machinery when both apply", () => {
     // Work-owed ranking order: P1 (someone waiting on a reply) outranks P2
-    // (broken and ours to fix), so 🗣️ wins over ⚔️ and 💥 on the same PR.
+    // (broken and ours to fix), so \u{D83D}\u{DDE3}\u{FE0F} wins over \u{2694}\u{FE0F} and \u{D83D}\u{DCA5} on the same PR.
     const row = rowFor({ checks: [FAILING_CHECK], reviewDecision: "CHANGES_REQUESTED", mergeable: "CONFLICTING" }, ["--all"]);
-    expect(row.reasonIcon).toMatchInlineSnapshot(`"🗣️"`);
-    // …and the status string still names every component, so nothing is lost.
+    expect(row.reasonIcon).toMatchInlineSnapshot(`"\u{D83D}\u{DDE3}\u{FE0F}"`);
+    // \u{2026}and the status string still names every component, so nothing is lost.
     expect(row.status).toContain("CI FAILED");
     expect(row.status).toContain("CHANGES REQUESTED");
     expect(row.status).toContain("MERGE CONFLICT");
@@ -284,7 +284,7 @@ describe("list_prs — reason icons and auto-merge", () => {
   });
 
   it("treats a null autoMergeRequest as disarmed", () => {
-    // GitHub returns the field as null rather than omitting it — a truthiness check
+    // GitHub returns the field as null rather than omitting it \u{2014} a truthiness check
     // on the object alone would be fine, but enabledAt is the actual arming signal.
     expect(rowFor({ ...AWAITING_REVIEW, autoMergeRequest: null }).autoMerge).toMatchInlineSnapshot(`false`);
   });

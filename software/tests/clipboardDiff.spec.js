@@ -5,12 +5,13 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, 
 import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
+import { extractCommonEnvFunction } from "./commonEnvFunction.helpers.js";
 
 /** Checkout root containing the shipped shell profile. */
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 /** Core predicates needed by the shipped comparison functions. */
 /** Canonical help predicate for the isolated shell fixture. */
-const HELP = readFileSync(path.join(ROOT, "software/bootstrap/help-arg.bash"), "utf8");
+const HELP = extractCommonEnvFunction("is_help_arg");
 const CORE = readFileSync(path.join(ROOT, "software/bootstrap/profile-core.sh"), "utf8");
 /** Full comparison section, including explicit alias registrations. */
 const DIFF = readFileSync(path.join(ROOT, "software/bootstrap/profile-advanced.sh"), "utf8")

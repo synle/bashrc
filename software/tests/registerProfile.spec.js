@@ -241,21 +241,21 @@ bottom content`;
 
   it("should keep the first duplicate block, remove later copies, and warn once", async () => {
     fileSystem[BASH_SYLE_PATH] = `before
-# BEGIN software/bootstrap/help-arg.bash
-help-arg-first
-# END software/bootstrap/help-arg.bash
+# BEGIN duplicate-helper
+helper-first
+# END duplicate-helper
 # BEGIN software/bootstrap/safe-source.bash
 safe-source-first
 # END software/bootstrap/safe-source.bash
-# BEGIN software/bootstrap/help-arg.bash
-help-arg-second
-# END software/bootstrap/help-arg.bash
-# BEGIN software/bootstrap/help-arg.bash
-help-arg-third
-# END software/bootstrap/help-arg.bash
-# BEGIN software/bootstrap/help-arg.bash
-help-arg-fourth
-# END software/bootstrap/help-arg.bash
+# BEGIN duplicate-helper
+helper-second
+# END duplicate-helper
+# BEGIN duplicate-helper
+helper-third
+# END duplicate-helper
+# BEGIN duplicate-helper
+helper-fourth
+# END duplicate-helper
 # BEGIN software/bootstrap/safe-source.bash
 safe-source-second
 # BEGIN software/bootstrap/nested-source.bash
@@ -277,20 +277,20 @@ after`;
     }
 
     const written = fileSystem[BASH_SYLE_PATH];
-    expect(written.match(/^# BEGIN software\/bootstrap\/help-arg\.bash$/gm)).toHaveLength(1);
+    expect(written.match(/^# BEGIN duplicate-helper$/gm)).toHaveLength(1);
     expect(written.match(/^# BEGIN software\/bootstrap\/safe-source\.bash$/gm)).toHaveLength(1);
-    expect(written).toContain("help-arg-first");
+    expect(written).toContain("helper-first");
     expect(written).toContain("safe-source-first");
-    expect(written).not.toContain("help-arg-second");
-    expect(written).not.toContain("help-arg-third");
-    expect(written).not.toContain("help-arg-fourth");
+    expect(written).not.toContain("helper-second");
+    expect(written).not.toContain("helper-third");
+    expect(written).not.toContain("helper-fourth");
     expect(written).not.toContain("safe-source-second");
     expect(written).not.toContain("safe-source-third");
     expect(written).not.toContain("nested-source-content");
     expect(written).toContain("before");
     expect(written).toContain("after");
     expect(logs.filter((message) => message.includes("WARNING: Duplicate BEGIN blocks detected after flush"))).toHaveLength(1);
-    expect(logs.some((message) => message.includes("# BEGIN software/bootstrap/help-arg.bash (4x)"))).toBe(true);
+    expect(logs.some((message) => message.includes("# BEGIN duplicate-helper (4x)"))).toBe(true);
     expect(logs.some((message) => message.includes("# BEGIN software/bootstrap/safe-source.bash (3x)"))).toBe(true);
   });
 

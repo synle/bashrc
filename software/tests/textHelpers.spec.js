@@ -4,9 +4,10 @@ import { spawnSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { extractCommonEnvFunction } from "./commonEnvFunction.helpers.js";
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const HELP_ARG = path.join(ROOT_DIR, "software/bootstrap/help-arg.bash");
+const HELP_ARG = extractCommonEnvFunction("is_help_arg");
 const PROFILE_ADVANCED = path.join(ROOT_DIR, "software/bootstrap/profile-advanced.sh");
 
 /**
@@ -39,7 +40,7 @@ function extractSection(source, startMarker, endMarker) {
   return source.slice(start, end);
 }
 
-const helpSource = fs.readFileSync(HELP_ARG, "utf8");
+const helpSource = HELP_ARG;
 const advancedSource = fs.readFileSync(PROFILE_ADVANCED, "utf8");
 const helperSource = [
   extractSimpleFunction(helpSource, "is_help_arg"),

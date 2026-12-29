@@ -4,11 +4,12 @@ import { spawnSync } from "child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import os from "os";
 import path from "path";
+import { extractCommonEnvFunction } from "../commonEnvFunction.helpers.js";
 
 /** Production watcher source, without the user's installed shell profile. */
 const PROFILE = readFileSync("software/scripts/bash-file-utils.profile.bash", "utf8");
 /** Production help predicate required by the watcher. */
-const HELP = readFileSync("software/bootstrap/help-arg.bash", "utf8").match(/^function is_help_arg\(\) \{[\s\S]*?^\}/m)[0];
+const HELP = extractCommonEnvFunction("is_help_arg");
 /** Native utilities allowed in the isolated PATH, excluding tee and rm for boundary tests. */
 const CORE_TOOLS = spawnSync("/bin/bash", ["-c", "type -P cat mktemp cmp tr"], { encoding: "utf8" }).stdout.trim().split("\n");
 /** Native cleanup executable used after injecting a second terminal signal. */

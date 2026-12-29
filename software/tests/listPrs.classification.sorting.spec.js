@@ -198,7 +198,7 @@ function extractBashFunction(file, name) {
   return match[0];
 }
 
-const IS_HELP_ARG = extractBashFunction(COMMON_FUNCTIONS, "is_help_arg");
+const IS_HELP_ARG = extractBashFunction(COMMON_ENV, "is_help_arg");
 
 const IS_TRUTHY = extractBashFunction(COMMON_ENV, "is_truthy");
 
@@ -236,13 +236,13 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — output shape", () => {
+describe("list_prs \u{2014} output shape", () => {
   it("places WIP entries after non-WIP entries regardless of age", () => {
     const ready = pullRequest({ ...AWAITING_REVIEW, number: 1, createdAt: "2026-02-01T00:00:00Z" });
     const wip = pullRequest({
       ...AWAITING_REVIEW,
       number: 2,
-      title: "DO NOT MERGE — older migration",
+      title: "DO NOT MERGE \u{2014} older migration",
       createdAt: "2026-01-01T00:00:00Z",
     });
     expect(rowsFor([wip, ready]).map((row) => row.number)).toMatchInlineSnapshot(`
@@ -265,7 +265,7 @@ describe("list_prs — output shape", () => {
       ...AWAITING_REVIEW,
       number: 3,
       isDraft: true,
-      title: "WIP: DO NOT MERGE — [api] Placeholder",
+      title: "WIP: DO NOT MERGE \u{2014} [api] Placeholder",
       createdAt: "2025-12-01T00:00:00Z",
     });
     expect(rowsFor([placeholder, wip, ready], ["--all"]).map((row) => row.number)).toMatchInlineSnapshot(`

@@ -2,12 +2,13 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { extractCommonEnvFunction } from "./commonEnvFunction.helpers.js";
 
 /** Native profile text read once without sourcing the user's shell configuration. */
 const profileSource = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../bootstrap/profile-core.sh"), "utf8");
 
 /** Canonical help predicate used by action-summary commands. */
-const helpSource = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../bootstrap/help-arg.bash"), "utf8");
+const helpSource = extractCommonEnvFunction("is_help_arg");
 
 /**
  * Real function definitions required by both action-summary specs, including help dispatch.

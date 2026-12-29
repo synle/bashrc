@@ -199,7 +199,7 @@ function extractBashFunction(file, name) {
   return match[0];
 }
 
-const IS_HELP_ARG = extractBashFunction(COMMON_FUNCTIONS, "is_help_arg");
+const IS_HELP_ARG = extractBashFunction(COMMON_ENV, "is_help_arg");
 
 const IS_TRUTHY = extractBashFunction(COMMON_ENV, "is_truthy");
 
@@ -237,15 +237,15 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — reason icon encoding hygiene", () => {
+describe("list_prs \u{2014} reason icon encoding hygiene", () => {
   const codepoints = (glyph) => [...glyph].map((c) => c.codePointAt(0));
 
   it("uses no variation selector for build-in-progress or draft", () => {
     for (const [glyph, slot] of [
-      ["🔨", "build in progress"],
-      ["🛑", "draft"],
-      ["⏳", "awaiting review"],
-      ["🔄", "behind base"],
+      ["\u{D83D}\u{DD28}", "build in progress"],
+      ["\u{D83D}\u{DED1}", "draft"],
+      ["\u{23F3}", "awaiting review"],
+      ["\u{D83D}\u{DD04}", "behind base"],
     ]) {
       expect(codepoints(glyph), `${slot} must stay VS16-free`).not.toContain(0xfe0f);
       expect(codepoints(glyph).length, `${slot} must be a single codepoint`).toMatchInlineSnapshot(`1`);
@@ -256,32 +256,32 @@ describe("list_prs — reason icon encoding hygiene", () => {
     // Named against Unicode's own list: U+1F528 "hammer" (E0.6), U+1F6D1 "stop sign"
     // (E3.0), U+23F3 "hourglass not done" (E0.6), U+1F504 "counterclockwise arrows"
     // (E1.0). There is no traffic-cone emoji to prefer over any of them.
-    expect(codepoints("🔨")[0]).toBe(0x1f528);
-    expect(codepoints("🛑")[0]).toBe(0x1f6d1);
-    expect(codepoints("⏳")[0]).toBe(0x23f3);
-    expect(codepoints("🔄")[0]).toBe(0x1f504);
+    expect(codepoints("\u{D83D}\u{DD28}")[0]).toBe(0x1f528);
+    expect(codepoints("\u{D83D}\u{DED1}")[0]).toBe(0x1f6d1);
+    expect(codepoints("\u{23F3}")[0]).toBe(0x23f3);
+    expect(codepoints("\u{D83D}\u{DD04}")[0]).toBe(0x1f504);
   });
 
   it("retired the two glyphs that read as the wrong instruction", () => {
-    // 👀 said "look at me" on the one row that wants nothing from you (the REVIEWER is
-    // the one being waited on), and 🐌 editorialized about a branch that is merely out
+    // \u{D83D}\u{DC40} said "look at me" on the one row that wants nothing from you (the REVIEWER is
+    // the one being waited on), and \u{D83D}\u{DC0C} editorialized about a branch that is merely out
     // of date. Both survive only in the comment explaining why they went.
     const icons = Object.values(sharedStatus.REASON_ICONS).join("");
-    expect(icons).not.toContain("👀");
-    expect(icons).not.toContain("🐌");
+    expect(icons).not.toContain("\u{D83D}\u{DC40}");
+    expect(icons).not.toContain("\u{D83D}\u{DC0C}");
   });
 
   it("no longer ships the VS16 building glyph or the E13.0 magic wand as icons", () => {
-    // 🏗️ survives only inside the comment explaining why it was rejected, so assert
+    // \u{D83C}\u{DFD7}\u{FE0F} survives only inside the comment explaining why it was rejected, so assert
     // on the icon table itself rather than the whole file.
     const icons = Object.values(sharedStatus.REASON_ICONS).join("");
-    expect(icons).not.toContain("🏗");
-    expect(icons).not.toContain("🪄");
+    expect(icons).not.toContain("\u{D83C}\u{DFD7}");
+    expect(icons).not.toContain("\u{D83E}\u{DE84}");
     expect(CLI_SOURCE).not.toContain("AUTO_MERGE_ICON");
   });
 
   it("keeps every reason icon distinct", () => {
-    // The swap moved 🚧 from draft to build-in-progress; leaving it in both slots
+    // The swap moved \u{D83D}\u{DEA7} from draft to build-in-progress; leaving it in both slots
     // would silently collapse two different states onto one glyph.
     const glyphs = Object.values(sharedStatus.REASON_ICONS);
     expect(glyphs.length).toBeGreaterThanOrEqual(9);

@@ -198,7 +198,7 @@ function extractBashFunction(file, name) {
   return match[0];
 }
 
-const IS_HELP_ARG = extractBashFunction(COMMON_FUNCTIONS, "is_help_arg");
+const IS_HELP_ARG = extractBashFunction(COMMON_ENV, "is_help_arg");
 
 const IS_TRUTHY = extractBashFunction(COMMON_ENV, "is_truthy");
 
@@ -236,18 +236,18 @@ function runWrapper(command) {
   }
 }
 
-describe("list_prs — classification", () => {
+describe("list_prs \u{2014} classification", () => {
   it("marks a draft placeholder separately from ordinary WIP", () => {
-    const row = rowFor({ isDraft: true, title: "WIP: DO NOT MERGE — [api] Placeholder", checks: [PASSING_CHECK] }, ["--all"]);
+    const row = rowFor({ isDraft: true, title: "WIP: DO NOT MERGE \u{2014} [api] Placeholder", checks: [PASSING_CHECK] }, ["--all"]);
     expect(row.isPlaceholder).toMatchInlineSnapshot(`true`);
     expect(row.reasonTag).toMatchInlineSnapshot(`"[placeholder]"`);
-    expect(row.reasonIcon).toMatchInlineSnapshot(`"▫"`);
+    expect(row.reasonIcon).toMatchInlineSnapshot(`"\u{25AB}"`);
     expect(row.group).toMatchInlineSnapshot(`"NOT READY / WIP / DRAFT"`);
   });
 
   it("detects DNM and normalizes leading WIP markers to one prefix", () => {
     const row = rowFor({
-      title: "WIP: DO NOT MERGE — Repoint -default LCD pipeline to stage-only (Phase 2: cutover)",
+      title: "WIP: DO NOT MERGE \u{2014} Repoint -default LCD pipeline to stage-only (Phase 2: cutover)",
       reviewDecision: "REVIEW_REQUIRED",
     });
     expect(row.isWip).toMatchInlineSnapshot(`true`);

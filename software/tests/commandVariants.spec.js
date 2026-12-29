@@ -3,10 +3,11 @@ import { describe, it, expect } from "vitest";
 import { execFileSync } from "child_process";
 import path from "path";
 import { fileURLToPath } from "url";
+import { extractCommonEnvFunction } from "./commonEnvFunction.helpers.js";
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 /** Canonical help predicate required by the raw template. */
-const HELP_ARG = path.join(ROOT_DIR, "software/bootstrap/help-arg.bash");
+const HELP_ARG = extractCommonEnvFunction("is_help_arg");
 const PROFILE_CORE = path.join(ROOT_DIR, "software/bootstrap/profile-core.sh");
 
 /**
@@ -19,7 +20,7 @@ function run(script) {
     "bash",
     [
       "-c",
-      `source "${HELP_ARG}"
+      `${HELP_ARG}
 source "${PROFILE_CORE}" > /dev/null 2>&1\n${script}`,
     ],
     {

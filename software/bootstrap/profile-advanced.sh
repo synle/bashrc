@@ -190,7 +190,7 @@ function _prune_recents() {
   local file="$1" flag="$2" tmp="$1.tmp.$$"
   touch "$file"
   while IFS= read -r entry; do
-    [ "$flag" "$entry" ] && printf '%s\n' "$entry"
+    test "$flag" "$entry" && printf '%s\n' "$entry"
   done < "$file" 2> /dev/null > "$tmp"
   [ -f "$tmp" ] && mv "$tmp" "$file"
 }
@@ -372,8 +372,6 @@ ignored_files=(
   ".tmp"
   ".DS_Store"
 )
-cmd_string=$(printf ":%s" "${ignored_commands[@]}")
-file_string=$(printf ":%s" "${ignored_files[@]}")
 # Append only entries not already present to avoid compounding on re-source
 for _ce in "${ignored_commands[@]}"; do
   [[ ":${EXECIGNORE:-}:" == *":$_ce:"* ]] || EXECIGNORE="${EXECIGNORE:+$EXECIGNORE:}$_ce"
@@ -382,7 +380,7 @@ for _fe in "${ignored_files[@]}"; do
   [[ ":${FIGNORE:-}:" == *":$_fe:"* ]] || FIGNORE="${FIGNORE:+$FIGNORE:}$_fe"
 done
 export EXECIGNORE FIGNORE
-unset ignored_commands cmd_string ignored_files file_string _ce _fe
+unset ignored_commands ignored_files _ce _fe
 
 ################################################################################
 # --- Shell Utilities ---
@@ -478,46 +476,6 @@ function find_path() {
 # @deprecated Use find_path instead.
 function find_existing() {
   find_path "$@"
-}
-
-# prompts the user with a yes/no question (default no)
-# Mirror of the same function in software/bootstrap/common-functions.bash —
-# keep in sync. Profile partials cannot SOURCE common-functions.bash because
-# the profile is loaded on every interactive shell startup and we want to
-# keep it lean, so the function is duplicated here.
-function prompt_yes_no() {
-  if is_help_arg "${1:-}"; then
-    printf '%s\n' "
-      prompt_yes_no: prompt the user with a yes/no question
-        Usage: prompt_yes_no <prompt> [default]
-        default: 'Y' or 'N' (case-insensitive); defaults to 'N'.
-        Returns 0 on yes or the affirmative default; 1 on no / EOF / no-tty.
-        Example: prompt_yes_no 'Continue?' && do_thing
-        Example: prompt_yes_no 'Skip step?' Y && skip_step
-    "
-    return 0
-  fi
-  local prompt="$1"
-  local default="${2:-N}"
-  local hint="[y/N]"
-  case "$default" in [Yy]*) hint="[Y/n]" ;; esac
-
-  # Probe /dev/tty by actually opening it. `[ -r /dev/tty ]` lies — the
-  # device node always exists, but open() returns ENXIO when the process has
-  # no controlling terminal (CI, daemons, piped shells).
-  (: < /dev/tty) 2> /dev/null || return 1
-
-  local reply=""
-  read -rp "$prompt $hint " reply < /dev/tty || return 1
-  reply="$(printf '%s\n' "$reply" | tr '[:lower:]' '[:upper:]' | xargs)"
-
-  if [ -z "$reply" ]; then
-    case "$default" in [Yy]*) return 0 ;; esac
-    return 1
-  fi
-
-  case "$reply" in Y | YES) return 0 ;; esac
-  return 1
 }
 
 ################################################################################
@@ -2664,11 +2622,11 @@ function dexec_bash() {
     return 0
   fi
   (
-    set -- "docker exec -it $@ /bin/bash"
+    set -- docker exec -it "$@" /bin/bash
     IFS=' '
     printf '%s\n' "$*"
   )
-  docker exec -it $@ /bin/bash
+  docker exec -it "$@" /bin/bash
 }
 
 ################################################################################

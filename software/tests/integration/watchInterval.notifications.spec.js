@@ -4,11 +4,12 @@ import { spawnSync } from "child_process";
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import os from "os";
 import path from "path";
+import { extractCommonEnvFunction } from "../commonEnvFunction.helpers.js";
 
 /** Actual watcher and help predicate, without loading the user's installed profile. */
 const PROFILE = readFileSync("software/scripts/bash-file-utils.profile.bash", "utf8");
 /** Production help predicate required by the watcher. */
-const HELP = readFileSync("software/bootstrap/help-arg.bash", "utf8").match(/^function is_help_arg\(\) \{[\s\S]*?^\}/m)[0];
+const HELP = extractCommonEnvFunction("is_help_arg");
 /** Actual clear alias, kept available when the executable is deliberately absent. */
 const CLEAR_ALIAS = readFileSync("software/bootstrap/profile-advanced.sh", "utf8").match(/^alias clear=.*$/m)[0];
 /** Native core tools for a PATH that deliberately contains no clear executable. */

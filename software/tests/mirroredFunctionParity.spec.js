@@ -1,19 +1,4 @@
-/**
- * Tests for byte-identical mirrored functions across profile-core.sh,
- * profile-advanced.sh, and common-functions.bash.
- *
- * The following pairs MUST remain byte-identical because the profile copies
- * exist for performance (avoid sourcing common-functions.bash on every
- * interactive shell) while common-functions.bash is the source of truth
- * for scripts:
- *   prompt_yes_no: profile-advanced.sh <-> common-functions.bash
- *   get_native_arch:    profile-core.sh <-> common-functions.bash
- *   is_arch_translated: profile-core.sh <-> common-functions.bash
- *   run_native:         profile-core.sh <-> common-functions.bash
- *
- * Any divergence between a pair is a bug - interactive shell and script
- * callers would see different behavior for the same function.
- */
+/** Tests byte-identical architecture helpers and centralized prompt ownership. */
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
@@ -23,6 +8,7 @@ const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 const PROFILE_CORE = path.join(ROOT_DIR, "software/bootstrap/profile-core.sh");
 const PROFILE_ADVANCED = path.join(ROOT_DIR, "software/bootstrap/profile-advanced.sh");
 const COMMON_FUNCTIONS = path.join(ROOT_DIR, "software/bootstrap/common-functions.bash");
+const COMMON_ENV = path.join(ROOT_DIR, "software/bootstrap/common-env.sh");
 
 /**
  * Extract a function definition block by name from a bash source file.
@@ -44,13 +30,18 @@ function extractFunction(file, name) {
 
 /** @type {[string, string, string, string][]} */
 const PAIRS = [
-  ["prompt_yes_no", "profile-advanced.sh", PROFILE_ADVANCED, "common-functions.bash", COMMON_FUNCTIONS],
   ["get_native_arch", "profile-core.sh", PROFILE_CORE, "common-functions.bash", COMMON_FUNCTIONS],
   ["is_arch_translated", "profile-core.sh", PROFILE_CORE, "common-functions.bash", COMMON_FUNCTIONS],
   ["run_native", "profile-core.sh", PROFILE_CORE, "common-functions.bash", COMMON_FUNCTIONS],
 ].map(([name, labelA, fileA, labelB, fileB]) => [name, labelA, extractFunction(fileA, name), labelB, extractFunction(fileB, name)]);
 
 describe("mirrored function parity (byte-identical bodies)", () => {
+  it("keeps prompt_yes_no authored only in common-env.sh", () => {
+    expect(extractFunction(COMMON_ENV, "prompt_yes_no")).toContain("function prompt_yes_no()");
+    expect(fs.readFileSync(PROFILE_ADVANCED, "utf8")).not.toMatch(/^function prompt_yes_no\(\) \{/m);
+    expect(fs.readFileSync(COMMON_FUNCTIONS, "utf8")).not.toMatch(/^function prompt_yes_no\(\) \{/m);
+  });
+
   for (const [name, labelA, bodyA, labelB, bodyB] of PAIRS) {
     it(`${name}: ${labelA} <-> ${labelB} identical`, () => {
       expect(bodyA).toBe(bodyB);
