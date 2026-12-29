@@ -12,7 +12,7 @@ describe("command snapshots", () => {
     expect(blocks).toMatchInlineSnapshot(`
       [
         {
-          "hash": "3e1b8cb2c36693fc4410cb30881d0f3e",
+          "hash": "00649dd05dc13e3ce37fb5203f1bd117",
           "title": "Output",
         },
       ]
