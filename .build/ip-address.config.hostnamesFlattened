@@ -50,6 +50,16 @@
     }
   ],
   [
+    "sy-cos-steam-machine",
+    "192.168.1.16",
+    {
+      "NO_SSH": false,
+      "OSX_REMOTE": false,
+      "WINDOWS_REMOTE": false,
+      "IS_FIRST_IP_IN_GROUP": true
+    }
+  ],
+  [
     "sy-mbp-16-m1",
     "192.168.1.23",
     {
@@ -110,6 +120,16 @@
     }
   ],
   [
+    "doan-tab-s7-fe",
+    "192.168.1.122",
+    {
+      "NO_SSH": false,
+      "OSX_REMOTE": false,
+      "WINDOWS_REMOTE": false,
+      "IS_FIRST_IP_IN_GROUP": true
+    }
+  ],
+  [
     "sy-s26-ultra",
     "192.168.1.150",
     {
@@ -140,8 +160,18 @@
     }
   ],
   [
-    "doan-tab-s7-fe",
-    "192.168.1.122",
+    "sy-cos-legion-go",
+    "192.168.1.146",
+    {
+      "NO_SSH": false,
+      "OSX_REMOTE": false,
+      "WINDOWS_REMOTE": false,
+      "IS_FIRST_IP_IN_GROUP": true
+    }
+  ],
+  [
+    "sy-cos-steam-deck2",
+    "192.168.1.109",
     {
       "NO_SSH": false,
       "OSX_REMOTE": false,
