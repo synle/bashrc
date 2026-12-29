@@ -14,6 +14,8 @@ const requireModule = createRequire(import.meta.url);
 const folders = [];
 /** Actual standard entry evaluated through the bootstrap library. */
 const entrySource = fs.readFileSync("software/scripts/decky-and-css-loader.standalone.js", "utf8");
+/** CachyOS-local Decky entry with its CachyOS support guard. */
+const cachyEntrySource = fs.readFileSync("software/scripts/cachyos/decky-and-css-loader.standalone.js", "utf8");
 
 /** Return a new private test workspace with executable fixture tools. */
 function workspace() {
@@ -24,11 +26,11 @@ function workspace() {
 }
 
 /** Evaluate the standard script with real engine guards/templates/file I/O while capturing its runtime command for fixture execution. */
-async function emit(overrides = {}) {
+async function emit(overrides = {}, sourceEntry = entrySource) {
   const folder = workspace();
   const output = [];
-  const source = fs.readFileSync("software/index.js", "utf8");
-  const boundary = source.indexOf("\n(async function () {");
+  const indexSource = fs.readFileSync("software/index.js", "utf8");
+  const boundary = indexSource.indexOf("\n(async function () {");
   if (boundary < 0) throw new Error("bootstrap library boundary unavailable");
   const context = vm.createContext({
     require: requireModule,
@@ -37,7 +39,8 @@ async function emit(overrides = {}) {
       argv: [],
       env: {
         ...process.env,
-        is_os_steamos: "1",
+        is_os_steamos: overrides.is_os_steamos === false ? "0" : "1",
+        is_os_cachyos: overrides.is_os_cachyos ? "1" : "0",
         is_os_mac: "0",
         is_os_wsl: overrides.is_os_wsl ? "1" : "0",
         CI: overrides.IS_CI ? "1" : "0",
@@ -56,11 +59,11 @@ async function emit(overrides = {}) {
   });
   context.global = context;
   vm.runInContext(
-    source.slice(0, boundary) +
+    indexSource.slice(0, boundary) +
       `\nemitBash = (content) => output.push(content); log = () => {}; echo = () => {}; execBash = async (command) => { output.push(command); return ${JSON.stringify(`[Decky]: runtime-exit-status=${overrides.runtimeStatus ?? 0}\n`)}; };`,
     context,
   );
-  await vm.runInContext(`${entrySource}\ndoWork()`, context);
+  await vm.runInContext(`${sourceEntry}\ndoWork()`, context);
   return { folder, bash: output.join("\n") };
 }
 
@@ -251,6 +254,19 @@ describe("standard opt-in Decky script consumer", () => {
     const result = spawnSync("/bin/bash", ["-c", bash], { encoding: "utf8", timeout: 15000 });
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout.split(/\r?\n/)).toContain("20 resolved selected packages");
+  });
+  it("runs the CachyOS-local copy through its CachyOS OS guard", async () => {
+    const { folder, bash } = await emit({ is_os_steamos: false, is_os_cachyos: true }, cachyEntrySource);
+    const stage = path.join(
+      folder,
+      fs.readdirSync(folder).find((name) => name.startsWith("decky-")),
+    );
+    const runtime = path.join(stage, "software/scripts/decky/decky-runtime.common.js");
+    fs.writeFileSync(runtime, "exports.install = async () => { process.stdout.write('CachyOS Decky runtime reached\\\\n'); };");
+
+    const result = spawnSync("/bin/bash", ["-c", bash], { encoding: "utf8", timeout: 15000 });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("CachyOS Decky runtime reached");
   });
   it.each([
     ["disabled by default", {}, false],
