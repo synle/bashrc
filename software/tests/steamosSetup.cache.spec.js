@@ -34,6 +34,8 @@ function artifact(name = "Example", theme = false, overrides = {}) {
     source: "acme/example",
     url: `https://example.test/${encodeURIComponent(name)}.zip`,
     sha256: crypto.createHash("sha256").update(bytes).digest("hex"),
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-01T00:00:00.000Z",
     ...(theme ? { theme_id: "theme-id" } : {}),
   };
   return { bytes, pin };
@@ -215,9 +217,9 @@ describe("Decky Node cache staging (offline real ZIPs)", () => {
         return error.message;
       });
     await Promise.resolve();
-    expect(completed).toMatchInlineSnapshot(`true`);
+    expect(completed).toMatchInlineSnapshot(`false`);
     finish();
-    expect(await operation).toMatchInlineSnapshot(`"package entry requires valid UTC created_at and updated_at timestamps"`);
+    expect(await operation).toMatchInlineSnapshot(`"first failed"`);
     expect(requests).toEqual([artifacts[0].pin.url, artifacts[1].pin.url, artifacts[2].pin.url]);
   });
 
