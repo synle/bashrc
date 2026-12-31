@@ -93,8 +93,8 @@ finally:
     _, status = os.waitpid(pid, 0)
 print(json.dumps({"status": os.waitstatus_to_exitcode(status), "output": output.decode().replace("\r\n", "\n")}))
 `;
-  const noColorExport = noColor ? "export NO_COLOR=1\n" : "";
-  const script = `${noColorExport}${DEFINITIONS}\nprompt_yes_no "Continue?" "${defaultChoice}"`;
+  const noColorSetup = noColor ? "export NO_COLOR=1\n" : "unset NO_COLOR\n";
+  const script = `${noColorSetup}${DEFINITIONS}\nprompt_yes_no "Continue?" "${defaultChoice}"`;
   const result = spawnSync("python3", ["-c", driver, script], { encoding: "utf8", timeout: 5000 });
   expect(result.status, result.stderr).toBe(0);
   return JSON.parse(result.stdout);

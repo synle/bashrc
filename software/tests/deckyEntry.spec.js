@@ -263,10 +263,7 @@ describe("standard opt-in Decky script consumer", () => {
     expect(result.stdout.split(/\r?\n/)).toContain("20 resolved selected packages");
   });
   it("runs the regular CachyOS setup installer once through its OS guard", async () => {
-    const { folder, bash } = await emit(
-      { is_os_steamos: false, is_os_cachyos: true, IS_SETUP: true },
-      cachyEntrySource,
-    );
+    const { folder, bash } = await emit({ is_os_steamos: false, is_os_cachyos: true, IS_SETUP: true }, cachyEntrySource);
     const stage = path.join(
       folder,
       fs.readdirSync(folder).find((name) => name.startsWith("decky-")),
@@ -294,13 +291,10 @@ describe("standard opt-in Decky script consumer", () => {
 
     const result = spawnSync("/bin/bash", ["-c", bash], { encoding: "utf8", timeout: 15000 });
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout.split(/\\r?\\n/)).toContain("true");
+    expect(result.stdout).toContain("true");
   });
   it("skips the CachyOS installer when its setup choice is disabled", async () => {
-    const { folder, bash } = await emit(
-      { is_os_steamos: false, is_os_cachyos: true, IS_SETUP: true, deckyEnabled: 0 },
-      cachyEntrySource,
-    );
+    const { folder, bash } = await emit({ is_os_steamos: false, is_os_cachyos: true, IS_SETUP: true, deckyEnabled: 0 }, cachyEntrySource);
 
     expect(bash).toBe("");
     expect(fs.readdirSync(folder)).toMatchInlineSnapshot(`

@@ -73,7 +73,7 @@ finally:
     _, status = os.waitpid(pid, 0)
 print(json.dumps({"status": os.waitstatus_to_exitcode(status), "output": output.decode().replace("\\r\\n", "\\n")}))
 `,
-      `${noColor ? "export NO_COLOR=1; " : ""}${promptSource}\nprompt_yes_no "Continue?" "$1"; status=$?; printf '\\nanswer=%s\\n' "$status"; exit "$status"`,
+      `${noColor ? "export NO_COLOR=1; " : "unset NO_COLOR; "}${promptSource}\nprompt_yes_no "Continue?" "$1"; status=$?; printf '\\nanswer=%s\\n' "$status"; exit "$status"`,
       defaultChoice,
       reply,
     ],

@@ -4,15 +4,17 @@ This is the canonical CachyOS documentation home for the shared Decky runtime. T
 
 ## Opt-in installation
 
-Run as the normal Linux desktop account, **not** with `sudo`:
+CachyOS setup discovers `decky-loader-plugins-check-setup.sh` followed by `decky-loader-plugins-install.js`.
+The shell script validates saved setup choices; the JavaScript script installs Decky once in the normal CachyOS run.
+
+For on-demand installation on other supported Linux desktops, run as the normal desktop account, **not** with `sudo`:
 
 ```bash
 ./run --files=software/scripts/decky-and-css-loader.standalone.js
 ```
 
-The installer is on-demand only and can share a comma-separated `--files=` selection.
 The self-extracting bootstrap includes Node helpers, inventory, and approved repository ZIPs; `run.sh` supplies Node.
-The retained SteamOS [`setup.bash`](../software/scripts/steamos/setup.bash) includes the Decky installer in its shared bootstrap.
+The retained SteamOS [`setup.bash`](../software/scripts/steamos/setup.bash) selects the same on-demand installer through its shared bootstrap.
 A default-No prompt controls whether setup clears existing plugin folders before installation.
 Decky failures mark setup incomplete, but SteamOS setup continues independent steps and can still exit successfully.
 Inspect `~/Desktop/debug-logs/<UTC-hour>-decky-runtime.txt` for the failing phase; the outer script's exit status alone does not prove Decky installation succeeded.
