@@ -38,7 +38,7 @@ function createFixture(options = {}) {
   };
   writeCommand("flatpak", '#!/bin/sh\nprintf \'flatpak|%s\\n\' "$*" >> "$COMMAND_LOG"\nexit "${FLATPAK_STATUS:-0}"\n');
   writeCommand("pacman", '#!/bin/sh\nprintf \'pacman|%s\\n\' "$*" >> "$COMMAND_LOG"\nexit "${PACMAN_STATUS:-0}"\n');
-  writeCommand("sudo", '#!/bin/sh\nexec "$@"\n');
+  writeCommand("sudo", '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$SUDO_LOG"\nexec "$@"\n');
   writeCommand(
     "curl",
     '#!/bin/sh\noutput=\nurl=\nwhile [ "$#" -gt 0 ]; do\n  case "$1" in\n    -o) output="$2"; shift 2 ;;\n    -*) shift ;;\n    *) url="$1"; shift ;;\n  esac\ndone\nprintf \'curl|%s\\n\' "$url" >> "$COMMAND_LOG"\nprintf \'%s\' "${CURL_CONTENT:-appimage}" > "$output"\nexit "${CURL_STATUS:-0}"\n',
@@ -62,6 +62,7 @@ function createFixture(options = {}) {
     BASHRC_TEMP_DIR: temp,
     BASH_SYLE_PATH: path.join(root, "missing-profile"),
     COMMAND_LOG: log,
+    SUDO_LOG: path.join(root, "sudo.log"),
     IS_CI: "1",
     IS_SETUP: "1",
     is_gui: options.gui === false ? "0" : "1",
@@ -238,6 +239,19 @@ it("preserves existing AppImages when downloads fail", () => {
   `);
 });
 
+it("does not request sudo or remove plugins without the clear choice", () => {
+  const fixture = createFixture();
+  writeFlags(fixture.temp, { CACHYOS_DECKY_SETUP_ENABLED: "1" });
+  const pluginFile = path.join(fixture.home, "homebrew/plugins/FixturePlugin/plugin.txt");
+  fs.mkdirSync(path.dirname(pluginFile), { recursive: true });
+  fs.writeFileSync(pluginFile, "fixture plugin");
+  const result = runModule(fixture, "software/scripts/cachyos/decky-cleanup.sh");
+
+  expect(result.status, result.stdout + result.stderr).toBe(0);
+  expect(fs.readFileSync(pluginFile, "utf8")).toBe("fixture plugin");
+  expect(fs.existsSync(fixture.env.SUDO_LOG)).toBe(false);
+});
+
 it("removes only opted-in Decky plugins and preserves themes", () => {
   const fixture = createFixture();
   writeFlags(fixture.temp, { CACHYOS_DECKY_SETUP_ENABLED: "1", CACHYOS_DECKY_CLEAR_PLUGINS: "1" });
@@ -252,6 +266,7 @@ it("removes only opted-in Decky plugins and preserves themes", () => {
   expect(result.status, result.stdout + result.stderr).toBe(0);
   expect(fs.readdirSync(path.join(fixture.home, "homebrew/plugins"))).toMatchInlineSnapshot(`[]`);
   expect(fs.readFileSync(path.join(themeFolder, "theme.txt"), "utf8")).toBe("fixture theme");
+  expect(fs.readFileSync(fixture.env.SUDO_LOG, "utf8")).toBe("rm -rf -- FixturePlugin\n");
 });
 
 it("runs the optional system and Flatpak updates in order", () => {
