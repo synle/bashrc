@@ -164,7 +164,7 @@ function setup_cachyos_prompts() {
     if prompt_yes_no "Enable wake-up for supported USB devices (may cause accidental wake-ups)?" "$usb_default"; then
       CACHYOS_SETUP_USB_KEEP_AWAKE=1
     fi
-    if prompt_yes_no "Clear existing Decky plugins before installation?" N; then
+    if prompt_yes_no "Clear existing Decky plugins before installation?" Y; then
       CACHYOS_DECKY_CLEAR_PLUGINS=1
     fi
   fi

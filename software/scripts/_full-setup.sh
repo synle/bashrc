@@ -25,12 +25,20 @@ if ! ((IS_CI)); then
     rm -f "$HOME/.ssh/id_rsa" "$HOME/.ssh/id_rsa.pub"
     printf '%s\n' ">> SSH key not found (~/.ssh/id_rsa)"
     printf '%s\n' ">> Please add your SSH private key to ~/.ssh/id_rsa and public key to ~/.ssh/id_rsa.pub"
-    printf '%s\n' ">> Have you added your SSH keys? (y/n)"
-    read -r ssh_confirm < /dev/tty
-    if [ "$ssh_confirm" = "y" ] || [ "$ssh_confirm" = "Y" ]; then
-      printf '%s\n' ">> SSH keys added"
+    if (: < /dev/tty) 2> /dev/null; then
+      if prompt_yes_no "Have you added your SSH keys? If not, a default RSA key will be created with ssh-keygen." N; then
+        printf '%s\n' ">> SSH keys added"
+      elif has_persistent_binary ssh-keygen > /dev/null; then
+        safe_mkdir "$HOME/.ssh"
+        printf '%s\n' ">> Creating a default RSA key at ~/.ssh/id_rsa with ssh-keygen"
+        if ! command ssh-keygen -t rsa -f "$HOME/.ssh/id_rsa"; then
+          printf '%s\n' ">> SSH key generation failed; add your SSH keys manually later"
+        fi
+      else
+        printf '%s\n' ">> ssh-keygen is unavailable; add your SSH keys manually later"
+      fi
     else
-      printf '%s\n' ">> Skipped: add your SSH keys manually later"
+      printf '%s\n' ">> No terminal; skipped SSH key setup"
     fi
   fi
 
