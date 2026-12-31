@@ -75,6 +75,7 @@ function _deepMergeDocker(target, source) {
 
 /** Applies Docker daemon.json configuration with log rotation, DNS, and build cache GC. */
 async function doWork() {
+  exitIfGameSystem();
   log(">> Install Docker daemon configs");
 
   const daemonJsonPath = _getDockerDaemonJsonPath();

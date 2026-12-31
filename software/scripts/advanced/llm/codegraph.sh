@@ -6,6 +6,7 @@
 # because the shell installer explicitly refuses MSYS/MinGW. Termux is unsupported.
 set -e
 set -o pipefail
+exit_if_game_system
 
 CODEGRAPH_PINNED_VERSION='1.6.2'
 export CODEGRAPH_TELEMETRY=0

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SOURCE software/bootstrap/common-functions.bash
-# SOURCE software/scripts/cachyos/__prompts.sh
+# SOURCE software/scripts/cachyos/__prompts.common.bash
 # SOURCE software/scripts/cachyos/setup/__helpers.bash
 
 if [ "${IS_SETUP:-0}" = 1 ]; then

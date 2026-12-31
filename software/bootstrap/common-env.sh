@@ -111,6 +111,15 @@ else
   export is_system_desktop=1
 fi
 
+# _detect_game_system - Export 1 only when CachyOS OS detection matches.
+function _detect_game_system() {
+  is_system_gaming=0
+  if ((${is_os_cachyos:-0})); then
+    is_system_gaming=1
+  fi
+  export is_system_gaming
+}
+
 # Detect a GPU and its VRAM to set is_system_gpu (0/1) and system_gpu_vram_mib.
 # Used to size local LLM pulls (software/scripts/advanced/llm/ollama-models.personal.js picks
 # a model tier from system_gpu_vram_mib). Hardware does not change per session, so

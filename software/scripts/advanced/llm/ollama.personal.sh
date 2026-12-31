@@ -9,6 +9,8 @@
 # Model pulls live in ollama-models.personal.js; the model inventory lives in
 # llm-models.jsonc (OLLAMA_MODELS_BY_VRAM in llm-common.js).
 
+exit_if_game_system
+
 # Skip in CI — install requires sudo + systemd, and a daemon binary on a throwaway
 # runner has no value (no GPU, no follow-on inference).
 ((IS_CI)) && {

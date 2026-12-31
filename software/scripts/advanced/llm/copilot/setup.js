@@ -597,6 +597,7 @@ async function _doCopilotPersonaHookWork(targetDir) {
  * @returns {Promise<void>} Resolves after deployment; MCP validation and IO errors propagate.
  */
 async function doWork() {
+  exitIfGameSystem();
   if (!(await isBinaryFound("copilot"))) {
     log(">> Skipped GitHub Copilot CLI setup: not installed");
     return;

@@ -13,6 +13,7 @@ const PROXIE_REPO = "synle/proxie";
  * Skipped on a headless host — a desktop app nothing can render is dead weight.
  */
 async function doWork() {
+  exitIfGameSystem();
   exitIfNoGui();
 
   await downloadAndInstallBinary(PROXIE_REPO, (ver, isArm64) => {

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # SOURCE software/bootstrap/common-functions.bash
 
+exit_if_game_system
+
 # Skip in CI
 ((IS_CI)) && {
   printf '%s\n' ">>> Skipped : CI"

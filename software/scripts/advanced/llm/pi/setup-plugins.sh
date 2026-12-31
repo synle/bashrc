@@ -2,6 +2,8 @@
 # SOURCE software/bootstrap/common-functions.bash
 # SOURCE software/scripts/advanced/llm/_common/pi-lens.common.bash
 
+exit_if_game_system
+
 # Install the managed Pi extensions globally. The existing install.sh owns Pi itself;
 # skip when no persistent executable exists, even if a pi shell function is defined.
 pi_binary=$(has_persistent_binary pi) || {

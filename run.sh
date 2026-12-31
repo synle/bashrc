@@ -52,7 +52,7 @@
 # --- Repo & Path Constants ---
 ################################################################################
 # BEGIN software/bootstrap/common-env.sh
-# software/bootstrap/common-env.sh | 3a8cb6041301177884630d7dbe4b21ab | 15.5 KB
+# software/bootstrap/common-env.sh | 0bb4c986a0715ef9b563eda8b175691a | 15.7 KB
 # Shared environment constants and helpers sourced by run.sh (via BEGIN/END) and vite.config.js.
 export TZ=UTC
 export REPO_OWNER="synle" # GitHub owner of this repo and of personal repos
@@ -163,6 +163,15 @@ else
   export is_system_laptop=0
   export is_system_desktop=1
 fi
+
+# _detect_game_system - Export 1 only when CachyOS OS detection matches.
+function _detect_game_system() {
+  is_system_gaming=0
+  if ((${is_os_cachyos:-0})); then
+    is_system_gaming=1
+  fi
+  export is_system_gaming
+}
 
 # Detect a GPU and its VRAM to set is_system_gpu (0/1) and system_gpu_vram_mib.
 # Used to size local LLM pulls (software/scripts/advanced/llm/ollama-models.personal.js picks
@@ -636,6 +645,7 @@ fi
 is_os_windows=0 && _detect_os --name "microsoft" --path "/mnt/c/Windows, /c/Windows" && is_os_windows=1
 is_os_wsl=0 && ((is_os_windows)) && is_os_wsl=1
 
+_detect_game_system
 _detect_work_profile
 
 IS_CI=0
@@ -1173,11 +1183,11 @@ export OLLAMA_DEFAULT_SERVER_IP='$ollama_default_server_ip'
 # copy-to-server targets (space-separated <ip>:<port>), parsed once from ip-address.config.
 export CODE_SERVER_REMOTE_HOSTS='$code_server_remote_hosts'
 
-# Hardware flags from common-env.sh — baked (not re-probed per shell) because the
-# battery / GPU probes spawn subprocesses (powershell.exe, nvidia-smi) and the
-# hardware does not change between sessions.
+# System flags from common-env.sh are baked into the profile for consistent shell and Node behavior.
+# Battery and GPU probes are not repeated because they spawn subprocesses.
 export is_system_laptop='$is_system_laptop'
 export is_system_desktop='$is_system_desktop'
+export is_system_gaming='$is_system_gaming'
 export is_system_gpu='$is_system_gpu'
 export system_gpu_vram_mib='$system_gpu_vram_mib'
 

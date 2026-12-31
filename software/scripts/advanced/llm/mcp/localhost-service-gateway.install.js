@@ -6,5 +6,6 @@
  * @throws {Error} If installation or post-install verification fails.
  */
 async function doWork() {
+  exitIfGameSystem();
   await installLocalhostServiceGateway({ refresh: true });
 }

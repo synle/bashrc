@@ -584,6 +584,7 @@ export default function (pi) {
  * @returns {Promise<void>} Resolves after deployment; MCP validation and IO errors propagate.
  */
 async function doWork() {
+  exitIfGameSystem();
   if (!(await isBinaryFound("pi"))) {
     log(">> Skipped pi: not installed");
     return;

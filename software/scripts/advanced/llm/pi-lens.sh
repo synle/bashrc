@@ -2,6 +2,8 @@
 # SOURCE software/bootstrap/common-functions.bash
 # SOURCE software/scripts/advanced/llm/_common/pi-lens.common.bash
 
+exit_if_game_system
+
 # Install the experimental MCP server independently of Pi. npm is the upstream
 # distribution; lifecycle scripts remain disabled, including on the WSL host.
 set -e

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # SOURCE software/bootstrap/common-functions.bash
 
+exit_if_game_system
+
 # install GitHub Copilot CLI - https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli
 #
 # Uses npm_install_global (not the curl|bash native installer at gh.io/copilot-install)

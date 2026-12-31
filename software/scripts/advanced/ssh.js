@@ -11,6 +11,7 @@ const DEFAULT_SSH_PORT = "22";
  * Writes the SSH client config file with home network hosts and connection settings.
  */
 async function doWork() {
+  exitIfGameSystem();
   const baseSshPath = path.join(BASE_HOMEDIR_LINUX, ".ssh");
   const targetPath = path.join(baseSshPath, "config");
 

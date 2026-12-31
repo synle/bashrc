@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # SOURCE software/bootstrap/common-functions.bash
 
+exit_if_game_system
+
 # install claude code - Anthropic's Claude CLI (https://docs.claude.com/en/docs/claude-code)
 #
 # Uses npm_install_global (not the curl|bash native installer at claude.ai/install.sh)

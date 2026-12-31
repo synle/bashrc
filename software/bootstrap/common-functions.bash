@@ -478,6 +478,22 @@ function _npm_install_global() {
   fi
 }
 
+# exit_if_game_system - Exit successfully when a setup script does not belong on a gaming system.
+function exit_if_game_system() {
+  if [ "${is_system_gaming:-0}" = 1 ]; then
+    printf '%s\n' '>>> Skipped: gaming system' >&2
+    exit 0
+  fi
+}
+
+# exit_if_not_game_system - Exit successfully when a setup script requires a gaming system.
+function exit_if_not_game_system() {
+  if [ "${is_system_gaming:-0}" != 1 ]; then
+    printf '%s\n' '>>> Skipped: gaming systems only' >&2
+    exit 0
+  fi
+}
+
 # npm_uninstall_global <pkg> - Removes a globally installed npm package from the current system.
 # Uses the same local prefix as npm_install_global and, under WSL, removes the Windows-host
 # global package too. Returns non-zero when either uninstall target fails.

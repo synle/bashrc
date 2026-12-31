@@ -27,6 +27,7 @@ const SQLUI_PORTAL_TARBALL = "sqlui-portal.tar.gz";
  * take the CLI down with it.
  */
 async function doWork() {
+  exitIfGameSystem();
   if (is_gui) {
     await downloadAndInstallBinary(SQLUI_NATIVE_REPO, (ver, isArm64) => {
       return is_os_mac

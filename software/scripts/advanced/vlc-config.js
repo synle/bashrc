@@ -123,6 +123,7 @@ function _getVlcSettings() {
 
 /** Applies optimized VLC media player preferences across all supported platforms. */
 async function doWork() {
+  exitIfGameSystem();
   log(">> Install VLC configs");
 
   const vlcrcPath = _getVlcConfigPath();

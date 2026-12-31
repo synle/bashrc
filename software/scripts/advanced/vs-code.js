@@ -410,6 +410,7 @@ function _buildChatLanguageModels(providers, existing = []) {
  * throws `ScriptSkipError` after the first invocation.
  */
 async function doWork() {
+  exitIfGameSystem();
   const userPaths = _getVSCodeUserPaths();
   log(">>> VS Code User config paths:", userPaths.length ? userPaths : "[none found]");
 

@@ -203,8 +203,9 @@ does) is a clean skip, never a failure. Scaffold with
 | `<os>/`                                         | gated on `is_os_<os>`                                                                                                  |
 | `advanced/`                                     | only when `IS_ADVANCED_PROFILE_ENABLED` (skipped on limited-support OSes)                                              |
 
-Discovery order: `_init` → OS `_init` → `_full-setup` → alphabetical (`/advanced/`
-stripped from the sort key) → `~` post-scripts → pinned `lastFiles`. Every `--files` run
+Discovery order: root `_init` → OS `_init` → CachyOS `__prompts.sh` → `_full-setup`
+→ alphabetical (`/advanced/` stripped from the sort key) → `~` post-scripts → pinned
+`lastFiles`. Every `--files` run
 auto-appends `~refresh-source.standalone.js` to refresh SOURCE blocks in `~/.bash_syle`;
 full runs use `~cleanup.js`. Profile siblings sort common → personal → work
 (`abc.js`, `abc.personal.js`, `abc.work.js`). Profile suffixes apply only to executable
@@ -506,23 +507,27 @@ When editing current `_common/v_current/instructions*.md`, shared `_common/v_cur
   a repo's own rules file can't be wrong about its remote; `assets/` / §3 is inventory,
   not example.
 
-### 7.4.1 Hardware flags (battery / GPU)
+### 7.4.1 System flags (battery / gaming / GPU)
 
-`software/bootstrap/common-env.sh` is the one detector for hardware facts; `run.sh`
-bakes the results into `~/.bash_syle_common` (hardware does not change per session,
-and the probes spawn `powershell.exe` / `nvidia-smi`), and `index.js` exposes them as
-globals read through `getRuntimeOption` (so `--system_gpu_vram_mib=8192` rehearses a
-smaller card).
+`software/bootstrap/common-env.sh` owns system classification. `run.sh` stores the
+resolved flags in `~/.bash_syle_common`, and `index.js` exposes them as globals.
+Battery and GPU probes run once because they may spawn `powershell.exe` or `nvidia-smi`.
+Hardware values accept runtime overrides for test rehearsals, such as
+`--system_gpu_vram_mib=8192`. `is_system_gaming` has no override and is true only when
+CachyOS OS detection matches.
 
 | Flag                  | Meaning                                                                         |
 | --------------------- | ------------------------------------------------------------------------------- |
 | `is_system_laptop`    | A battery was found (macOS pmset, Linux sysfs, Windows CIM)                     |
 | `is_system_desktop`   | No battery — inverse of `is_system_laptop`                                      |
+| `is_system_gaming`    | CachyOS was detected; false on every other OS                                   |
 | `is_system_gpu`       | NVIDIA (`nvidia-smi`, incl. WSL2), AMD (amdgpu sysfs), or Apple Silicon found   |
 | `system_gpu_vram_mib` | Largest GPU's VRAM in MiB (Apple Silicon: 2/3 of RAM); `0` = none or unreadable |
 
-Consumer today: `ollama-models.personal.js` picks a tier from `OLLAMA_MODELS_BY_VRAM` by
-`system_gpu_vram_mib`.
+`ollama-models.personal.js` selects a tier from `OLLAMA_MODELS_BY_VRAM` using
+`system_gpu_vram_mib`. General-purpose installers use `exitIfGameSystem()` or
+`exit_if_game_system`; gaming-only installers use their `exitIfNotGameSystem()` or
+`exit_if_not_game_system` equivalents.
 
 ### 7.5 GUI / display detection
 

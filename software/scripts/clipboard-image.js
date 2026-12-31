@@ -16,6 +16,7 @@
  * @returns {Promise<void>}
  */
 async function doWork() {
+  exitIfGameSystem();
   /** @type {string} Existing executable used by Vim. */
   const binPath = path.join(BASE_HOMEDIR_LINUX, ".local", "bin", "save_clipboard_image");
   /** @type {string} Separate retention executable; never called from copy/paste. */

@@ -11,6 +11,7 @@ const SKIFF_FILES_REPO = "synle/skiff-files";
  * Skipped on a headless host — a desktop app nothing can render is dead weight.
  */
 async function doWork() {
+  exitIfGameSystem();
   exitIfNoGui();
 
   await downloadAndInstallBinary(SKIFF_FILES_REPO, (ver, isArm64) => {

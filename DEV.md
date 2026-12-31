@@ -320,7 +320,8 @@ logic (see AGENTS.md §2, Golden rules).
   `removeFromBashSyleProfile`, `flushProfileBlocks`.
 - **Guards:** `ScriptSkipError`, `exitIfNotTargetOs`, `exitIfUnsupportedOs`,
   `exitIfLimitedSupportOs`, `exitIfPathFound/NotFound`, `exitIfNotSudo`,
-  `exitIfNoChromiumBrowser`, `exitIfNoGui("any"|"x11"|"wayland")`. **GUI flags:**
+  `exitIfGameSystem`, `exitIfNotGameSystem`, `exitIfNoChromiumBrowser`,
+  `exitIfNoGui("any"|"x11"|"wayland")`. **GUI flags:**
   `is_gui`, `is_gui_x11`, `is_gui_wayland` (§7.5). **Staleness:** `isPathStale`,
   `isForceRefreshStale`, `isBashSyleStale`.
 - **Exec/output:** `execBash` (async, 30s default, `timeout` option up to a 5m ceiling,
@@ -334,7 +335,8 @@ Bootstrap input helpers in `software/bootstrap/common-env-helpers.bash`: `is_hel
 `run.sh` serializes the functions into `~/.bash_syle_common`.
 Bash equivalents in `software/bootstrap/common-functions.bash`: `safe_source`,
 `curl_bash_install`, `npm_install_global`, `has_persistent_binary`, `find_path`,
-`ensure_binary_alias`, `exit_if_not_sudo`, `safe_touch`/`safe_mkdir`/`safe_chown`/`safe_chmod`,
+`ensure_binary_alias`, `exit_if_not_sudo`, `exit_if_game_system`, `exit_if_not_game_system`,
+`safe_touch`/`safe_mkdir`/`safe_chown`/`safe_chmod`,
 `get_native_arch` / `run_native`, plus a logging `sudo` wrapper. `npm_install_global <pkg> [binary] [approved script package] [require package tree]` supports package-scoped lifecycle approval and strict package ownership when a different package provides the same binary. `tsc --declaration --allowJs` emits the full typed API into `software/types/` (`make format_jsdocs`) — read that when unsure of a signature.
 
 ## Where to Go Next

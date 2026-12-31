@@ -75,6 +75,7 @@ function _getRemminaSettings() {
 
 /** Applies Remmina remote desktop preferences with disabled telemetry and optimized defaults. */
 async function doWork() {
+  exitIfGameSystem();
   exitIfLimitedSupportOs();
   if (is_os_mac || is_os_windows) return;
 

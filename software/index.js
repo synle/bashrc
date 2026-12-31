@@ -1277,33 +1277,37 @@ global.is_gui = is_gui;
 global.is_gui_x11 = is_gui_x11;
 global.is_gui_wayland = is_gui_wayland;
 
-// --- Hardware Detection (battery / GPU) ---
+// --- System Classification (battery / gaming / GPU) ---
 /**
- * Hardware flags, the JS half of the single detection source in
- * software/bootstrap/common-env.sh. run.sh probes once and bakes the values into
- * ~/.bash_syle_common, so bash (`((is_system_gpu))`) and node read the same verdict.
+ * System flags, the JavaScript half of the single detection source in
+ * software/bootstrap/common-env.sh. run.sh bakes the resolved values into
+ * ~/.bash_syle_common, so bash and node read the same verdict.
  *
  * Flag                | Meaning
  * --------------------|-----------------------------------------------------------
  * is_system_laptop    | A battery was found (macOS pmset, Linux sysfs, Windows CIM).
  * is_system_desktop   | No battery found — inverse of is_system_laptop.
+ * is_system_gaming    | CachyOS was detected; all other operating systems are false.
  * is_system_gpu       | An NVIDIA, AMD, or Apple Silicon GPU was found.
  * system_gpu_vram_mib | Largest GPU's VRAM in MiB (Apple Silicon: 2/3 of unified
  *                     | memory). 0 when no GPU, or when VRAM is unreadable.
  *
- * Read through getRuntimeOption, so `./run --system_gpu_vram_mib=8192`
- * rehearses a smaller card.
+ * Hardware values use getRuntimeOption, so `./run --system_gpu_vram_mib=8192`
+ * rehearses a smaller card. Gaming classification comes only from the CachyOS OS detector.
  */
 /** @type {boolean} A battery was detected (laptop / handheld) */
 const is_system_laptop = getRuntimeOption("is_system_laptop", parseBoolean);
 /** @type {boolean} No battery was detected (desktop / server) */
 const is_system_desktop = getRuntimeOption("is_system_desktop", parseBoolean);
+/** @type {boolean} CachyOS was detected as a gaming system */
+const is_system_gaming = process.env.is_system_gaming === "1";
 /** @type {boolean} A usable GPU (NVIDIA, AMD, or Apple Silicon) was detected */
 const is_system_gpu = getRuntimeOption("is_system_gpu", parseBoolean);
 /** @type {number} Largest GPU's VRAM in MiB; 0 when absent or unreadable. Clamped to [0, 1 TiB]. */
 const system_gpu_vram_mib = getRuntimeOption("system_gpu_vram_mib", (v) => parseInteger(v, 0, 1048576));
 global.is_system_laptop = is_system_laptop;
 global.is_system_desktop = is_system_desktop;
+global.is_system_gaming = is_system_gaming;
 global.is_system_gpu = is_system_gpu;
 global.system_gpu_vram_mib = system_gpu_vram_mib;
 
@@ -3993,6 +3997,28 @@ function exitIfNotTargetOs(...osFlags) {
 }
 
 /**
+ * Skips the current script when it runs on a gaming system.
+ * @returns {void}
+ * @throws {ScriptSkipError} When the gaming-system flag is true.
+ */
+function exitIfGameSystem() {
+  if (global.is_system_gaming) {
+    throw new ScriptSkipError("Not installed on gaming systems");
+  }
+}
+
+/**
+ * Skips the current script unless it runs on a gaming system.
+ * @returns {void}
+ * @throws {ScriptSkipError} When the gaming-system flag is false.
+ */
+function exitIfNotGameSystem() {
+  if (!global.is_system_gaming) {
+    throw new ScriptSkipError("Only supported on gaming systems");
+  }
+}
+
+/**
  * Guard clause: exits the process if not running as root/sudo.
  * Used by .su.js scripts to ensure they have the required privileges.
  */
@@ -5191,6 +5217,10 @@ function filterRepoScripts(files) {
   const firstFiles = convertTextToList(`
     software/scripts/_init.js
   `);
+  // Ask CachyOS setup questions before its package-install phase.
+  const earlySetupFiles = convertTextToList(`
+    software/scripts/cachyos/__prompts.sh
+  `);
 
   return [...new Set(filtered)].sort((a, b) => {
     const aIsFirst = firstFiles.includes(a);
@@ -5205,9 +5235,9 @@ function filterRepoScripts(files) {
     // lastFiles come last
     if (aIsLast !== bIsLast) return aIsLast ? 1 : -1;
 
-    // OS _init files run early (OS-specific init before dependency install)
-    const aIsOsInit = /_init\./.test(a) && !firstFiles.includes(a);
-    const bIsOsInit = /_init\./.test(b) && !firstFiles.includes(b);
+    // OS _init files and explicitly early setup modules run before dependency installs.
+    const aIsOsInit = (/_init\./.test(a) || earlySetupFiles.includes(a)) && !firstFiles.includes(a);
+    const bIsOsInit = (/_init\./.test(b) || earlySetupFiles.includes(b)) && !firstFiles.includes(b);
     if (aIsOsInit !== bIsOsInit) return aIsOsInit ? -1 : 1;
 
     // _full-setup files run after OS init but before regular tool scripts

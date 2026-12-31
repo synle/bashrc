@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # SOURCE software/bootstrap/common-functions.bash
 
+exit_if_game_system
+
 # install gemini - Google's AI CLI tool (https://github.com/google-gemini/gemini-cli)
 #
 # Uses npm_install_global (Google publishes npm-only — no curl|bash installer exists).

@@ -164,6 +164,7 @@ function _spawnOllamaBackgroundPull(tags, logPath) {
  * @throws {ScriptSkipError} When the host is gated out or the daemon is unreachable.
  */
 async function doWork() {
+  exitIfGameSystem();
   const providers = await getOllamaProviderInputs();
   const defaultModel = getOllamaDefaultModel(providers);
   if (defaultModel) {

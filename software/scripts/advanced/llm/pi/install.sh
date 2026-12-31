@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # SOURCE software/bootstrap/common-functions.bash
 
+exit_if_game_system
+
 # install pi - minimal, programmable AI coding agent harness (https://pi.dev)
 #
 # Uses npm_install_global (not the curl|bash native installer at pi.dev/install.sh)

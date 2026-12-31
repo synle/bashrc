@@ -443,6 +443,7 @@ function _pruneDuplicateGeminiSkills(targetFolder) {
  * @returns {Promise<void>} Resolves after deployment; MCP validation and IO errors propagate.
  */
 async function doWork() {
+  exitIfGameSystem();
   if (!(await isBinaryFound("gemini"))) {
     log(">> Skipped Gemini CLI setup: not installed");
     return;

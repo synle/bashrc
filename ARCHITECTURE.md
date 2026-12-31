@@ -104,7 +104,7 @@ Output redirection: only `emitBash()` writes stdout; everything human-readable u
 1. Keep `.js` and `.sh` script paths; `.bash` files are not discoverable installer entries.
 2. Exclude automatic `.common.js` helpers and `.standalone.js` entries; omit `_full-setup.*` outside setup mode and `advanced/` on limited-support systems.
 3. Apply OS-folder and exact `.personal.{js,sh}` / `.work.{js,sh}` guards; explicit and preset selections also enforce these guards.
-4. Order root `_init.js`, OS `_init` scripts, setup scripts, ordinary scripts, then `~` post-scripts and explicitly pinned last files.
+4. Order root `_init.js`, OS `_init` scripts, the CachyOS `__prompts.sh` entrypoint, `_full-setup` scripts, ordinary scripts, then `~` post-scripts and pinned last files.
 5. Sort ordinary scripts by byte order with `/advanced/` removed from the sort key; keep profile siblings common → personal → work.
 
 Explicit file selections append `~refresh-source.standalone.js` to refresh runtime SOURCE blocks.

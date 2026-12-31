@@ -431,6 +431,7 @@ async function _doInstructionsWork(targetDir) {
  * @returns {Promise<void>} Resolves after deployment; MCP validation and IO errors propagate.
  */
 async function doWork() {
+  exitIfGameSystem();
   const targetDir = path.join(BASE_HOMEDIR_LINUX, ".claude");
 
   if (!fs.existsSync(targetDir)) {

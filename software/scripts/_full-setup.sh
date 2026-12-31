@@ -15,15 +15,7 @@ if ! ((IS_CI)); then
   ################################################################################
   git_email="$(git config --global user.email 2> /dev/null || true)"
   if [ -z "$git_email" ]; then
-    printf '%s\n' ">> Git email not configured"
-    printf '%s\n' ">> Enter your git email:"
-    read -r git_email < /dev/tty
-    if [ -n "$git_email" ]; then
-      git config --global user.email "$git_email"
-      printf '%s\n' ">> Set git user.email to $git_email"
-    else
-      printf '%s\n' ">> Skipped: no git email provided"
-    fi
+    printf '%s\n' ">> Git email not configured; set it later with git config --global user.email <email>"
   fi
 
   ################################################################################
