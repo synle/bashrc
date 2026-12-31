@@ -52,7 +52,7 @@
 # --- Repo & Path Constants ---
 ################################################################################
 # BEGIN software/bootstrap/common-env.sh
-# software/bootstrap/common-env.sh | 0bb4c986a0715ef9b563eda8b175691a | 15.7 KB
+# software/bootstrap/common-env.sh | 05164d3d9b1bda5e620a4d125095c191 | 15.9 KB
 # Shared environment constants and helpers sourced by run.sh (via BEGIN/END) and vite.config.js.
 export TZ=UTC
 export REPO_OWNER="synle" # GitHub owner of this repo and of personal repos
@@ -291,7 +291,7 @@ function h7() { printf '\033[90m%s\033[0m\n' "$@"; }
 
 # --- Shared prompt helpers ---
 # BEGIN software/bootstrap/common-env-helpers.bash
-# software/bootstrap/common-env-helpers.bash | a86684552cfbb3b006f7a267572f14d7 | 2.7 KB
+# software/bootstrap/common-env-helpers.bash | 1314a0932d6ebd55f28d737fdbb1ae0e | 2.8 KB
 # Shared shell helpers for truthy checks and terminal prompts.
 # Keep these definitions side-effect free so setup can source them without host probes.
 
@@ -326,6 +326,7 @@ function is_truthy() {
 }
 
 # prompt_yes_no <prompt> [default] - Ask for approval on the controlling terminal.
+# Colors the question blue and options gray unless NO_COLOR is nonempty.
 # The default is N. Returns 0 for yes or an affirmative default; returns 1 for no, EOF, or no terminal.
 function prompt_yes_no() {
   if is_help_arg "${1:-}"; then
@@ -350,7 +351,11 @@ function prompt_yes_no() {
   (: < /dev/tty) 2> /dev/null || return 1
 
   local reply=""
-  printf '\033[0;34m%s\033[0m \033[0;90m%s\033[0m ' "$prompt" "$hint" > /dev/tty
+  if [ -n "${NO_COLOR:-}" ]; then
+    printf '%s %s ' "$prompt" "$hint" > /dev/tty
+  else
+    printf '\033[0;34m%s\033[0m \033[0;90m%s\033[0m ' "$prompt" "$hint" > /dev/tty
+  fi
   read -r reply < /dev/tty || return 1
   reply="$(printf '%s\n' "$reply" | tr '[:lower:]' '[:upper:]' | xargs)"
 

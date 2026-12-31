@@ -32,6 +32,7 @@ function is_truthy() {
 }
 
 # prompt_yes_no <prompt> [default] - Ask for approval on the controlling terminal.
+# Colors the question blue and options gray unless NO_COLOR is nonempty.
 # The default is N. Returns 0 for yes or an affirmative default; returns 1 for no, EOF, or no terminal.
 function prompt_yes_no() {
   if is_help_arg "${1:-}"; then
@@ -56,7 +57,11 @@ function prompt_yes_no() {
   (: < /dev/tty) 2> /dev/null || return 1
 
   local reply=""
-  printf '\033[0;34m%s\033[0m \033[0;90m%s\033[0m ' "$prompt" "$hint" > /dev/tty
+  if [ -n "${NO_COLOR:-}" ]; then
+    printf '%s %s ' "$prompt" "$hint" > /dev/tty
+  else
+    printf '\033[0;34m%s\033[0m \033[0;90m%s\033[0m ' "$prompt" "$hint" > /dev/tty
+  fi
   read -r reply < /dev/tty || return 1
   reply="$(printf '%s\n' "$reply" | tr '[:lower:]' '[:upper:]' | xargs)"
 

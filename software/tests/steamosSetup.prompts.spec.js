@@ -34,10 +34,11 @@ afterEach(() => {
  * Exercise the real prompt through a controlling terminal without accessing credentials.
  * @param {string} defaultChoice Default passed to the shell prompt.
  * @param {string} reply Terminal input, without its trailing newline.
+ * @param {boolean} [noColor=false] Whether the child shell disables ANSI styling.
  * @returns {{status: number, output: string}} Shell status and captured terminal output.
  * @throws {Error} If the bounded Python terminal driver fails.
  */
-function runPrompt(defaultChoice, reply) {
+function runPrompt(defaultChoice, reply, noColor = false) {
   const result = spawnSync(
     "python3",
     [
@@ -72,7 +73,7 @@ finally:
     _, status = os.waitpid(pid, 0)
 print(json.dumps({"status": os.waitstatus_to_exitcode(status), "output": output.decode().replace("\\r\\n", "\\n")}))
 `,
-      `${promptSource}\nprompt_yes_no "Continue?" "$1"; status=$?; printf '\\nanswer=%s\\n' "$status"; exit "$status"`,
+      `${noColor ? "export NO_COLOR=1; " : ""}${promptSource}\nprompt_yes_no "Continue?" "$1"; status=$?; printf '\\nanswer=%s\\n' "$status"; exit "$status"`,
       defaultChoice,
       reply,
     ],
@@ -217,19 +218,27 @@ describe("SteamOS setup fixture boundaries", () => {
 
 describe("SteamOS startup prompts (subprocess)", () => {
   it.each([
-    ["Y", "", 0, "[Y/n]"],
-    ["N", "", 1, "[y/N]"],
-    ["1", "", 0, "[Y/n]"],
-    ["0", "", 1, "[y/N]"],
-    ["y", "no", 1, "[Y/n]"],
-    ["n", "YES", 0, "[y/N]"],
-    ["Y", "invalid", 1, "[Y/n]"],
+    ["Y", "", 0, "\u001b[0;90m[\u001b[0;31mY\u001b[0;90m/n]\u001b[0m"],
+    ["N", "", 1, "\u001b[0;90m[y/\u001b[0;31mN\u001b[0;90m]\u001b[0m"],
+    ["1", "", 0, "\u001b[0;90m[\u001b[0;31mY\u001b[0;90m/n]\u001b[0m"],
+    ["0", "", 1, "\u001b[0;90m[y/\u001b[0;31mN\u001b[0;90m]\u001b[0m"],
+    ["y", "no", 1, "\u001b[0;90m[\u001b[0;31mY\u001b[0;90m/n]\u001b[0m"],
+    ["n", "YES", 0, "\u001b[0;90m[y/\u001b[0;31mN\u001b[0;90m]\u001b[0m"],
+    ["Y", "invalid", 1, "\u001b[0;90m[\u001b[0;31mY\u001b[0;90m/n]\u001b[0m"],
   ])("colors the question and options and handles reply %j", (defaultChoice, reply, status, hint) => {
     const result = runPrompt(defaultChoice, reply);
 
     expect(result.status).toBe(status);
-    expect(result.output).toContain(`>>> \u001b[0;34mContinue?\u001b[0m \u001b[0;90m${hint}\u001b[0m `);
+    expect(result.output).toContain(`>>> \u001b[0;34mContinue?\u001b[0m ${hint} `);
     expect(result.output).toContain(`answer=${status}\n`);
+  });
+
+  it("leaves the question and options plain when NO_COLOR is set", () => {
+    const result = runPrompt("Y", "yes", true);
+
+    expect(result.status).toBe(0);
+    expect(result.output).toContain(">>> Continue? [Y/n] ");
+    expect(result.output).not.toContain("\u001b[");
   });
 
   it("installs required tools before optional prompts or application setup", () => {
