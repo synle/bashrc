@@ -56,7 +56,8 @@ function prompt_yes_no() {
   (: < /dev/tty) 2> /dev/null || return 1
 
   local reply=""
-  read -rp "$prompt $hint " reply < /dev/tty || return 1
+  printf '\033[0;34m%s\033[0m \033[0;90m%s\033[0m ' "$prompt" "$hint" > /dev/tty
+  read -r reply < /dev/tty || return 1
   reply="$(printf '%s\n' "$reply" | tr '[:lower:]' '[:upper:]' | xargs)"
 
   if [ -z "$reply" ]; then

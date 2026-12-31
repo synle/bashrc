@@ -291,7 +291,7 @@ function h7() { printf '\033[90m%s\033[0m\n' "$@"; }
 
 # --- Shared prompt helpers ---
 # BEGIN software/bootstrap/common-env-helpers.bash
-# software/bootstrap/common-env-helpers.bash | 3e916f3c712ade52d22158add547b842 | 2.6 KB
+# software/bootstrap/common-env-helpers.bash | a86684552cfbb3b006f7a267572f14d7 | 2.7 KB
 # Shared shell helpers for truthy checks and terminal prompts.
 # Keep these definitions side-effect free so setup can source them without host probes.
 
@@ -350,7 +350,8 @@ function prompt_yes_no() {
   (: < /dev/tty) 2> /dev/null || return 1
 
   local reply=""
-  read -rp "$prompt $hint " reply < /dev/tty || return 1
+  printf '\033[0;34m%s\033[0m \033[0;90m%s\033[0m ' "$prompt" "$hint" > /dev/tty
+  read -r reply < /dev/tty || return 1
   reply="$(printf '%s\n' "$reply" | tr '[:lower:]' '[:upper:]' | xargs)"
 
   if [ -z "$reply" ]; then

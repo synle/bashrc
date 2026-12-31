@@ -25,19 +25,21 @@ function is_truthy() {
   case "$value" in 1 | true | y | yes) return 0 ;; *) return 1 ;; esac
 }
 
-# Print a yes/no prompt with only the default choice in red; read from /dev/tty.
+# Print a yes/no prompt with a blue question and gray options; read from /dev/tty.
 # $1: prompt text; $2: optional default (Y/N or 1/0; defaults to N).
 # Return 0 for Yes, 1 for No, invalid input, or unavailable terminal/input.
 function prompt_yes_no() {
-  local prompt="$1" default="${2:-N}" reply="" hint='[y/\033[0;31mN\033[0m]'
-  case "$default" in [Yy]* | 1) hint='[\033[0;31mY\033[0m/n]' ;; esac
+  local prompt="$1" default="${2:-N}" reply="" hint='[y/N]'
+  case "$default" in [Yy]* | 1) hint='[Y/n]' ;; esac
   (: < /dev/tty) 2> /dev/null || return 1
-  printf '>>> %s %b ' "$prompt" "$hint" > /dev/tty
+  printf '>>> \033[0;34m%s\033[0m \033[0;90m%s\033[0m ' "$prompt" "$hint" > /dev/tty
   read -r reply < /dev/tty || return 1
   case "$reply" in
   [Yy] | [Yy][Ee][Ss]) return 0 ;;
   [Nn] | [Nn][Oo]) return 1 ;;
-  "") is_truthy "$default"; return $? ;;
+  "")
+    is_truthy "$default"; return $?
+    ;;
   esac
   return 1
 }

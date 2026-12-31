@@ -56,10 +56,62 @@ function runPrompt(surface, args) {
   });
 }
 
+/**
+ * Invoke prompt_yes_no through a controlling terminal and capture its rendered prompt.
+ * @param {string} defaultChoice - Default response used to render the option hint.
+ * @returns {{status: number, output: string}} Shell status and terminal output.
+ */
+function runPromptWithTty(defaultChoice) {
+  const driver = String.raw`import errno, json, os, pty, select, signal, sys, time
+pid, terminal = pty.fork()
+if pid == 0:
+    os.execv("/bin/bash", ["bash", "-c", sys.argv[1]])
+output = b""
+sent = False
+deadline = time.monotonic() + 3
+try:
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not select.select([terminal], [], [], remaining)[0]:
+            os.kill(pid, signal.SIGKILL)
+            raise RuntimeError("prompt timed out")
+        try:
+            chunk = os.read(terminal, 4096)
+        except OSError as error:
+            if error.errno != errno.EIO:
+                raise
+            break
+        if not chunk:
+            break
+        output += chunk
+        if not sent and b"Continue?" in output:
+            os.write(terminal, b"y\n")
+            sent = True
+finally:
+    os.close(terminal)
+    _, status = os.waitpid(pid, 0)
+print(json.dumps({"status": os.waitstatus_to_exitcode(status), "output": output.decode().replace("\r\n", "\n")}))
+`;
+  const script = `${DEFINITIONS}\nprompt_yes_no "Continue?" "${defaultChoice}"`;
+  const result = spawnSync("python3", ["-c", driver, script], { encoding: "utf8", timeout: 5000 });
+  expect(result.status, result.stderr).toBe(0);
+  return JSON.parse(result.stdout);
+}
+
 describe("prompt_yes_no helper delivery", () => {
   it("serializes all three helpers from the canonical helper source", () => {
     expect(PERSIST_COMMAND).toBeDefined();
     expect(RUN_SH.match(/^function (?:is_help_arg|is_truthy|prompt_yes_no)\(\) \{/gm)).toHaveLength(3);
+  });
+
+  it.each([
+    ["Y", "[Y/n]"],
+    ["N", "[y/N]"],
+  ])("colors the question blue and the %s-default options gray", (defaultChoice, hint) => {
+    const result = runPromptWithTty(defaultChoice);
+
+    expect(result.status).toBe(0);
+    expect(result.output).toContain(`\u001b[0;34mContinue?\u001b[0m \u001b[0;90m${hint}\u001b[0m `);
   });
 
   for (const surface of ["source", "persisted"]) {

@@ -217,19 +217,18 @@ describe("SteamOS setup fixture boundaries", () => {
 
 describe("SteamOS startup prompts (subprocess)", () => {
   it.each([
-    ["Y", "", 0, "[\u001b[0;31mY\u001b[0m/n]"],
-    ["N", "", 1, "[y/\u001b[0;31mN\u001b[0m]"],
-    ["1", "", 0, "[\u001b[0;31mY\u001b[0m/n]"],
-    ["0", "", 1, "[y/\u001b[0;31mN\u001b[0m]"],
-    ["y", "no", 1, "[\u001b[0;31mY\u001b[0m/n]"],
-    ["n", "YES", 0, "[y/\u001b[0;31mN\u001b[0m]"],
-    ["Y", "invalid", 1, "[\u001b[0;31mY\u001b[0m/n]"],
-  ])("highlights only default %s and handles reply %j", (defaultChoice, reply, status, hint) => {
+    ["Y", "", 0, "[Y/n]"],
+    ["N", "", 1, "[y/N]"],
+    ["1", "", 0, "[Y/n]"],
+    ["0", "", 1, "[y/N]"],
+    ["y", "no", 1, "[Y/n]"],
+    ["n", "YES", 0, "[y/N]"],
+    ["Y", "invalid", 1, "[Y/n]"],
+  ])("colors the question and options and handles reply %j", (defaultChoice, reply, status, hint) => {
     const result = runPrompt(defaultChoice, reply);
 
     expect(result.status).toBe(status);
-    expect(result.output).toContain(`>>> Continue? ${hint} `);
-    expect(result.output).not.toContain("\u001b[0;31m>>> Continue?");
+    expect(result.output).toContain(`>>> \u001b[0;34mContinue?\u001b[0m \u001b[0;90m${hint}\u001b[0m `);
     expect(result.output).toContain(`answer=${status}\n`);
   });
 
