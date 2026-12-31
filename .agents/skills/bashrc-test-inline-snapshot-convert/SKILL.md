@@ -12,8 +12,15 @@ Audit a requested test scope for stable structured assertions that benefit from 
 1. Read the Test Quality and Snapshot command parity sections in `AGENTS.md`, plus the relevant testing guidance in `DEV.md` and `docs/development-testing.md`. Inspect the applicable Vitest config and current tests before choosing files.
 2. Confirm the requested scope. If the user did not name files, identify a small, representative test scope and report it before broadening the audit.
 3. Run the targeted tests before editing. Record existing failures, skips, and required local prerequisites so they are not mistaken for conversion regressions.
-4. Audit assertions by behavior. Prefer inline snapshots for stable structured output, complete relevant collections, and ordered projections. Sort inventory or set-like values by stable identity without mutating source collections. Preserve meaningful order for commands, source lines, ranking, and execution sequences.
-5. Keep direct assertions for scalar values, predicates, absence, input preservation, round trips, rejection effects, and explicit limits when they state the contract more clearly. Do not snapshot implementation details, unstable output without narrow normalization, or values whose meaning would become harder to review.
+4. Audit assertions by behavior. Good candidates for inline snapshots include:
+   - Stable, relevant projections replacing `toMatchObject` or bulky object `toEqual` assertions.
+   - Complete collections when tests separately check `toHaveLength` and contents. Keep explicit limits when they remain part of the contract.
+   - Long arrays or ordered projections.
+   - Stable rendered or generated output, such as parsed config or UI labels.
+   - Verbose mock-call arguments when their structure is stable and useful to review.
+
+   Sort inventory or set-like values by stable identity without mutating source collections. Preserve meaningful order for commands, source lines, ranking, and execution sequences.
+5. Prefer `toMatchInlineSnapshot` for stable outputs, including scalar values, predicate results, absence values, and round-trip results. Retain explicit assertions for limits, byte/width contracts, input-preservation relationships, rejection/no-effect checks, and other contracts that a snapshot cannot express. Do not snapshot implementation details, unstable output without narrow normalization, or values whose meaning would become harder to review.
 6. Convert only eligible assertions. Keep each snapshot focused and retain meaningful test names. Do not place inline snapshots inside `it.each`, `test.each`, or `describe.each` callbacks. Repeated cases share one source location and can collide. Keep parameterized expectations explicit. Use separate test declarations when each case needs a snapshot. Do not remove tests, weaken matchers, hide failures, or add expectations derived from the implementation under test.
 7. For each changed spec, refresh inline snapshots with the scoped command `npm run test:update -- <spec>`. Use suite-specific commands only when the spec belongs to another configured suite; read the current command in `package.json` and `docs/development-testing.md` first. Never run the all-suite reset for a focused conversion.
 8. Inspect every snapshot diff against the source behavior and test setup. Classify each change as intended, stale, regression, or nondeterministic. Fix regressions and nondeterminism at their source; do not accept unexplained output changes.

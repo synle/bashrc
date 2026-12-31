@@ -185,7 +185,9 @@ See `software/scripts/advanced/llm/llm.md` → Behavioral evaluations for the ca
 
 Do not place inline snapshots inside `it.each`, `test.each`, or `describe.each` callbacks. Repeated cases share one source location and can collide. Keep parameterized expectations explicit. Use separate test declarations when each case needs a snapshot.
 
-Keep scalar values, predicates, absence checks, dynamic-path outputs, and short explicit expectations as direct assertions when they communicate intent better.
+Good candidates include stable projections replacing `toMatchObject` or bulky object `toEqual` checks, complete collections tested with `toHaveLength` and content assertions, and long arrays.
+Stable rendered or generated output, such as parsed config or UI labels, and verbose mock-call arguments also qualify when their values are stable and useful to review.
+Prefer `toMatchInlineSnapshot` for stable outputs, including scalar values, predicate results, absence values, dynamic-path outputs, and round-trip results. Keep explicit limits when they remain part of the contract.
 
 When a test on `main` fails, check the first failure for a snapshot content-hash mismatch.
 Review the changed source and rendered output; a different hash alone does not prove that the snapshot is stale.

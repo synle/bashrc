@@ -704,7 +704,9 @@ file in `profileSyntax.spec.js`, and add or update unit tests whenever you touch
   Sort inventory or set-like arrays by name before snapshotting; sort projected records by their stable identity key without mutating the source collection.
   Preserve order when source lines, navigation, command arguments, ranking, or execution sequences make it part of the tested contract.
   Keep snapshots small and behavior-focused; project relevant fields and normalize only nondeterministic values.
-  Preserve explicit scalar, predicate, absence, and round-trip assertions when they express the contract more clearly.
+  Good candidates include stable projections replacing `toMatchObject` or bulky object `toEqual` checks, complete collections checked with `toHaveLength` and content assertions, and long arrays.
+  Stable rendered or generated output, such as parsed config or UI labels, and verbose mock-call arguments also qualify when their values are stable and useful to review.
+  Prefer `toMatchInlineSnapshot` for stable results, including scalar values, predicate results, absence values, and round-trip results.
   Keep explicit retention limits, byte/width contracts, input-preservation relationships, and generated-keybinding bounds; do not snapshot binaries merely to replace a length check.
   Do not place inline snapshots inside `it.each`, `test.each`, or `describe.each` callbacks. Repeated cases share one source location and can collide.
   Keep parameterized expectations explicit. Use separate test declarations when each case needs a snapshot.
