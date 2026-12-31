@@ -183,7 +183,9 @@ See `software/scripts/advanced/llm/llm.md` → Behavioral evaluations for the ca
 
 ### Inline snapshots
 
-Do not place inline snapshots inside `it.each`, `test.each`, or `describe.each` callbacks; repeated cases share one source location and can collide. Keep scalar values, predicates, absence checks, dynamic-path outputs, and short explicit expectations as direct assertions when they communicate intent better.
+Do not place inline snapshots inside `it.each`, `test.each`, or `describe.each` callbacks. Repeated cases share one source location and can collide. Keep parameterized expectations explicit. Use separate test declarations when each case needs a snapshot.
+
+Keep scalar values, predicates, absence checks, dynamic-path outputs, and short explicit expectations as direct assertions when they communicate intent better.
 
 When a test on `main` fails, check the first failure for a snapshot content-hash mismatch.
 Review the changed source and rendered output; a different hash alone does not prove that the snapshot is stale.

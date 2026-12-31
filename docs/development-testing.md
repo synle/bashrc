@@ -49,7 +49,7 @@ npx vitest run --config vitest.config.js -t "parses --files flag"
 Prefer `toMatchInlineSnapshot` for stable structured output instead of `toMatchObject`, external `toMatchSnapshot`, or bulky literal-object assertions.
 Snapshot only relevant fields and normalize nondeterministic values such as temporary folder names.
 Keep explicit assertions for scalar values, predicates, absence, and round-trip behavior when they communicate intent better.
-Use distinct snapshot locations when parameterized cases produce different output.
+Do not place inline snapshots inside `it.each`, `test.each`, or `describe.each` callbacks. Repeated cases share one source location and can collide. Keep parameterized expectations explicit. Use separate test declarations when each case needs a snapshot.
 
 Use inline snapshots for stable arrays and ordered field projections, including short title or command lists.
 Replace incidental collection counts with snapshots of the relevant collection, not snapshots of `.length`.
