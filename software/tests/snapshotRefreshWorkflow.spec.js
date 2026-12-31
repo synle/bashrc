@@ -10,6 +10,16 @@ import { parse } from "yaml";
 const TEST_SNAPSHOT_WORKFLOW = parse(fs.readFileSync(".github/workflows/reset-test-snapshots-pr.yml", "utf8"));
 /** Scheduled host-mapping workflow shares the automated PR title contract. */
 const HOST_MAPPINGS_WORKFLOW = parse(fs.readFileSync(".github/workflows/format-and-build-host-mappings-pr.yml", "utf8"));
+/** Small generated mapping fixture used to verify publish filtering. */
+const HOST_MAPPING_BASELINE = [
+  "// AUTO-GENERATED - DO NOT EDIT [2026-12-29]",
+  "// Generated host mappings.",
+  "host-a.example",
+  "host-b.example",
+  "host-c.example",
+  "host-d.example",
+  "host-e.example",
+].join("\n");
 /** Private fixture roots owned by this spec. @type {string[]} */
 const roots = [];
 /** Real Git commands use no host configuration or hooks. */
@@ -61,6 +71,8 @@ function fixture(base = "main") {
   fs.writeFileSync(path.join(folder, "software/tests/root.spec.js"), "old root\n");
   fs.writeFileSync(path.join(folder, "software/tests/integration/nested.spec.js"), "old nested\n");
   fs.writeFileSync(path.join(folder, "README.md"), "unchanged\n");
+  fs.mkdirSync(path.join(folder, "software/metadata"), { recursive: true });
+  fs.writeFileSync(path.join(folder, "software/metadata/hosts-blocked-manual.config.generated"), `${HOST_MAPPING_BASELINE}\n`);
   git(folder, "add", "software", "README.md");
   git(folder, "commit", "-qm", "Base");
   git(folder, "init", "-q", "--bare", remote);
@@ -208,6 +220,58 @@ describe("snapshot refresh automation", () => {
     expect(fs.readFileSync(path.join(data.folder, "gh-args"), "utf8")).toContain(
       "[automated] Refresh formatting and host mappings [2026-12-23 12:21 PST]",
     );
+  });
+
+  it("omits below-threshold host-file changes but keeps unrelated generated updates", () => {
+    const data = fixture();
+    const hostPath = "software/metadata/hosts-blocked-manual.config.generated";
+    fs.writeFileSync(path.join(data.folder, hostPath), `${HOST_MAPPING_BASELINE.replace("2026-12-29", "2026-12-31")}\n`);
+    fs.writeFileSync(path.join(data.folder, "software/tests/root.spec.js"), "small snapshot update\n");
+    const patch = git(data.folder, "diff", "--binary");
+    fs.writeFileSync(path.join(data.folder, "format-host-mappings.patch"), `${patch}\n`);
+    git(data.folder, "restore", "software");
+
+    const result = run(data, HOST_MAPPINGS_WORKFLOW.jobs.publish.steps.at(-1).run);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(git(data.remote, "show", `automation/format-host-mappings:${hostPath}`)).toContain("2026-12-29");
+    expect(git(data.remote, "show", "automation/format-host-mappings:software/tests/root.spec.js")).toBe("small snapshot update");
+    expect(fs.readFileSync(path.join(data.folder, "summary"), "utf8")).toContain("hosts-blocked-manual.config.generated");
+  });
+
+  it("keeps host-file changes at the five-line threshold", () => {
+    const data = fixture();
+    const hostPath = "software/metadata/hosts-blocked-manual.config.generated";
+    fs.writeFileSync(
+      path.join(data.folder, hostPath),
+      `${HOST_MAPPING_BASELINE.replace("host-c.example\nhost-d.example", "host-new-1.example\nhost-new-2.example\nhost-new-3.example")}\n`,
+    );
+    const changedLines = git(data.folder, "diff", "--numstat", "--", hostPath);
+    expect(changedLines).toBe(`3\t2\t${hostPath}`);
+    const patch = git(data.folder, "diff", "--binary", "--", hostPath);
+    fs.writeFileSync(path.join(data.folder, "format-host-mappings.patch"), `${patch}\n`);
+    git(data.folder, "restore", "software");
+
+    const result = run(data, HOST_MAPPINGS_WORKFLOW.jobs.publish.steps.at(-1).run);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(git(data.remote, "show", `automation/format-host-mappings:${hostPath}`)).toContain("host-new-3.example");
+  });
+
+  it("does not publish when only below-threshold host-file changes remain", () => {
+    const data = fixture();
+    const hostPath = "software/metadata/hosts-blocked-manual.config.generated";
+    fs.writeFileSync(path.join(data.folder, hostPath), `${HOST_MAPPING_BASELINE.replace("2026-12-29", "2026-12-31")}\n`);
+    const patch = git(data.folder, "diff", "--binary", "--", hostPath);
+    fs.writeFileSync(path.join(data.folder, "format-host-mappings.patch"), `${patch}\n`);
+    git(data.folder, "restore", "software");
+
+    const result = run(data, HOST_MAPPINGS_WORKFLOW.jobs.publish.steps.at(-1).run);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(git(data.remote, "for-each-ref", "--format=%(refname)", "refs/heads/automation/")).toBe("");
+    expect(fs.existsSync(path.join(data.folder, "gh-args"))).toBe(false);
+    expect(fs.readFileSync(path.join(data.folder, "summary"), "utf8")).toContain("No generated changes");
   });
 
   it.each(["main", "master"])("publishes root and nested test snapshot changes against %s without unrelated files", (base) => {
