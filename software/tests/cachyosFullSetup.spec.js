@@ -90,6 +90,7 @@ it("installs base dependencies before ordinary CachyOS modules run", () => {
       "pacman|-S --noconfirm --needed tmux",
       "pacman|-S --noconfirm --needed fuse2",
       "pacman|-S --noconfirm --needed p7zip",
+      "pacman|-S --noconfirm --needed shfmt",
       "pacman|-S --noconfirm --needed syncthing",
     ]
   `);

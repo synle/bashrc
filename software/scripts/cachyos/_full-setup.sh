@@ -31,7 +31,7 @@ else
   printf '%s\n' '>> Updating package index >> Skipped (not stale)'
 fi
 
-for package_name in flatpak vim tmux fuse2 p7zip syncthing; do
+for package_name in flatpak vim tmux fuse2 p7zip shfmt syncthing; do
   if ! installPacmanPackage "$package_name"; then
     printf '%s\n' ">>> CachyOS setup stopped: required package installation failed: $package_name" >&2
     exit 1
