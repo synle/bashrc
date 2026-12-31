@@ -6350,6 +6350,7 @@ async function _runScripts(softwareFiles, allRepoFiles, label) {
   printScriptProcessingResults(scriptProcessingResults);
 }
 
+/* istanbul ignore next -- Serialized into a separate Node process without coverage counters. */
 /**
  * Formats one script result row without ANSI color.
  * @param {{ file: string, path: string, status: string, duration_ms?: number, error?: string, description?: string, fileMatchState?: string, tempFileCommand?: string }} result - Per-script result to format.
