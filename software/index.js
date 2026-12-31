@@ -3642,6 +3642,7 @@ async function downloadAndInstallBinary(repo, getFileName) {
 /**
  * Downloads or refreshes a GitHub-release AppImage at a caller-selected stable path.
  * A sibling JSON stamp records the release version and asset URL, so unchanged images skip downloads.
+ * The installer renames a same-filesystem temporary copy over the target, so a running AppImage does not block replacement.
  * @param {string} repo - GitHub repository identifier (for example, "owner/app")
  * @param {function(string, boolean): string} getFileName - Resolves the asset filename from the version and native-architecture flag
  * @param {string} destination - Stable path for the installed AppImage
@@ -3677,9 +3678,15 @@ async function downloadAndInstallAppImage(repo, getFileName, destination) {
   const downloaded = await downloadAssetWithFallback(repo, url, stagePath);
   if (!downloaded) return false;
 
-  fs.chmodSync(stagePath, 0o755);
-  await copyFile(stagePath, destination);
-  fs.chmodSync(destination, 0o755);
+  const replacementFolder = fs.mkdtempSync(path.join(path.dirname(destination), `.${appLabel}-install-`));
+  const replacementPath = path.join(replacementFolder, path.basename(destination));
+  try {
+    await copyFile(stagePath, replacementPath);
+    fs.chmodSync(replacementPath, 0o755);
+    fs.renameSync(replacementPath, destination);
+  } finally {
+    await deleteFolder(replacementFolder);
+  }
   await writeJson(stampPath, {
     repo,
     version,

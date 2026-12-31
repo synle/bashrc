@@ -69,7 +69,10 @@ beforeEach(() => {
     vi.fn(async () => {}),
   );
   setSandboxGlobal("log", vi.fn());
-  setSandboxGlobal("deleteFolder", vi.fn(async () => {}));
+  setSandboxGlobal(
+    "deleteFolder",
+    vi.fn(async () => {}),
+  );
   setSandboxGlobal("fs", {
     ...SANDBOX_FS,
     chmodSync: vi.fn(),
@@ -197,7 +200,10 @@ it("replaces an AppImage atomically when writing over the old file returns ETXTB
   setSandboxGlobal("deleteFile", async (targetPath) => {
     if (fs.existsSync(targetPath)) fs.unlinkSync(targetPath);
   });
-  setSandboxGlobal("readJson", vi.fn(async () => ({ version: "v2.3.3", url: "https://example.invalid/old.AppImage" })));
+  setSandboxGlobal(
+    "readJson",
+    vi.fn(async () => ({ version: "v2.3.3", url: "https://example.invalid/old.AppImage" })),
+  );
   setSandboxGlobal(
     "downloadAssetWithFallback",
     vi.fn(async (_repo, _url, stagePath) => {
@@ -207,7 +213,10 @@ it("replaces an AppImage atomically when writing over the old file returns ETXTB
     }),
   );
   setSandboxGlobal("copyFile", COPY_FILE);
-  setSandboxGlobal("deleteFolder", vi.fn(async (targetFolder) => fs.rmSync(targetFolder, { recursive: true, force: true })));
+  setSandboxGlobal(
+    "deleteFolder",
+    vi.fn(async (targetFolder) => fs.rmSync(targetFolder, { recursive: true, force: true })),
+  );
   const writeJson = vi.fn(async () => {});
   setSandboxGlobal("writeJson", writeJson);
 

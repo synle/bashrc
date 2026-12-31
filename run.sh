@@ -52,7 +52,7 @@
 # --- Repo & Path Constants ---
 ################################################################################
 # BEGIN software/bootstrap/common-env.sh
-# software/bootstrap/common-env.sh | ea0f06db6200101c7ecbdc834d040839 | 16.1 KB
+# software/bootstrap/common-env.sh | c33a4c31029687f7a48e26471e208a09 | 16.1 KB
 # Shared environment constants and helpers sourced by run.sh (via BEGIN/END) and vite.config.js.
 export TZ=UTC
 export REPO_OWNER="synle" # GitHub owner of this repo and of personal repos
@@ -291,7 +291,7 @@ function h7() { printf '\033[90m%s\033[0m\n' "$@"; }
 
 # --- Shared prompt helpers ---
 # BEGIN software/bootstrap/common-env-helpers.bash
-# software/bootstrap/common-env-helpers.bash | fd8af1cc9c45522c44af97f473b9ba36 | 3.0 KB
+# software/bootstrap/common-env-helpers.bash | 0af05532a071360de20a64236b23ff7c | 3.1 KB
 # Shared shell helpers for truthy checks and terminal prompts.
 # Keep these definitions side-effect free so setup can source them without host probes.
 
@@ -326,7 +326,7 @@ function is_truthy() {
 }
 
 # prompt_yes_no <prompt> [default] - Ask for approval on the controlling terminal.
-# Colors the question blue and options gray unless NO_COLOR is nonempty.
+# Colors the question blue and options gray unless NO_COLOR is nonempty and not 0.
 # The default choice is red; brackets and the alternate choice are gray.
 # The default is N. Returns 0 for yes or an affirmative default; returns 1 for no, EOF, or no terminal.
 function prompt_yes_no() {
@@ -334,7 +334,7 @@ function prompt_yes_no() {
     printf '%s\n' "
       prompt_yes_no: prompt the user with a yes/no question
         Usage: prompt_yes_no <prompt> [default]
-        default: 'Y' or 'N' (case-insensitive); defaults to 'N'.
+        default: 'Y'/'N' or 1/0; defaults to 'N'.
         Returns 0 on yes or the affirmative default; 1 on no / EOF / no-tty.
         Example: prompt_yes_no 'Continue?' && do_thing
         Example: prompt_yes_no 'Skip step?' Y && skip_step
@@ -346,7 +346,7 @@ function prompt_yes_no() {
   local hint="[y/N]"
   local color_hint='\033[0;90m[y/\033[0;31mN\033[0;90m]\033[0m'
   case "$default" in
-  [Yy]*)
+  [Yy]* | 1)
     hint="[Y/n]"
     color_hint='\033[0;90m[\033[0;31mY\033[0;90m/n]\033[0m'
     ;;
@@ -358,7 +358,7 @@ function prompt_yes_no() {
   (: < /dev/tty) 2> /dev/null || return 1
 
   local reply=""
-  if [ -n "${NO_COLOR:-}" ]; then
+  if [ -n "${NO_COLOR:-}" ] && [ "$NO_COLOR" != 0 ]; then
     printf '%s %s ' "$prompt" "$hint" > /dev/tty
   else
     printf '\033[0;34m%s\033[0m %b ' "$prompt" "$color_hint" > /dev/tty
@@ -367,7 +367,7 @@ function prompt_yes_no() {
   reply="$(printf '%s\n' "$reply" | tr '[:lower:]' '[:upper:]' | xargs)"
 
   if [ -z "$reply" ]; then
-    case "$default" in [Yy]*) return 0 ;; esac
+    case "$default" in [Yy]* | 1) return 0 ;; esac
     return 1
   fi
 

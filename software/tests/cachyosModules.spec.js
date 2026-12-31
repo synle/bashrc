@@ -152,6 +152,71 @@ it("persists default prompt choices for later Bash modules", () => {
   expect(readFlags.stdout).toBe("1,0,1,0\n");
 });
 
+it("renders each CachyOS setup question blue and its default choice red", () => {
+  const fixture = createFixture();
+  const questions = [
+    "Update CachyOS packages and Flatpak apps/runtimes?",
+    "Enable wake-up for supported USB devices (may cause accidental wake-ups)?",
+    "Clear existing Decky plugins before installation?",
+  ];
+  fixture.env.IS_CI = "0";
+  fixture.env.is_system_desktop = "1";
+  fixture.env.NO_COLOR = "0";
+  const promptFunction = path.join(ROOT_DIR, "software/bootstrap/common-env-helpers.bash");
+  const script = `. ${JSON.stringify(promptFunction)}; setup_cachyos_prompts`;
+  const driver = String.raw`import errno, json, os, pty, select, signal, sys, time
+pid, terminal = pty.fork()
+if pid == 0:
+    os.execv("/bin/bash", ["bash", "-c", sys.argv[1]])
+questions = [question.encode() for question in json.loads(sys.argv[2])]
+output = b""
+sent = 0
+deadline = time.monotonic() + 5
+try:
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not select.select([terminal], [], [], remaining)[0]:
+            os.kill(pid, signal.SIGKILL)
+            raise RuntimeError("CachyOS prompts timed out")
+        try:
+            chunk = os.read(terminal, 4096)
+        except OSError as error:
+            if error.errno != errno.EIO:
+                raise
+            break
+        if not chunk:
+            break
+        output += chunk
+        if sent < len(questions) and questions[sent] in output:
+            os.write(terminal, b"y\n")
+            sent += 1
+finally:
+    os.close(terminal)
+    _, status = os.waitpid(pid, 0)
+print(json.dumps({"status": os.waitstatus_to_exitcode(status), "sent": sent, "output": output.decode().replace("\r\n", "\n")}))
+`;
+  const result = spawnSync("python3", ["-c", driver, script, JSON.stringify(questions)], {
+    cwd: ROOT_DIR,
+    encoding: "utf8",
+    timeout: 10000,
+    env: fixture.env,
+  });
+  expect(result.status, result.stderr).toBe(0);
+  const promptResult = JSON.parse(result.stdout);
+
+  expect(promptResult.status).toBe(0);
+  expect(promptResult.sent).toBe(3);
+  expect(promptResult.output).toContain(
+    "\u001b[0;34mUpdate CachyOS packages and Flatpak apps/runtimes?\u001b[0m \u001b[0;90m[\u001b[0;31mY\u001b[0;90m/n]\u001b[0m ",
+  );
+  expect(promptResult.output).toContain(
+    "\u001b[0;34mEnable wake-up for supported USB devices (may cause accidental wake-ups)?\u001b[0m \u001b[0;90m[\u001b[0;31mY\u001b[0;90m/n]\u001b[0m ",
+  );
+  expect(promptResult.output).toContain(
+    "\u001b[0;34mClear existing Decky plugins before installation?\u001b[0m \u001b[0;90m[\u001b[0;31mY\u001b[0;90m/n]\u001b[0m ",
+  );
+});
+
 it("does not persist prompt choices outside setup mode", () => {
   const fixture = createFixture();
   fixture.env.IS_SETUP = "0";

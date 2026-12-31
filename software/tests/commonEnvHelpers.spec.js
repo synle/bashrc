@@ -60,9 +60,10 @@ function runPrompt(surface, args) {
  * Invoke prompt_yes_no through a controlling terminal and capture its rendered prompt.
  * @param {string} defaultChoice - Default response used to render the option hint.
  * @param {boolean} [noColor=false] - Whether the child shell disables ANSI styling.
+ * @param {string} [reply="y"] - Input sent through the controlling terminal.
  * @returns {{status: number, output: string}} Shell status and terminal output.
  */
-function runPromptWithTty(defaultChoice, noColor = false) {
+function runPromptWithTty(defaultChoice, noColor = false, reply = "y") {
   const driver = String.raw`import errno, json, os, pty, select, signal, sys, time
 pid, terminal = pty.fork()
 if pid == 0:

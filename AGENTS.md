@@ -666,6 +666,8 @@ macOS `chflags`, Linux no-op).
 `tsc --declaration --allowJs` emits the full typed API into `software/types/`
 (`make format_jsdocs`) — read that when unsure of a signature.
 
+`downloadAndInstallAppImage` atomically replaces its destination from a same-filesystem temporary folder. It writes the version/URL stamp only after replacement succeeds.
+
 ---
 
 ## 10. Make targets
