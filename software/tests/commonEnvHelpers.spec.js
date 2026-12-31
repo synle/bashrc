@@ -86,7 +86,7 @@ try:
             break
         output += chunk
         if not sent and b"Continue?" in output:
-            os.write(terminal, b"y\n")
+            os.write(terminal, sys.argv[2].encode() + b"\n")
             sent = True
 finally:
     os.close(terminal)
@@ -95,7 +95,7 @@ print(json.dumps({"status": os.waitstatus_to_exitcode(status), "output": output.
 `;
   const noColorSetup = noColor ? "export NO_COLOR=1\n" : "unset NO_COLOR\n";
   const script = `${noColorSetup}${DEFINITIONS}\nprompt_yes_no "Continue?" "${defaultChoice}"`;
-  const result = spawnSync("python3", ["-c", driver, script], { encoding: "utf8", timeout: 5000 });
+  const result = spawnSync("python3", ["-c", driver, script, reply], { encoding: "utf8", timeout: 5000 });
   expect(result.status, result.stderr).toBe(0);
   return JSON.parse(result.stdout);
 }
@@ -108,12 +108,23 @@ describe("prompt_yes_no helper delivery", () => {
 
   it.each([
     ["Y", "\u001b[0;90m[\u001b[0;31mY\u001b[0;90m/n]\u001b[0m"],
+    ["1", "\u001b[0;90m[\u001b[0;31mY\u001b[0;90m/n]\u001b[0m"],
     ["N", "\u001b[0;90m[y/\u001b[0;31mN\u001b[0;90m]\u001b[0m"],
+    ["0", "\u001b[0;90m[y/\u001b[0;31mN\u001b[0;90m]\u001b[0m"],
   ])("colors the question blue, the hint gray, and the default red for %s", (defaultChoice, hint) => {
     const result = runPromptWithTty(defaultChoice);
 
     expect(result.status).toBe(0);
     expect(result.output).toContain(`\u001b[0;34mContinue?\u001b[0m ${hint} `);
+  });
+
+  it.each([
+    ["1", 0],
+    ["0", 1],
+  ])("uses numeric default %s when the reply is empty", (defaultChoice, status) => {
+    const result = runPromptWithTty(defaultChoice, false, "");
+
+    expect(result.status).toBe(status);
   });
 
   it("leaves the question and options plain when NO_COLOR is set", () => {

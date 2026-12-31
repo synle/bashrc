@@ -40,7 +40,7 @@ function prompt_yes_no() {
     printf '%s\n' "
       prompt_yes_no: prompt the user with a yes/no question
         Usage: prompt_yes_no <prompt> [default]
-        default: 'Y' or 'N' (case-insensitive); defaults to 'N'.
+        default: 'Y'/'N' or 1/0; defaults to 'N'.
         Returns 0 on yes or the affirmative default; 1 on no / EOF / no-tty.
         Example: prompt_yes_no 'Continue?' && do_thing
         Example: prompt_yes_no 'Skip step?' Y && skip_step
@@ -52,7 +52,7 @@ function prompt_yes_no() {
   local hint="[y/N]"
   local color_hint='\033[0;90m[y/\033[0;31mN\033[0;90m]\033[0m'
   case "$default" in
-  [Yy]*)
+  [Yy]* | 1)
     hint="[Y/n]"
     color_hint='\033[0;90m[\033[0;31mY\033[0;90m/n]\033[0m'
     ;;
@@ -73,7 +73,7 @@ function prompt_yes_no() {
   reply="$(printf '%s\n' "$reply" | tr '[:lower:]' '[:upper:]' | xargs)"
 
   if [ -z "$reply" ]; then
-    case "$default" in [Yy]*) return 0 ;; esac
+    case "$default" in [Yy]* | 1) return 0 ;; esac
     return 1
   fi
 
