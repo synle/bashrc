@@ -6091,6 +6091,7 @@ async function _emitBundledShScripts(entries, allRepoFiles, totalFiles) {
 
   const heredocDelimiter = ["_BASHRC", "INLINE", "EOF_"].join("_");
   const tempFileCommand = `bash <<'${heredocDelimiter}'`;
+  const nodeBin = JSON.stringify(process.execPath);
 
   for (let i = 0; i < validEntries.length; i++) {
     const e = validEntries[i];
@@ -6114,7 +6115,7 @@ async function _emitBundledShScripts(entries, allRepoFiles, totalFiles) {
     emitBash(`_sh_bench_dur_ms=$(( ($(date +%s) - _sh_bench_start) * 1000 ))`);
     if (BASHRC_TEMP_DIR) {
       emitBash(
-        `_SH_BENCH_FILE=${JSON.stringify(e.resolvedFile)} _SH_BENCH_DUR="$_sh_bench_dur_ms" _SH_EXIT_STATUS="$_sh_exit_status" _SH_STATUS_FILE=${JSON.stringify(statusFile)} node -e "const fs=require('fs'),p=process.env.BASHRC_TEMP_DIR+'/run_timing.json',d=JSON.parse(fs.readFileSync(p,'utf8')),scripts=d.scripts||{};let status='success',error='';try{error=fs.readFileSync(process.env._SH_STATUS_FILE,'utf8').trim()}catch(e){if(e.code!=='ENOENT')throw e}if(Number(process.env._SH_EXIT_STATUS)!==0){status='error';error='Exited with status '+process.env._SH_EXIT_STATUS}else if(error){status='skipped'}scripts[process.env._SH_BENCH_FILE]={duration_ms:Number(process.env._SH_BENCH_DUR),status,error};d.scripts=scripts;fs.writeFileSync(p,JSON.stringify(d));try{fs.unlinkSync(process.env._SH_STATUS_FILE)}catch(e){if(e.code!=='ENOENT')throw e}"`,
+        `_SH_BENCH_FILE=${JSON.stringify(e.resolvedFile)} _SH_BENCH_DUR="$_sh_bench_dur_ms" _SH_EXIT_STATUS="$_sh_exit_status" _SH_STATUS_FILE=${JSON.stringify(statusFile)} ${nodeBin} -e "const fs=require('fs'),p=process.env.BASHRC_TEMP_DIR+'/run_timing.json',d=JSON.parse(fs.readFileSync(p,'utf8')),scripts=d.scripts||{};let status='success',error='';try{error=fs.readFileSync(process.env._SH_STATUS_FILE,'utf8').trim()}catch(e){if(e.code!=='ENOENT')throw e}if(Number(process.env._SH_EXIT_STATUS)!==0){status='error';error='Exited with status '+process.env._SH_EXIT_STATUS}else if(error){status='skipped'}scripts[process.env._SH_BENCH_FILE]={duration_ms:Number(process.env._SH_BENCH_DUR),status,error};d.scripts=scripts;fs.writeFileSync(p,JSON.stringify(d));try{fs.unlinkSync(process.env._SH_STATUS_FILE)}catch(e){if(e.code!=='ENOENT')throw e}"`,
       );
     }
   }

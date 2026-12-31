@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 
-import { execFileSync, spawnSync } from "child_process";
+import { spawnSync } from "child_process";
 import fs from "fs";
 import os from "os";
 import path from "path";
 
-import { fetchResponses, getIndexFunction, getIndexConstant, setSandboxGlobal } from "./setup.js";
+import { fetchResponses, getIndexFunction, getIndexConstant, getSandboxProcess, setSandboxGlobal } from "./setup.js";
 
 const _emitBundledShScripts = getIndexFunction("_emitBundledShScripts");
 const _printScriptProcessingResultsDirect = getIndexFunction("_printScriptProcessingResultsDirect");
@@ -28,6 +28,13 @@ describe("_emitBundledShScripts result tracking", () => {
     const emitted = [];
     const tempFolder = fs.mkdtempSync(path.join(os.tmpdir(), "bashrc-script-status-"));
     const timingPath = path.join(tempFolder, "run_timing.json");
+    const restrictedPath = path.join(tempFolder, "bin");
+    const sandboxProcess = getSandboxProcess();
+    const originalExecPath = sandboxProcess.execPath;
+    fs.mkdirSync(restrictedPath);
+    for (const binary of ["bash", "date", "rm"]) {
+      fs.symlinkSync(path.join("/bin", binary), path.join(restrictedPath, binary));
+    }
     const commonFunctions = path.resolve("software/bootstrap/common-functions.bash");
     const gamingSkip = `source ${JSON.stringify(commonFunctions)}\nis_system_gaming=1\nexit_if_game_system`;
     const platformSkip = `source ${JSON.stringify(commonFunctions)}\nskip_script "unsupported platform"`;
@@ -43,6 +50,7 @@ describe("_emitBundledShScripts result tracking", () => {
     setSandboxGlobal("emitBash", (line) => emitted.push(line));
     setSandboxGlobal("BASHRC_TEMP_DIR", tempFolder);
     setSandboxGlobal("IS_DRY_RUN", false);
+    sandboxProcess.execPath = process.execPath;
 
     try {
       await _emitBundledShScripts([shellEntry(individualPath, 0)], [individualPath], 3);
@@ -51,9 +59,11 @@ describe("_emitBundledShScripts result tracking", () => {
         [bundledSkipPath, bundledErrorPath, bundledSuccessPath],
         4,
       );
-      execFileSync("/bin/bash", ["-c", emitted.join("\n")], {
-        env: { ...process.env, BASHRC_TEMP_DIR: tempFolder },
+      const result = spawnSync("/bin/bash", ["-c", emitted.join("\n")], {
+        encoding: "utf8",
+        env: { ...process.env, BASHRC_TEMP_DIR: tempFolder, PATH: restrictedPath, BASH_ENV: "" },
       });
+      expect(result.status, result.stderr).toBe(0);
 
       const timing = JSON.parse(fs.readFileSync(timingPath, "utf8"));
       expect(
@@ -93,6 +103,8 @@ describe("_emitBundledShScripts result tracking", () => {
       scriptProcessingResults.length = 0;
       setSandboxGlobal("emitBash", undefined);
       setSandboxGlobal("BASHRC_TEMP_DIR", "");
+      if (originalExecPath === undefined) delete sandboxProcess.execPath;
+      else sandboxProcess.execPath = originalExecPath;
       fs.rmSync(tempFolder, { recursive: true, force: true });
     }
   });
