@@ -709,6 +709,7 @@ file in `profileSyntax.spec.js`, and add or update unit tests whenever you touch
   Prefer `toMatchInlineSnapshot` for stable results, including scalar values, predicate results, absence values, and round-trip results.
   Keep explicit retention limits, byte/width contracts, input-preservation relationships, and generated-keybinding bounds; do not snapshot binaries merely to replace a length check.
   Do not place inline snapshots inside `it.each`, `test.each`, or `describe.each` callbacks. Repeated cases share one source location and can collide.
+  Do not use `it.each`, `test.each`, or `describe.each` when the case array has fewer than 5 items. Write separate test or describe declarations so names, failures, and snapshots stay explicit.
   Keep parameterized expectations explicit. Use separate test declarations when each case needs a snapshot.
 - **Snapshot command parity.** Every new test suite type must add a matching `resetTestSnapshots:<type>` npm script in the same change.
   Include its snapshot coverage in the aggregate `resetTestSnapshots` command; an existing equivalent suite may cover an alternate execution mode without running duplicate tests.

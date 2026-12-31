@@ -73,10 +73,24 @@ describe("Pi collapsed tool output", () => {
     `);
   });
 
-  it.each(["print", "json", "rpc"])("does not access terminal UI in %s mode", async (mode) => {
+  it("does not access terminal UI in print mode", async () => {
     const hooks = await loadToolOutputHooks();
     for (const handler of Object.values(hooks)) {
-      expect(handler({}, { mode })).toBeUndefined();
+      expect(handler({}, { mode: "print" })).toBeUndefined();
+    }
+  });
+
+  it("does not access terminal UI in json mode", async () => {
+    const hooks = await loadToolOutputHooks();
+    for (const handler of Object.values(hooks)) {
+      expect(handler({}, { mode: "json" })).toBeUndefined();
+    }
+  });
+
+  it("does not access terminal UI in rpc mode", async () => {
+    const hooks = await loadToolOutputHooks();
+    for (const handler of Object.values(hooks)) {
+      expect(handler({}, { mode: "rpc" })).toBeUndefined();
     }
   });
 

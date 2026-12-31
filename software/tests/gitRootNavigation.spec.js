@@ -58,9 +58,18 @@ describe("Git root navigation", () => {
     `);
   });
 
-  it.each(["gogitroot", "goroot"])("%s returns from a nested folder and preserves OLDPWD", (name) => {
+  it("gogitroot returns from a nested folder and preserves OLDPWD", () => {
     const result = navigate(`builtin cd "$HOME/outer repo/a/b"
-      ${name} || exit
+      gogitroot || exit
+      test "$PWD" = "$HOME/outer repo" && test "$OLDPWD" = "$HOME/outer repo/a/b" && printf 'root reached\\n'`);
+    expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
+    expect(result.stdout).toContain("ACTION:cd:");
+    expect(result.stdout).toContain("root reached\n");
+  });
+
+  it("goroot returns from a nested folder and preserves OLDPWD", () => {
+    const result = navigate(`builtin cd "$HOME/outer repo/a/b"
+      goroot || exit
       test "$PWD" = "$HOME/outer repo" && test "$OLDPWD" = "$HOME/outer repo/a/b" && printf 'root reached\\n'`);
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout).toContain("ACTION:cd:");

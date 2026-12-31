@@ -61,9 +61,23 @@ describe("selector confirmation", () => {
     expect(output).not.toHaveBeenCalled();
   });
 
-  it.each(["files", "presets"])("prints a red %s warning and passes the default-yes prompt as data", async (mode) => {
-    await confirm([{ keyword: "a*", mode, matches: ["alpha", "alpine"] }]);
-    expect(output.mock.calls).toEqual([[`\x1b[1;31mWarning: This keyword matches multiple ${mode}: a*\n- alpha\n- alpine\x1b[0m`]]);
+  it("prints a red files warning and passes the default-yes prompt as data", async () => {
+    await confirm([{ keyword: "a*", mode: "files", matches: ["alpha", "alpine"] }]);
+    expect(output.mock.calls).toEqual([[`\x1b[1;31mWarning: This keyword matches multiple files: a*\n- alpha\n- alpine\x1b[0m`]]);
+    expect(shell).toHaveBeenCalledWith(
+      '# shared shell helpers\nprompt_yes_no "$BASHRC_SELECTOR_PROMPT" Y',
+      expect.objectContaining({
+        shell: "bash",
+        stdio: ["ignore", "pipe", "inherit"],
+        env: expect.objectContaining({ BASHRC_SELECTOR_PROMPT: "\x1b[1;31mDo you wish to continue\x1b[0m" }),
+      }),
+    );
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("prints a red presets warning and passes the default-yes prompt as data", async () => {
+    await confirm([{ keyword: "a*", mode: "presets", matches: ["alpha", "alpine"] }]);
+    expect(output.mock.calls).toEqual([[`\x1b[1;31mWarning: This keyword matches multiple presets: a*\n- alpha\n- alpine\x1b[0m`]]);
     expect(shell).toHaveBeenCalledWith(
       '# shared shell helpers\nprompt_yes_no "$BASHRC_SELECTOR_PROMPT" Y',
       expect.objectContaining({
@@ -90,9 +104,18 @@ describe("selector confirmation", () => {
     expect(shell.mock.calls[0][1].env.BASHRC_SELECTOR_PROMPT).toMatchInlineSnapshot(`"Do you wish to continue"`);
   });
 
-  it.each([{ status: 1 }, { code: "ETIMEDOUT" }])("rejects cancellation or unavailable confirmation %j", async (failure) => {
+  it("rejects cancellation confirmation with exit status", async () => {
     shell.mockImplementation(() => {
-      throw Object.assign(new Error("terminal rejected"), failure);
+      throw Object.assign(new Error("terminal rejected"), { status: 1 });
+    });
+    await expect(confirm([{ keyword: "a*", mode: "files", matches: ["a.js", "another.js"] }])).rejects.toThrow("Selection cancelled: a*");
+    expect(runner).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("rejects unavailable confirmation with timeout code", async () => {
+    shell.mockImplementation(() => {
+      throw Object.assign(new Error("terminal rejected"), { code: "ETIMEDOUT" });
     });
     await expect(confirm([{ keyword: "a*", mode: "files", matches: ["a.js", "another.js"] }])).rejects.toThrow("Selection cancelled: a*");
     expect(runner).not.toHaveBeenCalled();
@@ -210,8 +233,17 @@ describe("selector confirmation", () => {
     `);
   });
 
-  it.each([false, true])("rejects unmatched selections before prompting or dispatching; skipPrompt=%s", async (skipPrompt) => {
-    setSandboxGlobal("_parsedArgs", { skipPrompt, confirmations: [] });
+  it("rejects unmatched selections before prompting or dispatching when confirmation is enabled", async () => {
+    setSandboxGlobal("_parsedArgs", { skipPrompt: false, confirmations: [] });
+    setSandboxGlobal("TEST_SCRIPT_FILES", "a.js,missing");
+    await expect(runSelected()).rejects.toThrow("No files or presets match: missing");
+    expect(shell).not.toHaveBeenCalled();
+    expect(runner).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("rejects unmatched selections before prompting or dispatching when confirmation is skipped", async () => {
+    setSandboxGlobal("_parsedArgs", { skipPrompt: true, confirmations: [] });
     setSandboxGlobal("TEST_SCRIPT_FILES", "a.js,missing");
     await expect(runSelected()).rejects.toThrow("No files or presets match: missing");
     expect(shell).not.toHaveBeenCalled();

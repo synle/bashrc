@@ -55,9 +55,19 @@ describe("image_compress safety", () => {
     expect(fixture.calls()).toMatchInlineSnapshot(`[]`);
   });
 
-  it.each(["fail", "empty"])("retains the source and removes staging files when the encoder returns %s", (mode) => {
+  it("retains the source and removes staging files when the encoder fails", () => {
     const source = fixture.file("photo.png");
-    const result = fixture.run([source, "out"], { ENCODER_MODE: mode });
+    const result = fixture.run([source, "out"], { ENCODER_MODE: "fail" });
+    expect(result.status).toMatchInlineSnapshot(`1`);
+    expect(result.stderr).toMatch(/encoder failed|encoder produced no image/);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(fs.readFileSync(source, "utf8")).toMatchInlineSnapshot(`"original image"`);
+    expect(fs.readdirSync(path.join(fixture.root, "out"))).toMatchInlineSnapshot(`[]`);
+  });
+
+  it("retains the source and removes staging files when the encoder returns empty output", () => {
+    const source = fixture.file("photo.png");
+    const result = fixture.run([source, "out"], { ENCODER_MODE: "empty" });
     expect(result.status).toMatchInlineSnapshot(`1`);
     expect(result.stderr).toMatch(/encoder failed|encoder produced no image/);
     expect(result.stdout).toMatchInlineSnapshot(`""`);

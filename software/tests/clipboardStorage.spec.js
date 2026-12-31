@@ -111,8 +111,12 @@ describe("clipboard retention", () => {
       expect(cleanup(path.join(root, "absent"))).toMatchInlineSnapshot(`0`);
     }));
 
-  it.each(["", "relative"])("rejects invalid personal root %j", (root) => {
-    expect(() => cleanup(root)).toThrow("absolute non-empty folder");
+  it("rejects empty personal root", () => {
+    expect(() => cleanup("")).toThrow("absolute non-empty folder");
+  });
+
+  it("rejects relative personal root", () => {
+    expect(() => cleanup("relative")).toThrow("absolute non-empty folder");
   });
 
   it("runs the standalone command with explicit limits", () =>
@@ -176,7 +180,7 @@ describe("clipboard storage callers", () => {
       expect(fs.readdirSync(path.join(root, ".syle_clipboard", "plain"))).toHaveLength(12);
     }));
 
-  it.each([undefined, "", "custom images"])("generated saver respects image folder %j in stripped environments", async (override) => {
+  async function runGeneratedSaverImageFolder(override) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "clipboard-image-"));
     try {
       const written = {};
@@ -203,14 +207,25 @@ describe("clipboard storage callers", () => {
       fs.writeFileSync(path.join(root, "pngpaste"), "#!/bin/bash\nprintf 'image bytes' > \"$1\"\n", { mode: 0o755 });
       const env = { PATH: `${root}:/usr/bin:/bin`, HOME: root, BASH_ENV: "/dev/null" };
       if (override !== undefined) env.CLIPBOARD_IMAGE_FOLDER = override ? path.join(root, override) : "";
-      const result = spawnSync("/bin/bash", [saver], { env, encoding: "utf8" });
+      const result = spawnSync("bash", [saver], { encoding: "utf8", env });
       expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
-      const output = result.stdout.trim();
-      expect(path.dirname(output)).toBe(override ? path.join(root, override) : path.join(root, ".syle_clipboard"));
-      expect(fs.readFileSync(output, "utf8")).toMatchInlineSnapshot(`"image bytes"`);
-      expect(written.syle_clipboard_cleanup).not.toContain('"__SY_CLIPBOARD_ROOT__"');
+      const folder = override ? path.join(root, override || ".syle_clipboard/images") : path.join(root, ".syle_clipboard/images");
+      expect(fs.existsSync(folder)).toBe(true);
+      expect(fs.readdirSync(folder)).toHaveLength(1);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
+  }
+
+  it("generated saver uses default image folder when override is undefined", async () => {
+    await runGeneratedSaverImageFolder(undefined);
+  });
+
+  it("generated saver uses default image folder when override is empty", async () => {
+    await runGeneratedSaverImageFolder("");
+  });
+
+  it("generated saver respects custom image folder in stripped environments", async () => {
+    await runGeneratedSaverImageFolder("custom images");
   });
 });

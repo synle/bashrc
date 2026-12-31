@@ -183,7 +183,7 @@ See `software/scripts/advanced/llm/llm.md` → Behavioral evaluations for the ca
 
 ### Inline snapshots
 
-Do not place inline snapshots inside `it.each`, `test.each`, or `describe.each` callbacks. Repeated cases share one source location and can collide. Keep parameterized expectations explicit. Use separate test declarations when each case needs a snapshot.
+Do not place inline snapshots inside `it.each`, `test.each`, or `describe.each` callbacks. Repeated cases share one source location and can collide. Do not use `it.each`, `test.each`, or `describe.each` when the case array has fewer than 5 items. Write separate test or describe declarations so names, failures, and snapshots stay explicit. Keep parameterized expectations explicit. Use separate test declarations when each case needs a snapshot.
 
 Good candidates include stable projections replacing `toMatchObject` or bulky object `toEqual` checks, complete collections tested with `toHaveLength` and content assertions, and long arrays.
 Stable rendered or generated output, such as parsed config or UI labels, and verbose mock-call arguments also qualify when their values are stable and useful to review.

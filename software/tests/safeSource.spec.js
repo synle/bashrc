@@ -182,8 +182,28 @@ describe("safe_source", () => {
     expect(result.stderr).not.toContain("unbound variable");
   });
 
-  it.each(["", "--reload", "one two three"])("rejects invalid arguments %j without executing a script", (args) => {
-    const result = run(`safe_source ${args}`);
+  it("rejects missing arguments without executing a script", () => {
+    const result = run("safe_source ");
+    expect(result.status).toMatchInlineSnapshot(`2`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "[Warning] safe_source expects [--reload] <source> [dest]
+      "
+    `);
+  });
+
+  it("rejects reload without a script path without executing a script", () => {
+    const result = run("safe_source --reload");
+    expect(result.status).toMatchInlineSnapshot(`2`);
+    expect(result.stdout).toMatchInlineSnapshot(`""`);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "[Warning] safe_source expects [--reload] <source> [dest]
+      "
+    `);
+  });
+
+  it("rejects extra arguments without executing a script", () => {
+    const result = run("safe_source one two three");
     expect(result.status).toMatchInlineSnapshot(`2`);
     expect(result.stdout).toMatchInlineSnapshot(`""`);
     expect(result.stderr).toMatchInlineSnapshot(`
