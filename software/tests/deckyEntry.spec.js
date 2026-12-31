@@ -35,6 +35,8 @@ async function emit(overrides = {}, sourceEntry = entrySource) {
     );
   }
   const output = [];
+  /** Captured runner messages used to verify Decky verbosity. */
+  const logs = [];
   const indexSource = fs.readFileSync("software/index.js", "utf8");
   const boundary = indexSource.indexOf("\n(async function () {");
   if (boundary < 0) throw new Error("bootstrap library boundary unavailable");
@@ -52,6 +54,7 @@ async function emit(overrides = {}, sourceEntry = entrySource) {
         CI: overrides.IS_CI ? "1" : "0",
         IS_DRY_RUN: overrides.IS_DRY_RUN ? "1" : "0",
         IS_SETUP: overrides.IS_SETUP ? "1" : "0",
+        IS_DEBUG: overrides.IS_DEBUG ? "1" : "0",
         DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP: overrides.DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP,
         BASHRC_TEMP_DIR: folder,
       },
@@ -63,15 +66,16 @@ async function emit(overrides = {}, sourceEntry = entrySource) {
     clearTimeout,
     clearInterval,
     output,
+    logs,
   });
   context.global = context;
   vm.runInContext(
     indexSource.slice(0, boundary) +
-      `\nemitBash = (content) => output.push(content); log = () => {}; echo = () => {}; execBash = async (command) => { output.push(command); return ${JSON.stringify(`[Decky]: runtime-exit-status=${overrides.runtimeStatus ?? 0}\n`)}; };`,
+      `\nemitBash = (content) => output.push(content); log = (...args) => logs.push(args.join(" ")); echo = () => {}; execBash = async (command) => { output.push(command); return ${JSON.stringify(`[Decky]: runtime-exit-status=${overrides.runtimeStatus ?? 0}\n`)}; };`,
     context,
   );
   await vm.runInContext(`${sourceEntry}\ndoWork()`, context);
-  return { folder, bash: output.join("\n") };
+  return { folder, bash: output.join("\n"), logs };
 }
 
 afterEach(() => {
@@ -274,6 +278,14 @@ describe("standard opt-in Decky script consumer", () => {
     const result = spawnSync("/bin/bash", ["-c", bash], { encoding: "utf8", timeout: 15000 });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("CachyOS Decky runtime reached");
+  });
+  it("keeps routine Decky logs minimal unless debug mode is enabled", async () => {
+    const normalRun = await emit({ is_os_steamos: false, is_os_cachyos: true, IS_SETUP: true }, cachyEntrySource);
+    const debugRun = await emit({ is_os_steamos: false, is_os_cachyos: true, IS_SETUP: true, IS_DEBUG: true }, cachyEntrySource);
+
+    expect(normalRun.logs).toMatchInlineSnapshot(`[]`);
+    expect(debugRun.logs).toContainEqual(expect.stringContaining("[Decky]: Staging runtime helpers in "));
+    expect(debugRun.logs).toContain("[Decky]: Runtime output: [Decky]: runtime-exit-status=0");
   });
   it("passes the saved archive-export choice to the CachyOS runtime", async () => {
     const { folder, bash } = await emit(

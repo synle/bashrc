@@ -22,12 +22,12 @@ async function _readCachyosDeckySetupOptions() {
  */
 async function doWork() {
   const debugPrefix = "[Decky]";
-  /** Write one temporary Decky diagnostic through the runner's stderr logger.
+  /** Write detailed Decky diagnostics only when debug mode is enabled.
    * @param {string} message - Diagnostic event to report.
-   * @returns {void} Writes one tagged message to stderr.
+   * @returns {void} Writes one tagged message to stderr only in debug mode.
    */
   function debugDecky(message) {
-    log(`${debugPrefix}: ${message}`);
+    if (IS_DEBUG) log(`${debugPrefix}: ${message}`);
   }
 
   debugDecky(`Setup installer entered; platform=${process.platform}; CI=${IS_CI}; dryRun=${IS_DRY_RUN}`);
@@ -52,14 +52,19 @@ async function doWork() {
     fs.mkdirSync(metadataFolder, { recursive: true });
     debugDecky(`Staging runtime helpers in ${folder}`);
 
+    // Direct writes keep shared writeText progress messages out of normal setup output.
     for (const name of ["decky-runtime.common.js", "decky-zip.common.js", "decky-install.common.js", "decky-packages.common.js"]) {
       const target = path.join(runtimeFolder, name);
-      await writeText(target, await readText`software/scripts/decky/${name}`);
+      /** Source contents staged for the isolated runtime. */
+      const helperContents = await readText`software/scripts/decky/${name}`;
+      fs.writeFileSync(target, helperContents.trim());
       debugDecky(`Staged helper ${name} at ${target}`);
     }
 
     const inventoryPath = path.join(metadataFolder, "decky-packages.json");
-    await writeText(inventoryPath, await readText`software/metadata/decky-packages.json`);
+    /** Source package inventory staged for the isolated runtime. */
+    const inventoryContents = await readText`software/metadata/decky-packages.json`;
+    fs.writeFileSync(inventoryPath, inventoryContents.trim());
     debugDecky(`Staged package inventory at ${inventoryPath}`);
 
     const runtimePath = path.join(runtimeFolder, "decky-runtime.common.js");

@@ -144,7 +144,11 @@ function setup_cachyos_load_flags() {
 # Ask for optional update, USB-wake, and plugin-clear choices; set required setup flags.
 # Returns 0 after writing the flag file; otherwise returns 1.
 function setup_cachyos_prompts() {
-  local usb_default="${is_system_desktop:-0}"
+  local usb_default="${is_system_desktop:-0}" NO_COLOR="${NO_COLOR:-}"
+  # run.sh uses NO_COLOR=0 for the false state; keep CachyOS prompts colored then.
+  if [ "$NO_COLOR" = 0 ]; then
+    NO_COLOR=""
+  fi
   CACHYOS_UPDATE_PACMAN=0
   CACHYOS_UPDATE_FLATPAK=0
   CACHYOS_SETUP_USB_KEEP_AWAKE=0
