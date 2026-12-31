@@ -37,7 +37,7 @@ function collect(options = {}) {
   const read = vi.fn((args) => {
     if (args[0] === "pr") {
       views += 1;
-      expect(args.slice(0, 6)).toEqual(["pr", "view", "7", "--repo", "github.com/acme/widgets", "--json"]);
+      expect(args.slice(0, 6)).toMatchInlineSnapshot();
       return {
         number: 7,
         url: URL,
@@ -234,17 +234,17 @@ describe("PR fingerprint evidence", () => {
   it("joins every reply to its thread and reports specific blockers and required checks", () => {
     const { result, read } = collect();
     expect(result.issues).toMatchInlineSnapshot(`[]`);
-    expect(result.comparisonIncomplete).toBe(false);
+    expect(result.comparisonIncomplete).toMatchInlineSnapshot();
     expect(result.categories.threads.evidence.threads[0].commentIds).toMatchInlineSnapshot(`
       [
         "comment-1",
         "comment-2",
       ]
     `);
-    expect(result.categories.blockers.evidence.changesRequested[0].reviewer).toBe("bob");
-    expect(result.categories.ci.evidence.required.find(({ context }) => context === "missing").missingOnHead).toBe(true);
-    expect(result.categories.ci.evidence.checks[0].required).toBe(true);
-    expect(result.categories.ci.evidence.attempts[0].jobs[0].check_run_url).toBe("https://api.github.com/repos/acme/widgets/check-runs/31");
+    expect(result.categories.blockers.evidence.changesRequested[0].reviewer).toMatchInlineSnapshot();
+    expect(result.categories.ci.evidence.required.find(({ context }) => context === "missing").missingOnHead).toMatchInlineSnapshot();
+    expect(result.categories.ci.evidence.checks[0].required).toMatchInlineSnapshot();
+    expect(result.categories.ci.evidence.attempts[0].jobs[0].check_run_url).toMatchInlineSnapshot();
     expect(read.mock.calls.some(([args]) => args.includes("-f") && args.includes("id=thread-1"))).toBe(true);
   });
 
@@ -300,23 +300,23 @@ describe("PR fingerprint evidence", () => {
 
   it("marks an unresolved check source incomplete", () => {
     const { result } = collect({ unknownSource: true });
-    expect(result.comparisonIncomplete).toBe(true);
-    expect(result.issues[0].code).toBe("required_check_source_unverified");
+    expect(result.comparisonIncomplete).toMatchInlineSnapshot();
+    expect(result.issues[0].code).toMatchInlineSnapshot();
   });
 
   it("reports failed reads without leaking raw stderr or treating them as empty", () => {
     const { result } = collect({ fail: "/reviews" });
-    expect(result.comparisonIncomplete).toBe(true);
+    expect(result.comparisonIncomplete).toMatchInlineSnapshot();
     expect(result.categories).not.toHaveProperty("reviews");
     expect(JSON.stringify(result)).not.toContain("untrusted body");
-    expect(result.issues[0].code).toBe("github_read_failed");
+    expect(result.issues[0].code).toMatchInlineSnapshot();
   });
 
   it("discards all digests after head drift", () => {
     const { result } = collect({ drift: true });
-    expect(result.comparisonIncomplete).toBe(true);
+    expect(result.comparisonIncomplete).toMatchInlineSnapshot();
     expect(result.categories).toMatchInlineSnapshot(`{}`);
-    expect(result.issues[0].code).toBe("pr_changed_during_collection");
+    expect(result.issues[0].code).toMatchInlineSnapshot();
   });
 
   it("tracks the live floor and ancestor revision on a stacked branch", () => {

@@ -149,7 +149,10 @@ it("persists default prompt choices for later Bash modules", () => {
     },
   );
   expect(readFlags.status, readFlags.stderr).toBe(0);
-  expect(readFlags.stdout).toBe("1,0,1,0\n");
+  expect(readFlags.stdout).toMatchInlineSnapshot(`
+    "1,0,1,0
+    "
+  `);
 });
 
 it("renders each CachyOS setup question blue and its default choice red", () => {
@@ -204,8 +207,8 @@ print(json.dumps({"status": os.waitstatus_to_exitcode(status), "sent": sent, "ou
   expect(result.status, result.stderr).toBe(0);
   const promptResult = JSON.parse(result.stdout);
 
-  expect(promptResult.status).toBe(0);
-  expect(promptResult.sent).toBe(3);
+  expect(promptResult.status).toMatchInlineSnapshot(`0`);
+  expect(promptResult.sent).toMatchInlineSnapshot(`3`);
   expect(promptResult.output).toContain(
     "\u001b[0;34mUpdate CachyOS packages and Flatpak apps/runtimes?\u001b[0m \u001b[0;90m[\u001b[0;31mY\u001b[0;90m/n]\u001b[0m ",
   );
@@ -223,7 +226,7 @@ it("does not persist prompt choices outside setup mode", () => {
   const result = runModule(fixture, "software/scripts/cachyos/__prompts.sh");
 
   expect(result.status, result.stdout + result.stderr).toBe(0);
-  expect(fs.existsSync(path.join(fixture.temp, "cachyos_setup_flags"))).toBe(false);
+  expect(fs.existsSync(path.join(fixture.temp, "cachyos_setup_flags"))).toMatchInlineSnapshot(`false`);
 });
 
 it("rejects malformed or incomplete prompt state", () => {
@@ -231,7 +234,7 @@ it("rejects malformed or incomplete prompt state", () => {
   fs.writeFileSync(path.join(fixture.temp, "cachyos_setup_flags"), "CACHYOS_UPDATE_PACMAN=2\n");
   const result = runModule(fixture, "software/scripts/cachyos/__prompts.common.bash", "setup_cachyos_load_flags");
 
-  expect(result.status).toBe(1);
+  expect(result.status).toMatchInlineSnapshot(`1`);
   expect(result.stderr).toContain("invalid boolean value for CACHYOS_UPDATE_PACMAN");
 });
 
@@ -244,8 +247,8 @@ it("does not request sudo or remove plugins without the clear choice", () => {
   const result = runModule(fixture, "software/scripts/cachyos/decky-cleanup.sh");
 
   expect(result.status, result.stdout + result.stderr).toBe(0);
-  expect(fs.readFileSync(pluginFile, "utf8")).toBe("fixture plugin");
-  expect(fs.existsSync(fixture.env.SUDO_LOG)).toBe(false);
+  expect(fs.readFileSync(pluginFile, "utf8")).toMatchInlineSnapshot(`"fixture plugin"`);
+  expect(fs.existsSync(fixture.env.SUDO_LOG)).toMatchInlineSnapshot(`false`);
 });
 
 it("validates Decky setup choices without starting a nested installer run", () => {
@@ -270,8 +273,11 @@ it("removes only opted-in Decky plugins and preserves themes", () => {
 
   expect(result.status, result.stdout + result.stderr).toBe(0);
   expect(fs.readdirSync(path.join(fixture.home, "homebrew/plugins"))).toMatchInlineSnapshot(`[]`);
-  expect(fs.readFileSync(path.join(themeFolder, "theme.txt"), "utf8")).toBe("fixture theme");
-  expect(fs.readFileSync(fixture.env.SUDO_LOG, "utf8")).toBe("rm -rf -- FixturePlugin\n");
+  expect(fs.readFileSync(path.join(themeFolder, "theme.txt"), "utf8")).toMatchInlineSnapshot(`"fixture theme"`);
+  expect(fs.readFileSync(fixture.env.SUDO_LOG, "utf8")).toMatchInlineSnapshot(`
+    "rm -rf -- FixturePlugin
+    "
+  `);
 });
 
 it("runs the optional system and Flatpak updates in order", () => {
@@ -327,7 +333,7 @@ it("creates application launchers and preserves existing desktop entries", () =>
       "cachyos-brave.desktop",
     ]
   `);
-  expect(fs.readFileSync(brave, "utf8")).toBe("user-owned launcher");
+  expect(fs.readFileSync(brave, "utf8")).toMatchInlineSnapshot(`"user-owned launcher"`);
 });
 
 it("keeps CachyOS setup modules in the order selected by script discovery", () => {

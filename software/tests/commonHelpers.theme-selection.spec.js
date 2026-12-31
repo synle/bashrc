@@ -100,19 +100,19 @@ describe("shouldInstallCustomTheme", () => {
 
   it("should be true with a GUI and no opt-out", () => {
     const editor = loadEditorCommon({ is_gui: 1 });
-    expect(editor.shouldInstallCustomTheme()).toBe(true);
+    expect(editor.shouldInstallCustomTheme()).toMatchInlineSnapshot(`true`);
   });
 
   it("should be false without a GUI", () => {
     const editor = loadEditorCommon({ is_gui: 0 });
-    expect(editor.shouldInstallCustomTheme()).toBe(false);
+    expect(editor.shouldInstallCustomTheme()).toMatchInlineSnapshot(`false`);
   });
 
   // A headless box has no editor or terminal UI to theme, so the GUI half of the gate
   // must win regardless of the opt-out's value.
   it("should be false without a GUI even when the opt-out is unset", () => {
     const editor = loadEditorCommon({ is_gui: 0, getRuntimeOption: runtimeOption("") });
-    expect(editor.shouldInstallCustomTheme()).toBe(false);
+    expect(editor.shouldInstallCustomTheme()).toMatchInlineSnapshot(`false`);
   });
 
   for (const value of ["true", "TRUE", "True", "1", 1]) {
@@ -140,10 +140,15 @@ describe("shouldInstallCustomTheme", () => {
         return parser("");
       },
     });
-    expect(seen).toEqual([]);
+    expect(seen).toMatchInlineSnapshot(`[]`);
     editor.shouldInstallCustomTheme();
     editor.shouldInstallCustomTheme();
-    expect(seen).toEqual(["IS_CUSTOM_THEME_DISABLED", "IS_CUSTOM_THEME_DISABLED"]);
+    expect(seen).toMatchInlineSnapshot(`
+      [
+        "IS_CUSTOM_THEME_DISABLED",
+        "IS_CUSTOM_THEME_DISABLED",
+      ]
+    `);
   });
 });
 
@@ -224,19 +229,19 @@ describe("shouldInstallCustomTheme", () => {
 
   it("should be true with a GUI and no opt-out", () => {
     const editor = loadEditorCommon({ is_gui: 1 });
-    expect(editor.shouldInstallCustomTheme()).toBe(true);
+    expect(editor.shouldInstallCustomTheme()).toMatchInlineSnapshot(`true`);
   });
 
   it("should be false without a GUI", () => {
     const editor = loadEditorCommon({ is_gui: 0 });
-    expect(editor.shouldInstallCustomTheme()).toBe(false);
+    expect(editor.shouldInstallCustomTheme()).toMatchInlineSnapshot(`false`);
   });
 
   // A headless box has no editor or terminal UI to theme, so the GUI half of the gate
   // must win regardless of the opt-out's value.
   it("should be false without a GUI even when the opt-out is unset", () => {
     const editor = loadEditorCommon({ is_gui: 0, getRuntimeOption: runtimeOption("") });
-    expect(editor.shouldInstallCustomTheme()).toBe(false);
+    expect(editor.shouldInstallCustomTheme()).toMatchInlineSnapshot(`false`);
   });
 
   for (const value of ["true", "TRUE", "True", "1", 1]) {
@@ -264,9 +269,14 @@ describe("shouldInstallCustomTheme", () => {
         return parser("");
       },
     });
-    expect(seen).toEqual([]);
+    expect(seen).toMatchInlineSnapshot(`[]`);
     editor.shouldInstallCustomTheme();
     editor.shouldInstallCustomTheme();
-    expect(seen).toEqual(["IS_CUSTOM_THEME_DISABLED", "IS_CUSTOM_THEME_DISABLED"]);
+    expect(seen).toMatchInlineSnapshot(`
+      [
+        "IS_CUSTOM_THEME_DISABLED",
+        "IS_CUSTOM_THEME_DISABLED",
+      ]
+    `);
   });
 });

@@ -121,7 +121,7 @@ it("stages an executable EmuDeck installer for a CachyOS gaming system", () => {
   const installer = path.join(fixture.home, "Desktop/EmuDeck.desktop");
 
   expect(result.status, result.stdout + result.stderr).toBe(0);
-  expect(fs.readFileSync(installer, "utf8")).toBe("fixture EmuDeck installer");
+  expect(fs.readFileSync(installer, "utf8")).toMatchInlineSnapshot(`"fixture EmuDeck installer"`);
   expect(fs.statSync(installer).mode & 0o111).toBe(0o111);
   expect(readCalls(fixture.commandLog)).toMatchInlineSnapshot(`
     [
@@ -134,7 +134,7 @@ it("refuses EmuDeck staging when HOME is empty", () => {
   const fixture = createFixture();
   const result = runModule(fixture, "software/scripts/cachyos/emudeck.sh", { HOME: "" });
 
-  expect(result.status).toBe(1);
+  expect(result.status).toMatchInlineSnapshot(`1`);
   expect(result.stderr).toContain("HOME must be a non-root absolute path");
   expect(readCalls(fixture.commandLog)).toMatchInlineSnapshot(`[]`);
 });
@@ -148,9 +148,9 @@ it("refuses to replace a symlinked EmuDeck installer destination", () => {
   fs.symlinkSync(target, path.join(desktop, "EmuDeck.desktop"));
   const result = runModule(fixture, "software/scripts/cachyos/emudeck.sh");
 
-  expect(result.status).toBe(1);
+  expect(result.status).toMatchInlineSnapshot(`1`);
   expect(result.stderr).toContain("installer destination is not a regular file");
-  expect(fs.readFileSync(target, "utf8")).toBe("unrelated desktop entry");
+  expect(fs.readFileSync(target, "utf8")).toMatchInlineSnapshot(`"unrelated desktop entry"`);
   expect(readCalls(fixture.commandLog)).toMatchInlineSnapshot(`[]`);
 });
 
@@ -159,7 +159,7 @@ it("also stages EmuDeck when the shared module runs for SteamOS", () => {
   const result = runModule(fixture, "software/scripts/cachyos/emudeck.sh");
 
   expect(result.status, result.stdout + result.stderr).toBe(0);
-  expect(fs.readFileSync(path.join(fixture.home, "Desktop/EmuDeck.desktop"), "utf8")).toBe("fixture EmuDeck installer");
+  expect(fs.readFileSync(path.join(fixture.home, "Desktop/EmuDeck.desktop"), "utf8")).toMatchInlineSnapshot(`"fixture EmuDeck installer"`);
   expect(readCalls(fixture.commandLog)).toMatchInlineSnapshot(`
     [
       "curl|https://www.emudeck.com/EmuDeck.desktop",
@@ -174,7 +174,7 @@ it("skips EmuDeck staging when ES-DE is already installed", () => {
   const result = runModule(fixture, "software/scripts/cachyos/emudeck.sh");
 
   expect(result.status, result.stdout + result.stderr).toBe(0);
-  expect(fs.existsSync(path.join(fixture.home, "Desktop"))).toBe(false);
+  expect(fs.existsSync(path.join(fixture.home, "Desktop"))).toMatchInlineSnapshot(`false`);
   expect(readCalls(fixture.commandLog)).toMatchInlineSnapshot(`[]`);
 });
 
@@ -186,8 +186,8 @@ it("preserves the existing EmuDeck installer when a replacement download fails",
   fs.writeFileSync(installer, "existing installer");
   const result = runModule(fixture, "software/scripts/cachyos/emudeck.sh");
 
-  expect(result.status).toBe(1);
-  expect(fs.readFileSync(installer, "utf8")).toBe("existing installer");
+  expect(result.status).toMatchInlineSnapshot(`1`);
+  expect(fs.readFileSync(installer, "utf8")).toMatchInlineSnapshot(`"existing installer"`);
   expect(fs.readdirSync(desktop)).toMatchInlineSnapshot(`
     [
       "EmuDeck.desktop",
@@ -221,7 +221,7 @@ it("does not create or disable an absent USB wake unit", () => {
   const result = runCommand(fixture, `disable_cachyos_usb_wake_service ${JSON.stringify(unitFile)}`);
 
   expect(result.status, result.stdout + result.stderr).toBe(0);
-  expect(fs.existsSync(unitFile)).toBe(false);
+  expect(fs.existsSync(unitFile)).toMatchInlineSnapshot(`false`);
   expect(readCalls(fixture.commandLog)).toMatchInlineSnapshot(`[]`);
 });
 
@@ -233,7 +233,7 @@ it("disables an existing regular USB wake unit without changing its contents", (
   const result = runCommand(fixture, `disable_cachyos_usb_wake_service ${JSON.stringify(unitFile)}`);
 
   expect(result.status, result.stdout + result.stderr).toBe(0);
-  expect(fs.readFileSync(unitFile, "utf8")).toBe("managed USB wake unit");
+  expect(fs.readFileSync(unitFile, "utf8")).toMatchInlineSnapshot(`"managed USB wake unit"`);
   expect(readCalls(fixture.commandLog)).toMatchInlineSnapshot(`
     [
       "sudo|systemctl disable --now usb-wake-all.service",
@@ -251,8 +251,8 @@ it("refuses to disable USB wake through a symlinked unit path", () => {
   fs.symlinkSync(targetFile, unitFile);
   const result = runCommand(fixture, `disable_cachyos_usb_wake_service ${JSON.stringify(unitFile)}`);
 
-  expect(result.status).toBe(1);
+  expect(result.status).toMatchInlineSnapshot(`1`);
   expect(result.stderr).toContain("refusing a symlinked service path");
-  expect(fs.readFileSync(targetFile, "utf8")).toBe("unrelated unit");
+  expect(fs.readFileSync(targetFile, "utf8")).toMatchInlineSnapshot(`"unrelated unit"`);
   expect(readCalls(fixture.commandLog)).toMatchInlineSnapshot(`[]`);
 });
