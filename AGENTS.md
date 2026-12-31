@@ -188,6 +188,8 @@ does) is a clean skip, never a failure. Scaffold with
 
 Report each selected script as `Success`, `Error`, or `Skipped`, regardless of bundle membership. Bundle headings do not replace per-script results.
 
+Color status counts and rows green for `Success`, red for `Error`, and light gray for `Skipped`, unless `NO_COLOR` disables ANSI colors. Capitalize each displayed reason. Omit terminal punctuation when a result has no reason; keep the separator period before a displayed reason.
+
 For JavaScript, throw `ScriptSkipError` for an intentional whole-script skip; its message supplies the reason. For Bash, call `skip_script "<reason>"`; printing a skip message and exiting `0` alone reports success.
 
 A nonzero Bash exit reports `Error`. A skipped optional substep does not make the whole script `Skipped`; use `skip_script` only when the script itself stops intentionally. Use a concrete reason, such as `unsupported platform` or `gaming system`.

@@ -14,10 +14,12 @@ const DISPLAY_DJ_BUNDLE_ID = "com.synle.display-dj";
  * the user re-grant Accessibility every time. The user re-grants access in
  * System Settings > Privacy & Security > Accessibility after this runs.
  *
- * Skipped on a headless host: display-dj controls monitor brightness over DDC,
- * so with no display attached there is nothing for it to talk to.
+ * Skipped on CachyOS and gaming systems, where monitor brightness control is not installed.
+ * Also skipped on a headless host because there is no display to control over DDC.
  */
 async function doWork() {
+  if (is_os_cachyos) throw new ScriptSkipError("Not installed on CachyOS");
+  exitIfGameSystem();
   exitIfNoGui();
 
   const installed = await downloadAndInstallBinary(DISPLAY_DJ_REPO, (ver, isArm64) => {
