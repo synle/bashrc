@@ -30,6 +30,7 @@ Audit a requested test scope for stable structured assertions that benefit from 
    - Any assertion inside `describe.each`/`it.each` (shared snapshot location collision risk).
 
    Retain explicit assertions for input-preservation relationships, rejection/no-effect checks, and other contracts that a snapshot cannot express. Do not snapshot implementation details, unstable output without narrow normalization, or values whose meaning would become harder to review.
+
 6. Convert only eligible assertions. Keep each snapshot focused and retain meaningful test names. Do not place inline snapshots inside `it.each`, `test.each`, or `describe.each` callbacks. Repeated cases share one source location and can collide. Keep parameterized expectations explicit. Use separate test declarations when each case needs a snapshot. Do not remove tests, weaken matchers, hide failures, or add expectations derived from the implementation under test.
 7. For each changed spec, refresh inline snapshots with the scoped command `npm run test:update -- <spec>`. Use suite-specific commands only when the spec belongs to another configured suite; read the current command in `package.json` and `docs/development-testing.md` first. Never run the all-suite reset for a focused conversion.
 8. Inspect every snapshot diff against the source behavior and test setup. Classify each change as intended, stale, regression, or nondeterministic. Fix regressions and nondeterminism at their source; do not accept unexplained output changes.
