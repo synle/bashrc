@@ -42,25 +42,49 @@ describe("text-server path confinement", () => {
   });
 
   it("serves a file inside the root", async () => {
-    expect(await serverHarness.call(port, "/api/file?path=a.txt")).toEqual({ status: 200, body: { path: "a.txt", content: "hello" } });
+    expect(await serverHarness.call(port, "/api/file?path=a.txt")).toMatchInlineSnapshot(`
+      {
+        "body": {
+          "content": "hello",
+          "path": "a.txt",
+        },
+        "status": 200,
+      }
+    `);
   });
 
   it("rejects a .. escape with 403", async () => {
-    expect(await serverHarness.call(port, "/api/file?path=" + encodeURIComponent("../outside.txt"))).toEqual({
-      status: 403,
-      body: { error: "path outside root" },
-    });
+    expect(await serverHarness.call(port, "/api/file?path=" + encodeURIComponent("../outside.txt"))).toMatchInlineSnapshot(`
+      {
+        "body": {
+          "error": "path outside root",
+        },
+        "status": 403,
+      }
+    `);
   });
 
   it("rejects an absolute path with 403", async () => {
-    expect(await serverHarness.call(port, "/api/file?path=" + encodeURIComponent(path.join(sandbox, "outside.txt")))).toEqual({
-      status: 403,
-      body: { error: "path outside root" },
-    });
+    expect(await serverHarness.call(port, "/api/file?path=" + encodeURIComponent(path.join(sandbox, "outside.txt"))))
+      .toMatchInlineSnapshot(`
+      {
+        "body": {
+          "error": "path outside root",
+        },
+        "status": 403,
+      }
+    `);
   });
 
   it("rejects a symlink that points outside the root with 403", async () => {
-    expect(await serverHarness.call(port, "/api/file?path=escape.txt")).toEqual({ status: 403, body: { error: "path outside root" } });
+    expect(await serverHarness.call(port, "/api/file?path=escape.txt")).toMatchInlineSnapshot(`
+      {
+        "body": {
+          "error": "path outside root",
+        },
+        "status": 403,
+      }
+    `);
   });
 });
 
@@ -164,13 +188,28 @@ describe("text-server upload (drag and drop)", () => {
       req.on("error", () => {}); // the socket is torn down after the reply; that is expected
       req.write("tiny");
     });
-    expect(reply).toEqual({ status: 413, connection: "close", body: { error: "body too large (max 300 MiB)" } });
+    expect(reply).toMatchInlineSnapshot(`
+      {
+        "body": {
+          "error": "body too large (max 300 MiB)",
+        },
+        "connection": "close",
+        "status": 413,
+      }
+    `);
     expect(fs.existsSync(path.join(sandbox, "root", "huge.bin"))).toMatchInlineSnapshot(`false`);
   });
 
   it("rejects an unknown onclash mode with 400", async () => {
     const res = await fetch(`http://127.0.0.1:${port}/api/upload?path=x.txt&onclash=overwrite`, { method: "POST", body: "z" });
-    expect({ status: res.status, body: await res.json() }).toEqual({ status: 400, body: { error: "invalid onclash" } });
+    expect({ status: res.status, body: await res.json() }).toMatchInlineSnapshot(`
+      {
+        "body": {
+          "error": "invalid onclash",
+        },
+        "status": 400,
+      }
+    `);
   });
 });
 
@@ -203,10 +242,14 @@ describe("text-server raw media and download", () => {
   });
 
   it("refuses to view a non-media file inline with 415", async () => {
-    expect(await serverHarness.call(port, "/api/raw?path=notes.txt")).toEqual({
-      status: 415,
-      body: { error: "not a viewable media type" },
-    });
+    expect(await serverHarness.call(port, "/api/raw?path=notes.txt")).toMatchInlineSnapshot(`
+      {
+        "body": {
+          "error": "not a viewable media type",
+        },
+        "status": 415,
+      }
+    `);
   });
 
   it("downloads any file as an attachment named after it", async () => {
@@ -225,33 +268,72 @@ describe("text-server error mapping", () => {
   });
 
   it("returns 404 not found for a missing file", async () => {
-    expect(await serverHarness.call(port, "/api/file?path=missing.txt")).toEqual({ status: 404, body: { error: "not found" } });
+    expect(await serverHarness.call(port, "/api/file?path=missing.txt")).toMatchInlineSnapshot(`
+      {
+        "body": {
+          "error": "not found",
+        },
+        "status": 404,
+      }
+    `);
   });
 
   it.skipIf(IS_ROOT)("returns 403 permission denied for an unreadable folder", async () => {
-    expect(await serverHarness.call(port, "/api/list?path=locked")).toEqual({ status: 403, body: { error: "permission denied (EACCES)" } });
+    expect(await serverHarness.call(port, "/api/list?path=locked")).toMatchInlineSnapshot(`
+      {
+        "body": {
+          "error": "permission denied (EACCES)",
+        },
+        "status": 403,
+      }
+    `);
   });
 
   it("returns 409 already exists when creating an existing folder", async () => {
-    expect(await serverHarness.call(port, "/api/folder?path=existing", "POST")).toEqual({
-      status: 409,
-      body: { error: "already exists (EEXIST)" },
-    });
+    expect(await serverHarness.call(port, "/api/folder?path=existing", "POST")).toMatchInlineSnapshot(`
+      {
+        "body": {
+          "error": "already exists (EEXIST)",
+        },
+        "status": 409,
+      }
+    `);
   });
 
   it("returns 404 unknown route for an unknown API path", async () => {
-    expect(await serverHarness.call(port, "/api/bogus")).toEqual({ status: 404, body: { error: "unknown route" } });
+    expect(await serverHarness.call(port, "/api/bogus")).toMatchInlineSnapshot(`
+      {
+        "body": {
+          "error": "unknown route",
+        },
+        "status": 404,
+      }
+    `);
   });
 
   it("answers the deep-link lookup on /api/info, not the ad-blocked /api/stat", async () => {
-    expect(await serverHarness.call(port, "/api/info?path=a.txt")).toEqual({
-      status: 200,
-      body: { path: "a.txt", folder: false, size: 5 },
-    });
+    expect(await serverHarness.call(port, "/api/info?path=a.txt")).toMatchInlineSnapshot(`
+      {
+        "body": {
+          "folder": false,
+          "path": "a.txt",
+          "size": 5,
+        },
+        "status": 200,
+      }
+    `);
   });
 
   it("omits size for a folder in /api/info", async () => {
-    expect(await serverHarness.call(port, "/api/info?path=existing")).toEqual({ status: 200, body: { path: "existing", folder: true } });
+    expect(await serverHarness.call(port, "/api/info?path=existing")).toMatchInlineSnapshot(`
+      {
+        "body": {
+          "folder": true,
+          "path": "existing",
+        },
+        "status": 200,
+      }
+    `);
     expect((await serverHarness.call(port, "/api/stat?path=a.txt")).status).toMatchInlineSnapshot(`404`);
   });
 });

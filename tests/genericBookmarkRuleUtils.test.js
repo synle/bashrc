@@ -138,71 +138,71 @@ const { validateRule, reconcileBookmarkRule, reconcileAllBookmarkRules } = vm.ru
 describe("validateRule", () => {
   it("accepts a valid rule", () => {
     const result = validateRule(sampleRule());
-    expect(result.valid).toBe(true);
+    expect(result.valid).toMatchInlineSnapshot(`true`);
   });
 
   it("rejects null", () => {
     const result = validateRule(null);
-    expect(result.valid).toBe(false);
+    expect(result.valid).toMatchInlineSnapshot(`false`);
     expect(result.error).toContain("object");
   });
 
   it("rejects missing name", () => {
     const result = validateRule(sampleRule({ name: "" }));
-    expect(result.valid).toBe(false);
+    expect(result.valid).toMatchInlineSnapshot(`false`);
     expect(result.error).toContain("Name");
   });
 
   it("rejects reserved folder names", () => {
     for (const name of ["prs", "github repos", "figma mocks", "jira tickets", "google drive", "onedrive"]) {
       const result = validateRule(sampleRule({ name }));
-      expect(result.valid).toBe(false);
+      expect(result.valid).toMatchInlineSnapshot(`false`);
       expect(result.error).toContain("reserved");
     }
   });
 
   it("rejects reserved names case-insensitively", () => {
     const result = validateRule(sampleRule({ name: "Google Drive" }));
-    expect(result.valid).toBe(false);
+    expect(result.valid).toMatchInlineSnapshot(`false`);
   });
 
   it("rejects empty historyKeywords", () => {
     const result = validateRule(sampleRule({ historyKeywords: [] }));
-    expect(result.valid).toBe(false);
+    expect(result.valid).toMatchInlineSnapshot(`false`);
     expect(result.error).toContain("keyword");
   });
 
   it("rejects invalid urlMatchPattern regex", () => {
     const result = validateRule(sampleRule({ urlMatchPattern: "[invalid" }));
-    expect(result.valid).toBe(false);
+    expect(result.valid).toMatchInlineSnapshot(`false`);
     expect(result.error).toContain("URL match pattern");
   });
 
   it("rejects invalid dedupeKeyPattern regex", () => {
     const result = validateRule(sampleRule({ dedupeKeyPattern: "[invalid" }));
-    expect(result.valid).toBe(false);
+    expect(result.valid).toMatchInlineSnapshot(`false`);
     expect(result.error).toContain("dedup key pattern");
   });
 
   it("rejects invalid titleStripPatterns regex", () => {
     const result = validateRule(sampleRule({ titleStripPatterns: ["valid", "[bad"] }));
-    expect(result.valid).toBe(false);
+    expect(result.valid).toMatchInlineSnapshot(`false`);
     expect(result.error).toContain("title strip pattern");
   });
 
   it("accepts rule with empty titleStripPatterns", () => {
     const result = validateRule(sampleRule({ titleStripPatterns: [] }));
-    expect(result.valid).toBe(true);
+    expect(result.valid).toMatchInlineSnapshot(`true`);
   });
 
   it("rejects missing urlMatchPattern", () => {
     const result = validateRule(sampleRule({ urlMatchPattern: "" }));
-    expect(result.valid).toBe(false);
+    expect(result.valid).toMatchInlineSnapshot(`false`);
   });
 
   it("rejects missing dedupeKeyPattern", () => {
     const result = validateRule(sampleRule({ dedupeKeyPattern: "" }));
-    expect(result.valid).toBe(false);
+    expect(result.valid).toMatchInlineSnapshot(`false`);
   });
 });
 
@@ -237,8 +237,8 @@ describe("reconcileBookmarkRule", () => {
     expect(children).toHaveLength(2);
 
     // Titles should have " - Acme Docs" stripped
-    expect(children[0].title).toBe("API Reference");
-    expect(children[1].title).toBe("Getting Started");
+    expect(children[0].title).toMatchInlineSnapshot(`"API Reference"`);
+    expect(children[1].title).toMatchInlineSnapshot(`"Getting Started"`);
   });
 
   it("deduplicates entries keeping latest visitTime", async () => {
@@ -252,7 +252,7 @@ describe("reconcileBookmarkRule", () => {
     const subfolder = mockBookmarks.find((b) => b.title === "acme docs" && b.parentId === "10");
     const children = mockBookmarks.filter((b) => b.parentId === subfolder.id);
     expect(children).toHaveLength(1);
-    expect(children[0].title).toBe("Intro New");
+    expect(children[0].title).toMatchInlineSnapshot(`"Intro New"`);
   });
 
   it("skips the url-porter folder when walking bookmarks", async () => {
@@ -299,7 +299,7 @@ describe("reconcileBookmarkRule", () => {
 
     const children = mockBookmarks.filter((b) => b.parentId === subfolder.id);
     expect(children).toHaveLength(1);
-    expect(children[0].title).toBe("Globex Tutorial");
+    expect(children[0].title).toMatchInlineSnapshot(`"Globex Tutorial"`);
   });
 
   it("deletes old subfolder before recreating", async () => {
@@ -324,7 +324,7 @@ describe("reconcileBookmarkRule", () => {
     expect(subfolder).toBeTruthy();
     const children = mockBookmarks.filter((b) => b.parentId === subfolder.id);
     expect(children).toHaveLength(1);
-    expect(children[0].title).toBe("New Entry");
+    expect(children[0].title).toMatchInlineSnapshot(`"New Entry"`);
   });
 
   it("sorts by visitTime descending by default", async () => {
@@ -338,7 +338,13 @@ describe("reconcileBookmarkRule", () => {
 
     const subfolder = mockBookmarks.find((b) => b.title === "acme docs" && b.parentId === "10");
     const children = mockBookmarks.filter((b) => b.parentId === subfolder.id);
-    expect(children.map((c) => c.title)).toEqual(["Second", "Third", "First"]);
+    expect(children.map((c) => c.title)).toMatchInlineSnapshot(`
+      [
+        "Second",
+        "Third",
+        "First",
+      ]
+    `);
   });
 
   it("sorts by title ascending", async () => {
@@ -352,7 +358,13 @@ describe("reconcileBookmarkRule", () => {
 
     const subfolder = mockBookmarks.find((b) => b.title === "acme docs" && b.parentId === "10");
     const children = mockBookmarks.filter((b) => b.parentId === subfolder.id);
-    expect(children.map((c) => c.title)).toEqual(["Alpha", "Middle", "Zebra"]);
+    expect(children.map((c) => c.title)).toMatchInlineSnapshot(`
+      [
+        "Alpha",
+        "Middle",
+        "Zebra",
+      ]
+    `);
   });
 
   it("skips invalid rule gracefully", async () => {

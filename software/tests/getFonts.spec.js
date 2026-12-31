@@ -33,11 +33,13 @@ describe("getFonts", () => {
     mockFsExistence[FONTS_FOLDER] = true;
     mockFsDirEntries[FONTS_FOLDER] = ["Zed-Mono.ttf", "Hack-Regular.ttf", "IntelOneMono-Bold.otf"];
 
-    await expect(getFonts()()).resolves.toEqual([
-      `${FONTS_FOLDER}/Hack-Regular.ttf`,
-      `${FONTS_FOLDER}/IntelOneMono-Bold.otf`,
-      `${FONTS_FOLDER}/Zed-Mono.ttf`,
-    ]);
+    await expect(getFonts()()).resolves.toMatchInlineSnapshot(`
+      [
+        "assets/fonts/Hack-Regular.ttf",
+        "assets/fonts/IntelOneMono-Bold.otf",
+        "assets/fonts/Zed-Mono.ttf",
+      ]
+    `);
   });
 
   it("keeps only .ttf and .otf entries", async () => {
