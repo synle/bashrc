@@ -85,20 +85,19 @@ describe("webapp integration test", () => {
         expect(tabLabels).toMatchInlineSnapshot(`
           [
             "Setup Mac",
-            "Setup Windows",
             "Setup Ubuntu",
             "Setup CachyOS",
-            "Setup Android",
             "Setup Chromeos",
             "Setup Fire TV",
             "Setup Redhat",
             "Setup Arch Linux",
-            "Setup WSL",
             "Setup Etc Hosts",
-            "Setup Mingw64",
             "Setup Lightweight Profile",
             "Test Full Run live",
             "Test Custom Run",
+            "Setup Windows",
+            "Setup Android",
+            "Setup Mingw64",
           ]
         `);
       } finally {

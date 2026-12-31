@@ -1,4 +1,4 @@
-/** Real browser coverage for the disabled Mingw64 setup option. */
+/** Real browser coverage for the visually unsupported but selectable Mingw64 setup option. */
 import { describe, expect, it } from "vitest";
 import { commandBrowser } from "./commands.helpers.js";
 
@@ -6,10 +6,23 @@ import { commandBrowser } from "./commands.helpers.js";
 const browser = commandBrowser();
 
 describe("command snapshots", () => {
-  it("keeps Setup Mingw64 disabled when all options are shown", async () => {
+  it("marks Setup Mingw64 unsupported without blocking selection", async () => {
     await browser.page.click('[data-testid="navigation-options-toggle"]');
-    const isDisabled = await browser.page.$eval('button[data-nav-idx="command-option-setup-mingw64"]', (button) => button.disabled);
+    const route = "command-option-setup-mingw64";
+    const selector = `button[data-nav-idx="${route}"]`;
+    const state = await browser.page.$eval(selector, (button) => ({
+      disabled: button.disabled,
+      unsupported: button.dataset.unsupported,
+      opacity: getComputedStyle(button).opacity,
+      cursor: getComputedStyle(button).cursor,
+    }));
 
-    expect(isDisabled).toBe(true);
+    expect(state).toEqual({ disabled: false, unsupported: "true", opacity: "0.72", cursor: "pointer" });
+    await browser.page.click(selector);
+    await browser.page.waitForFunction(
+      (selectedRoute) => document.querySelector("#topNavigationContainer button.selected")?.dataset.navIdx === selectedRoute,
+      {},
+      route,
+    );
   });
 });

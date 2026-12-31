@@ -118,11 +118,6 @@ Local integration serves actual published profiles when the webapp-only build om
 If Pages returns HTTP 404, it loads the corresponding canonical `binary-cache` release asset under the same request deadline and content checks.
 Other HTTP failures remain errors; no synthetic profile content is substituted.
 
-```bash
-npm run test:integration:local -- --update=all software/tests/integration/webapp/commands.wsl.spec.js
-npm run test:integration:local -- software/tests/integration/webapp/commands.wsl.spec.js
-```
-
 Review every refreshed title, MD5, URL, count, and error state; rerun without update mode before accepting the change.
 
 ### Vitest configs

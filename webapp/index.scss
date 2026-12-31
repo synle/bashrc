@@ -199,9 +199,9 @@ input {
   text-transform: none;
 }
 
-#topNavigationContainer .nav-radio-group > button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
+#topNavigationContainer .nav-radio-group > button[data-unsupported="true"] {
+  cursor: pointer;
+  opacity: 0.72;
 }
 
 #mainBodyContainer {

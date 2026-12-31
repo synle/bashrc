@@ -250,12 +250,23 @@ const currentSystemFlag = /mac/i.test(navigator.platform)
     : /android/i.test(navigator.userAgent)
       ? "is_os_android_termux"
       : "is_os_ubuntu";
+/** Default navigation route for the detected browser platform. @type {string} */
+const DEFAULT_NAVIGATION_ROUTE =
+  currentSystemFlag === "is_os_mac"
+    ? "command-option-setup-mac"
+    : currentSystemFlag === "is_os_windows"
+      ? "command-option-setup-windows"
+      : currentSystemFlag === "is_os_android_termux"
+        ? "command-option-setup-android"
+        : "command-option-setup-ubuntu";
+/** OS flags with an explicit mismatch warning based on browser platform detection. @type {Set<string>} */
+const OS_FLAGS_WITH_SYSTEM_MISMATCH_WARNING = new Set(["is_os_mac", "is_os_windows", "is_os_android_termux"]);
 
 /**
  * Ordered list of OS setup note entries. Each entry maps an OS flag to its display label and NotesDom component.
  * The array order defines the default display order in the navigation tabs.
  * Label is derived from key: strips "is_os_", replaces underscores with spaces, capitalizes each word.
- * Override map handles special cases (Mac, ChromeOS, WSL).
+ * Override map handles special cases (Mac, ChromeOS).
  * @type {Array<{key: string, label: string, Component: Function}>}
  */
 const OS_NOTES_LIST = [
@@ -268,7 +279,6 @@ const OS_NOTES_LIST = [
   { key: "is_os_android_termux", label: "Android", Component: AndroidNotesDom },
   { key: "is_os_chromeos", Component: LinuxNotesDom },
   { key: "is_os_mingw64", Component: GenericLightWeightNotesDom },
-  { key: "is_os_wsl", Component: LinuxNotesDom },
 ].map((entry) => ({
   ...entry,
   // Derive label from key: strip "is_os_", replace underscores with spaces, capitalize each word
@@ -280,7 +290,7 @@ const OS_NOTES_LIST = [
       .split("_")
       .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
       .join(" ")
-      .replace(/\b(os|wsl)\b/gi, (m) => m.toUpperCase()),
+      .replace(/\bos\b/gi, (m) => m.toUpperCase()),
 }));
 
 /**
@@ -293,10 +303,13 @@ const OS_FLAGS = OS_NOTES_LIST.map((e) => e.key)
   .sort((a, b) => (a === currentSystemFlag ? -1 : b === currentSystemFlag ? 1 : 0));
 
 /** OS options shown after Fire TV and before Etc Hosts. @type {string[]} */
-const LATE_OS_FLAGS = ["is_os_redhat", "is_os_arch_linux", "is_os_wsl"];
+const LATE_OS_FLAGS = ["is_os_redhat", "is_os_arch_linux"];
 
-/** Mingw64 remains disabled and directly precedes Lightweight. */
+/** Mingw64 remains marked unsupported and directly precedes Lightweight. */
 const MINGW64_OS_FLAG = "is_os_mingw64";
+
+/** localStorage key for the most recently selected navigation route. @type {string} */
+const LAST_SELECTED_NAVIGATION_OPTION_KEY = "lastSelectedNavigationOption";
 
 /** Number of navigation options shown before the user expands the list. */
 const DEFAULT_VISIBLE_NAVIGATION_OPTIONS = 8;
@@ -324,6 +337,21 @@ function setStorage(key, value) {
  */
 function getStorage(key, defaultValue) {
   return localStorage[key] || defaultValue;
+}
+
+/** Order selected navigation first, then eligible options, utilities, and unsupported options.
+ * @template {{ idx: string, unsupported?: boolean, utility?: boolean }} T
+ * @param {T[]} configs - Navigation options in source order.
+ * @param {string | undefined} route - Selected route to move first, if valid.
+ * @returns {T[]} Selected, eligible, utility, and unsupported options without duplicates.
+ */
+function prioritizeNavigationConfig(configs, route) {
+  const selectedConfig = configs.find((config) => config.idx === route);
+  const remainingConfigs = selectedConfig ? configs.filter((config) => config.idx !== selectedConfig.idx) : configs;
+  const eligibleConfigs = remainingConfigs.filter((config) => !config.unsupported && !config.utility);
+  const utilityConfigs = remainingConfigs.filter((config) => config.utility);
+  const unsupportedConfigs = remainingConfigs.filter((config) => config.unsupported);
+  return [...(selectedConfig ? [selectedConfig] : []), ...eligibleConfigs, ...utilityConfigs, ...unsupportedConfigs];
 }
 
 /**
@@ -760,12 +788,12 @@ function MainBodyContainer() {
 }
 
 /**
- * Tab navigation that shows eight options by default and reveals the full list on request.
- * Keeps the selected route active and disables options marked unavailable in the config.
+ * Tab navigation that remembers selections and shows eight options before expansion.
+ * Marks OS mismatches visually while keeping every option selectable.
  * @returns {React.ReactElement} The expandable top navigation.
  */
 function TopNavigationContainer() {
-  const { appData, route, setRoute } = useContext(MainAppContext);
+  const { appData, setAppData, route, setRoute } = useContext(MainAppContext);
   const [showAllNavigationOptions, setShowAllNavigationOptions] = useState(false);
   const visibleConfigs = showAllNavigationOptions ? appData.configs : appData.configs.slice(0, DEFAULT_VISIBLE_NAVIGATION_OPTIONS);
   const hasHiddenOptions = appData.configs.length > DEFAULT_VISIBLE_NAVIGATION_OPTIONS;
@@ -778,9 +806,15 @@ function TopNavigationContainer() {
             key={config.idx}
             type="button"
             data-nav-idx={config.idx}
+            data-unsupported={config.unsupported ? "true" : undefined}
             className={route === config.idx ? "selected" : ""}
-            disabled={config.disabled}
-            onClick={() => setRoute(config.idx)}
+            title={config.unsupported ? "This option is marked unsupported by default." : undefined}
+            onClick={() => {
+              const orderedConfigs = prioritizeNavigationConfig(appData.configs, config.idx);
+              setStorage(LAST_SELECTED_NAVIGATION_OPTION_KEY, config.idx);
+              setAppData({ ...appData, configs: orderedConfigs });
+              setRoute(config.idx);
+            }}
           >
             {config.text}
           </button>
@@ -1445,8 +1479,7 @@ const CommonOtherAppDom = (
  * @returns {React.ReactElement|null} A styled warning heading if the target doesn't match, or null.
  */
 function TargetSystemOSWarningDom({ targetDomString }) {
-  const checkedFlags = ["is_os_mac", "is_os_windows", "is_os_android_termux"];
-  if (!checkedFlags.includes(targetDomString)) return null;
+  if (!OS_FLAGS_WITH_SYSTEM_MISMATCH_WARNING.has(targetDomString)) return null;
   if (currentSystemFlag === targetDomString) return null;
 
   const entry = OS_KEY_TO_NOTES_MAP[targetDomString];
@@ -1876,9 +1909,9 @@ function AndroidNotesDom() {
 }
 
 /**
- * Windows setup notes page. Renders the bootstrap script, README, PowerShell dependencies,
- * font config, PowerShell profile, Windows Terminal settings, SponsorBlock settings,
- * common editor setup for Windows, and links to WSL, SFTP mount tools, Visual C++
+ * Windows setup notes page. Renders the bootstrap script, Windows and WSL README notes,
+ * PowerShell dependencies, font config, PowerShell profile, Windows Terminal settings,
+ * SponsorBlock settings, common editor setup, SFTP mount tools, Visual C++
  * redistributable, .NET runtime, Ninite, prebuilt applications, and Windows extensions.
  * @returns {React.ReactElement} The Windows setup notes section.
  */
@@ -2004,15 +2037,7 @@ function CommonEditorSetupDom() {
  */
 function App() {
   const [appData, setAppData] = useState();
-  const [route, setRoute] = useHashRoute(
-    currentSystemFlag === "is_os_mac"
-      ? "command-option-setup-mac"
-      : currentSystemFlag === "is_os_windows"
-        ? "command-option-setup-windows"
-        : currentSystemFlag === "is_os_android_termux"
-          ? "command-option-setup-android"
-          : "command-option-setup-ubuntu",
-  );
+  const [route, setRoute] = useHashRoute(getStorage(LAST_SELECTED_NAVIGATION_OPTION_KEY) || DEFAULT_NAVIGATION_ROUTE);
   const [theme, setTheme] = useState(() => {
     return getStorage("theme", "light");
   });
@@ -2075,7 +2100,7 @@ function App() {
           return {
             osFlag: flag,
             text: `Setup ${entry.label}`,
-            disabled: flag === MINGW64_OS_FLAG,
+            unsupported: flag === MINGW64_OS_FLAG || (OS_FLAGS_WITH_SYSTEM_MISMATCH_WARNING.has(flag) && flag !== currentSystemFlag),
             renderBody: () => <GenericNotesDom osFlag={flag} />,
           };
         }).filter(Boolean);
@@ -2093,6 +2118,7 @@ function App() {
           ...lateOsConfigs,
           {
             text: "Setup Etc Hosts",
+            utility: true,
             renderBody: () => (
               <ScriptOutputSection
                 script={`{{SETUP_HOSTS_SCRIPT}}\n\n# Windows\n# c:\\Windows\\System32\\Drivers\\etc\\hosts\n\n# Linux\n# /etc/hosts\n\n{{IP_ADDRESS_MAPPING_CONFIGS}}`}
@@ -2102,12 +2128,14 @@ function App() {
           ...(mingw64Config ? [mingw64Config] : []),
           {
             text: "Setup Lightweight Profile",
+            utility: true,
             renderBody: () => (
               <ScriptOutputSection script={`curl -s {{BASH_PROFILE_CODE_REPO_RAW_URL}}/run.sh?raw=1 | bash -s -- --preset=lightweight`} />
             ),
           },
           {
             text: "Test Full Run live",
+            utility: true,
             renderBody: () => (
               <>
                 <OsSelectionInputSection />
@@ -2117,6 +2145,7 @@ function App() {
           },
           {
             text: "Test Custom Run",
+            utility: true,
             renderBody: () => <CustomRunSection />,
           },
         ].map((config) => ({
@@ -2124,7 +2153,17 @@ function App() {
           ...config,
         }));
 
-        for (const config of configs) {
+        const selectedRoute =
+          configs.find((config) => config.idx === route)?.idx ??
+          configs.find((config) => config.idx === getStorage(LAST_SELECTED_NAVIGATION_OPTION_KEY))?.idx ??
+          configs.find((config) => config.idx === DEFAULT_NAVIGATION_ROUTE)?.idx ??
+          configs[0]?.idx;
+        if (selectedRoute) {
+          if (selectedRoute !== route) setRoute(selectedRoute);
+          setStorage(LAST_SELECTED_NAVIGATION_OPTION_KEY, selectedRoute);
+        }
+        const orderedConfigs = prioritizeNavigationConfig(configs, selectedRoute);
+        for (const config of orderedConfigs) {
           configsByKey[config.idx] = config;
         }
 
@@ -2137,7 +2176,7 @@ function App() {
           ? storedPreset
           : presetNames.find((n) => !n.startsWith("_")) || presetNames[0] || "";
         const newAppData = {
-          configs,
+          configs: orderedConfigs,
           configsByKey,
           setupDepsScript,
           scriptToRunOptions,
