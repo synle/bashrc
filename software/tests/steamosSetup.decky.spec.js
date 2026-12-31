@@ -524,7 +524,10 @@ describe("SteamOS Decky plugin cleanup (Bash subprocess)", () => {
 describe("SteamOS Decky delegation (Bash subprocess)", () => {
   it.each([0, 37])("runs the shared installer with Decky selected, cleans its private download, and propagates status=%s", (status) => {
     const home = fixture();
-    fs.writeFileSync(path.join(home, "bootstrap"), `#!/bin/bash\nprintf '%s\\n' "$@" > "$HOME/args"\nexit ${status}\n`);
+    fs.writeFileSync(
+      path.join(home, "bootstrap"),
+      `#!/bin/bash\nprintf '%s\\n' "$@" >> "$HOME/args"\ncase "$*" in\n  *software/scripts/cachyos/emudeck.sh*) exit 0 ;;\n  *) exit ${status} ;;\nesac\n`,
+    );
     fs.writeFileSync(
       path.join(home, "bin/curl"),
       '#!/bin/bash\nprintf "%s\\n" "$*" > "$HOME/request"\nprintf "%s\\n" "${@: -1}" > "$HOME/download"\ncp "$HOME/bootstrap" "${@: -1}"\n',
@@ -537,7 +540,7 @@ describe("SteamOS Decky delegation (Bash subprocess)", () => {
     });
     expect(result.status, result.stderr).toBe(status);
     expect(fs.readFileSync(path.join(home, "args"), "utf8")).toBe(
-      "--skip-prompt\n--files=url-porter,skippy-ff,software/scripts/advanced/lsp/zed.js,software/scripts/advanced/zed.js,software/scripts/advanced/ghostty.js,tmux,vim-config,vim-jetpack,systemd-resolved-dns.su.js,~refresh-source.standalone.js,software/scripts/decky-and-css-loader.standalone.js\n",
+      "--skip-prompt\n--files=software/scripts/cachyos/emudeck.sh\n--skip-prompt\n--files=url-porter,skippy-ff,software/scripts/advanced/lsp/zed.js,software/scripts/advanced/zed.js,software/scripts/advanced/ghostty.js,tmux,vim-config,vim-jetpack,systemd-resolved-dns.su.js,~refresh-source.standalone.js,software/scripts/decky-and-css-loader.standalone.js\n",
     );
     expect(fs.readFileSync(path.join(home, "request"), "utf8")).toContain("binary-cache/bashrc-installer__install-bashrc.sh");
     expect(fs.existsSync(fs.readFileSync(path.join(home, "download"), "utf8").trim())).toMatchInlineSnapshot(`false`);

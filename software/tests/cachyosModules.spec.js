@@ -103,7 +103,7 @@ function writeFlags(temp, overrides = {}) {
     CACHYOS_SETUP_USB_KEEP_AWAKE: "0",
     CACHYOS_SETUP_USB_WAKE_CONFIGURE: "0",
     CACHYOS_SETUP_APPS: "1",
-    CACHYOS_DECKY_SETUP_ENABLED: "0",
+    CACHYOS_DECKY_SETUP_ENABLED: "1",
     CACHYOS_DECKY_CLEAR_PLUGINS: "0",
     CACHYOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP: "0",
     CACHYOS_DECKY_CLEAR_DESKTOP_BACKUP: "1",
@@ -129,7 +129,7 @@ it("persists default prompt choices for later Bash modules", () => {
     CACHYOS_SETUP_USB_KEEP_AWAKE=0
     CACHYOS_SETUP_USB_WAKE_CONFIGURE=0
     CACHYOS_SETUP_APPS=1
-    CACHYOS_DECKY_SETUP_ENABLED=0
+    CACHYOS_DECKY_SETUP_ENABLED=1
     CACHYOS_DECKY_CLEAR_PLUGINS=0
     CACHYOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP=0
     CACHYOS_DECKY_CLEAR_DESKTOP_BACKUP=1
@@ -150,7 +150,7 @@ it("persists default prompt choices for later Bash modules", () => {
     },
   );
   expect(readFlags.status, readFlags.stderr).toBe(0);
-  expect(readFlags.stdout).toBe("1,0,0,0\n");
+  expect(readFlags.stdout).toBe("1,0,1,0\n");
 });
 
 it("does not persist prompt choices outside setup mode", () => {
@@ -336,12 +336,12 @@ it("keeps CachyOS setup modules in the order selected by script discovery", () =
     [
       "software/scripts/cachyos/__prompts.sh",
       "software/scripts/cachyos/_full-setup.sh",
-      "software/scripts/cachyos/_only.js",
       "software/scripts/cachyos/cachyos-system-update.sh",
       "software/scripts/cachyos/decky-cleanup.sh",
       "software/scripts/cachyos/decky-loader-plugins.sh",
       "software/scripts/cachyos/decky-plugin-dependencies.sh",
       "software/scripts/cachyos/desktop-applications.sh",
+      "software/scripts/cachyos/emudeck.sh",
       "software/scripts/cachyos/flatpak-updates.sh",
       "software/scripts/cachyos/usb-wake.sh",
       "software/scripts/cachyos/user-desktop-shortcuts.sh",

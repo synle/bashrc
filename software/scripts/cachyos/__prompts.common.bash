@@ -141,7 +141,7 @@ function setup_cachyos_load_flags() {
   export CACHYOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP CACHYOS_DECKY_CLEAR_DESKTOP_BACKUP
 }
 
-# Ask for interactive CachyOS setup choices; preserve install defaults in CI or without a TTY.
+# Ask for optional update, USB-wake, and plugin-clear choices; set required setup flags.
 # Returns 0 after writing the flag file; otherwise returns 1.
 function setup_cachyos_prompts() {
   local usb_default="${is_system_desktop:-0}"
@@ -150,7 +150,7 @@ function setup_cachyos_prompts() {
   CACHYOS_SETUP_USB_KEEP_AWAKE=0
   CACHYOS_SETUP_USB_WAKE_CONFIGURE=0
   CACHYOS_SETUP_APPS=1
-  CACHYOS_DECKY_SETUP_ENABLED=0
+  CACHYOS_DECKY_SETUP_ENABLED=1
   CACHYOS_DECKY_CLEAR_PLUGINS=0
   CACHYOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP="${CACHYOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP:-0}"
   CACHYOS_DECKY_CLEAR_DESKTOP_BACKUP="${CACHYOS_DECKY_CLEAR_DESKTOP_BACKUP:-1}"
@@ -164,14 +164,8 @@ function setup_cachyos_prompts() {
     if prompt_yes_no "Enable wake-up for supported USB devices (may cause accidental wake-ups)?" "$usb_default"; then
       CACHYOS_SETUP_USB_KEEP_AWAKE=1
     fi
-    if ! prompt_yes_no "Install CachyOS GUI applications?" Y; then
-      CACHYOS_SETUP_APPS=0
-    fi
-    if prompt_yes_no "Install Decky Loader, plugins, and CSS Loader themes?" N; then
-      CACHYOS_DECKY_SETUP_ENABLED=1
-      if prompt_yes_no "Clear existing Decky plugins before installation?" N; then
-        CACHYOS_DECKY_CLEAR_PLUGINS=1
-      fi
+    if prompt_yes_no "Clear existing Decky plugins before installation?" N; then
+      CACHYOS_DECKY_CLEAR_PLUGINS=1
     fi
   fi
 

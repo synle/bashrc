@@ -279,11 +279,11 @@ steamos_usb_wake_default_found=0
 if [ -f "$HOME/.bashrc" ]; then
   while IFS= read -r steamos_bashrc_line || [ -n "$steamos_bashrc_line" ]; do
     case "$steamos_bashrc_line" in
-      STEAMOS_USB_WAKE_PROMPT_DEFAULT=0 | STEAMOS_USB_WAKE_PROMPT_DEFAULT=1)
-        steamos_usb_wake_default_found=1
-        steamos_usb_wake_saved_default="${steamos_bashrc_line##*=}"
-        break
-        ;;
+    STEAMOS_USB_WAKE_PROMPT_DEFAULT=0 | STEAMOS_USB_WAKE_PROMPT_DEFAULT=1)
+      steamos_usb_wake_default_found=1
+      steamos_usb_wake_saved_default="${steamos_bashrc_line##*=}"
+      break
+      ;;
     esac
   done < "$HOME/.bashrc"
 fi
@@ -493,17 +493,7 @@ fi
 
 # --- END - Brave prerequisite ---
 
-# --- BEGIN - EmuDeck ---
-# Reuse the existing ES-DE installation instead of downloading its bootstrap installer again.
-if [ -f "$APPS_FOLDER/ES-DE.AppImage" ]; then
-  printf '%s\n' ">>> ES-DE AppImage already present; skipping EmuDeck installer download."
-else
-  printf '%s\n' ">>> Downloading EmuDeck installer to $DESKTOP_FOLDER/"
-  curl -fsSL "https://www.emudeck.com/EmuDeck.desktop" -o "$DESKTOP_FOLDER/EmuDeck.desktop"
-  chmod +x "$DESKTOP_FOLDER/EmuDeck.desktop"
-fi
-
-# --- END - EmuDeck ---
+# EmuDeck installer staging runs through the required shared setup module.
 
 # --- BEGIN - SponsorBlock config (vendor-verified export for the YouTube blocker) ---
 printf '%s\n' ">>> Downloading SponsorBlock config to $DESKTOP_FOLDER/sponsporblock.json"
@@ -735,10 +725,12 @@ function _prepare_decky_plugins_backup_from_desktop() {
 }
 # --- END - Decky logging and plugin cleanup ---
 
-# Download the shared installer once; always run Decky after independent setup scripts.
-# No arguments. Returns nonzero when the installer download or selected script run fails.
+# Download the shared installer once, stage required EmuDeck, then run optional selected scripts.
+# No arguments. Returns nonzero on required EmuDeck staging or optional bundle failure.
 function _run_steamos_shared_installer() {
-  local installer_folder status=0 download_bytes selectors
+  local installer_folder status=0 download_bytes selectors emudeck_selector
+  STEAMOS_REQUIRED_EMUDECK_FAILED=0
+  emudeck_selector="software/scripts/cachyos/emudeck.sh"
   selectors="url-porter,skippy-ff,software/scripts/advanced/lsp/zed.js,software/scripts/advanced/zed.js,software/scripts/advanced/ghostty.js,tmux,vim-config,vim-jetpack,systemd-resolved-dns.su.js"
   if [ "$STEAMOS_DECKY_SETUP_ENABLED" -eq 1 ]; then
     _initialize_decky_debug_logs
@@ -747,26 +739,40 @@ function _run_steamos_shared_installer() {
   fi
 
   printf '%s\n' ">>> Downloading the shared SteamOS installer once."
-  installer_folder=$(mktemp -d) || return 1
+  if ! installer_folder=$(mktemp -d); then
+    STEAMOS_REQUIRED_EMUDECK_FAILED=1
+    printf '%s\n' '>>> Required EmuDeck setup stopped: could not create a temporary installer folder.' >&2
+    return 1
+  fi
   if curl -fsSL --connect-timeout 15 --max-time 120 \
     "https://github.com/synle/bashrc/releases/download/binary-cache/bashrc-installer__install-bashrc.sh" \
     -o "$installer_folder/run" \
     && chmod +x "$installer_folder/run"; then
     download_bytes=$(wc -c < "$installer_folder/run")
     printf '>>> Shared installer downloaded: %s bytes.\n' "$download_bytes"
-    if [ "$STEAMOS_DECKY_SETUP_ENABLED" -eq 1 ]; then
-      if _run_shared_installer_with_log "$installer_folder/run" "$selectors"; then
+    if "$installer_folder/run" --skip-prompt --files="$emudeck_selector" < /dev/null; then
+      printf '%s\n' '>>> Required EmuDeck installer staging completed.'
+    else
+      status=$?
+      STEAMOS_REQUIRED_EMUDECK_FAILED=1
+      printf '>>> Required EmuDeck staging failed (status %s).\n' "$status" >&2
+    fi
+    if [ "$STEAMOS_REQUIRED_EMUDECK_FAILED" -eq 0 ]; then
+      if [ "$STEAMOS_DECKY_SETUP_ENABLED" -eq 1 ]; then
+        if _run_shared_installer_with_log "$installer_folder/run" "$selectors"; then
+          status=0
+        else
+          status=$?
+        fi
+      elif "$installer_folder/run" --skip-prompt --files="$selectors" < /dev/null; then
         status=0
       else
         status=$?
       fi
-    elif "$installer_folder/run" --skip-prompt --files="$selectors" < /dev/null; then
-      status=0
-    else
-      status=$?
     fi
   else
     status=$?
+    STEAMOS_REQUIRED_EMUDECK_FAILED=1
     printf '>>> Shared installer download or executable preparation failed (status %s).\n' "$status" >&2
     [ "$STEAMOS_DECKY_SETUP_ENABLED" -eq 1 ] && _decky_debug "Shared installer download failed; status=$status"
   fi
@@ -1795,11 +1801,17 @@ fi
 if [ "$STEAMOS_DECKY_CLEAR_PLUGINS_DEPLOYED" -eq 1 ] && ! _clear_decky_plugins; then
   shared_installer_failed=1
 fi
-# Run editor, browser, and optional Decky scripts through one shared installer download.
+# --- BEGIN - Required EmuDeck staging ---
+# Run required EmuDeck staging before optional browser, editor, and Decky setup.
 if ! _run_steamos_shared_installer; then
   shared_installer_failed=1
+  if [ "${STEAMOS_REQUIRED_EMUDECK_FAILED:-0}" = 1 ]; then
+    printf '%s\n' '>>> SteamOS setup stopped: required EmuDeck staging failed.' >&2
+    exit 1
+  fi
   printf '%s\n' ">>> Shared SteamOS installer failed; continuing with remaining setup steps." >&2
 fi
+# --- END - Required EmuDeck staging ---
 if [ "$STEAMOS_DECKY_SETUP_ENABLED" -eq 1 ]; then
   _install_optional_decky_plumber_dependencies
 fi

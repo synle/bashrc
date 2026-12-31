@@ -15,6 +15,15 @@ Run the CachyOS entry as the normal desktop user, not root or `sudo`:
 
 The entry changes to the checkout root and delegates to `./run --setup`, which selects the CachyOS modules.
 
+### Required gaming setup
+
+The setup keeps the required package baseline: `flatpak`, `vim`, `tmux`, `fuse2`, `p7zip`, and `syncthing`.
+It installs Decky Loader with the configured pinned plugins and CSS Loader themes, plus Brave, Ghostty, Moonlight, and ProtonUp-Qt.
+It stages an executable `~/Desktop/EmuDeck.desktop` installer unless `~/Applications/ES-DE.AppImage` already exists. It does not launch the interactive EmuDeck installer.
+Required GUI apps need an active GUI session. Setup stops with an error when no GUI session is available.
+Pacman and Flatpak updates remain optional. USB wake remains optional; No disables the managed service only when its regular unit file exists.
+Decky plugin clearing remains a separate prompt with a No default. Setup preserves existing plugins unless you confirm clearing.
+
 ## Refreshing CachyOS Decky Plugins
 
 `software/metadata/decky-packages.json` declares an exact `decky_loader_version` and `decky_packages`.

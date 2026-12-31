@@ -48,6 +48,8 @@ const codegraphInstaller = path.join(ROOT_DIR, "software/scripts/advanced/llm/co
 describe("Standalone tool syntax", () => {
   it("parses under both supported shells", () => {
     assertNoSyntaxErrors(codegraphInstaller);
+    assertNoSyntaxErrors(path.join(ROOT_DIR, "software/scripts/cachyos/emudeck.sh"));
+    assertNoSyntaxErrors(path.join(ROOT_DIR, "software/scripts/emudeck.common.bash"));
     assertNoSyntaxErrors(path.join(ROOT_DIR, "software/scripts/advanced/llm/_common/llm-reset.profile.bash"));
     assertNoSyntaxErrors(path.join(ROOT_DIR, "docs/android/build_android.sh"));
     listFiles(path.join(ROOT_DIR, "docs/android/build"), (name) => name.endsWith(".sh")).forEach(assertNoSyntaxErrors);

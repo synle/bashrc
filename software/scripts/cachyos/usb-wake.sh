@@ -46,17 +46,15 @@ USB_WAKE_SERVICE
     }
 
     if [ "$CACHYOS_SETUP_USB_KEEP_AWAKE" = 1 ]; then
-      USB_WAKE_SYSTEMD_ACTION=enable
-    else
-      USB_WAKE_SYSTEMD_ACTION=disable
-    fi
-
-    if _install_cachyos_usb_wake_service; then
-      if ! sudo systemctl "$USB_WAKE_SYSTEMD_ACTION" --now usb-wake-all.service; then
-        printf '%s\n' ">>> USB wake service $USB_WAKE_SYSTEMD_ACTION failed; continuing setup." >&2
+      if _install_cachyos_usb_wake_service; then
+        if ! sudo systemctl enable --now usb-wake-all.service; then
+          printf '%s\n' '>>> USB wake service enable failed; continuing setup.' >&2
+        fi
+      else
+        printf '%s\n' '>>> USB wake setup failed; continuing setup.' >&2
       fi
-    else
-      printf '%s\n' '>>> USB wake setup failed; continuing setup.' >&2
+    elif ! disable_cachyos_usb_wake_service "/etc/systemd/system/usb-wake-all.service"; then
+      printf '%s\n' '>>> USB wake disable failed; continuing setup.' >&2
     fi
   else
     printf '%s\n' '>>> Skipped USB wake configuration: no interactive choice was made.'

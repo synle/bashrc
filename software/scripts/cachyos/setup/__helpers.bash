@@ -78,3 +78,33 @@ function installAppImage() {
 
   printf '%s\n' ">>> $app_name AppImage installed."
 }
+
+# Disable the managed USB wake service only when its regular unit file exists.
+# Args: absolute unit file path. Returns 0 when absent or disabled; otherwise returns 1.
+function disable_cachyos_usb_wake_service() {
+  local service_file="$1"
+  case "$service_file" in
+  /*) ;;
+  *)
+    printf '%s\n' '>>> USB wake disable refused: service path must be absolute.' >&2
+    return 1
+    ;;
+  esac
+  if [ -L "$service_file" ]; then
+    printf '%s\n' '>>> USB wake disable refused: refusing a symlinked service path.' >&2
+    return 1
+  fi
+  if [ ! -e "$service_file" ]; then
+    printf '%s\n' '>>> USB wake service is absent; no changes made.'
+    return 0
+  fi
+  if [ ! -f "$service_file" ]; then
+    printf '%s\n' '>>> USB wake disable refused: service path is not a regular file.' >&2
+    return 1
+  fi
+  if ! type -P systemctl > /dev/null; then
+    printf '%s\n' '>>> USB wake disable failed: systemctl is unavailable.' >&2
+    return 1
+  fi
+  sudo systemctl disable --now usb-wake-all.service
+}
