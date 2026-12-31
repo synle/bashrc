@@ -317,17 +317,17 @@ describe("list_prs \u2014 output shape", () => {
 
   it("omits URL lines with --no-url without changing --links or JSON output", () => {
     const human = runCli(["--me=1", "--no-url"], [pullRequest(AWAITING_REVIEW)]);
-    expect(human.status).toBe(0);
+    expect(human.status).toMatchInlineSnapshot(`0`);
     expect(human.stdout).toContain("Retry token refresh on 401");
     expect(human.stdout).not.toContain("https://");
 
     const links = runCli(["--me=1", "--no-url", "--links"], [pullRequest(AWAITING_REVIEW)]);
-    expect(links.status).toBe(0);
-    expect(links.stdout.trim()).toBe("https://github.com/acme/api/pull/1");
+    expect(links.status).toMatchInlineSnapshot(`0`);
+    expect(links.stdout.trim()).toMatchInlineSnapshot(`"https://github.com/acme/api/pull/1"`);
 
     const json = runCli(["--me=1", "--no-url", "--json"], [pullRequest(AWAITING_REVIEW)]);
-    expect(json.status).toBe(0);
-    expect(JSON.parse(json.stdout)[0].title).toBe("Retry token refresh on 401");
+    expect(json.status).toMatchInlineSnapshot(`0`);
+    expect(JSON.parse(json.stdout)[0].title).toMatchInlineSnapshot(`"Retry token refresh on 401"`);
   });
 
   it("prints draft and CI tags on the final status line", () => {

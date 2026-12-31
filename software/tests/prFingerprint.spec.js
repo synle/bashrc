@@ -253,7 +253,9 @@ describe("PR fingerprint evidence", () => {
     expect(result.categories.blockers.evidence.changesRequested[0].reviewer).toMatchInlineSnapshot(`"bob"`);
     expect(result.categories.ci.evidence.required.find(({ context }) => context === "missing").missingOnHead).toMatchInlineSnapshot(`true`);
     expect(result.categories.ci.evidence.checks[0].required).toMatchInlineSnapshot(`true`);
-    expect(result.categories.ci.evidence.attempts[0].jobs[0].check_run_url).toMatchInlineSnapshot(`"https://api.github.com/repos/acme/widgets/check-runs/31"`);
+    expect(result.categories.ci.evidence.attempts[0].jobs[0].check_run_url).toMatchInlineSnapshot(
+      `"https://api.github.com/repos/acme/widgets/check-runs/31"`,
+    );
     expect(read.mock.calls.some(([args]) => args.includes("-f") && args.includes("id=thread-1"))).toBe(true);
   });
 
