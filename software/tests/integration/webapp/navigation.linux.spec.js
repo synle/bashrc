@@ -16,13 +16,13 @@ describe("platform-specific navigation", () => {
     expect(firstOptions).toMatchInlineSnapshot(`
       [
         "Setup Ubuntu",
+        "Setup Windows",
+        "Setup Mac",
         "Setup CachyOS",
+        "Setup Steamos",
+        "Setup Android",
         "Setup Chromeos",
         "Setup Fire TV",
-        "Setup Redhat",
-        "Setup Arch Linux",
-        "Setup Etc Hosts",
-        "Setup Lightweight Profile",
       ]
     `);
 
@@ -39,8 +39,28 @@ describe("platform-specific navigation", () => {
         },
         {
           "disabled": false,
+          "label": "Setup Windows",
+          "route": "command-option-setup-windows",
+        },
+        {
+          "disabled": false,
+          "label": "Setup Mac",
+          "route": "command-option-setup-mac",
+        },
+        {
+          "disabled": false,
           "label": "Setup CachyOS",
           "route": "command-option-setup-cachyos",
+        },
+        {
+          "disabled": false,
+          "label": "Setup Steamos",
+          "route": "command-option-setup-steamos",
+        },
+        {
+          "disabled": false,
+          "label": "Setup Android",
+          "route": "command-option-setup-android",
         },
         {
           "disabled": false,
@@ -64,8 +84,18 @@ describe("platform-specific navigation", () => {
         },
         {
           "disabled": false,
+          "label": "Setup WSL",
+          "route": "command-option-setup-wsl",
+        },
+        {
+          "disabled": false,
           "label": "Setup Etc Hosts",
           "route": "command-option-setup-etc-hosts",
+        },
+        {
+          "disabled": true,
+          "label": "Setup Mingw64",
+          "route": "command-option-setup-mingw64",
         },
         {
           "disabled": false,
@@ -81,26 +111,6 @@ describe("platform-specific navigation", () => {
           "disabled": false,
           "label": "Test Custom Run",
           "route": "command-option-test-custom-run",
-        },
-        {
-          "disabled": false,
-          "label": "Setup Windows",
-          "route": "command-option-setup-windows",
-        },
-        {
-          "disabled": false,
-          "label": "Setup Mac",
-          "route": "command-option-setup-mac",
-        },
-        {
-          "disabled": false,
-          "label": "Setup Android",
-          "route": "command-option-setup-android",
-        },
-        {
-          "disabled": false,
-          "label": "Setup Mingw64",
-          "route": "command-option-setup-mingw64",
         },
       ]
     `);
