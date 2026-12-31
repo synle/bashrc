@@ -180,6 +180,12 @@ describe("clipboard storage callers", () => {
       expect(fs.readdirSync(path.join(root, ".syle_clipboard", "plain"))).toHaveLength(12);
     }));
 
+  /**
+   * Verify the generated saver output under a stripped environment.
+   * @param {string | undefined} override Optional image-folder override.
+   * @returns {Promise<void>} Resolves after checking the saved path and contents.
+   * Side effects: creates and removes a temporary fixture folder.
+   */
   async function runGeneratedSaverImageFolder(override) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "clipboard-image-"));
     try {
@@ -207,11 +213,12 @@ describe("clipboard storage callers", () => {
       fs.writeFileSync(path.join(root, "pngpaste"), "#!/bin/bash\nprintf 'image bytes' > \"$1\"\n", { mode: 0o755 });
       const env = { PATH: `${root}:/usr/bin:/bin`, HOME: root, BASH_ENV: "/dev/null" };
       if (override !== undefined) env.CLIPBOARD_IMAGE_FOLDER = override ? path.join(root, override) : "";
-      const result = spawnSync("bash", [saver], { encoding: "utf8", env });
+      const result = spawnSync("/bin/bash", [saver], { env, encoding: "utf8" });
       expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
-      const folder = override ? path.join(root, override || ".syle_clipboard/images") : path.join(root, ".syle_clipboard/images");
-      expect(fs.existsSync(folder)).toBe(true);
-      expect(fs.readdirSync(folder)).toHaveLength(1);
+      const output = result.stdout.trim();
+      expect(path.dirname(output)).toBe(override ? path.join(root, override) : path.join(root, ".syle_clipboard"));
+      expect(fs.readFileSync(output, "utf8")).toMatchInlineSnapshot(`"image bytes"`);
+      expect(written.syle_clipboard_cleanup).not.toContain('"__SY_CLIPBOARD_ROOT__"');
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
