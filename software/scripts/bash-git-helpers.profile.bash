@@ -22,6 +22,28 @@ function repos() {
   gh repo list "$owner" --limit 100 --source --json name -q '.[].name'
 }
 
+# Returns the current GitHub origin as an HTTPS URL.
+function repo_remote_url() {
+  if is_help_arg "${1:-}"; then
+    printf '%s\n' "repo_remote_url: print the current GitHub origin as an HTTPS URL
+  Usage: repo_remote_url
+  Examples:
+    repo_remote_url"
+    return 0
+  fi
+
+  local remote_url
+  remote_url=$(git remote get-url origin 2> /dev/null) || {
+    printf '%s\n' "Error: no git remote found" >&2
+    return 1
+  }
+  if [ -z "$remote_url" ]; then
+    printf '%s\n' "Error: no git remote found" >&2
+    return 1
+  fi
+  printf '%s\n' "$remote_url" | sed 's|ssh://[^@]*@github.com/|https://github.com/|' | sed 's|git@github.com:|https://github.com/|' | sed 's|\.git$||'
+}
+
 # Opens the GitHub repo page for the current git remote in the browser
 function repo() {
   if is_help_arg "${1:-}"; then
@@ -33,15 +55,26 @@ function repo() {
   fi
 
   local remote_url
-  remote_url=$(git remote get-url origin 2> /dev/null)
-  if [ -z "$remote_url" ]; then
-    printf '%s\n' "Error: no git remote found"
-    return 1
-  fi
-  # Normalize to https URL (handles git@, ssh://, and https:// remotes)
-  remote_url=$(printf '%s\n' "$remote_url" | sed 's|ssh://[^@]*@github.com/|https://github.com/|' | sed 's|git@github.com:|https://github.com/|' | sed 's|\.git$||')
+  remote_url=$(repo_remote_url) || return 1
   printf '%s\n' "$remote_url"
   open "$remote_url"
+}
+
+# Opens the current GitHub repository's pull requests page in the browser.
+function prs() {
+  if is_help_arg "${1:-}"; then
+    printf '%s\n' "prs: open the current GitHub repository's pull requests page
+  Usage: prs
+  Examples:
+    prs"
+    return 0
+  fi
+
+  local remote_url
+  remote_url=$(repo_remote_url) || return 1
+  local pulls_url="$remote_url/pulls"
+  printf '%s\n' "$pulls_url"
+  open "$pulls_url"
 }
 
 # Resolve a PR reference to its canonical GitHub pull URL.
@@ -132,12 +165,7 @@ function pr() {
   fi
 
   local remote_url
-  remote_url=$(git remote get-url origin 2> /dev/null)
-  if [ -z "$remote_url" ]; then
-    printf '%s\n' "Error: no git remote found"
-    return 1
-  fi
-  remote_url=$(printf '%s\n' "$remote_url" | sed 's|ssh://[^@]*@github.com/|https://github.com/|' | sed 's|git@github.com:|https://github.com/|' | sed 's|\.git$||')
+  remote_url=$(repo_remote_url) || return 1
   local branch
   branch=$(git branch --show-current)
   local pr_url="$remote_url/compare/$branch?expand=1"
