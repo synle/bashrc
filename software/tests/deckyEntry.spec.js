@@ -14,8 +14,8 @@ const requireModule = createRequire(import.meta.url);
 const folders = [];
 /** Actual standard entry evaluated through the bootstrap library. */
 const entrySource = fs.readFileSync("software/scripts/decky-and-css-loader.standalone.js", "utf8");
-/** CachyOS-local Decky entry with its CachyOS support guard. */
-const cachyEntrySource = fs.readFileSync("software/scripts/cachyos/decky-and-css-loader.standalone.js", "utf8");
+/** CachyOS setup Decky installer discovered in the normal script list. */
+const cachyEntrySource = fs.readFileSync("software/scripts/cachyos/decky-loader-plugins-install.js", "utf8");
 
 /** Return a new private test workspace with executable fixture tools. */
 function workspace() {
@@ -28,6 +28,12 @@ function workspace() {
 /** Evaluate the standard script with real engine guards/templates/file I/O while capturing its runtime command for fixture execution. */
 async function emit(overrides = {}, sourceEntry = entrySource) {
   const folder = workspace();
+  if (overrides.is_os_cachyos && overrides.IS_SETUP) {
+    fs.writeFileSync(
+      path.join(folder, "cachyos_setup_flags"),
+      `CACHYOS_DECKY_SETUP_ENABLED=${overrides.deckyEnabled ?? 1}\nCACHYOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP=${overrides.backupArchivesToDesktop ?? 0}\n`,
+    );
+  }
   const output = [];
   const indexSource = fs.readFileSync("software/index.js", "utf8");
   const boundary = indexSource.indexOf("\n(async function () {");
@@ -45,6 +51,7 @@ async function emit(overrides = {}, sourceEntry = entrySource) {
         is_os_wsl: overrides.is_os_wsl ? "1" : "0",
         CI: overrides.IS_CI ? "1" : "0",
         IS_DRY_RUN: overrides.IS_DRY_RUN ? "1" : "0",
+        IS_SETUP: overrides.IS_SETUP ? "1" : "0",
         DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP: overrides.DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP,
         BASHRC_TEMP_DIR: folder,
       },
@@ -255,8 +262,11 @@ describe("standard opt-in Decky script consumer", () => {
     expect(result.status, result.stderr).toMatchInlineSnapshot(`0`);
     expect(result.stdout.split(/\r?\n/)).toContain("20 resolved selected packages");
   });
-  it("runs the CachyOS-local copy through its CachyOS OS guard", async () => {
-    const { folder, bash } = await emit({ is_os_steamos: false, is_os_cachyos: true }, cachyEntrySource);
+  it("runs the regular CachyOS setup installer once through its OS guard", async () => {
+    const { folder, bash } = await emit(
+      { is_os_steamos: false, is_os_cachyos: true, IS_SETUP: true },
+      cachyEntrySource,
+    );
     const stage = path.join(
       folder,
       fs.readdirSync(folder).find((name) => name.startsWith("decky-")),
@@ -267,6 +277,48 @@ describe("standard opt-in Decky script consumer", () => {
     const result = spawnSync("/bin/bash", ["-c", bash], { encoding: "utf8", timeout: 15000 });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("CachyOS Decky runtime reached");
+  });
+  it("passes the saved archive-export choice to the CachyOS runtime", async () => {
+    const { folder, bash } = await emit(
+      { is_os_steamos: false, is_os_cachyos: true, IS_SETUP: true, backupArchivesToDesktop: 1 },
+      cachyEntrySource,
+    );
+    const stage = path.join(
+      folder,
+      fs.readdirSync(folder).find((name) => name.startsWith("decky-")),
+    );
+    fs.writeFileSync(
+      path.join(stage, "software/scripts/decky/decky-runtime.common.js"),
+      "exports.install = async (options) => { process.stdout.write(String(options.exportArchivesToDesktop) + '\\\\n'); };",
+    );
+
+    const result = spawnSync("/bin/bash", ["-c", bash], { encoding: "utf8", timeout: 15000 });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout.split(/\\r?\\n/)).toContain("true");
+  });
+  it("skips the CachyOS installer when its setup choice is disabled", async () => {
+    const { folder, bash } = await emit(
+      { is_os_steamos: false, is_os_cachyos: true, IS_SETUP: true, deckyEnabled: 0 },
+      cachyEntrySource,
+    );
+
+    expect(bash).toBe("");
+    expect(fs.readdirSync(folder)).toMatchInlineSnapshot(`
+      [
+        "bin",
+        "cachyos_setup_flags",
+      ]
+    `);
+  });
+  it("does not run the CachyOS installer during a non-setup profile refresh", async () => {
+    const { folder, bash } = await emit({ is_os_steamos: false, is_os_cachyos: true }, cachyEntrySource);
+
+    expect(bash).toBe("");
+    expect(fs.readdirSync(folder)).toMatchInlineSnapshot(`
+      [
+        "bin",
+      ]
+    `);
   });
   it.each([
     ["disabled by default", {}, false],

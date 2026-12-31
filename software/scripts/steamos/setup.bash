@@ -26,16 +26,23 @@ function is_truthy() {
 }
 
 # Print a yes/no prompt with a blue question and gray options unless NO_COLOR is nonempty.
+# The default choice is red; brackets and the alternate choice are gray.
 # $1: prompt text; $2: optional default (Y/N or 1/0; defaults to N).
 # Return 0 for Yes, 1 for No, invalid input, or unavailable terminal/input.
 function prompt_yes_no() {
   local prompt="$1" default="${2:-N}" reply="" hint='[y/N]'
-  case "$default" in [Yy]* | 1) hint='[Y/n]' ;; esac
+  local color_hint='\033[0;90m[y/\033[0;31mN\033[0;90m]\033[0m'
+  case "$default" in
+  [Yy]* | 1)
+    hint='[Y/n]'
+    color_hint='\033[0;90m[\033[0;31mY\033[0;90m/n]\033[0m'
+    ;;
+  esac
   (: < /dev/tty) 2> /dev/null || return 1
   if [ -n "${NO_COLOR:-}" ]; then
     printf '>>> %s %s ' "$prompt" "$hint" > /dev/tty
   else
-    printf '>>> \033[0;34m%s\033[0m \033[0;90m%s\033[0m ' "$prompt" "$hint" > /dev/tty
+    printf '>>> \033[0;34m%s\033[0m %b ' "$prompt" "$color_hint" > /dev/tty
   fi
   read -r reply < /dev/tty || return 1
   case "$reply" in

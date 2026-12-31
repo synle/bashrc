@@ -1,7 +1,24 @@
-/** Opt-in pinned Decky Loader, plugins, and CSS Loader themes for Linux desktops. */
+/** Install pinned Decky Loader, plugins, and CSS Loader themes during CachyOS setup. */
 
-/** Install selected packages and await the runtime instead of printing an unexecuted shell command.
- * @returns {Promise<void>} Resolves after all selected packages install; rejects when staging or runtime execution fails.
+/** Read the validated CachyOS Decky choices saved by the setup prompt script.
+ * @returns {Promise<{enabled: boolean, exportArchivesToDesktop: boolean}>} Decky setup choices.
+ * @throws {Error} When the prompt state omits or duplicates either required flag.
+ */
+async function _readCachyosDeckySetupOptions() {
+  const promptState = await readText`${path.join(BASHRC_TEMP_DIR, "cachyos_setup_flags")}`;
+  const enabledMatches = promptState.match(/^CACHYOS_DECKY_SETUP_ENABLED=([01])$/gm) || [];
+  const backupMatches = promptState.match(/^CACHYOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP=([01])$/gm) || [];
+  if (enabledMatches.length !== 1 || backupMatches.length !== 1) {
+    throw new Error("CachyOS Decky setup prompt state is missing or invalid.");
+  }
+  return {
+    enabled: enabledMatches[0] === "CACHYOS_DECKY_SETUP_ENABLED=1",
+    exportArchivesToDesktop: backupMatches[0] === "CACHYOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP=1",
+  };
+}
+
+/** Install selected packages once as part of the normal CachyOS setup run.
+ * @returns {Promise<void>} Resolves after selected packages install; rejects when staging or runtime execution fails.
  */
 async function doWork() {
   const debugPrefix = "[Decky]";
@@ -13,11 +30,17 @@ async function doWork() {
     log(`${debugPrefix}: ${message}`);
   }
 
-  debugDecky(`Standalone installer entered; platform=${process.platform}; CI=${IS_CI}; dryRun=${IS_DRY_RUN}`);
+  debugDecky(`Setup installer entered; platform=${process.platform}; CI=${IS_CI}; dryRun=${IS_DRY_RUN}`);
   exitIfUnsupportedOs("is_os_wsl");
-  exitIfNotTargetOs("is_os_cachyos", "is_os_steamos", "is_os_arch_linux", "is_os_ubuntu", "is_os_redhat");
-  if (IS_CI || IS_DRY_RUN) {
-    debugDecky("Explicit installer skipped in CI/dry-run; no downloads or protected writes.");
+  exitIfNotTargetOs("is_os_cachyos");
+  if (!IS_SETUP || IS_CI || IS_DRY_RUN) {
+    debugDecky("Setup installer skipped outside an active CachyOS setup, in CI, or during dry-run.");
+    return;
+  }
+
+  const setupOptions = await _readCachyosDeckySetupOptions();
+  if (!setupOptions.enabled) {
+    debugDecky("Decky installation disabled by the setup prompt.");
     return;
   }
 
@@ -51,7 +74,7 @@ async function doWork() {
           await require(${JSON.stringify(runtimePath)}).install({
             repoRoot: ${JSON.stringify(repositoryRoot)},
             repositoryUrl: ${JSON.stringify(repositoryUrl)},
-            exportArchivesToDesktop: ${JSON.stringify(getRuntimeOption("DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP", parseBoolean))},
+            exportArchivesToDesktop: ${JSON.stringify(setupOptions.exportArchivesToDesktop)},
           });
           process.stderr.write(${JSON.stringify(`${debugPrefix}: Runtime installation resolved`)} + "\\n");
         } catch (error) {
@@ -85,7 +108,7 @@ async function doWork() {
     debugDecky("Runtime exited with status 0.");
   } catch (error) {
     process.exitCode = 1;
-    debugDecky(`Standalone Decky installation failed: ${error && error.stack ? error.stack : String(error)}`);
+    debugDecky(`Decky installation failed: ${error && error.stack ? error.stack : String(error)}`);
     throw error;
   }
 }

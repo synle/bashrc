@@ -183,6 +183,15 @@ it("does not request sudo or remove plugins without the clear choice", () => {
   expect(fs.existsSync(fixture.env.SUDO_LOG)).toBe(false);
 });
 
+it("validates Decky setup choices without starting a nested installer run", () => {
+  const fixture = createFixture();
+  writeFlags(fixture.temp, { CACHYOS_DECKY_SETUP_ENABLED: "1" });
+  const result = runModule(fixture, "software/scripts/cachyos/decky-loader-plugins-check-setup.sh");
+
+  expect(result.status, result.stdout + result.stderr).toBe(0);
+  expect(readCalls(fixture.log)).toMatchInlineSnapshot(`[]`);
+});
+
 it("removes only opted-in Decky plugins and preserves themes", () => {
   const fixture = createFixture();
   writeFlags(fixture.temp, { CACHYOS_DECKY_SETUP_ENABLED: "1", CACHYOS_DECKY_CLEAR_PLUGINS: "1" });
@@ -269,7 +278,8 @@ it("keeps CachyOS setup modules in the order selected by script discovery", () =
       "software/scripts/cachyos/_full-setup.sh",
       "software/scripts/cachyos/cachyos-system-update.sh",
       "software/scripts/cachyos/decky-cleanup.sh",
-      "software/scripts/cachyos/decky-loader-plugins.sh",
+      "software/scripts/cachyos/decky-loader-plugins-check-setup.sh",
+      "software/scripts/cachyos/decky-loader-plugins-install.js",
       "software/scripts/cachyos/decky-plugin-dependencies.sh",
       "software/scripts/cachyos/desktop-applications.js",
       "software/scripts/cachyos/emudeck.sh",

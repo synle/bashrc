@@ -238,7 +238,7 @@ function h7() { printf '\033[90m%s\033[0m\n' "$@"; }
 
 # --- Shared prompt helpers ---
 # BEGIN software/bootstrap/common-env-helpers.bash
-# software/bootstrap/common-env-helpers.bash | 1314a0932d6ebd55f28d737fdbb1ae0e | 2.8 KB
+# software/bootstrap/common-env-helpers.bash | fd8af1cc9c45522c44af97f473b9ba36 | 3.0 KB
 # Shared shell helpers for truthy checks and terminal prompts.
 # Keep these definitions side-effect free so setup can source them without host probes.
 
@@ -274,6 +274,7 @@ function is_truthy() {
 
 # prompt_yes_no <prompt> [default] - Ask for approval on the controlling terminal.
 # Colors the question blue and options gray unless NO_COLOR is nonempty.
+# The default choice is red; brackets and the alternate choice are gray.
 # The default is N. Returns 0 for yes or an affirmative default; returns 1 for no, EOF, or no terminal.
 function prompt_yes_no() {
   if is_help_arg "${1:-}"; then
@@ -290,7 +291,13 @@ function prompt_yes_no() {
   local prompt="$1"
   local default="${2:-N}"
   local hint="[y/N]"
-  case "$default" in [Yy]*) hint="[Y/n]" ;; esac
+  local color_hint='\033[0;90m[y/\033[0;31mN\033[0;90m]\033[0m'
+  case "$default" in
+  [Yy]*)
+    hint="[Y/n]"
+    color_hint='\033[0;90m[\033[0;31mY\033[0;90m/n]\033[0m'
+    ;;
+  esac
 
   # Probe /dev/tty by actually opening it. `[ -r /dev/tty ]` lies — the
   # device node always exists, but open() returns ENXIO when the process has
@@ -301,7 +308,7 @@ function prompt_yes_no() {
   if [ -n "${NO_COLOR:-}" ]; then
     printf '%s %s ' "$prompt" "$hint" > /dev/tty
   else
-    printf '\033[0;34m%s\033[0m \033[0;90m%s\033[0m ' "$prompt" "$hint" > /dev/tty
+    printf '\033[0;34m%s\033[0m %b ' "$prompt" "$color_hint" > /dev/tty
   fi
   read -r reply < /dev/tty || return 1
   reply="$(printf '%s\n' "$reply" | tr '[:lower:]' '[:upper:]' | xargs)"
