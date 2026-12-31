@@ -35,10 +35,16 @@ describe("persona reminder hook output", () => {
         input: JSON.stringify({ session_id: "one" }),
         encoding: "utf8",
       });
-      expect(JSON.parse(child).hookSpecificOutput).toEqual({
-        hookEventName: "SubagentStart",
-        additionalContext: '<sy_persona mode="ultracave">\nFull grammatical rules\n\nFull stripped rules\n</sy_persona>',
-      });
+      expect(JSON.parse(child).hookSpecificOutput).toMatchInlineSnapshot(`
+        {
+          "additionalContext": "<sy_persona mode="ultracave">
+        Full grammatical rules
+
+        Full stripped rules
+        </sy_persona>",
+          "hookEventName": "SubagentStart",
+        }
+      `);
       const other = execFileSync(process.execPath, [helper, "claude", REMINDER, "SessionStart"], {
         input: JSON.stringify({ session_id: "two" }),
         encoding: "utf8",
@@ -61,17 +67,27 @@ describe("persona reminder hook output", () => {
   it("returns Claude per-prompt context payload", () => {
     const output = execFileSync(process.execPath, [HELPER, "claude", REMINDER], { encoding: "utf8" });
 
-    expect(JSON.parse(output)).toEqual({
-      hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: REMINDER },
-    });
+    expect(JSON.parse(output)).toMatchInlineSnapshot(`
+      {
+        "hookSpecificOutput": {
+          "additionalContext": "Reply to the user in Caveman Speak. Progress updates, status reports, task summaries, and task_complete messages are user replies, not external deliverables. Preserve facts and technical details; only prose style changes.",
+          "hookEventName": "UserPromptSubmit",
+        },
+      }
+    `);
   });
 
   it("returns Gemini before-agent context payload", () => {
     const output = execFileSync(process.execPath, [HELPER, "gemini", REMINDER], { encoding: "utf8" });
 
-    expect(JSON.parse(output)).toEqual({
-      hookSpecificOutput: { hookEventName: "BeforeAgent", additionalContext: REMINDER },
-    });
+    expect(JSON.parse(output)).toMatchInlineSnapshot(`
+      {
+        "hookSpecificOutput": {
+          "additionalContext": "Reply to the user in Caveman Speak. Progress updates, status reports, task summaries, and task_complete messages are user replies, not external deliverables. Preserve facts and technical details; only prose style changes.",
+          "hookEventName": "BeforeAgent",
+        },
+      }
+    `);
   });
 
   it("rejects unknown CLI target rather than silently emitting no reminder", () => {

@@ -77,14 +77,16 @@ describe("filterRepoScripts", () => {
       "software/scripts/tool.sh",
       "software/scripts/tool.personal.sh",
     ]);
-    expect(result).toEqual([
-      "software/scripts/abc.js",
-      "software/scripts/abc.personal.js",
-      "software/scripts/abc.work.js",
-      "software/scripts/tool.sh",
-      "software/scripts/tool.personal.sh",
-      "software/scripts/tool.work.sh",
-    ]);
+    expect(result).toMatchInlineSnapshot(`
+      [
+        "software/scripts/abc.js",
+        "software/scripts/abc.personal.js",
+        "software/scripts/abc.work.js",
+        "software/scripts/tool.sh",
+        "software/scripts/tool.personal.sh",
+        "software/scripts/tool.work.sh",
+      ]
+    `);
   });
 
   it("should push lastFiles (vs-code-ext.sh) to end", () => {

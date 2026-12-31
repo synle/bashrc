@@ -58,10 +58,22 @@ describe("Pi hidden persona guidance", () => {
     expect(result.message.display).toMatchInlineSnapshot(`false`);
     expect(result.message.content).toContain('mode="ultracave"');
     hooks.session_compact();
-    expect(entries).toEqual([
-      { name: "sy-persona-mode", data: { mode: "ultracave" } },
-      { name: "sy-persona-mode", data: { mode: "ultracave" } },
-    ]);
+    expect(entries).toMatchInlineSnapshot(`
+      [
+        {
+          "data": {
+            "mode": "ultracave",
+          },
+          "name": "sy-persona-mode",
+        },
+        {
+          "data": {
+            "mode": "ultracave",
+          },
+          "name": "sy-persona-mode",
+        },
+      ]
+    `);
     expect(sent[0].content).toContain('mode="ultracave"');
   });
 
