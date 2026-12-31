@@ -18,6 +18,8 @@ const INSTALLER = fs
 const COMMON_HELPERS = fs.readFileSync(path.join(ROOT, "software/bootstrap/common-functions.bash"), "utf8");
 /** The production discovery helper; sourcing the whole bootstrap would add unrelated effects. */
 const BINARY_HELPER = COMMON_HELPERS.match(/^function has_persistent_binary\(\) \{[\s\S]*?^\}/m)[0];
+/** Production skip helper used to retain the script-level result. */
+const SKIP_SCRIPT = COMMON_HELPERS.match(/^function skip_script\(\) \{[\s\S]*?^\}/m)[0];
 /** Production game-system guard used by the shell installer. */
 const GAME_SYSTEM_GUARD = COMMON_HELPERS.match(/^function exit_if_game_system\(\) \{[\s\S]*?^\}/m)[0];
 /** Expected native CLI requests, independently specified by the requested package inventory. */
@@ -68,7 +70,7 @@ if [ "$2" = "\${FAIL_PACKAGE:-}" ]; then exit 17; fi
  */
 function runInstaller({ preamble = "", failPackage = "" } = {}) {
   const log = path.join(fixture, "calls.log");
-  const installerHelpers = `${BINARY_HELPER}\n${GAME_SYSTEM_GUARD}`;
+  const installerHelpers = `${SKIP_SCRIPT}\n${BINARY_HELPER}\n${GAME_SYSTEM_GUARD}`;
   const result = spawnSync("/bin/bash", ["--noprofile", "--norc", "-c", `${installerHelpers}\n${preamble}\n${INSTALLER}`], {
     encoding: "utf8",
     timeout: 5000,
@@ -86,8 +88,8 @@ describe("Pi plugin bootstrap", () => {
   ])("skips without installing when there is a %s", (_label, preamble) => {
     const result = runInstaller({ preamble });
     expect(result.status).toMatchInlineSnapshot(`0`);
-    expect(result.stdout.trim()).toMatchInlineSnapshot(`">> Skipped Pi plugins: pi binary not installed"`);
-    expect(result.stderr).toMatchInlineSnapshot(`""`);
+    expect(result.stdout.trim()).toMatchInlineSnapshot(`""`);
+    expect(result.stderr.trim()).toMatchInlineSnapshot(`">>> Skipped: Pi binary is not installed"`);
     expect(result.calls).toMatchInlineSnapshot(`[]`);
   });
 

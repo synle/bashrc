@@ -34,7 +34,7 @@ describe("Bash gaming-system guards", () => {
 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("Skipped: gaming system");
+    expect(result.stderr).toContain("Skipped: not applicable on gaming systems");
   });
 
   it("continues general-purpose shell setup on other systems", () => {
@@ -56,6 +56,6 @@ describe("Bash gaming-system guards", () => {
 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("Skipped: gaming systems only");
+    expect(result.stderr).toContain("Skipped: requires a gaming system");
   });
 });
