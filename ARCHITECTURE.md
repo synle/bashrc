@@ -14,7 +14,7 @@ CI regenerates build artifacts under `.build/`.
 
 | Path                                                           | Purpose                                                                                                                                                                                                                                                       |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `software/scripts/`                                            | Per-tool installers + OS subdirs (`mac/`, `ubuntu/`, `redhat/`, `arch_linux/`, `windows/`, `wsl/`, `mingw64/`, `chromeos/`, `steamos/`, `android_termux/`) and `advanced/` subtrees. `filterRepoScripts()` owns prefix ordering and explicit first/last pins. |
+| `software/scripts/`                                            | Per-tool installers + OS subdirs (`mac/`, `ubuntu/`, `redhat/`, `arch_linux/`, `cachyos/`, `windows/`, `wsl/`, `mingw64/`, `chromeos/`, `android_termux/`) and `advanced/` subtrees. `filterRepoScripts()` owns prefix ordering and explicit first/last pins. |
 | `software/bootstrap/`                                          | Bash entry points sourced by `run.sh`: `common-env.sh` (OS detection, env vars), `common-env-helpers.bash` (pure prompt helpers), `common-functions.bash`, `profile-core.sh`, `profile-advanced.sh`, `setup.sh`.                                              |
 | `software/metadata/`                                           | Build-time config: autocomplete specs, host blocklists, `presets.jsonc`, `ci-binaries.json`, file associations, hostname/IP groups, canonical script list.                                                                                                    |
 | `software/metadata/autocomplete-complete-spec/`                | Tab-completion specs shared by bash + PowerShell; the folder and autocomplete registry define the current inventory.                                                                                                                                          |
@@ -38,8 +38,7 @@ CI regenerates build artifacts under `.build/`.
 - **`software/bootstrap/common-env.sh`** — Sets `REPO_PATH_IDENTIFIER`, `REPO_BRANCH_NAME`, `ALL_OS_FLAGS`; consumed by engine and `vite.config.js`.
 - **`software/bootstrap/common-env-helpers.bash`** — Owns side-effect-free help and prompt definitions; `common-env.sh` inlines them for `run.sh`.
 - **`software/scripts/_init.js` / `~cleanup.js` / `~wrapup.sh`** — Lifecycle scripts; `filterRepoScripts()` owns ordering, including scripts explicitly pinned after post-scripts.
-- **`software/scripts/cachyos/setup.bash`** — Manual CachyOS entry point; delegates setup ordering to `./run --setup`.
-- **`software/scripts/steamos/setup.bash`** — Retained manual SteamOS Desktop Mode entry; not an installer selector. The auto-discovered SteamOS setup modules are retired. See `DEV.md` → SteamOS manual setup.
+- **`software/scripts/cachyos/setup.standalone.bash`** — Manual CachyOS entry point; delegates setup ordering to `./run --setup`.
 - **`software/scripts/advanced/llm/_common/v_current/`** — Canonical shared instruction and skill bodies; named PR worker personas are retired.
 - **`software/scripts/advanced/llm/llm-common.js`** — Shared deployment registries and placeholder resolution; client setup scripts render the same sources.
 - **`software/tools/build-include.js`** — Include/marker compiler; resolves `theme/sy/_palette_{dark,light}.jsonc` and renders native-shaped Sy templates.
@@ -75,7 +74,6 @@ The shared browser registry renders Bash launch arrays and PowerShell option map
 Shell launchers consume the arrays; macOS `_only.js` creates signed flags-only app bundles; Windows `_init.js` renders the existing-shortcut updater.
 The macOS browser registry owns launcher names and legacy identities; Windows preserves unrelated shortcuts and only updates supported browser entries.
 Read `DEV.md` → Chromium browser launchers for maintenance boundaries and focused checks.
-SteamOS manual setup remains a separate entry point rather than another consumer of this registry.
 
 ## Theme data flow
 
@@ -108,7 +106,6 @@ Output redirection: only `emitBash()` writes stdout; everything human-readable u
 5. Sort ordinary scripts by byte order with `/advanced/` removed from the sort key; keep profile siblings common → personal → work.
 
 Explicit file selections append `~refresh-source.standalone.js` to refresh runtime SOURCE blocks.
-The manual SteamOS script is a separate flow: it installs its prerequisites and registers native applications and Brave website tiles.
 Both HTTP and HTTPS site URLs are accepted; exact-title matching supports repeat updates.
 Keep its title/URL inventory in the script, not a second registry.
 
@@ -118,7 +115,6 @@ Keep its title/URL inventory in the script, not a second registry.
 Compact entries reference trusted ZIPs in `assets/steamos/decky_loader_plugins/`; the shared package module validates timestamps and derives hashes, native roots, kinds, and theme IDs.
 Rich HTTPS/hash entries remain supported. The self-extracting installer includes approved ZIPs, and cache recovery cannot override their derived hashes.
 Every installation reapplies selected archive members, restarts `plugin_loader.service`, and verifies it is active without removing unrelated plugins/settings.
-SteamOS installs required pacman tools after account validation/logging and sudo authentication, before optional choices or application work.
 System and Flatpak updates have independent prompts; only verbose package-manager operations redirect output to a timestamped private temporary log.
 
 ## Profile Assembly
@@ -147,7 +143,7 @@ A shared literal matcher handles `name*`, `*name`, and `*name*` as prefix, suffi
 Preset parsing and file preflight collect multiple-match requests. Before emitting selected scripts, the runner lists every match in a red warning naming files or presets.
 The shared terminal prompt defaults to Yes on Enter and reads `/dev/tty`, never pipeline stdin. No, EOF, timeout, or no terminal cancels execution.
 The presence flag `--skip-prompt` (also `-skip-prompt`) explicitly accepts all matches without that prompt; warnings remain visible.
-Missing-name validation, OS/work-profile filtering, and unrelated prompts remain unchanged. The single SteamOS shared-installer invocation opts in.
+Missing-name validation, OS/work-profile filtering, and unrelated prompts remain unchanged.
 Unmatched selections fail before any selected script is emitted, and bootstrap errors exit nonzero.
 No short selector aliases are added; `-f` retains force-refresh behavior.
 

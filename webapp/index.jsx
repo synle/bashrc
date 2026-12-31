@@ -255,7 +255,7 @@ const currentSystemFlag = /mac/i.test(navigator.platform)
  * Ordered list of OS setup note entries. Each entry maps an OS flag to its display label and NotesDom component.
  * The array order defines the default display order in the navigation tabs.
  * Label is derived from key: strips "is_os_", replaces underscores with spaces, capitalizes each word.
- * Override map handles special cases (Mac, SteamOS, ChromeOS, WSL).
+ * Override map handles special cases (Mac, ChromeOS, WSL).
  * @type {Array<{key: string, label: string, Component: Function}>}
  */
 const OS_NOTES_LIST = [
@@ -265,7 +265,6 @@ const OS_NOTES_LIST = [
   { key: "is_os_redhat", Component: LinuxNotesDom },
   { key: "is_os_arch_linux", Component: LinuxNotesDom },
   { key: "is_os_cachyos", label: "CachyOS", Component: CachyOSNotesDom },
-  { key: "is_os_steamos", Component: SteamOSNotesDom },
   { key: "is_os_android_termux", label: "Android", Component: AndroidNotesDom },
   { key: "is_os_chromeos", Component: LinuxNotesDom },
   { key: "is_os_mingw64", Component: GenericLightWeightNotesDom },
@@ -1589,14 +1588,6 @@ function LinuxNotesDom({ osFlag }) {
  */
 function CachyOSNotesDom() {
   return <DynamicTextArea path="/software/bootstrap/setup.sh" />;
-}
-
-/**
- * SteamOS setup notes page. Shows only the manual setup script.
- * @returns {React.ReactElement} The SteamOS manual setup instructions.
- */
-function SteamOSNotesDom() {
-  return <DynamicTextArea path="/software/scripts/steamos/setup.bash" />;
 }
 
 /**

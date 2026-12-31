@@ -39,12 +39,12 @@ printf '%s' hello</pre>
 
 describe("generated preview fingerprint metadata", () => {
   it("normalizes formatter-sensitive line counts only for explicitly selected source titles", async () => {
-    await renderBlock("software/scripts/steamos/setup.bash");
-    const before = await readCommand(page, ["software/scripts/steamos/setup.bash"]);
+    await renderBlock("software/scripts/cachyos/setup.standalone.bash");
+    const before = await readCommand(page, ["software/scripts/cachyos/setup.standalone.bash"]);
     await page.$eval(".codeBlockShowMore", (node) => {
       node.textContent = "Show More (98 more lines)";
     });
-    expect(await readCommand(page, ["software/scripts/steamos/setup.bash"])).toEqual(before);
+    expect(await readCommand(page, ["software/scripts/cachyos/setup.standalone.bash"])).toEqual(before);
   });
 
   it.each([
@@ -52,8 +52,8 @@ describe("generated preview fingerprint metadata", () => {
     { label: "command", selector: ".prism-code-block", text: "# AUTO-GENERATED - DO NOT EDIT [2026-10-27]\nprintf '%s' changed" },
     { label: "title", selector: ".codeBlockBanner > div", text: "different/setup.bash" },
   ])("retains $label changes when source line-count metadata is normalized", async ({ selector, text }) => {
-    await renderBlock("software/scripts/steamos/setup.bash");
-    const before = await readCommand(page, ["software/scripts/steamos/setup.bash"]);
+    await renderBlock("software/scripts/cachyos/setup.standalone.bash");
+    const before = await readCommand(page, ["software/scripts/cachyos/setup.standalone.bash"]);
     await page.$eval(
       selector,
       (node, value) => {
@@ -61,7 +61,7 @@ describe("generated preview fingerprint metadata", () => {
       },
       text,
     );
-    const after = await readCommand(page, ["software/scripts/steamos/setup.bash"]);
+    const after = await readCommand(page, ["software/scripts/cachyos/setup.standalone.bash"]);
     expect(after.blocks[0].hash).not.toBe(before.blocks[0].hash);
     expect(after.errors).toEqual([]);
     expect(after.empty).toEqual([]);
@@ -69,11 +69,11 @@ describe("generated preview fingerprint metadata", () => {
 
   it("keeps literal line-count changes for titles absent from the explicit allowlist", async () => {
     await renderBlock("docs/example.sh");
-    const before = await readCommand(page, ["software/scripts/steamos/setup.bash"]);
+    const before = await readCommand(page, ["software/scripts/cachyos/setup.standalone.bash"]);
     await page.$eval(".codeBlockShowMore", (node) => {
       node.textContent = "Show More (98 more lines)";
     });
-    expect((await readCommand(page, ["software/scripts/steamos/setup.bash"])).blocks[0].hash).not.toBe(before.blocks[0].hash);
+    expect((await readCommand(page, ["software/scripts/cachyos/setup.standalone.bash"])).blocks[0].hash).not.toBe(before.blocks[0].hash);
   });
 
   it.each([

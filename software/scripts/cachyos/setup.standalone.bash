@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# TODO: Deprecate and remove this wrapper; use the individual CachyOS scripts instead.
 
 # Manual CachyOS entrypoint. Delegate discovery, prompts, and setup ordering to run.sh.
 CACHYOS_SETUP_ENTRY_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"

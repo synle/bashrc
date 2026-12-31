@@ -1,6 +1,6 @@
 ---
 name: bashrc-refresh-cachyos-decky-plugins
-description: Refresh pinned Decky plugins and CSS Loader themes used by CachyOS and the retained SteamOS setup. Use when asked to verify or update package pins.
+description: Refresh pinned Decky plugins and CSS Loader themes used by CachyOS and supported Linux desktops. Use when asked to verify or update package pins.
 ---
 
 ## Purpose
@@ -94,12 +94,12 @@ Never:
 Run the following and quote exact result lines, distinguishing passed, failed, and skipped:
 
 ```bash
-/bin/bash -n software/scripts/steamos/setup.bash
-npx vitest run --config vitest.config.js software/tests/decky*.spec.js software/tests/steamosSetup*.spec.js
+/bin/bash -n software/scripts/cachyos/setup.standalone.bash
+npx vitest run --config vitest.config.js software/tests/decky*.spec.js software/tests/cachyos*.spec.js
 make build_decky_bundle DECKY_BUNDLE_OUTPUT="OUTPUT.zip"
 git diff --check
 ```
 
 Report old/new versions and SHA-256, verified source URLs, archive validation, unchanged
-packages, and gaps. A macOS filesystem-boundary simulation is not live SteamOS proof.
+packages, and gaps. A macOS filesystem-boundary simulation is not live Linux-system proof.
 Do not run interactive setup or privileged installation merely to validate a refresh.

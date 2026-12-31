@@ -149,19 +149,10 @@ describe("MCP client selection", () => {
     });
     const original = fileSystem["/mock/mcp.json"];
     await getIndexFunction("deploySharedMcpServers")("/mock/mcp.json", {}, "standard", "pi");
-    expect(JSON.parse(fileSystem["/mock/mcp.json"])).toMatchInlineSnapshot(`
-      {
-        "keep": true,
-        "mcpServers": {
-          "captain": {
-            "command": "captain",
-          },
-          "pi-lens-extra": {
-            "command": "personal",
-          },
-        },
-      }
-    `);
+    expect(JSON.parse(fileSystem["/mock/mcp.json"])).toEqual({
+      keep: true,
+      mcpServers: { "pi-lens-extra": { command: "personal" }, captain: { command: "captain" } },
+    });
     expect(fileSystem["/mock/mcp.json.bak_original"]).toBe(original);
   });
 

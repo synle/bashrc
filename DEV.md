@@ -36,7 +36,7 @@ before running it; no live cleanup is needed to verify the workflow locally.
 
 ## CachyOS modular setup
 
-`software/scripts/cachyos/setup.bash` is a manual entry, not a discoverable `./run --files=` script.
+`software/scripts/cachyos/setup.standalone.bash` is a manual entry, not a discoverable `./run --files=` script.
 Run it as the normal desktop user, never root or `sudo`.
 It delegates to `./run --setup`, which selects the CachyOS setup modules. See [CachyOS setup](docs/cachyos-setup.md#cachyos-modular-setup).
 
@@ -45,12 +45,6 @@ It delegates to `./run --setup`, which selects the CachyOS setup modules. See [C
 Use the repository's CachyOS Decky refresh skill to verify updates before changing package pins.
 See [refresh steps and focused checks](docs/cachyos-setup.md#refreshing-cachyos-decky-plugins).
 The [Decky installation reference](docs/cachyos-decky-installation.md) owns runtime permissions, cache trust, and recovery details.
-
-## SteamOS manual setup
-
-`software/scripts/steamos/setup.bash` is a manual Desktop Mode entry point, not a discoverable `./run --files=` script.
-Run it as the normal desktop user, never root or `sudo`.
-See [CachyOS setup](docs/cachyos-setup.md#steamos-manual-setup) for commands, prompts, application handling, Switch updates, diagnostics, and validation.
 
 ### USB wake-up
 
@@ -85,7 +79,6 @@ npx vitest run --config vitest.config.js software/tests/scripts/advanced/browser
 
 Read Installer fixture isolation before changing these tests.
 Fixtures verify generated output, not live Finder launching, signing, Windows COM behavior, or installed-browser feature support.
-The separate SteamOS manual setup retains its own launch path; see SteamOS manual setup above.
 
 ## Purging local Git branches and tags
 

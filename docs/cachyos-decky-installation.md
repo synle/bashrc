@@ -1,6 +1,6 @@
-# Decky installation for CachyOS and SteamOS
+# Decky installation for CachyOS
 
-This is the canonical CachyOS documentation home for the shared Decky runtime. The retained manual SteamOS setup uses the same inventory and installer.
+CachyOS setup and the Linux desktop opt-in command use the shared Decky runtime and package inventory.
 
 ## Opt-in installation
 
@@ -14,11 +14,9 @@ For on-demand installation on other supported Linux desktops, run as the normal 
 ```
 
 The self-extracting bootstrap includes Node helpers, inventory, and approved repository ZIPs; `run.sh` supplies Node.
-The retained SteamOS [`setup.bash`](../software/scripts/steamos/setup.bash) selects the same on-demand installer through its shared bootstrap.
-A default-No prompt controls whether setup clears existing plugin folders before installation.
-Decky failures mark setup incomplete, but SteamOS setup continues independent steps and can still exit successfully.
-Inspect `~/Desktop/debug-logs/<UTC-hour>-decky-runtime.txt` for the failing phase; the outer script's exit status alone does not prove Decky installation succeeded.
-Other setup choices and shortcut tooling remain separate. Decky validation and installation use Node.js, not Python.
+CachyOS setup includes Decky installation unless its setup prompt disables it. The standalone command remains available for other supported Linux desktops.
+The runtime logs failures to `~/Desktop/debug-logs/<UTC-hour>-decky-runtime.txt` and returns a nonzero status when installation fails.
+Decky validation and installation use Node.js, not Python.
 
 Linux desktops excluding WSL are supported. CI and dry-run selections skip downloads and protected writes.
 The runtime rejects root and mismatched HOME before creating logs or downloading packages.
@@ -56,11 +54,7 @@ It verifies embedded identity, version, and compiled plugin payload before insta
 Names and filenames need not match native archive roots.
 Source symlinks, hardlinks, unsafe paths, missing files, oversized files, and duplicate installation roots fail closed.
 The self-extracting installer carries the ZIP folder; local runs read their checkout, while remote script runs fetch approved repository paths.
-SteamOS setup clears `~/Desktop/decky/*` before Decky plugin work unless `STEAMOS_DECKY_CLEAR_DESKTOP_BACKUP=0` (defaults to `1`, no prompt).
-It exports validated selected ZIPs to `~/Desktop/decky/` only when `STEAMOS_DECKY_BACKUP_ARCHIVES_TO_DESKTOP=1` (defaults to `0`, no prompt).
-The former `CLEAR_DECKY_PLUGINS_BACKUP_FROM_DESKTOP` and `DO_DECKY_PLUGINS_BACKUP_TO_DESKTOP` environment names remain accepted as fallbacks; canonical names take precedence.
-When archive export is off, setup removes the backup folder if it is empty after cleanup.
-When enabled, the selected ZIP replaces any same-name file there; live plugins and themes still install under Decky's normal `~/homebrew/plugins/` and `~/homebrew/themes/` folders.
+CachyOS prompt state controls optional export of validated package archives to `~/Desktop/decky/` and cleanup of that backup folder. The shared installer applies selected plugins and themes under Decky's `~/homebrew/plugins/` and `~/homebrew/themes/` folders.
 Each package install is attempted even when Loader setup or another package fails; unavailable or invalid archives cannot be installed.
 Upstream attribution remains in [`assets/steamos/README.md`](../assets/steamos/README.md).
 
@@ -75,8 +69,8 @@ After installation, open Decky-Framegen and choose **Setup OptiScaler Mod**, the
 The installer does not enable frame generation or patch games automatically.
 
 DeckyPlumber requires a running InputPlumber service and Python YAML, as documented by its [upstream prerequisites](https://github.com/aarron-lee/DeckyPlumber).
-When the DeckyPlumber folder exists, SteamOS setup attempts optional `python-pip`, `python-yaml`, and plugin-local `pyyaml` installation after the selected Decky package batch.
-Dependency failures are logged but do not abort the remaining setup or other plugin installations.
+When the DeckyPlumber folder exists, CachyOS setup attempts optional `python-pip`, `python-yaml`, and plugin-local `pyyaml` installation after the selected package batch.
+Dependency failures are logged but do not abort other plugin installations.
 Setup targets the archive's case-sensitive `DeckyPlumber` folder.
 The package installer does not install, enable, or configure InputPlumber.
 Its repository ZIP preserves the compiled stable release tarball's file contents and executable permissions.
@@ -133,20 +127,7 @@ Correct the reported cause and rerun to reapply the selected files.
 The Decky installer appends runtime diagnostics to `~/Desktop/debug-logs/<UTC-hour>-decky-runtime.txt`.
 The log records staging, protected write/readback output, Loader version/bootstrap checks, service restart/active checks, and failures.
 The log file uses mode `600`; temporary download work is removed on success or failure.
-SteamOS setup appends stdout/stderr to `<UTC-hour>-bashrc.txt` and package-manager output to `<UTC-hour>-bashrc-packages.txt` in the same folder.
-The shared installer output uses `<UTC-hour>-decky.txt` in that folder.
-The UTC-hour prefix uses `YYYYMMDD-HH`; repeated runs in the same hour append instead of overwriting.
-The SteamOS log retains identity, OS/kernel, Bash version, and source checksum; streamed setup cannot record a source checksum.
-
-SteamOS installs required pacman tools without confirmation immediately after account validation, logging, and sudo authentication.
-It then collects operational yes/no choices, including Decky plugin clearing, independent system/Flatpak upgrades, and USB wake-up, before downloads and application installation.
-The Decky clear defaults to No and removes only top-level entries under `~/homebrew/plugins/`; CSS Loader themes remain untouched.
-The final completion acknowledgment remains at the end.
-Progress, failure status, and log location remain visible. Short setup output is not suppressed.
-Package commands cannot consume streamed setup input; Flatpak installation accepts its package confirmation noninteractively.
-
-Review logs before sharing: they can contain account/filesystem paths and package-manager diagnostics.
-Terminal password prompts are not captured. No shell tracing or credential dump is enabled.
+Review logs before sharing because they can contain account and filesystem paths. Terminal password prompts are not captured.
 Downloads stay unprivileged; upstream Loader bootstrap, protected archive writes, and service operations use scoped `sudo`.
 
 ## Refresh and build
@@ -161,7 +142,7 @@ Building alone does not discover updates, change pins, install packages, commit,
 
 ```bash
 make build_decky_bundle DECKY_BUNDLE_OUTPUT="$HOME/steamos-decky__bundle.zip"
-npx vitest run --config vitest.config.js software/tests/decky*.spec.js software/tests/steamosSetup*.spec.js
+npx vitest run --config vitest.config.js software/tests/decky*.spec.js software/tests/cachyos*.spec.js
 ```
 
 The deterministic Node builder bypasses the cache, reads repository ZIPs, downloads rich-entry upstream artifacts, and validates the completed bundle.
@@ -174,4 +155,4 @@ Source ZIPs are committed only in the approved asset folder; generated bundles a
 
 `software/tests/deckyPublication.spec.js` exercises publication/rollback failures against a local release-API simulation, not live GitHub mutation.
 macOS tests simulate Linux descriptor paths and ownership requests while exercising real ZIP parsing, no-follow opens, writes, readback, and chmod.
-They do not establish live sudo, NSS, Loader service health, Gaming Mode, or SteamOS-device compatibility.
+They do not establish live sudo, NSS, Loader service health, or target-system compatibility.

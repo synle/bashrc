@@ -42,7 +42,6 @@ Missing separate option values fail before selection. Existing empty `--files=` 
 Hash-prefixed preset shorthand is no longer supported. Replace `'#name'` with `@name`, or use `--preset=name`.
 Implicit fuzzy abbreviations are no longer supported. Replace `--preset=editor` with `--preset=editors` or quote `--preset='editor*'`.
 For automation without a terminal, provide exact preset names or unambiguous file paths, or pass `--skip-prompt` to accept every eligible match.
-The single SteamOS shared-installer call passes `--skip-prompt` so matching-name confirmation cannot interrupt setup.
 
 ## Purging local Git branches and tags
 

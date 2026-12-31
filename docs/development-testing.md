@@ -112,9 +112,7 @@ Each `commands.<name>.spec.js` clicks its command and snapshots every direct mai
 Content entries snapshot the banner title and MD5 of rendered `innerText.trim()`; link groups retain nested labels and literal `href` values without URL hashing.
 Hidden form-data children remain counted and fingerprinted by their IDs. Browser platform and viewport are fixed for reproducible OS warnings and layout.
 Snapshots describe the current collapsed UI, not complete downloaded source files. Published profile headers and fetched content changes require intentional review.
-The SteamOS command spec serves its setup script from the real checkout while retaining other downloads, so unpublished edits cannot fingerprint an older remote script.
-It explicitly normalizes the formatter-sensitive hidden-line count, then expands the block and verifies the complete source exactly.
-Other ordinary source titles retain literal line counts unless their caller explicitly opts in; generated-header date normalization remains limited to generated artifacts.
+Ordinary source titles retain literal line counts unless their caller explicitly opts in; generated-header date normalization remains limited to generated artifacts.
 The Windows command currently records a missing published Windows Terminal artifact as an explicit error-state snapshot, not successful source loading.
 Local integration serves actual published profiles when the webapp-only build omits them.
 If Pages returns HTTP 404, it loads the corresponding canonical `binary-cache` release asset under the same request deadline and content checks.
@@ -204,7 +202,7 @@ Spec stems and families are relative to `software/tests/`, with `integration/` s
   Reject extglob prefixes, NUL, CR, LF, and TAB; rendered arrays must pass `bash -n`.
 - **`mirroredFunctionParity`** — `get_native_arch`, `is_arch_translated`, and `run_native` must be **byte-identical** in `profile-core.sh` and `common-functions.bash`.
   `is_help_arg`, `is_truthy`, and `prompt_yes_no` are owned by `common-env-helpers.bash`; generated copies in `common-env.sh` and `run.sh` come from that source.
-  SteamOS standalone setup keeps local `is_truthy` and `prompt_yes_no` definitions.
+
 - **`guiDetection`** — `_detect_gui_flags` replayed against fake env: flags always `0`/`1`, ssh forces `is_gui=0`, mac/windows always GUI, no other flag leaks. Add a case whenever you touch display detection.
 - **`requiredBinariesNotInBackground`** — No `required` binary may use `install*PackageInBackground`; see `AGENTS.md` §8.
 - **`fzfTerminalSafety`** — `_fuzzy_list_all`'s node call needs `< /dev/null` and `2> /dev/null`; `_fzf_info_line` must be `export -f`'d; every `--prompt=` has a matching case arm.
