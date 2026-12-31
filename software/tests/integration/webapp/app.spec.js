@@ -88,6 +88,7 @@ describe("webapp integration test", () => {
             "Setup Windows",
             "Setup Ubuntu",
             "Setup CachyOS",
+            "Setup Steamos",
             "Setup Android",
             "Setup Chromeos",
             "Setup Fire TV",

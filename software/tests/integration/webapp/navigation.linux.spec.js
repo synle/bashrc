@@ -14,10 +14,10 @@ describe("platform-specific navigation", () => {
         "Setup Windows",
         "Setup Mac",
         "Setup CachyOS",
+        "Setup Steamos",
         "Setup Android",
         "Setup Chromeos",
         "Setup Fire TV",
-        "Setup Redhat",
       ]
     `);
 
@@ -46,6 +46,11 @@ describe("platform-specific navigation", () => {
           "disabled": false,
           "label": "Setup CachyOS",
           "route": "command-option-setup-cachyos",
+        },
+        {
+          "disabled": false,
+          "label": "Setup Steamos",
+          "route": "command-option-setup-steamos",
         },
         {
           "disabled": false,
