@@ -58,7 +58,6 @@ function createFixture(options = {}) {
     COMMAND_LOG: commandLog,
     IS_CI: "1",
     IS_SETUP: "1",
-    is_gui: options.gui === false ? "0" : "1",
     is_system_gaming: options.gaming === false ? "0" : "1",
     is_os_steamos: options.steamos ? "1" : "0",
     CURL_STATUS: options.curlStatus ?? "0",
@@ -115,16 +114,6 @@ function runCommand(fixture, command) {
 function readCalls(commandLog) {
   return fs.existsSync(commandLog) ? fs.readFileSync(commandLog, "utf8").trim().split("\n") : [];
 }
-
-it("fails clearly instead of silently skipping required GUI apps without a GUI session", () => {
-  const fixture = createFixture({ gui: false });
-  writeFlags(fixture);
-  const result = runModule(fixture, "software/scripts/cachyos/desktop-applications.sh");
-
-  expect(result.status).toBe(1);
-  expect(result.stderr).toContain("required GUI applications need a GUI session");
-  expect(readCalls(fixture.commandLog)).toMatchInlineSnapshot(`[]`);
-});
 
 it("stages an executable EmuDeck installer for a CachyOS gaming system", () => {
   const fixture = createFixture();

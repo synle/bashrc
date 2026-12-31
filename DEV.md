@@ -301,7 +301,8 @@ logic (see AGENTS.md §2, Golden rules).
   `hidePaths(items, hidden = true, shouldHandleRecursion = false)` uses Windows Hidden
   attributes on WSL and `chflags` on macOS; Linux is a no-op.
 - **Install/download:** `downloadAsset(s)`, `downloadAssetWithFallback` (GitHub release →
-  `binary-cache`), `downloadAndInstallBinary`, `installMacDmg`, `clearMacQuarantine`,
+  `binary-cache`), `downloadAndInstallBinary`, `downloadAndInstallAppImage` (stable target
+  path with a sibling version/URL stamp), `installMacDmg`, `clearMacQuarantine`,
   `installWindowsSetupExe`, `getWindowsInstalledAppVersion`, `installLinuxUniversalAppImage`, `installBrowserExtension`,
   `gitClone`, `fetchGitHubReleaseVersion`, `getGitHubRawUrl`.
 - **CPU arch:** `getNativeArch()` (memoized; JS mirror of bash `get_native_arch` — never

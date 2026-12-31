@@ -3639,6 +3639,57 @@ async function downloadAndInstallBinary(repo, getFileName) {
   return true;
 }
 
+/**
+ * Downloads or refreshes a GitHub-release AppImage at a caller-selected stable path.
+ * A sibling JSON stamp records the release version and asset URL, so unchanged images skip downloads.
+ * @param {string} repo - GitHub repository identifier (for example, "owner/app")
+ * @param {function(string, boolean): string} getFileName - Resolves the asset filename from the version and native-architecture flag
+ * @param {string} destination - Stable path for the installed AppImage
+ * @returns {Promise<boolean>} True when the image is current or installed; false when download fails
+ */
+async function downloadAndInstallAppImage(repo, getFileName, destination) {
+  const version = await fetchGitHubReleaseVersion(repo);
+  const versionWithoutPrefix = version.replace(/^v/, "");
+  const isArm64 = getNativeArch() === "arm64";
+  const fileName = getFileName(versionWithoutPrefix, isArm64);
+  const url = `https://github.com/${repo}/releases/download/${version}/${fileName}`;
+  const stampPath = getInstalledVersionStampPath(destination);
+  const stamp = await readJson`${stampPath}`;
+  const appLabel = path.basename(destination).replace(/\.AppImage$/i, "");
+
+  if (!IS_REFRESH_MODE && (await pathExists(destination, undefined, "file")) && stamp.version === version && stamp.url === url) {
+    log(`>> ${appLabel} ${version} already installed — skipping (pass --refresh="${appLabel}" to force)`);
+    return true;
+  }
+
+  const stageFolder = path.join(BASHRC_TEMP_DIR, "appimages", appLabel);
+  const stagePath = path.join(stageFolder, fileName);
+  log(`>> Installing ${appLabel} ${version} to:`, destination);
+  await mkdir(stageFolder);
+  await mkdir(path.dirname(destination));
+  await deleteFile(stagePath);
+
+  if (IS_DRY_RUN) {
+    log(`>> [DryRun] Would download ${url} to ${destination}`);
+    return true;
+  }
+
+  const downloaded = await downloadAssetWithFallback(repo, url, stagePath);
+  if (!downloaded) return false;
+
+  fs.chmodSync(stagePath, 0o755);
+  await copyFile(stagePath, destination);
+  fs.chmodSync(destination, 0o755);
+  await writeJson(stampPath, {
+    repo,
+    version,
+    url,
+    installedAt: new Date().toISOString(),
+  });
+  log(`>> ${appLabel} ${version} installed:`, destination);
+  return true;
+}
+
 // --- Profile Registration ---
 
 /**
@@ -6293,8 +6344,28 @@ async function _runScripts(softwareFiles, allRepoFiles, label) {
 }
 
 /**
- * Prints the script processing results with a section header.
- * Success entries are printed in green, error entries in red.
+ * Formats one script result row without ANSI color.
+ * @param {{ file: string, path: string, status: string, duration_ms?: number, error?: string, description?: string, fileMatchState?: string, tempFileCommand?: string }} result - Per-script result to format.
+ * @returns {string} Status, file, optional reason, and optional command without added trailing punctuation.
+ */
+function _formatScriptResultLine(result) {
+  const duration = result.duration_ms == null ? "" : ` (${result.duration_ms}ms)`;
+  const reason = String(result.error || result.description || "").trim();
+  const reasonSuffix = reason ? `. ${reason.charAt(0).toUpperCase()}${reason.slice(1)}` : "";
+
+  if (result.status === "success") {
+    const target = result.fileMatchState ? `${result.file} (${result.path})` : result.file;
+    return `  Success${duration} - ${target}${reasonSuffix}`;
+  }
+  if (result.status === "skipped") return `  Skipped${duration} - ${result.file}${reasonSuffix}`;
+
+  const tempFileCommand = result.tempFileCommand ? ` ${result.tempFileCommand}` : "";
+  return `  Error${duration} - ${result.file} (${result.path})${reasonSuffix}${tempFileCommand}`;
+}
+
+/**
+ * Prints per-script results with color-coded statuses.
+ * Success entries are green, errors are red, and skips are light grey.
  * Cleans up temp scripts on success unless IS_DEBUG is on.
  * @param {typeof scriptProcessingResults} results - The scriptProcessingResults array
  * @returns {void}
@@ -6323,11 +6394,24 @@ function printScriptProcessingResults(results) {
   // emit a post-run bash command to print consolidated results with per-script timing
   if (BASHRC_TEMP_DIR) {
     const timingPath = path.join(BASHRC_TEMP_DIR, "run_timing.json").replace(/'/g, "'\\''");
-    emitBash(`TIMING_FILE="${timingPath}" node <<'_BASHRC_PRINT_RESULTS_EOF'
+    const nodeBin = JSON.stringify(process.execPath);
+    const statusColors = JSON.stringify({
+      success: IS_NO_COLOR ? "" : LOG_COLORS.green,
+      error: IS_NO_COLOR ? "" : LOG_COLORS.red,
+      skipped: IS_NO_COLOR ? "" : LOG_COLORS.dim,
+    });
+    const formatResultLine = _formatScriptResultLine.toString();
+    emitBash(`TIMING_FILE="${timingPath}" ${nodeBin} <<'_BASHRC_PRINT_RESULTS_EOF'
 const fs = require("fs");
 const data = JSON.parse(fs.readFileSync(process.env.TIMING_FILE, "utf8"));
 const results = data.results || [];
 const scripts = data.scripts || {};
+const statusColors = ${statusColors};
+const formatResultLine = ${formatResultLine};
+const colorStatus = (line, status) => {
+  const code = statusColors[status] || statusColors.error;
+  return code ? "\\x1b[" + code + line + "\\x1b[0m" : line;
+};
 const start = data.start || "";
 const merged = results.map(r => {
   const t = scripts[r.path] || {};
@@ -6340,7 +6424,11 @@ const log = (...a) => console.error(...a);
 log("\\n\\n\\n");
 log("#".repeat(80));
 log("# Script Processing Results: " + merged.length + " files" + (start ? " (started " + start + ")" : ""));
-log("## " + successCount + " Success / " + errorCount + " Error / " + skippedCount + " Skipped");
+log("## " + [
+  colorStatus(successCount + " Success", "success"),
+  colorStatus(errorCount + " Error", "error"),
+  colorStatus(skippedCount + " Skipped", "skipped"),
+].join(" / "));
 let curLabel = null;
 for (const r of merged) {
   const label = r.bundleLabel || "";
@@ -6349,16 +6437,7 @@ for (const r of merged) {
     if (label) log("## " + label);
     else if (curLabel !== null) log("## Individual");
   }
-  const dur = r.duration_ms != null ? " (" + r.duration_ms + "ms)" : "";
-  if (r.status === "success") {
-    log(!r.fileMatchState
-      ? "  Success" + dur + " - " + r.file + "." + (r.description ? " " + r.description : "")
-      : "  Success" + dur + " - " + r.file + " (" + r.path + ")." + (r.description ? " " + r.description : ""));
-  } else if (r.status === "skipped") {
-    log("  Skipped" + dur + " - " + r.file + "." + (r.error || r.description ? " " + (r.error || r.description) : ""));
-  } else {
-    log("  Error" + dur + " - " + r.file + " (" + r.path + "). " + (r.error || r.description || "") + "." + (r.tempFileCommand ? " " + r.tempFileCommand : ""));
-  }
+  log(colorStatus(formatResultLine(r), r.status));
 }
 _BASHRC_PRINT_RESULTS_EOF`);
   } else {
@@ -6379,7 +6458,7 @@ function _printScriptProcessingResultsDirect(results) {
   echo(`\n\n\n`);
   echo(LINE_BREAK_HASH);
   echo(`# Script Processing Results: ${results.length} files`);
-  echo(`## ${successCount} Success / ${errorCount} Error / ${skippedCount} Skipped`);
+  echo(`## ${colorGreen(`${successCount} Success`)} / ${colorRed(`${errorCount} Error`)} / ${colorDim(`${skippedCount} Skipped`)}`);
 
   let currentBundleLabel = null;
   for (const result of results) {
@@ -6393,20 +6472,9 @@ function _printScriptProcessingResultsDirect(results) {
       }
     }
 
-    if (result.status === "success") {
-      echo(
-        !result.fileMatchState
-          ? `  Success - ${result.file}.${result.description ? ` ${result.description}` : ""}`
-          : `  Success - ${result.file} (${result.path}).${result.description ? ` ${result.description}` : ""}`,
-      );
-    } else if (result.status === "skipped") {
-      echo(`  Skipped - ${result.file}. ${result.error || result.description || ""}`);
-    } else {
-      echo(
-        `  Error - ${result.file} (${result.path}). ${result.error || result.description || ""}.`,
-        colorDim(`${result.tempFileCommand || ""}`),
-      );
-    }
+    const line = _formatScriptResultLine(result);
+    const colorLine = result.status === "success" ? colorGreen(line) : result.status === "skipped" ? colorDim(line) : colorRed(line);
+    echo(colorLine);
   }
 }
 

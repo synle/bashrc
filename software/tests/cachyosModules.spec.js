@@ -65,7 +65,6 @@ function createFixture(options = {}) {
     SUDO_LOG: path.join(root, "sudo.log"),
     IS_CI: "1",
     IS_SETUP: "1",
-    is_gui: options.gui === false ? "0" : "1",
     CURL_STATUS: options.curlStatus ?? "0",
     CURL_CONTENT: options.curlContent ?? "fixture-appimage",
     FLATPAK_STATUS: options.flatpakStatus ?? "0",
@@ -171,74 +170,6 @@ it("rejects malformed or incomplete prompt state", () => {
   expect(result.stderr).toContain("invalid boolean value for CACHYOS_UPDATE_PACMAN");
 });
 
-it("installs Brave and executable AppImages through the ordered GUI module", () => {
-  const fixture = createFixture();
-  writeFlags(fixture.temp);
-  const result = runModule(fixture, "software/scripts/cachyos/desktop-applications.sh");
-
-  expect(result.status, result.stdout + result.stderr).toBe(0);
-  expect(readCalls(fixture.log)).toMatchInlineSnapshot(`
-    [
-      "flatpak|install --user -y flathub com.brave.Browser",
-      "curl|https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/Moonlight-6.2.0-x86_64.AppImage",
-      "curl|https://github.com/DavidoTek/ProtonUp-Qt/releases/download/v2.16.0/ProtonUp-Qt-2.16.0-x86_64.AppImage",
-      "curl|https://github.com/pkgforge-dev/ghostty-appimage/releases/download/v1.4.0/Ghostty-1.4.0-x86_64.AppImage",
-    ]
-  `);
-  const installed = fs
-    .readdirSync(path.join(fixture.home, "Applications"))
-    .sort()
-    .map((name) => ({
-      name,
-      executable: (fs.statSync(path.join(fixture.home, "Applications", name)).mode & 0o111) !== 0,
-    }));
-  expect(installed).toMatchInlineSnapshot(`
-    [
-      {
-        "executable": true,
-        "name": "Ghostty.AppImage",
-      },
-      {
-        "executable": true,
-        "name": "Moonlight.AppImage",
-      },
-      {
-        "executable": true,
-        "name": "ProtonUp-Qt.AppImage",
-      },
-    ]
-  `);
-});
-
-it("does not run app installs when setup mode is off", () => {
-  const fixture = createFixture();
-  fixture.env.IS_SETUP = "0";
-  const result = runModule(fixture, "software/scripts/cachyos/desktop-applications.sh");
-
-  expect(result.status, result.stdout + result.stderr).toBe(0);
-  expect(readCalls(fixture.log)).toMatchInlineSnapshot(`[]`);
-  expect(fs.existsSync(path.join(fixture.home, "Applications"))).toBe(false);
-});
-
-it("preserves existing AppImages when downloads fail", () => {
-  const fixture = createFixture({ curlStatus: "22", curlContent: "partial" });
-  writeFlags(fixture.temp);
-  const applications = path.join(fixture.home, "Applications");
-  fs.mkdirSync(applications);
-  const moonlight = path.join(applications, "Moonlight.AppImage");
-  fs.writeFileSync(moonlight, "existing image");
-  const result = runModule(fixture, "software/scripts/cachyos/desktop-applications.sh");
-
-  expect(result.status).toBe(1);
-  expect(result.stderr).toContain("application installation errors");
-  expect(fs.readFileSync(moonlight, "utf8")).toBe("existing image");
-  expect(fs.readdirSync(applications)).toMatchInlineSnapshot(`
-    [
-      "Moonlight.AppImage",
-    ]
-  `);
-});
-
 it("does not request sudo or remove plugins without the clear choice", () => {
   const fixture = createFixture();
   writeFlags(fixture.temp, { CACHYOS_DECKY_SETUP_ENABLED: "1" });
@@ -340,7 +271,7 @@ it("keeps CachyOS setup modules in the order selected by script discovery", () =
       "software/scripts/cachyos/decky-cleanup.sh",
       "software/scripts/cachyos/decky-loader-plugins.sh",
       "software/scripts/cachyos/decky-plugin-dependencies.sh",
-      "software/scripts/cachyos/desktop-applications.sh",
+      "software/scripts/cachyos/desktop-applications.js",
       "software/scripts/cachyos/emudeck.sh",
       "software/scripts/cachyos/flatpak-updates.sh",
       "software/scripts/cachyos/usb-wake.sh",

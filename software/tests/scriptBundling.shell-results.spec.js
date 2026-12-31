@@ -11,6 +11,7 @@ const _emitBundledShScripts = getIndexFunction("_emitBundledShScripts");
 const _printScriptProcessingResultsDirect = getIndexFunction("_printScriptProcessingResultsDirect");
 const printScriptProcessingResults = getIndexFunction("printScriptProcessingResults");
 const scriptProcessingResults = getIndexConstant("scriptProcessingResults");
+const initialNoColor = getIndexConstant("IS_NO_COLOR");
 
 /** Builds one shell-runner entry for the given test script. */
 function shellEntry(file, index) {
@@ -109,9 +110,11 @@ describe("_emitBundledShScripts result tracking", () => {
     }
   });
 
-  it("prints runtime outcomes with per-script bundle labels in the normal summary", () => {
+  it("prints colored outcomes without a PATH Node in the normal summary", () => {
     const emitted = [];
     const tempFolder = fs.mkdtempSync(path.join(os.tmpdir(), "bashrc-script-summary-"));
+    const sandboxProcess = getSandboxProcess();
+    const originalExecPath = sandboxProcess.execPath;
     const timingPath = path.join(tempFolder, "run_timing.json");
     const bundleLabel = "Bundle #1 SH Bundle (2 scripts)";
     const results = [
@@ -121,6 +124,8 @@ describe("_emitBundledShScripts result tracking", () => {
     ];
     setSandboxGlobal("emitBash", (line) => emitted.push(line));
     setSandboxGlobal("BASHRC_TEMP_DIR", tempFolder);
+    setSandboxGlobal("IS_NO_COLOR", false);
+    sandboxProcess.execPath = process.execPath;
 
     try {
       printScriptProcessingResults(results);
@@ -137,24 +142,28 @@ describe("_emitBundledShScripts result tracking", () => {
       );
       const run = spawnSync("/bin/bash", ["-c", emitted.join("\n")], {
         encoding: "utf8",
-        env: { ...process.env, BASHRC_TEMP_DIR: tempFolder },
+        env: { ...process.env, BASHRC_TEMP_DIR: tempFolder, PATH: tempFolder, BASH_ENV: "" },
       });
       expect(run.status).toBe(0);
-      expect(run.stderr).toContain("1 Success / 1 Error / 1 Skipped");
-      expect(run.stderr).toContain("Success (1ms) - ok.sh.");
+      expect(run.stderr).toContain("## \u001b[32m1 Success\u001b[0m / \u001b[1;31m1 Error\u001b[0m / \u001b[2m1 Skipped\u001b[0m");
+      expect(run.stderr).toContain("\u001b[32m  Success (1ms) - ok.sh\u001b[0m");
       expect(run.stderr).toContain("## " + bundleLabel);
-      expect(run.stderr).toContain("Skipped (2ms) - skip.sh. unsupported platform");
-      expect(run.stderr).toContain("Error (3ms) - bad.sh (bad.sh). Exited with status 23.");
+      expect(run.stderr).toContain("\u001b[2m  Skipped (2ms) - skip.sh. Unsupported platform\u001b[0m");
+      expect(run.stderr).toContain("\u001b[1;31m  Error (3ms) - bad.sh (bad.sh). Exited with status 23\u001b[0m");
     } finally {
       setSandboxGlobal("emitBash", undefined);
       setSandboxGlobal("BASHRC_TEMP_DIR", "");
+      setSandboxGlobal("IS_NO_COLOR", initialNoColor);
+      if (originalExecPath === undefined) delete sandboxProcess.execPath;
+      else sandboxProcess.execPath = originalExecPath;
       fs.rmSync(tempFolder, { recursive: true, force: true });
     }
   });
 
-  it("prints the same three terminal statuses in the direct fallback", () => {
+  it("prints colored outcomes with normalized reasons in the direct fallback", () => {
     const output = [];
     setSandboxGlobal("echo", (...parts) => output.push(parts.join(" ")));
+    setSandboxGlobal("IS_NO_COLOR", false);
 
     try {
       _printScriptProcessingResultsDirect([
@@ -164,12 +173,13 @@ describe("_emitBundledShScripts result tracking", () => {
       ]);
     } finally {
       setSandboxGlobal("echo", undefined);
+      setSandboxGlobal("IS_NO_COLOR", initialNoColor);
     }
 
     expect(output.join("\n")).toContain("3 files");
-    expect(output.join("\n")).toContain("1 Success / 1 Error / 1 Skipped");
-    expect(output.join("\n")).toContain("Success - ok.sh");
-    expect(output.join("\n")).toContain("Error - bad.sh");
-    expect(output.join("\n")).toContain("Skipped - skip.sh. unsupported platform");
+    expect(output.join("\n")).toContain("## \u001b[32m1 Success\u001b[0m / \u001b[1;31m1 Error\u001b[0m / \u001b[2m1 Skipped\u001b[0m");
+    expect(output.join("\n")).toContain("\u001b[32m  Success - ok.sh\u001b[0m");
+    expect(output.join("\n")).toContain("\u001b[1;31m  Error - bad.sh (bad.sh). Failed\u001b[0m");
+    expect(output.join("\n")).toContain("\u001b[2m  Skipped - skip.sh. Unsupported platform\u001b[0m");
   });
 });

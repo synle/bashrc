@@ -57,4 +57,33 @@ describe("Sublime Merge destination", () => {
     loadScriptHelpers("software/scripts/advanced/sublime-merge.js");
     expect(getIndexFunction("_getPathSublimeMerge")()).toBe("/mock/home/.config/Sublime Merge");
   });
+
+  it("skips when the config path is absent without checking a null path", async () => {
+    setSandboxGlobal("is_os_arch_linux", 1);
+    mockFsDirEntries["/mock/home/.config"] = [];
+    loadScriptHelpers("software/scripts/advanced/sublime-merge.js");
+
+    const pathChecks = [];
+    const originalPathExists = getIndexFunction("pathExists");
+    const originalWriteBuildArtifact = getIndexFunction("writeBuildArtifact");
+    setSandboxGlobal("pathExists", (targetPath) => {
+      pathChecks.push(targetPath);
+      return false;
+    });
+    setSandboxGlobal("writeBuildArtifact", async () => {});
+
+    let error;
+    try {
+      await getIndexFunction("doWork")();
+    } catch (caught) {
+      error = caught;
+    } finally {
+      setSandboxGlobal("pathExists", originalPathExists);
+      setSandboxGlobal("writeBuildArtifact", originalWriteBuildArtifact);
+    }
+
+    if (error?.name !== "ScriptSkipError") throw error;
+    expect(error?.name).toBe("ScriptSkipError");
+    expect(pathChecks).toMatchInlineSnapshot(`[]`);
+  });
 });
