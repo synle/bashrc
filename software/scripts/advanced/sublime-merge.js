@@ -80,7 +80,7 @@ function _getKeyConfigs(commonKeyBindings, windowsKeyBindings, isOsMac) {
 }
 
 /**
- * Writes Sublime Merge settings and keybindings to the build output and applies them to the local installation.
+ * Writes Sublime Merge settings and keybindings to the build output and any existing local installation.
  */
 async function doWork() {
   const targetPath = _getPathSublimeMerge();
@@ -118,6 +118,9 @@ async function doWork() {
   ]);
 
   // for my own system
+  if (targetPath === null) {
+    throw new ScriptSkipError("Sublime Merge config directory not found");
+  }
   log(">>> For my own system", targetPath);
   exitIfPathNotFound(targetPath);
 

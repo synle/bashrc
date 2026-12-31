@@ -1,6 +1,14 @@
 /** Verifies editor setup chooses existing Linux config folders without dropping legacy candidates. */
 import { afterEach, describe, expect, it } from "vitest";
-import { getIndexFunction, getSandboxProcess, loadScriptHelpers, mockFsDirEntries, mockFsExistence, setSandboxGlobal } from "./setup.js";
+import {
+  fetchResponses,
+  getIndexFunction,
+  getSandboxProcess,
+  loadScriptHelpers,
+  mockFsDirEntries,
+  mockFsExistence,
+  setSandboxGlobal,
+} from "./setup.js";
 
 /** Restore shared sandbox flags and XDG configuration after each candidate check. */
 afterEach(() => {
@@ -61,6 +69,8 @@ describe("Sublime Merge destination", () => {
   it("skips when the config path is absent without checking a null path", async () => {
     setSandboxGlobal("is_os_arch_linux", 1);
     mockFsDirEntries["/mock/home/.config"] = [];
+    fetchResponses["software/scripts/advanced/sublime-merge-keys.common.jsonc"] = "[]";
+    fetchResponses["software/scripts/advanced/sublime-merge-keys.windows.jsonc"] = "[]";
     loadScriptHelpers("software/scripts/advanced/sublime-merge.js");
 
     const pathChecks = [];
@@ -82,7 +92,6 @@ describe("Sublime Merge destination", () => {
       setSandboxGlobal("writeBuildArtifact", originalWriteBuildArtifact);
     }
 
-    if (error?.name !== "ScriptSkipError") throw error;
     expect(error?.name).toBe("ScriptSkipError");
     expect(pathChecks).toMatchInlineSnapshot(`[]`);
   });
