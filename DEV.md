@@ -172,7 +172,10 @@ It runs the same non-test checks and every test in the default unit suite. Use `
 make precommit
 make precommit_full
 npx vitest run --config vitest.config.js software/tests/parseRawArgs.spec.js
+npx vitest run --config vitest.config.js software/tests/scriptBundling.shell-results.spec.js
 ```
+
+The per-script `Success` / `Error` / `Skipped` contract lives in `AGENTS.md` → Per-script results. The shell-result spec verifies matching outcomes for individual and bundled scripts.
 
 Integration, assembled-profile, generated-config, and dry-run suites are separate.
 Routine agent work leaves the full `make validate` gate to CI unless local execution is explicitly requested.

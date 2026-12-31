@@ -8,14 +8,12 @@
 
 # Skip on platforms whose package manager already provides aws-cli v2.
 if ((is_os_mac)) || ((is_os_arch_linux)) || ((is_os_steamos)) || ((is_os_android_termux)); then
-  printf '%s\n' ">>> Skipped aws-cli: package manager already provides aws-cli"
-  exit 0
+  skip_script "package manager already provides aws-cli"
 fi
 
 # Only run on Linux flavors that match the official installer fallback.
 if ! ((is_os_ubuntu)) && ! ((is_os_redhat)) && ! ((is_os_chromeos)) && ! ((is_os_windows)); then
-  printf '%s\n' ">>> Skipped aws-cli: unsupported platform"
-  exit 0
+  skip_script "unsupported platform"
 fi
 
 _arch=$(uname -m)
@@ -23,8 +21,7 @@ case "$_arch" in
 x86_64 | amd64) _aws_arch="x86_64" ;;
 aarch64 | arm64) _aws_arch="aarch64" ;;
 *)
-  printf '%s\n' ">>> Skipped aws-cli: unsupported arch $_arch"
-  exit 0
+  skip_script "unsupported architecture $_arch"
   ;;
 esac
 
@@ -36,8 +33,7 @@ fi
 
 # Skip if aws is already installed.
 if has_persistent_binary aws &> /dev/null; then
-  printf '%s\n' ">> Skipped aws-cli: already installed at $(has_persistent_binary aws)"
-  exit 0
+  skip_script "already installed at $(has_persistent_binary aws)"
 fi
 
 printf '%s\n' '>> Installing aws-cli v2'

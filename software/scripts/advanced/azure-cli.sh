@@ -7,14 +7,12 @@
 
 # Skip on platforms whose package manager already ships azure-cli.
 if ((is_os_mac)) || ((is_os_arch_linux)) || ((is_os_steamos)) || ((is_os_android_termux)); then
-  printf '%s\n' ">>> Skipped azure-cli: package manager already provides azure-cli"
-  exit 0
+  skip_script "package manager already provides azure-cli"
 fi
 
 # Only run on Linux flavors that match the apt/dnf installer fallback.
 if ! ((is_os_ubuntu)) && ! ((is_os_redhat)) && ! ((is_os_chromeos)) && ! ((is_os_windows)); then
-  printf '%s\n' ">>> Skipped azure-cli: unsupported platform"
-  exit 0
+  skip_script "unsupported platform"
 fi
 
 # Force refresh: uninstall existing az before reinstalling.
@@ -29,8 +27,7 @@ fi
 
 # Skip if az is already installed.
 if has_persistent_binary az &> /dev/null; then
-  printf '%s\n' ">> Skipped azure-cli: already installed at $(has_persistent_binary az)"
-  exit 0
+  skip_script "already installed at $(has_persistent_binary az)"
 fi
 
 printf '%s\n' '>> Installing azure-cli'

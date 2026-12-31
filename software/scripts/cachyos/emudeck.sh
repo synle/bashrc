@@ -3,8 +3,7 @@
 # SOURCE software/scripts/emudeck.common.bash
 
 if [ "${is_system_gaming:-0}" != 1 ] && [ "${is_os_steamos:-0}" != 1 ]; then
-  printf '%s\n' '>>> EmuDeck staging skipped: unsupported system.'
-  exit 0
+  skip_script "EmuDeck staging requires a gaming system or SteamOS"
 fi
 
 if ! stage_emudeck_installer; then

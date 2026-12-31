@@ -13,31 +13,24 @@ exit_if_game_system
 
 # Skip in CI — install requires sudo + systemd, and a daemon binary on a throwaway
 # runner has no value (no GPU, no follow-on inference).
-((IS_CI)) && {
-  printf '%s\n' ">>> Skipped ollama: CI"
-  exit 0
-}
+((IS_CI)) && skip_script "CI does not need a local Ollama server"
 
 if ((is_os_mac)); then
-  printf '%s\n' ">>> Skipped ollama: macOS installs via Homebrew (mac/_full-setup.sh)"
-  exit 0
+  skip_script "macOS installs Ollama via Homebrew"
 fi
 
 if ((is_os_windows)); then
-  printf '%s\n' ">>> Skipped ollama: WSL uses the Windows host install (winget Ollama.Ollama)"
-  exit 0
+  skip_script "WSL uses the Windows-host Ollama install"
 fi
 
 # Skip on Android/Termux — the upstream installer assumes glibc + systemd.
 if ((is_os_android_termux)); then
-  printf '%s\n' ">>> Skipped ollama: not supported on Termux"
-  exit 0
+  skip_script "Ollama is not supported on Termux"
 fi
 
 # No GPU → nothing worth serving locally (is_system_gpu from common-env.sh).
 if ((! is_system_gpu)); then
-  printf '%s\n' ">>> Skipped ollama: no GPU detected"
-  exit 0
+  skip_script "no GPU detected"
 fi
 
 # Force refresh: remove the persistent binary if stale so the installer can re-run.

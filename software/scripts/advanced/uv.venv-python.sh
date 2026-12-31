@@ -18,10 +18,7 @@ if ! type -P uv &> /dev/null; then
 fi
 
 # Skip if uv is not installed
-! type -P uv &> /dev/null && {
-  printf '%s\n' ">>> Skipped : uv is not installed"
-  exit 0
-}
+! type -P uv &> /dev/null && skip_script "uv is not installed"
 
 # Force refresh: remove existing venv (only if stale)
 if is_force_refresh_stale "$HOME/.venv"; then

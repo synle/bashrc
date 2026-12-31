@@ -7,8 +7,7 @@ MACOS_MAJOR_VERSION=$(sw_vers -productVersion 2> /dev/null | cut -d. -f1)
 MACOS_GOLDEN_GATE_MAJOR="27"
 
 if [ "$MACOS_MAJOR_VERSION" != "$MACOS_GOLDEN_GATE_MAJOR" ]; then
-  printf '%s\n' ">> Skipped macOS Golden Gate hacks: macOS $MACOS_MAJOR_VERSION is not macOS $MACOS_GOLDEN_GATE_MAJOR (Golden Gate)"
-  exit 0
+  skip_script "macOS $MACOS_MAJOR_VERSION is not macOS $MACOS_GOLDEN_GATE_MAJOR (Golden Gate)"
 fi
 
 # --- Disable Apple Intelligence (RemoveMacAI) ---
@@ -23,18 +22,15 @@ REMOVE_MAC_AI_URL="https://raw.githubusercontent.com/omlahore/RemoveMacAI/main/i
 REMOVE_MAC_AI_MARKER="$HOME/.config/removemacai/applied"
 
 if [ "$(get_native_arch)" != "arm64" ]; then
-  printf '%s\n' ">> Skipped RemoveMacAI: Apple Intelligence only runs on Apple silicon"
-  exit 0
+  skip_script "Apple Intelligence only runs on Apple silicon"
 fi
 
 if ((IS_CI)); then
-  printf '%s\n' ">> Skipped RemoveMacAI: requires interactive profile approval, not available in CI"
-  exit 0
+  skip_script "requires interactive profile approval, not available in CI"
 fi
 
 if [ -f "$REMOVE_MAC_AI_MARKER" ] && ! is_force_refresh_stale "$REMOVE_MAC_AI_MARKER"; then
-  printf '%s\n' ">> Skipped RemoveMacAI: already applied ($REMOVE_MAC_AI_MARKER)"
-  exit 0
+  skip_script "already applied"
 fi
 
 printf '%s\n' ">> Disabling Apple Intelligence on macOS $MACOS_GOLDEN_GATE_MAJOR (Golden Gate) via RemoveMacAI"

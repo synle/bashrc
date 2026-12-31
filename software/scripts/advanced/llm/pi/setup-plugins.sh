@@ -6,10 +6,7 @@ exit_if_game_system
 
 # Install the managed Pi extensions globally. The existing install.sh owns Pi itself;
 # skip when no persistent executable exists, even if a pi shell function is defined.
-pi_binary=$(has_persistent_binary pi) || {
-  printf '%s\n' '>> Skipped Pi plugins: pi binary not installed'
-  exit 0
-}
+pi_binary=$(has_persistent_binary pi) || skip_script "Pi binary is not installed"
 
 # Pin reviewed releases. Pi upserts package identities and preserves resource filters,
 # so repeated installs reconcile dependencies without duplicating settings entries.

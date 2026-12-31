@@ -92,8 +92,8 @@ Tab/title-bar identity and native fallback choices remain separate from shared t
 3. **Argument bridge.** Bash handles setup intent, verbose output, color, and GUI overrides before Node runs. It JSON-encodes all arguments into `BASHRC_RAW_ARGS`; `parseRawArgs()` owns the remaining selectors and modes.
 4. **Engine loading.** `run_files()` reads local `software/index.js` when present; otherwise it downloads that engine into the pipeline. The engine resolves script content locally or remotely.
 5. **Logged execution.** Engine source feeds `node | tee | bash | tee`. The first log captures emitted bash; the second captures execution output. `PIPESTATUS` preserves failure from every stage.
-6. **Script execution.** Node exposes shared helpers and emits selected scripts. Bash installs tools, writes configurations, and registers profile blocks; `ScriptSkipError` represents a clean script skip.
-7. **Finalization.** `~cleanup.js` flushes profile blocks and removes unfilled markers. `run.sh` merges start/end times and duration into `run_timing.json`, preserving per-script results.
+6. **Script execution.** Node exposes shared helpers and emits selected scripts. Bash installs tools, writes configurations, and registers profile blocks. JavaScript uses `ScriptSkipError` and Bash uses `skip_script <reason>` to record intentional skips; nonzero Bash exits record errors.
+7. **Finalization.** `~cleanup.js` flushes profile blocks and removes unfilled markers. `run.sh` merges start/end times and duration into `run_timing.json`. The final summary reports each script as `Success`, `Error`, or `Skipped`, independent of bundle membership. `AGENTS.md` → Per-script results owns the contract; `software/tests/scriptBundling.shell-results.spec.js` covers shell result tracking.
 
 Output redirection: only `emitBash()` writes stdout; everything human-readable uses `log()` (stderr).
 

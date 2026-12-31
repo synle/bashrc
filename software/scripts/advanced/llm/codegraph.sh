@@ -12,14 +12,12 @@ CODEGRAPH_PINNED_VERSION='1.6.2'
 export CODEGRAPH_TELEMETRY=0
 
 if ((is_os_android_termux)); then
-  printf '%s\n' '>> CodeGraph skipped: no supported Termux build'
-  exit 0
+  skip_script "CodeGraph has no supported Termux build"
 fi
 
 codegraph_binary=$(has_persistent_binary codegraph) || codegraph_binary=''
 if [ -n "$codegraph_binary" ] && [ "$("$codegraph_binary" --version)" = "$CODEGRAPH_PINNED_VERSION" ]; then
-  printf '%s\n' ">> CodeGraph $CODEGRAPH_PINNED_VERSION already installed"
-  exit 0
+  skip_script "CodeGraph $CODEGRAPH_PINNED_VERSION already installed"
 fi
 
 if ((is_os_mingw64)); then

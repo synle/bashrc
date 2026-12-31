@@ -7,14 +7,12 @@
 
 # Skip on platforms whose package manager already ships these tools.
 if ((is_os_mac)) || ((is_os_arch_linux)) || ((is_os_steamos)) || ((is_os_android_termux)); then
-  printf '%s\n' ">>> Skipped k8s-tools: package manager already provides helm/k9s/stern/kubectx"
-  exit 0
+  skip_script "package manager already provides Helm, k9s, stern, and kubectx"
 fi
 
 # Only run on Linux flavors that match the apt/dnf binary fallback.
 if ! ((is_os_ubuntu)) && ! ((is_os_redhat)) && ! ((is_os_chromeos)) && ! ((is_os_windows)); then
-  printf '%s\n' ">>> Skipped k8s-tools: unsupported platform"
-  exit 0
+  skip_script "unsupported platform"
 fi
 
 _arch=$(uname -m)
@@ -22,8 +20,7 @@ case "$_arch" in
 x86_64 | amd64) _gh_arch="amd64" ;;
 aarch64 | arm64) _gh_arch="arm64" ;;
 *)
-  printf '%s\n' ">>> Skipped k8s-tools: unsupported arch $_arch"
-  exit 0
+  skip_script "unsupported architecture $_arch"
   ;;
 esac
 

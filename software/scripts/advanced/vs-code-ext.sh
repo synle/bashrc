@@ -4,10 +4,7 @@
 exit_if_game_system
 
 # Skip in CI
-((IS_CI)) && {
-  printf '%s\n' ">>> Skipped : CI"
-  exit 0
-}
+((IS_CI)) && skip_script "CI does not support interactive VS Code extension setup"
 
 _VSCODE_EXT_LOG="/tmp/bashrc_bg_vscode_ext_$$.log"
 

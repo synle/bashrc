@@ -7,14 +7,12 @@
 
 # Skip on platforms where the package manager already covers these tools.
 if ((is_os_mac)) || ((is_os_arch_linux)) || ((is_os_steamos)) || ((is_os_android_termux)); then
-  printf '%s\n' ">>> Skipped http-clients: package manager already provides xh + grpcurl"
-  exit 0
+  skip_script "package manager already provides xh and grpcurl"
 fi
 
 # Skip if not running on Linux (no glibc → upstream binaries don't apply).
 if ! ((is_os_ubuntu)) && ! ((is_os_redhat)) && ! ((is_os_chromeos)) && ! ((is_os_windows)); then
-  printf '%s\n' ">>> Skipped http-clients: unsupported platform"
-  exit 0
+  skip_script "unsupported platform"
 fi
 
 # Resolve target architecture once for both downloads.
@@ -23,8 +21,7 @@ case "$_arch" in
 x86_64 | amd64) _xh_arch="x86_64-unknown-linux-musl" _grpcurl_arch="x86_64" ;;
 aarch64 | arm64) _xh_arch="aarch64-unknown-linux-musl" _grpcurl_arch="arm64" ;;
 *)
-  printf '%s\n' ">>> Skipped http-clients: unsupported arch $_arch"
-  exit 0
+  skip_script "unsupported architecture $_arch"
   ;;
 esac
 

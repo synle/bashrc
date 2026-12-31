@@ -478,19 +478,27 @@ function _npm_install_global() {
   fi
 }
 
-# exit_if_game_system - Exit successfully when a setup script does not belong on a gaming system.
+# skip_script <reason> - Marks this installer script as skipped, then exits successfully.
+function skip_script() {
+  local reason="${1:-Skipped by script}"
+  if [ -n "${BASHRC_SCRIPT_STATUS_FILE:-}" ]; then
+    printf '%s\n' "$reason" > "$BASHRC_SCRIPT_STATUS_FILE"
+  fi
+  printf '%s\n' ">>> Skipped: $reason" >&2
+  exit 0
+}
+
+# exit_if_game_system - Skip when a setup script does not belong on a gaming system.
 function exit_if_game_system() {
   if [ "${is_system_gaming:-0}" = 1 ]; then
-    printf '%s\n' '>>> Skipped: gaming system' >&2
-    exit 0
+    skip_script "not applicable on gaming systems"
   fi
 }
 
-# exit_if_not_game_system - Exit successfully when a setup script requires a gaming system.
+# exit_if_not_game_system - Skip when a setup script requires a gaming system.
 function exit_if_not_game_system() {
   if [ "${is_system_gaming:-0}" != 1 ]; then
-    printf '%s\n' '>>> Skipped: gaming systems only' >&2
-    exit 0
+    skip_script "requires a gaming system"
   fi
 }
 

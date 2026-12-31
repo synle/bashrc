@@ -10,8 +10,7 @@ PRINTER_DESCRIPTION="Sy House Printer"
 PRINTER_IP=$(grep -i "printer" software/metadata/ip-address.config 2> /dev/null | grep "^[0-9]" | head -1 | cut -d: -f1 | tr -d ' ')
 
 if [ -z "$PRINTER_IP" ]; then
-  printf '%s\n' ">> Skipped printer setup: no printer entry found in ip-address.config"
-  exit 0
+  skip_script "no printer entry found in ip-address.config"
 fi
 
 printf '%s\n' ">> Printer IP resolved from ip-address.config: $PRINTER_IP"

@@ -28,13 +28,11 @@
 
 # Skip on non-Windows hosts. winget.exe only exists on Windows / WSL.
 if ! ((is_os_windows)); then
-  printf '%s\n' ">>> Skipped winget-install: not a Windows / WSL host"
-  exit 0
+  skip_script "not a Windows or WSL host"
 fi
 
 if ! has_persistent_binary winget.exe > /dev/null 2>&1 && ! type -P winget.exe > /dev/null 2>&1; then
-  printf '%s\n' ">>> Skipped winget-install: winget.exe not on PATH (run windows-bootstrap first)"
-  exit 0
+  skip_script "winget.exe not on PATH; run windows-bootstrap first"
 fi
 
 ################################################################################

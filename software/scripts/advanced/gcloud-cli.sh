@@ -8,14 +8,12 @@
 
 # Skip on platforms whose package manager already provides gcloud.
 if ((is_os_mac)) || ((is_os_arch_linux)) || ((is_os_steamos)) || ((is_os_android_termux)); then
-  printf '%s\n' ">>> Skipped gcloud-cli: package manager already provides google-cloud-cli"
-  exit 0
+  skip_script "package manager already provides google-cloud-cli"
 fi
 
 # Only run on Linux flavors that match the official tarball fallback.
 if ! ((is_os_ubuntu)) && ! ((is_os_redhat)) && ! ((is_os_chromeos)) && ! ((is_os_windows)); then
-  printf '%s\n' ">>> Skipped gcloud-cli: unsupported platform"
-  exit 0
+  skip_script "unsupported platform"
 fi
 
 _arch=$(uname -m)
@@ -23,8 +21,7 @@ case "$_arch" in
 x86_64 | amd64) _gcloud_arch="x86_64" ;;
 aarch64 | arm64) _gcloud_arch="arm" ;;
 *)
-  printf '%s\n' ">>> Skipped gcloud-cli: unsupported arch $_arch"
-  exit 0
+  skip_script "unsupported architecture $_arch"
   ;;
 esac
 
@@ -38,8 +35,7 @@ fi
 
 # Skip if gcloud is already installed.
 if has_persistent_binary gcloud &> /dev/null; then
-  printf '%s\n' ">> Skipped gcloud-cli: already installed at $(has_persistent_binary gcloud)"
-  exit 0
+  skip_script "already installed at $(has_persistent_binary gcloud)"
 fi
 
 printf '%s\n' '>> Installing google-cloud-sdk'

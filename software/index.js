@@ -555,7 +555,7 @@ const PRINT_WIDTH_BREAK_COUNT = getRuntimeOption("PRINT_WIDTH_BREAK_COUNT", (v) 
 
 /**
  * Tracks the processing status of each script file during execution.
- * @type {Array<{file: string, path: string, script: string, tempFileCommand: string, status: 'success'|'error', fileMatchState: string|undefined, description: string, bundleLabel: string}>}
+ * @type {Array<{file: string, path: string, script: string, tempFileCommand: string, status: 'success'|'error'|'skipped', fileMatchState: string|undefined, description: string, bundleLabel: string}>}
  */
 const scriptProcessingResults = [];
 
@@ -6096,18 +6096,27 @@ async function _emitBundledShScripts(entries, allRepoFiles, totalFiles) {
     const e = validEntries[i];
     const scriptContent = await _readScriptContent(e.resolvedFile);
 
-    // each script gets its own bash process — background tasks are isolated per script
-    emitBash(tempFileCommand);
+    // Each script gets its own bash process so background tasks cannot block the next script.
+    const statusFile = BASHRC_TEMP_DIR ? `${BASHRC_TEMP_DIR}/script-status-${e.index}` : "";
     emitBash(`# --- ${e.resolvedFile} ---`);
     _logRunScript(e.resolvedFile, e.index, totalFiles, bundleLabel);
     emitBash(e.isRefreshTarget ? `export IS_REFRESH_MODE=1` : `unset IS_REFRESH_MODE`);
+    if (statusFile) emitBash(`rm -f -- ${JSON.stringify(statusFile)}`);
     emitBash(`_sh_bench_start=$(date +%s)`);
-    emitBash(scriptContent);
-    emitBash(`_sh_bench_dur_ms=$(( ($(date +%s) - _sh_bench_start) * 1000 ))`);
     emitBash(
-      `_SH_BENCH_FILE=${JSON.stringify(e.resolvedFile)} _SH_BENCH_DUR="$_sh_bench_dur_ms" node -e "var f=require('fs'),p=process.env.BASHRC_TEMP_DIR+'/run_timing.json',d;try{d=JSON.parse(f.readFileSync(p,'utf8'))}catch(e){d={}}var s=d.scripts||{};s[process.env._SH_BENCH_FILE]={duration_ms:Number(process.env._SH_BENCH_DUR),status:'success'};d.scripts=s;f.writeFileSync(p,JSON.stringify(d))"`,
+      statusFile
+        ? `if BASHRC_SCRIPT_STATUS_FILE=${JSON.stringify(statusFile)} bash <<'${heredocDelimiter}'`
+        : `if bash <<'${heredocDelimiter}'`,
     );
+    emitBash(scriptContent);
     emitBash(heredocDelimiter);
+    emitBash(`then _sh_exit_status=0; else _sh_exit_status=$?; fi`);
+    emitBash(`_sh_bench_dur_ms=$(( ($(date +%s) - _sh_bench_start) * 1000 ))`);
+    if (BASHRC_TEMP_DIR) {
+      emitBash(
+        `_SH_BENCH_FILE=${JSON.stringify(e.resolvedFile)} _SH_BENCH_DUR="$_sh_bench_dur_ms" _SH_EXIT_STATUS="$_sh_exit_status" _SH_STATUS_FILE=${JSON.stringify(statusFile)} node -e "const fs=require('fs'),p=process.env.BASHRC_TEMP_DIR+'/run_timing.json',d=JSON.parse(fs.readFileSync(p,'utf8')),scripts=d.scripts||{};let status='success',error='';try{error=fs.readFileSync(process.env._SH_STATUS_FILE,'utf8').trim()}catch(e){if(e.code!=='ENOENT')throw e}if(Number(process.env._SH_EXIT_STATUS)!==0){status='error';error='Exited with status '+process.env._SH_EXIT_STATUS}else if(error){status='skipped'}scripts[process.env._SH_BENCH_FILE]={duration_ms:Number(process.env._SH_BENCH_DUR),status,error};d.scripts=scripts;fs.writeFileSync(p,JSON.stringify(d));try{fs.unlinkSync(process.env._SH_STATUS_FILE)}catch(e){if(e.code!=='ENOENT')throw e}"`,
+      );
+    }
   }
 
   for (const e of validEntries) {
@@ -6330,7 +6339,7 @@ const log = (...a) => console.error(...a);
 log("\\n\\n\\n");
 log("#".repeat(80));
 log("# Script Processing Results: " + merged.length + " files" + (start ? " (started " + start + ")" : ""));
-log("## " + successCount + " Success / " + errorCount + " Failed" + (skippedCount > 0 ? " / " + skippedCount + " Skipped" : ""));
+log("## " + successCount + " Success / " + errorCount + " Error / " + skippedCount + " Skipped");
 let curLabel = null;
 for (const r of merged) {
   const label = r.bundleLabel || "";
@@ -6364,11 +6373,12 @@ _BASHRC_PRINT_RESULTS_EOF`);
 function _printScriptProcessingResultsDirect(results) {
   const successCount = results.filter((r) => r.status === "success").length;
   const errorCount = results.filter((r) => r.status === "error").length;
+  const skippedCount = results.filter((r) => r.status === "skipped").length;
 
   echo(`\n\n\n`);
   echo(LINE_BREAK_HASH);
   echo(`# Script Processing Results: ${results.length} files`);
-  echo(`## ${successCount} Success / ${errorCount} Failed`);
+  echo(`## ${successCount} Success / ${errorCount} Error / ${skippedCount} Skipped`);
 
   let currentBundleLabel = null;
   for (const result of results) {
@@ -6388,8 +6398,13 @@ function _printScriptProcessingResultsDirect(results) {
           ? `  Success - ${result.file}.${result.description ? ` ${result.description}` : ""}`
           : `  Success - ${result.file} (${result.path}).${result.description ? ` ${result.description}` : ""}`,
       );
+    } else if (result.status === "skipped") {
+      echo(`  Skipped - ${result.file}. ${result.error || result.description || ""}`);
     } else {
-      echo(`  Error - ${result.file} (${result.path}). ${result.description}.`, colorDim(`${result.tempFileCommand || ""}`));
+      echo(
+        `  Error - ${result.file} (${result.path}). ${result.error || result.description || ""}.`,
+        colorDim(`${result.tempFileCommand || ""}`),
+      );
     }
   }
 }

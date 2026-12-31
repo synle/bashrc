@@ -11,10 +11,7 @@
 # Skipped entirely in CI.
 
 # Skip in CI
-((IS_CI)) && {
-  printf '%s\n' ">>> Skipped : CI"
-  exit 0
-}
+((IS_CI)) && skip_script "CI does not need language server installs"
 
 printf '%s\n' '> Installing language servers'
 

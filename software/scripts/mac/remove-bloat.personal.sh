@@ -11,14 +11,12 @@ exit_if_not_target_os is_os_mac
 
 # Guard: skip in CI (sudo needed)
 if ((IS_CI)); then
-  printf '%s\n' ">> Skipped remove-bloat: requires interactive sudo, not available in CI"
-  exit 0
+  skip_script "requires interactive sudo, not available in CI"
 fi
 
 # Guard: force-refresh gate for cleanup (2 weeks default)
 if [ -f "$HOME/.config/synle/remove-bloat.marker" ] && ! is_force_refresh_stale "$HOME/.config/synle/remove-bloat.marker"; then
-  printf '%s\n' ">> Skipped remove-bloat: already completed ($HOME/.config/synle/remove-bloat.marker)"
-  exit 0
+  skip_script "already completed"
 fi
 
 # All removals below touch system paths (/Library) or index daemons — need root.
