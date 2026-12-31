@@ -6,6 +6,8 @@ const exitIfPathNotFound = getIndexFunction("exitIfPathNotFound");
 const exitIfPathFound = getIndexFunction("exitIfPathFound");
 const exitIfUnsupportedOs = getIndexFunction("exitIfUnsupportedOs");
 const exitIfNotTargetOs = getIndexFunction("exitIfNotTargetOs");
+const exitIfGameSystem = getIndexFunction("exitIfGameSystem");
+const exitIfNotGameSystem = getIndexFunction("exitIfNotGameSystem");
 const exitIfLimitedSupportOs = getIndexFunction("exitIfLimitedSupportOs");
 const ScriptSkipError = getIndexFunction("ScriptSkipError");
 
@@ -95,6 +97,31 @@ describe("exitIfNotTargetOs", () => {
     setSandboxGlobal("is_os_ubuntu", true);
     expect(() => exitIfNotTargetOs("is_os_mac", "is_os_ubuntu")).not.toThrow();
     setSandboxGlobal("is_os_ubuntu", false);
+  });
+});
+
+describe("game-system guards", () => {
+  it("skips general-purpose setup on a gaming system", () => {
+    setSandboxGlobal("is_system_gaming", true);
+    expect(() => exitIfGameSystem()).toThrow(ScriptSkipError);
+    setSandboxGlobal("is_system_gaming", false);
+  });
+
+  it("allows general-purpose setup off gaming systems", () => {
+    setSandboxGlobal("is_system_gaming", false);
+    expect(() => exitIfGameSystem()).not.toThrow();
+  });
+
+  it("allows gaming-only setup on a gaming system", () => {
+    setSandboxGlobal("is_system_gaming", true);
+    expect(() => exitIfNotGameSystem()).not.toThrow();
+    setSandboxGlobal("is_system_gaming", false);
+  });
+
+  it("skips gaming-only setup on other systems", () => {
+    setSandboxGlobal("is_system_gaming", false);
+    expect(() => exitIfNotGameSystem()).toThrow(ScriptSkipError);
+    setSandboxGlobal("is_system_gaming", false);
   });
 });
 

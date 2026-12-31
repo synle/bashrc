@@ -49,7 +49,7 @@ function createFixture(options = {}) {
     bashEnv,
     [
       `. ${JSON.stringify(path.join(ROOT_DIR, "software/bootstrap/common-functions.bash"))}`,
-      `. ${JSON.stringify(path.join(ROOT_DIR, "software/scripts/cachyos/__prompts.sh"))}`,
+      `. ${JSON.stringify(path.join(ROOT_DIR, "software/scripts/cachyos/__prompts.common.bash"))}`,
       `. ${JSON.stringify(path.join(ROOT_DIR, "software/scripts/cachyos/setup/__helpers.bash"))}`,
       "",
     ].join("\n"),
@@ -119,12 +119,7 @@ function writeFlags(temp, overrides = {}) {
 
 it("persists default prompt choices for later Bash modules", () => {
   const fixture = createFixture();
-  const runPrompts = spawnSync("/bin/bash", ["-c", "setup_cachyos_prompts"], {
-    cwd: ROOT_DIR,
-    encoding: "utf8",
-    timeout: 10000,
-    env: fixture.env,
-  });
+  const runPrompts = runModule(fixture, "software/scripts/cachyos/__prompts.sh");
 
   expect(runPrompts.status, runPrompts.stderr).toBe(0);
   expect(fs.readFileSync(path.join(fixture.temp, "cachyos_setup_flags"), "utf8")).toMatchInlineSnapshot(`
@@ -157,10 +152,19 @@ it("persists default prompt choices for later Bash modules", () => {
   expect(readFlags.stdout).toBe("1,0,0,0\n");
 });
 
+it("does not persist prompt choices outside setup mode", () => {
+  const fixture = createFixture();
+  fixture.env.IS_SETUP = "0";
+  const result = runModule(fixture, "software/scripts/cachyos/__prompts.sh");
+
+  expect(result.status, result.stdout + result.stderr).toBe(0);
+  expect(fs.existsSync(path.join(fixture.temp, "cachyos_setup_flags"))).toBe(false);
+});
+
 it("rejects malformed or incomplete prompt state", () => {
   const fixture = createFixture();
   fs.writeFileSync(path.join(fixture.temp, "cachyos_setup_flags"), "CACHYOS_UPDATE_PACMAN=2\n");
-  const result = runModule(fixture, "software/scripts/cachyos/__prompts.sh", "setup_cachyos_load_flags");
+  const result = runModule(fixture, "software/scripts/cachyos/__prompts.common.bash", "setup_cachyos_load_flags");
 
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("invalid boolean value for CACHYOS_UPDATE_PACMAN");
@@ -315,11 +319,9 @@ it("keeps CachyOS setup modules in the order selected by script discovery", () =
 
   expect(filterRepoScripts(inventory)).toMatchInlineSnapshot(`
     [
-      "software/scripts/cachyos/_init.js",
-      "software/scripts/cachyos/_full-setup.sh",
       "software/scripts/cachyos/__prompts.sh",
+      "software/scripts/cachyos/_full-setup.sh",
       "software/scripts/cachyos/_only.js",
-      "software/scripts/cachyos/cachyos-prompts.sh",
       "software/scripts/cachyos/cachyos-system-update.sh",
       "software/scripts/cachyos/decky-cleanup.sh",
       "software/scripts/cachyos/decky-loader-plugins.sh",

@@ -6,7 +6,10 @@ import path from "path";
 import vm from "vm";
 import { createRequire } from "module";
 import { spawnSync } from "child_process";
+import { getIndexFunction, setSandboxGlobal } from "./setup.js";
 
+/** Real gaming-system guard used by the clipboard installer. */
+const exitIfGameSystem = getIndexFunction("exitIfGameSystem");
 /** Real cleanup API also used by the installed command. */
 const { cleanup } = createRequire(import.meta.url)("../scripts/clipboard-cleanup.common.cjs");
 /** Shipped clipboard profile. */
@@ -179,6 +182,7 @@ describe("clipboard storage callers", () => {
       const written = {};
       const context = {
         path,
+        exitIfGameSystem,
         BASE_HOMEDIR_LINUX: root,
         SY_ROOT_FOLDER: root,
         IS_DRY_RUN: true,
@@ -190,6 +194,7 @@ describe("clipboard storage callers", () => {
           written[path.basename(file)] = content;
         },
       };
+      setSandboxGlobal("is_system_gaming", false);
       vm.runInNewContext(fs.readFileSync("software/scripts/clipboard-image.js", "utf8"), context);
       await context.doWork();
       const saver = path.join(root, "saver");

@@ -18,6 +18,10 @@ const INSTALLER = fs
 const COMMON_HELPERS = fs.readFileSync(path.join(ROOT, "software/bootstrap/common-functions.bash"), "utf8");
 /** Real binary detection rejects shell functions as evidence of an installation. */
 const BINARY_HELPER = COMMON_HELPERS.match(/^function has_persistent_binary\(\) \{[\s\S]*?^\}/m)[0];
+/** Production game-system guard used by the shell installer. */
+const GAME_SYSTEM_GUARD = COMMON_HELPERS.match(/^function exit_if_game_system\(\) \{[\s\S]*?^\}/m)[0];
+/** Minimal real helper set required by tests outside the full bootstrap. */
+const INSTALLER_HELPERS = [BINARY_HELPER, GAME_SYSTEM_GUARD].join("\n");
 /** Independent requests include optional peers required by the standalone server imports. */
 const EXPECTED_REQUESTS = [
   "@earendil-works/pi-tui@1.4.0|pi-tui|true|0|eof|KEPT/p:npm_config_ignore_scripts/w",
@@ -53,7 +57,7 @@ function runInstaller(mode = "success", version = "") {
       "--norc",
       "-c",
       `
-${mode === "real" ? COMMON_HELPERS : BINARY_HELPER}
+${mode === "real" ? COMMON_HELPERS : INSTALLER_HELPERS}
 ${mode === "unsupported-node" ? "function node() { return 1; }" : ""}
 function npm_install_boundary() {
   input_state=eof

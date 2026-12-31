@@ -37,6 +37,8 @@ function extractFunction(file, name) {
 
 const DETECTOR = extractFunction(COMMON_ENV, "_detect_work_profile");
 const RUN_SH_DETECTOR = extractFunction(RUN_SH, "_detect_work_profile");
+const GAME_SYSTEM_DETECTOR = extractFunction(COMMON_ENV, "_detect_game_system");
+const RUN_SH_GAME_SYSTEM_DETECTOR = extractFunction(RUN_SH, "_detect_game_system");
 
 /**
  * Runs the real detector with a controlled OS, hostname, and optional override.
@@ -56,6 +58,35 @@ function detectWorkProfile({ isMac = false, hostname = "personal.local", overrid
   ].join("\n");
   return Number(execFileSync("/bin/bash", ["-c", script], { encoding: "utf-8" }).trim());
 }
+
+/**
+ * Runs the real game-system detector with a controlled CachyOS OS flag.
+ * @param {boolean} isCachyOs - Whether CachyOS detection matched.
+ * @returns {number} Exported gaming-system flag.
+ */
+function detectGameSystem(isCachyOs) {
+  const script = [
+    GAME_SYSTEM_DETECTOR,
+    `export is_os_cachyos=${isCachyOs ? 1 : 0}`,
+    "_detect_game_system",
+    'bash -c \'printf "%s\\n" "$is_system_gaming"\'',
+  ].join("\n");
+  return Number(execFileSync("/bin/bash", ["-c", script], { encoding: "utf-8" }).trim());
+}
+
+describe("_detect_game_system", () => {
+  it("sets the flag on CachyOS", () => {
+    expect(detectGameSystem(true)).toBe(1);
+  });
+
+  it("leaves the flag off on other operating systems", () => {
+    expect(detectGameSystem(false)).toBe(0);
+  });
+
+  it("keeps the generated run.sh detector identical", () => {
+    expect(RUN_SH_GAME_SYSTEM_DETECTOR).toBe(GAME_SYSTEM_DETECTOR);
+  });
+});
 
 describe("_detect_work_profile", () => {
   it("defaults to personal off macOS", () => {

@@ -158,4 +158,13 @@ describe("filterRepoScripts", () => {
     expect(initIdx).toBeLessThan(fullSetupIdx);
     expect(fullSetupIdx).toBeLessThan(onlyIdx);
   });
+
+  it("runs the CachyOS prompt entrypoint before its dependency setup", () => {
+    const promptPath = "software/scripts/cachyos/__prompts.sh";
+    const setupPath = "software/scripts/cachyos/_full-setup.sh";
+    const result = filterRepoScripts([setupPath, promptPath, "software/scripts/_init.js"]);
+
+    expect(result.indexOf("software/scripts/_init.js")).toBe(0);
+    expect(result.indexOf(promptPath)).toBeLessThan(result.indexOf(setupPath));
+  });
 });

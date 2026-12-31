@@ -9,6 +9,9 @@ import { fileSystem, getIndexFunction, loadScriptHelpers, setSandboxGlobal } fro
 
 const OPENCODE_INSTALL_SCRIPT = path.resolve("software/scripts/advanced/llm/opencode/install.sh");
 const OPENCODE_PROFILE = path.resolve("software/scripts/advanced/llm/opencode/opencode.profile.bash");
+const COMMON_FUNCTIONS = fs.readFileSync("software/bootstrap/common-functions.bash", "utf8");
+/** Production game-system guard used by the OpenCode installer. */
+const GAME_SYSTEM_GUARD = COMMON_FUNCTIONS.match(/^function exit_if_game_system\(\) \{[\s\S]*?^\}/m)[0];
 
 /**
  * Runs the OpenCode installer with package and binary operations stubbed.
@@ -45,6 +48,7 @@ function runOpencodeInstall({ refreshMode = false, seedLegacyConfig = false, see
     `IS_REFRESH_MODE=${refreshMode ? 1 : 0}`,
     `BASHRC_TEMP_DIR=${JSON.stringify(tempFolder)}`,
     `PATH=${JSON.stringify(path.join(homeFolder, ".local/bin"))}:$PATH`,
+    GAME_SYSTEM_GUARD,
     `function npm_install_global() { if [ -e ${JSON.stringify(legacyConfigPath)} ] || [ -L ${JSON.stringify(legacyConfigPath)} ]; then printf present > ${JSON.stringify(legacyConfigMarkerPath)}; else printf absent > ${JSON.stringify(legacyConfigMarkerPath)}; fi; printf '%s' "$*" > ${JSON.stringify(npmMarkerPath)}; }`,
     `function npm_uninstall_global() { printf '%s' "$*" > ${JSON.stringify(path.join(tempFolder, "uninstall-args"))}; }`,
     `function has_persistent_binary() { printf '%s\\n' ${JSON.stringify(v2BinaryPath)}; }`,

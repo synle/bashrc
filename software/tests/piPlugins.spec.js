@@ -14,10 +14,12 @@ const INSTALLER = fs
     "# SOURCE software/scripts/advanced/llm/_common/pi-lens.common.bash",
     fs.readFileSync(path.join(ROOT, "software/scripts/advanced/llm/_common/pi-lens.common.bash"), "utf8"),
   );
+/** Bootstrap functions used by the production installer. */
+const COMMON_HELPERS = fs.readFileSync(path.join(ROOT, "software/bootstrap/common-functions.bash"), "utf8");
 /** The production discovery helper; sourcing the whole bootstrap would add unrelated effects. */
-const BINARY_HELPER = fs
-  .readFileSync(path.join(ROOT, "software/bootstrap/common-functions.bash"), "utf8")
-  .match(/^function has_persistent_binary\(\) \{[\s\S]*?^\}/m)[0];
+const BINARY_HELPER = COMMON_HELPERS.match(/^function has_persistent_binary\(\) \{[\s\S]*?^\}/m)[0];
+/** Production game-system guard used by the shell installer. */
+const GAME_SYSTEM_GUARD = COMMON_HELPERS.match(/^function exit_if_game_system\(\) \{[\s\S]*?^\}/m)[0];
 /** Expected native CLI requests, independently specified by the requested package inventory. */
 const EXPECTED_CALLS = [
   "install|npm:pi-web-access@0.44.0|true|eof",
@@ -66,7 +68,8 @@ if [ "$2" = "\${FAIL_PACKAGE:-}" ]; then exit 17; fi
  */
 function runInstaller({ preamble = "", failPackage = "" } = {}) {
   const log = path.join(fixture, "calls.log");
-  const result = spawnSync("/bin/bash", ["--noprofile", "--norc", "-c", `${BINARY_HELPER}\n${preamble}\n${INSTALLER}`], {
+  const installerHelpers = `${BINARY_HELPER}\n${GAME_SYSTEM_GUARD}`;
+  const result = spawnSync("/bin/bash", ["--noprofile", "--norc", "-c", `${installerHelpers}\n${preamble}\n${INSTALLER}`], {
     encoding: "utf8",
     timeout: 5000,
     input: "bootstrap input must not be consumed\n",
