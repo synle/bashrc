@@ -103,7 +103,13 @@ ${sharedSource}
     expect(fs.readFileSync(log, "utf8").trim().split("\n")).toEqual([
       "platform=1 override=1",
       "--skip-prompt",
+      "--files=software/scripts/cachyos/emudeck.sh",
+      "platform=1 override=1",
+      "--skip-prompt",
       selector,
+      "platform=1 override=1",
+      "--skip-prompt",
+      "--files=software/scripts/cachyos/emudeck.sh",
       "platform=1 override=1",
       "--skip-prompt",
       selector,

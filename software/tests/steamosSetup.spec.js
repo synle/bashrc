@@ -107,10 +107,8 @@ describe("SteamOS setup", () => {
     );
     const braveShortcut = setupSource.indexOf('_add_url_steam_shortcut "Brave"');
     const disneyShortcut = setupSource.indexOf('_add_url_steam_shortcut "Disney+"');
-    const emudeckDownload = setupSource.indexOf('curl -fsSL "https://www.emudeck.com/EmuDeck.desktop"');
 
     expect(flatpakInstall).toBeGreaterThan(0);
-    expect(flatpakInstall).toBeLessThan(emudeckDownload);
     expect(braveShortcut).toBeGreaterThan(flatpakInstall);
     expect(disneyShortcut).toBeGreaterThan(flatpakInstall);
     expect(addShortcutSource).not.toContain("--file-forwarding");

@@ -19,7 +19,7 @@ const backupHelperSource = setupSource.slice(
 /** Failure gate that prevents Decky clearing and installation after unsafe preparation. */
 const backupFailureGateSource = setupSource.slice(
   setupSource.indexOf("if ! _prepare_decky_plugins_backup_from_desktop; then"),
-  setupSource.indexOf("\n# Run editor, browser, and optional Decky scripts through one shared installer download."),
+  setupSource.indexOf("\n# --- BEGIN - Required EmuDeck staging ---"),
 );
 /** Fixture homes owned by this spec. */
 const homes = [];

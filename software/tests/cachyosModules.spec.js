@@ -302,6 +302,7 @@ it("skips USB system changes when no interactive wake choice was made", () => {
 
 it("creates application launchers and preserves existing desktop entries", () => {
   const fixture = createFixture();
+  fixture.env.is_gui = "1";
   writeFlags(fixture.temp);
   const applications = path.join(fixture.home, "Applications");
   fs.mkdirSync(applications);

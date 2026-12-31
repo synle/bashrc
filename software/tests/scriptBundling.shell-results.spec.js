@@ -144,7 +144,7 @@ describe("_emitBundledShScripts result tracking", () => {
         encoding: "utf8",
         env: { ...process.env, BASHRC_TEMP_DIR: tempFolder, PATH: tempFolder, BASH_ENV: "" },
       });
-      expect(run.status).toBe(0);
+      expect(run.status, run.stderr).toBe(0);
       expect(run.stderr).toContain("## \u001b[32m1 Success\u001b[0m / \u001b[1;31m1 Error\u001b[0m / \u001b[2m1 Skipped\u001b[0m");
       expect(run.stderr).toContain("\u001b[32m  Success (1ms) - ok.sh\u001b[0m");
       expect(run.stderr).toContain("## " + bundleLabel);
