@@ -116,43 +116,73 @@ describe("short-form marker expansion via replaceBlock", () => {
   it("should expand short-form and replace content", () => {
     const content = `# ${TEXT_BLOCK_SHORT_MARKER} Bash Keybindings`;
     const result = replaceBlock(content, "Bash Keybindings", "bind -x key", "#", "");
-    expect(result).toBe(`# ${TEXT_BLOCK_START_MARKER} Bash Keybindings\nbind -x key\n# ${TEXT_BLOCK_END_MARKER} Bash Keybindings`);
+    expect(result).toMatchInlineSnapshot(`
+      "# BEGIN Bash Keybindings
+      bind -x key
+      # END Bash Keybindings"
+    `);
   });
 
   it("should expand short-form with dash separator", () => {
     const content = `# ${TEXT_BLOCK_SHORT_MARKER} - Bash Keybindings`;
     const result = replaceBlock(content, "Bash Keybindings", "bind -x key", "#", "");
-    expect(result).toBe(`# ${TEXT_BLOCK_START_MARKER} Bash Keybindings\nbind -x key\n# ${TEXT_BLOCK_END_MARKER} Bash Keybindings`);
+    expect(result).toMatchInlineSnapshot(`
+      "# BEGIN Bash Keybindings
+      bind -x key
+      # END Bash Keybindings"
+    `);
   });
 
   it("should expand short-form with extra whitespace around dash", () => {
     const content = `# ${TEXT_BLOCK_SHORT_MARKER}   -  Bash Keybindings`;
     const result = replaceBlock(content, "Bash Keybindings", "bind -x key", "#", "");
-    expect(result).toBe(`# ${TEXT_BLOCK_START_MARKER} Bash Keybindings\nbind -x key\n# ${TEXT_BLOCK_END_MARKER} Bash Keybindings`);
+    expect(result).toMatchInlineSnapshot(`
+      "# BEGIN Bash Keybindings
+      bind -x key
+      # END Bash Keybindings"
+    `);
   });
 
   it("should preserve surrounding content when expanding short-form", () => {
     const content = `before\n# ${TEXT_BLOCK_SHORT_MARKER} mykey\nafter`;
     const result = replaceBlock(content, "mykey", "new content", "#", "");
-    expect(result).toBe(`before\n# ${TEXT_BLOCK_START_MARKER} mykey\nnew content\n# ${TEXT_BLOCK_END_MARKER} mykey\nafter`);
+    expect(result).toMatchInlineSnapshot(`
+      "before
+      # BEGIN mykey
+      new content
+      # END mykey
+      after"
+    `);
   });
 
   it("should work with // comment prefix in short-form", () => {
     const content = `// ${TEXT_BLOCK_SHORT_MARKER} mykey`;
     const result = replaceBlock(content, "mykey", "value", "//", "");
-    expect(result).toBe(`// ${TEXT_BLOCK_START_MARKER} mykey\nvalue\n// ${TEXT_BLOCK_END_MARKER} mykey`);
+    expect(result).toMatchInlineSnapshot(`
+      "// BEGIN mykey
+      value
+      // END mykey"
+    `);
   });
 
   it("should work with HTML comment markers in short-form", () => {
     const content = `<!-- ${TEXT_BLOCK_SHORT_MARKER} mykey -->`;
     const result = replaceBlock(content, "mykey", "value", "<!--", " -->");
-    expect(result).toBe(`<!-- ${TEXT_BLOCK_START_MARKER} mykey -->\nvalue\n<!-- ${TEXT_BLOCK_END_MARKER} mykey -->`);
+    expect(result).toMatchInlineSnapshot(`
+      "<!-- BEGIN mykey -->
+      value
+      <!-- END mykey -->"
+    `);
   });
 
   it("should prefer long-form markers over short-form", () => {
     const content = `# ${TEXT_BLOCK_START_MARKER} mykey\nold\n# ${TEXT_BLOCK_END_MARKER} mykey`;
     const result = replaceBlock(content, "mykey", "new", "#", "");
-    expect(result).toBe(`# ${TEXT_BLOCK_START_MARKER} mykey\nnew\n# ${TEXT_BLOCK_END_MARKER} mykey`);
+    expect(result).toMatchInlineSnapshot(`
+      "# BEGIN mykey
+      new
+      # END mykey"
+    `);
   });
 });
 
@@ -160,19 +190,31 @@ describe("BLOCK alias marker expansion via replaceBlock", () => {
   it("should expand BLOCK marker and replace content", () => {
     const content = `# ${TEXT_BLOCK_ALIAS_MARKER} mykey`;
     const result = replaceBlock(content, "mykey", "new content", "#", "");
-    expect(result).toBe(`# ${TEXT_BLOCK_START_MARKER} mykey\nnew content\n# ${TEXT_BLOCK_END_MARKER} mykey`);
+    expect(result).toMatchInlineSnapshot(`
+      "# BEGIN mykey
+      new content
+      # END mykey"
+    `);
   });
 
   it("should expand BLOCK marker with dash separator", () => {
     const content = `# ${TEXT_BLOCK_ALIAS_MARKER} - mykey`;
     const result = replaceBlock(content, "mykey", "new content", "#", "");
-    expect(result).toBe(`# ${TEXT_BLOCK_START_MARKER} mykey\nnew content\n# ${TEXT_BLOCK_END_MARKER} mykey`);
+    expect(result).toMatchInlineSnapshot(`
+      "# BEGIN mykey
+      new content
+      # END mykey"
+    `);
   });
 
   it("should expand BLOCK marker with extra whitespace around dash", () => {
     const content = `# ${TEXT_BLOCK_ALIAS_MARKER}   -  mykey`;
     const result = replaceBlock(content, "mykey", "new content", "#", "");
-    expect(result).toBe(`# ${TEXT_BLOCK_START_MARKER} mykey\nnew content\n# ${TEXT_BLOCK_END_MARKER} mykey`);
+    expect(result).toMatchInlineSnapshot(`
+      "# BEGIN mykey
+      new content
+      # END mykey"
+    `);
   });
 });
 

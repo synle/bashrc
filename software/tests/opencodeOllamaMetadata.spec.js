@@ -124,8 +124,8 @@ describe("OpenCode Ollama metadata", () => {
 
   it("preserves both generations of config and their backups", () => {
     const result = runOpencodeInstall({ seedLegacyConfig: true, seedV2Config: true });
-    expect(result.legacyConfigDuringInstall).toBe("present");
-    expect(result.uninstall).toBe("");
+    expect(result.legacyConfigDuringInstall).toMatchInlineSnapshot(`"present"`);
+    expect(result.uninstall).toMatchInlineSnapshot(`""`);
     expect(result.configEntriesAfterInstall).toContain("tui.json.bak_latest");
     expect(result.configEntriesAfterInstall).toContain("cli.json");
   });
@@ -145,24 +145,24 @@ describe("OpenCode Ollama metadata", () => {
 
   it("configures bounded recovery for explicit transient HTTP errors", () => {
     const [[name, options]] = getIndexFunction("_buildOpencodeConfig")([]).plugin;
-    expect(name).toBe("opencode-auto-resume@1.2.17");
-    expect(options.maxRetries).toBe(5);
-    expect(options.maxRecoveryRetries).toBe(5);
+    expect(name).toMatchInlineSnapshot(`"opencode-auto-resume@1.2.17"`);
+    expect(options.maxRetries).toMatchInlineSnapshot(`5`);
+    expect(options.maxRecoveryRetries).toMatchInlineSnapshot(`5`);
     const matches = (message) => options.streamingFailureMessagePatterns.some((pattern) => new RegExp(pattern, "i").test(message));
-    expect(matches("github-copilot API error (499): Client Closed Request")).toBe(true);
-    expect(matches("HTTP 503 Service Unavailable")).toBe(true);
-    expect(matches("status code 429")).toBe(true);
-    expect(matches("request id 499abcd failed")).toBe(false);
-    expect(matches("HTTP 401 Unauthorized")).toBe(false);
+    expect(matches("github-copilot API error (499): Client Closed Request")).toMatchInlineSnapshot(`true`);
+    expect(matches("HTTP 503 Service Unavailable")).toMatchInlineSnapshot(`true`);
+    expect(matches("status code 429")).toMatchInlineSnapshot(`true`);
+    expect(matches("request id 499abcd failed")).toMatchInlineSnapshot(`false`);
+    expect(matches("HTTP 401 Unauthorized")).toMatchInlineSnapshot(`false`);
   });
 
   it("restores v1 nested dispatch and review permissions", () => {
     const config = getIndexFunction("_buildOpencodeConfig")([]);
-    expect(config.subagent_depth).toBe(2);
-    expect(config.agent.general.permission.task).toBe("allow");
-    expect(config.agent.review.permission.edit).toBe("deny");
+    expect(config.subagent_depth).toMatchInlineSnapshot(`2`);
+    expect(config.agent.general.permission.task).toMatchInlineSnapshot(`"allow"`);
+    expect(config.agent.review.permission.edit).toMatchInlineSnapshot(`"deny"`);
     expect(config.agent.review).not.toHaveProperty("model");
-    expect(config.experimental.disable_paste_summary).toBe(false);
+    expect(config.experimental.disable_paste_summary).toMatchInlineSnapshot(`false`);
   });
 
   it("pulls the requested default models on a 24 GB card", () => {
