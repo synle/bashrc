@@ -47,4 +47,36 @@ if [ "${IS_SETUP:-0}" = 1 ]; then
         'Categories=Utility;' || exit 1
     done
   fi
+
+  if ((${is_gui:-0})); then
+    steam_compatdata="$HOME/.local/share/Steam/steamapps/compatdata"
+    proton_prefix_dir="$HOME/Desktop/proton_prefix"
+    if [ -d "$steam_compatdata" ] && [ ! -L "$steam_compatdata" ]; then
+      app_id_matches=()
+      for prefix_path in "$steam_compatdata"/*; do
+        [ -d "$prefix_path" ] || continue
+        app_id="${prefix_path##*/}"
+        case "$app_id" in
+        *[!0-9]* | "") continue ;;
+        esac
+        app_id_matches+=("$prefix_path")
+      done
+
+      if [ "${#app_id_matches[@]}" -eq 1 ]; then
+        if ! safe_mkdir "$proton_prefix_dir"; then
+          printf '%s\n' '>>> CachyOS proton prefix links skipped: cannot create Desktop folder.' >&2
+          exit 1
+        fi
+        prefix_path="${app_id_matches[0]}"
+        app_id="${prefix_path##*/}"
+        link_path="$proton_prefix_dir/$app_id"
+        if [ ! -e "$link_path" ] && [ ! -L "$link_path" ]; then
+          if ! ln -s -- "$prefix_path" "$link_path"; then
+            printf '>>> CachyOS proton prefix link failed: %s\n' "$link_path" >&2
+            exit 1
+          fi
+        fi
+      fi
+    fi
+  fi
 fi
