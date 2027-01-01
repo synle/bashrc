@@ -194,14 +194,21 @@ input {
   border: 0;
   background: transparent;
   color: var(--colorTextLink);
+  align-self: center;
   font-weight: normal;
   text-decoration: underline;
   text-transform: none;
 }
 
-#topNavigationContainer .nav-radio-group > button[data-unsupported="true"] {
+#topNavigationContainer .nav-radio-group > button[data-unsupported="true"]:not(.selected) {
   cursor: pointer;
   opacity: 0.72;
+  border: 2px dotted var(--colorTextError);
+  color: var(--colorTextError);
+}
+
+#topNavigationContainer .nav-radio-group > button.selected {
+  background: var(--colorTextWarning);
 }
 
 #mainBodyContainer {
